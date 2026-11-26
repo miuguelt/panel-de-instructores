@@ -1,0 +1,113 @@
+{#- Perspectiva Programas: fichas agrupadas por programa de formación y semanas S1..S5. -#}
+{% set pp = perspectiva_programas if perspectiva_programas is defined and perspectiva_programas else {} %}
+{% set lista_programas = pp.programas if pp.programas is defined else [] %}
+{% set fichas_sin_cobertura = pp.fichas_sin_cobertura if pp.fichas_sin_cobertura is defined else 0 %}
+
+{% if fichas_sin_cobertura %}
+<div class="alert alert-warning prg-alerta-banner" role="status">
+    <i data-lucide="alert-triangle" class="icon-sm" aria-hidden="true"></i>
+    <span class="alert-content">Hay <strong>{{ fichas_sin_cobertura }}</strong> ficha{{ 's' if fichas_sin_cobertura != 1 }} con al menos una semana lectiva sin cobertura en este periodo.</span>
+</div>
+{% endif %}
+
+{% for prog in lista_programas %}
+<section class="card prg-equipo prg-programa-card" aria-labelledby="prg-programa-{{ loop.index }}">
+    <header class="prg-equipo-cabecera">
+        <h2 id="prg-programa-{{ loop.index }}">{{ prog.programa }}</h2>
+        {% if prog.codigo_programa %}<span class="badge badge-neutral">Cód. {{ prog.codigo_programa }}</span>{% endif %}
+        <span class="text-muted">{{ prog.fichas|length }} ficha{{ 's' if prog.fichas|length != 1 }}</span>
+    </header>
+
+    <div class="table-responsive prg-tabla-contenedor" data-manual-filters tabindex="0" role="region" aria-label="Cobertura de {{ prog.programa }}">
+        <table class="prg-tabla prg-tabla--programas">
+            <caption class="sr-only">Cobertura semanal del programa {{ prog.programa }}, {{ titulo_rango }}</caption>
+            <thead>
+                <tr>
+                    <th scope="col" class="prg-col-instructor">Ficha</th>
+                    {% for s in semanas %}
+                    <th scope="col" class="prg-col-semana-prog">
+                        <span class="prg-semana-titulo">{{ s.etiqueta }}</span>
+                        <small class="prg-semana-rango">{{ s.rango_texto }}</small>
+                    </th>
+                    {% endfor %}
+                    <th scope="col" class="prg-col-ocupacion">Cobertura</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f_item in prog.fichas %}
+                {% set fic = f_item.ficha %}
+                <tr class="prg-fila">
+                    <th scope="row" class="prg-col-instructor">
+                        <span class="prg-nombre">Ficha {{ fic.codigo }}</span>
+                        {% if f_item.equipo %}<span class="prg-alerta-detalle">{{ f_item.equipo.nombre }}</span>{% endif %}
+                        {% if f_item.semanas_descubiertas %}
+                        {{ semaforo('warning', f_item.semanas_descubiertas|length ~ ' sin cubrir') }}
+                        {% endif %}
+                    </th>
+                    {% for sw in f_item.semanas %}
+                    {% set sem = sw.semana %}
+                    <td class="prg-celda prg-celda--programa{% if sw.descubierta %} prg-celda--descubierta{% endif %}">
+                        {% for a in sw.asignaciones %}
+                        {% set comp_texto = a.etiqueta_competencia if a.etiqueta_competencia is defined else (a.competencia or ('Apoyo transversal' if a.es_apoyo_transversal else 'Formación en ficha')) %}
+                        {% set puede_editar = puede_programar is not none and puede_programar(a.instructor, a.ficha) %}
+                        {% if puede_editar %}
+                        <button type="button" class="prg-chip prg-chip--{{ a.jornada }}"
+                                aria-haspopup="dialog" aria-controls="modal-asignacion"
+                                data-prg-editar data-id="{{ a.id }}"
+                                data-url="{{ url_for('programacion.editar_asignacion', asignacion_id=a.id) }}"
+                                data-url-eliminar="{{ url_for('programacion.eliminar_asignacion', asignacion_id=a.id) }}"
+                                data-url-liberar="{{ url_for('programacion.liberar_tramo', asignacion_id=a.id) }}"
+                                data-url-reemplazar="{{ url_for('programacion.reemplazar_instructor', asignacion_id=a.id) }}"
+                                data-instructor="{{ a.instructor_id }}" data-ficha="{{ a.ficha_id }}"
+                                data-competencia="{{ a.competencia or '' }}"
+                                data-apoyo-transversal="{{ '1' if a.es_apoyo_transversal else '0' }}"
+                                data-inicio="{{ a.fecha_inicio.isoformat() }}" data-fin="{{ a.fecha_fin.isoformat() }}"
+                                data-dias="{{ a.dias_semana }}" data-jornada="{{ a.jornada }}"
+                                data-observacion="{{ a.observacion or '' }}">
+                        {% else %}
+                        <span class="prg-chip prg-chip--{{ a.jornada }}">
+                        {% endif %}
+                            <span class="prg-chip-jornada">{{ a.jornada_etiqueta }} · {{ a.dias_etiqueta }}</span>
+                            <span class="prg-chip-ficha">{{ a.instructor.nombre if a.instructor else 'Instructor' }}</span>
+                            <span class="prg-chip-competencia">{{ comp_texto }}</span>
+                        {% if puede_editar %}</button>{% else %}</span>{% endif %}
+                        {% endfor %}
+
+                        {% if sw.descubierta %}
+                        <div class="prg-programa-hueco">
+                            <span class="badge badge-warning">Sin cubrir</span>
+                            {% if puede_programar is not none %}
+                            <button type="button" class="btn btn-outline btn-xs"
+                                    data-prg-programar data-ficha="{{ fic.id }}"
+                                    data-inicio="{{ sem.inicio_iso }}" data-fin="{{ sem.fin_iso }}" data-dias="0,1,2,3,4"
+                                    aria-haspopup="dialog" aria-controls="modal-asignacion">
+                                Asignar
+                            </button>
+                            {% endif %}
+                        </div>
+                        {% elif puede_programar is not none %}
+                        <button type="button" class="prg-agregar prg-agregar--compacto"
+                                data-prg-programar data-ficha="{{ fic.id }}"
+                                data-inicio="{{ sem.inicio_iso }}" data-fin="{{ sem.fin_iso }}" data-dias="0,1,2,3,4"
+                                aria-haspopup="dialog" aria-controls="modal-asignacion"
+                                title="Agregar otra jornada en ficha {{ fic.codigo }} ({{ sem.etiqueta }})">
+                            <i data-lucide="plus" class="icon-sm" aria-hidden="true"></i>
+                            <span class="sr-only">Agregar asignación en ficha {{ fic.codigo }}, {{ sem.etiqueta }}</span>
+                        </button>
+                        {% endif %}
+                    </td>
+                    {% endfor %}
+                    <td class="prg-col-ocupacion">
+                        {{ barra(f_item.cobertura_pct, 'Cobertura', estado=viz_estado(viz_pct(f_item.cobertura_pct)) if f_item.cobertura_pct is not none else 'neutral') }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% else %}
+<section class="card">
+    {{ vacio('No hay programas para mostrar', 'No se encontraron fichas activas para el equipo o programa seleccionado.', icono='book-open') }}
+</section>
+{% endfor %}

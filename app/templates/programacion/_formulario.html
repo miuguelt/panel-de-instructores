@@ -1,36 +1,39 @@
-{#- Formulario de asignación (crear o editar). Lo rellena programacion.js según el botón pulsado. -#}
+{#- Formulario de asignación (crear, editar, liberar tramo y reemplazar instructor). -#}
 {% from "components/_modal.html" import render_modal %}
+{% set perspectiva_actual = params.perspectiva if params.perspectiva is defined and params.perspectiva else 'equipos' %}
+{% set programa_actual = params.programa if params.programa is defined else '' %}
+{% set jornada_actual = params.jornada if params.jornada is defined else '' %}
+{% set semanas_form = semanas|default([]) %}
+
 {% call render_modal('modal-asignacion', 'Programar instructor', eyebrow='Programación', form_id='form-asignacion', form_action=url_for('programacion.crear_asignacion')) %}
 <input type="hidden" name="vista" value="{{ params.vista }}">
+<input type="hidden" name="perspectiva" value="{{ perspectiva_actual }}">
 <input type="hidden" name="fecha" value="{{ params.fecha.isoformat() }}">
 <input type="hidden" name="equipo" value="{{ params.equipo or '' }}">
-<div class="prg-form" data-url-crear="{{ url_for('programacion.crear_asignacion') }}"
-     data-url-competencias="{{ url_for('programacion.competencias_ficha', ficha_id=0) }}">
-    <div class="form-group">
-        <label for="prg-instructor">Instructor</label>
-        <select id="prg-instructor" name="instructor_id" class="form-control" required>
-            <option value="">Elige un instructor</option>
-            {% for inst in instructores_form %}
-            <option value="{{ inst.id }}">{{ inst.nombre }}{% if inst.equipo %} · {{ inst.equipo.nombre }}{% endif %}</option>
+<input type="hidden" name="programa" value="{{ programa_actual or '' }}">
+<input type="hidden" name="jornada_filtro" value="{{ jornada_actual or '' }}">
+
+<div class="prg-form"
+     data-url-crear="{{ url_for('programacion.crear_asignacion') }}"
+     data-url-competencias="{{ url_for('programacion.competencias_ficha', ficha_id=0) }}"
+     data-url-disponibilidad="{{ url_for('programacion.disponibilidad') }}">
+
+    {# 1) Semanas rápidas S1..S5 + Modo + Fechas Desde/Hasta + Días L-S #}
+    {% if semanas_form %}
+    <div class="prg-bloque-semanas">
+        <span class="prg-campo-etiqueta">Semanas del mes</span>
+        <div class="prg-semanas-rapidas" role="group" aria-label="Semanas rápidas del mes">
+            {% for s in semanas_form %}
+            <button type="button" class="prg-semana-chip" data-prg-semana
+                    data-inicio="{{ s.inicio_iso }}" data-fin="{{ s.fin_iso }}" data-dias="0,1,2,3,4"
+                    aria-pressed="false">
+                <strong>{{ s.etiqueta }}</strong>
+                <small>{{ s.rango_texto }}</small>
+            </button>
             {% endfor %}
-        </select>
+        </div>
     </div>
-    <div class="form-group">
-        <label for="prg-ficha">Ficha</label>
-        <select id="prg-ficha" name="ficha_id" class="form-control" required>
-            <option value="">Elige una ficha</option>
-            {% for f in fichas %}
-            <option value="{{ f.id }}">{{ f.codigo }} · {{ f.nombre_programa }}{% if f.equipo %} · {{ f.equipo.nombre }}{% endif %}</option>
-            {% endfor %}
-        </select>
-    </div>
-    <div class="form-group">
-        <label for="prg-competencia">Competencia</label>
-        <input id="prg-competencia" name="competencia" class="form-control" list="prg-competencias"
-               maxlength="300" required autocomplete="off" placeholder="Escribe o elige una competencia">
-        <datalist id="prg-competencias"></datalist>
-        <small class="text-muted">Al elegir la ficha aparecen sus competencias. A un instructor de otro equipo ejecutor solo se le programan transversales.</small>
-    </div>
+    {% endif %}
 
     <fieldset class="prg-fieldset">
         <legend>¿Cuánto tiempo?</legend>
@@ -60,6 +63,7 @@
         </div>
     </fieldset>
 
+    {# 2) Jornada (M / T / N) #}
     <fieldset class="prg-fieldset">
         <legend>Jornada</legend>
         <div class="prg-opciones">
@@ -69,13 +73,77 @@
         </div>
     </fieldset>
 
+    {# 3) Instructor agrupado por equipo ejecutor #}
+    <div class="form-group">
+        <label for="prg-instructor">Instructor</label>
+        <select id="prg-instructor" name="instructor_id" class="form-control" required>
+            <option value="">Elige un instructor</option>
+            {% set ns_inst = namespace(grupos={}) %}
+            {% for inst in instructores_form %}
+                {% set eq_nombre = inst.equipo.nombre if inst.equipo else 'Sin equipo asignado' %}
+                {% if eq_nombre not in ns_inst.grupos %}{% set _ = ns_inst.grupos.update({eq_nombre: []}) %}{% endif %}
+                {% set _ = ns_inst.grupos[eq_nombre].append(inst) %}
+            {% endfor %}
+            {% for eq_nombre, lista in ns_inst.grupos.items()|sort %}
+            <optgroup label="{{ eq_nombre }}">
+                {% for inst in lista %}
+                <option value="{{ inst.id }}" data-equipo-id="{{ inst.equipo_id or '' }}">{{ inst.nombre }}{% if inst.equipo %} · {{ inst.equipo.nombre }}{% endif %}</option>
+                {% endfor %}
+            </optgroup>
+            {% endfor %}
+        </select>
+        <small id="prg-disponibilidad-resumen" class="prg-disponibilidad-resumen text-muted" aria-live="polite"></small>
+    </div>
+
+    {# 4) Ficha agrupada/filtrable con programa #}
+    <div class="form-group">
+        <label for="prg-ficha">Ficha</label>
+        <input type="search" id="prg-ficha-filtro" class="form-control prg-ficha-filtro" placeholder="Filtrar ficha por código o programa..." aria-label="Filtrar ficha por código o programa" autocomplete="off">
+        <select id="prg-ficha" name="ficha_id" class="form-control" required>
+            <option value="">Elige una ficha</option>
+            {% set ns_fic = namespace(grupos={}) %}
+            {% for f in fichas %}
+                {% set pr_nombre = f.nombre_programa or 'Sin programa' %}
+                {% if pr_nombre not in ns_fic.grupos %}{% set _ = ns_fic.grupos.update({pr_nombre: []}) %}{% endif %}
+                {% set _ = ns_fic.grupos[pr_nombre].append(f) %}
+            {% endfor %}
+            {% for pr_nombre, lista_f in ns_fic.grupos.items()|sort %}
+            <optgroup label="{{ pr_nombre }}">
+                {% for f in lista_f %}
+                <option value="{{ f.id }}">{{ f.codigo }} · {{ f.nombre_programa }}{% if f.equipo %} · {{ f.equipo.nombre }}{% endif %}</option>
+                {% endfor %}
+            </optgroup>
+            {% endfor %}
+        </select>
+    </div>
+
+    {# 5) Alerta preventiva inline + confirmación condicional de apoyo transversal #}
+    <div id="prg-alerta-disponibilidad" class="alert prg-alerta-inline" data-prg-alerta role="alert" aria-live="assertive" hidden></div>
+
+    <div class="prg-apoyo-transversal" data-prg-apoyo-transversal hidden>
+        <label class="checkbox-label">
+            <input type="checkbox" id="prg-apoyo-transversal" name="es_apoyo_transversal" value="1">
+            <span>Confirmar apoyo transversal en otro equipo</span>
+        </label>
+        <small class="text-muted">Activa esta confirmación cuando el instructor apoye a una ficha de otro equipo ejecutor sin indicar una competencia transversal específica.</small>
+    </div>
+
+    {# 6) Competencia (opcional) y Nota opcional #}
+    <div class="form-group">
+        <label for="prg-competencia">Competencia (opcional)</label>
+        <input id="prg-competencia" name="competencia" class="form-control" list="prg-competencias"
+               maxlength="300" autocomplete="off" placeholder="Opcional: escribe o elige una competencia">
+        <datalist id="prg-competencias"></datalist>
+        <small class="text-muted">Al elegir la ficha aparecen sus competencias. A un instructor de otro equipo ejecutor solo se le programan transversales.</small>
+    </div>
+
     <div class="form-group">
         <label for="prg-observacion">Nota (opcional)</label>
         <input id="prg-observacion" name="observacion" class="form-control" maxlength="300" placeholder="Ambiente, sede u otra indicación">
     </div>
 
     <div class="prg-form-acciones">
-        <button type="submit" class="btn btn-primary">Guardar</button>
+        <button type="submit" class="btn btn-primary" data-prg-guardar>Guardar</button>
         <button type="reset" class="btn btn-outline" data-prg-reset>Limpiar</button>
         <button type="button" class="btn btn-ghost" onclick="cerrarModal('modal-asignacion')">Cancelar</button>
         <button type="submit" form="form-eliminar-asignacion" class="btn btn-ghost prg-btn-quitar" data-prg-solo-editar hidden
@@ -84,12 +152,67 @@
             <i data-lucide="trash-2" class="icon-sm" aria-hidden="true"></i> Quitar asignación
         </button>
     </div>
+
+    {# Acciones por tramo al editar una asignación existente #}
+    <section class="prg-tramo-edicion" data-prg-solo-editar hidden aria-label="Acciones sobre el tramo de la asignación">
+        <details class="prg-detalles">
+            <summary class="btn btn-outline btn-sm">Liberar tramo o reemplazar instructor</summary>
+            <div class="prg-tramo-grid">
+                <div class="prg-tramo-bloque">
+                    <h3>Liberar tramo / semana</h3>
+                    <p class="text-muted">Libera un rango de fechas sin borrar el resto de la asignación.</p>
+                    <div class="prg-fechas">
+                        <div class="form-group">
+                            <label for="prg-tramo-desde">Desde</label>
+                            <input type="date" id="prg-tramo-desde" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label for="prg-tramo-hasta">Hasta</label>
+                            <input type="date" id="prg-tramo-hasta" class="form-control">
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-outline-warning btn-sm" data-prg-liberar>Liberar tramo / semana</button>
+                </div>
+
+                <div class="prg-tramo-bloque">
+                    <h3>Reemplazar instructor</h3>
+                    <p class="text-muted">Cambia el instructor de todo el bloque o solo del tramo indicado.</p>
+                    <div class="form-group">
+                        <label for="prg-reemplazo-instructor">Nuevo instructor</label>
+                        <select id="prg-reemplazo-instructor" class="form-control">
+                            <option value="">Elige el reemplazo</option>
+                            {% for inst in instructores_form %}
+                            <option value="{{ inst.id }}">{{ inst.nombre }}{% if inst.equipo %} · {{ inst.equipo.nombre }}{% endif %}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="prg-fechas">
+                        <div class="form-group">
+                            <label for="prg-reemplazo-desde">Desde (opcional)</label>
+                            <input type="date" id="prg-reemplazo-desde" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label for="prg-reemplazo-hasta">Hasta (opcional)</label>
+                            <input type="date" id="prg-reemplazo-hasta" class="form-control">
+                        </div>
+                    </div>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="prg-reemplazo-apoyo" value="1">
+                        <span>Confirmar apoyo transversal en otro equipo</span>
+                    </label>
+                    <button type="button" class="btn btn-outline-primary btn-sm" data-prg-reemplazar>Reemplazar instructor</button>
+                </div>
+            </div>
+        </details>
+    </section>
 </div>
 {% endcall %}
 
 <form method="POST" id="form-eliminar-asignacion" class="prg-form-eliminar" hidden>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="vista" value="{{ params.vista }}">
+    <input type="hidden" name="perspectiva" value="{{ perspectiva_actual }}">
     <input type="hidden" name="fecha" value="{{ params.fecha.isoformat() }}">
     <input type="hidden" name="equipo" value="{{ params.equipo or '' }}">
+    <input type="hidden" name="programa" value="{{ programa_actual or '' }}">
 </form>

@@ -1,0 +1,223 @@
+{#- Perspectiva General: KPIs, alertas accionables (instructores y fichas) y resumen semanal S1..S5. -#}
+{% set pg = perspectiva_general if perspectiva_general is defined and perspectiva_general else {} %}
+{% set pg_resumen = pg.resumen if pg.resumen is defined else resumen %}
+{% set alertas_inst = pg.alertas_instructores if pg.alertas_instructores is defined else alertas %}
+{% set alertas_fic = pg.alertas_fichas if pg.alertas_fichas is defined else [] %}
+{% set res_equipos = pg.resumen_equipos_semanas if pg.resumen_equipos_semanas is defined else [] %}
+{% set res_programas = pg.resumen_programas_semanas if pg.resumen_programas_semanas is defined else [] %}
+{% set pct_ocupacion = pg_resumen.porcentaje_ocupacion if pg_resumen.porcentaje_ocupacion is defined else pg_resumen.porcentaje %}
+
+<section class="prg-resumen prg-resumen--general" aria-label="Indicadores generales del periodo">
+    {{ kpi('Instructores', pg_resumen.instructores, icono='users') }}
+    {{ kpi('Sin programación', pg_resumen.sin_programacion, estado='danger' if pg_resumen.sin_programacion else 'success', icono='alert-octagon') }}
+    {{ kpi('Con días libres', pg_resumen.con_dias_libres, estado='warning' if pg_resumen.con_dias_libres else 'success', icono='alert-triangle') }}
+    {% if pg_resumen.fichas_sin_cobertura is defined %}
+    {{ kpi('Fichas sin cobertura', pg_resumen.fichas_sin_cobertura, estado='danger' if pg_resumen.fichas_sin_cobertura else 'success', detalle=('de ' ~ pg_resumen.fichas_total ~ ' fichas' if pg_resumen.fichas_total is defined else none), icono='book-open') }}
+    {% endif %}
+    <div class="prg-resumen-barra">
+        {{ barra(pct_ocupacion, '% Ocupación de instructores', detalle='Lunes a viernes, sin festivos') }}
+    </div>
+</section>
+
+<div class="prg-general-alertas">
+    <section class="card prg-alertas" aria-labelledby="prg-alertas-inst-titulo">
+        <div class="prg-seccion-cabecera">
+            <h2 id="prg-alertas-inst-titulo">Alertas de instructores {{ 'del mes' if compacta else 'de la semana' }}</h2>
+            <a class="btn btn-ghost btn-sm" href="{{ url_for(ruta, vista=params.vista, perspectiva='equipos', fecha=params.fecha.isoformat(), equipo=params.equipo, programa=programa_actual, jornada=jornada_actual) }}">Ver cronograma</a>
+        </div>
+        {% if alertas_inst %}
+        <ul class="prg-alertas-lista">
+            {% for f in alertas_inst %}
+            <li class="prg-alerta">
+                {{ semaforo(niveles.get(f.nivel, 'neutral'), f.etiqueta_nivel) }}
+                <span class="prg-alerta-texto">
+                    <strong>{{ f.instructor.nombre }}</strong>
+                    {% if f.instructor.equipo %}<span class="text-muted">· {{ f.instructor.equipo.nombre }}</span>{% endif %}
+                    <span class="prg-alerta-detalle">
+                        {% if f.nivel == 'sin_programacion' %}No tiene asignaciones en {{ f.dias_laborables }} días hábiles.
+                        {% else %}{{ f.dias_libres|length }} de {{ f.dias_laborables }} días hábiles libres.{% endif %}
+                    </span>
+                </span>
+                <button type="button" class="btn btn-outline btn-sm" data-prg-programar aria-haspopup="dialog" aria-controls="modal-asignacion"
+                        data-instructor="{{ f.instructor.id }}"
+                        data-inicio="{{ f.dias_libres[0].isoformat() if f.dias_libres else params.fecha.isoformat() }}">Programar</button>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        {{ vacio('Todos tienen programación', 'Cada instructor tiene asignación en todos los días hábiles de este periodo.', icono='check-circle-2') }}
+        {% endif %}
+    </section>
+
+    <section class="card prg-alertas" aria-labelledby="prg-alertas-fichas-titulo">
+        <div class="prg-seccion-cabecera">
+            <h2 id="prg-alertas-fichas-titulo">Fichas con semanas descubiertas</h2>
+            <a class="btn btn-ghost btn-sm" href="{{ url_for(ruta, vista=params.vista, perspectiva='programas', fecha=params.fecha.isoformat(), equipo=params.equipo, programa=programa_actual, jornada=jornada_actual) }}">Ver programas</a>
+        </div>
+        {% if alertas_fic %}
+        <ul class="prg-alertas-lista">
+            {% for af in alertas_fic %}
+            {% set fic = af.ficha %}
+            {% set sem_desc = af.semanas_descubiertas if af.semanas_descubiertas is defined else [] %}
+            {% set primera = af.primera_semana if af.primera_semana is defined and af.primera_semana else (sem_desc[0] if sem_desc else none) %}
+            {% set sem_obj = primera.semana if (primera is defined and primera and primera.semana is defined) else primera %}
+            <li class="prg-alerta">
+                {{ semaforo('danger' if sem_desc|length >= 2 else 'warning', sem_desc|length ~ ' sem. sin cubrir') }}
+                <span class="prg-alerta-texto">
+                    <strong>Ficha {{ fic.codigo }}</strong>
+                    <span class="text-muted">· {{ fic.nombre_programa }}{% if af.equipo %} · {{ af.equipo.nombre }}{% endif %}</span>
+                    <span class="prg-alerta-detalle">
+                        {% if sem_desc %}
+                        Descubierta en: {% for sd in sem_desc %}{% set sobj = sd.semana if sd.semana is defined else sd %}{{ sobj.etiqueta if sobj.etiqueta is defined else sobj }}{{ ', ' if not loop.last }}{% endfor %}.
+                        {% else %}
+                        Requiere asignación en el periodo.
+                        {% endif %}
+                    </span>
+                </span>
+                <button type="button" class="btn btn-outline btn-sm" data-prg-programar aria-haspopup="dialog" aria-controls="modal-asignacion"
+                        data-ficha="{{ fic.id }}"
+                        {% if sem_obj and sem_obj.inicio_iso is defined %}data-inicio="{{ sem_obj.inicio_iso }}" data-fin="{{ sem_obj.fin_iso }}" data-dias="0,1,2,3,4"{% endif %}>
+                    Asignar
+                </button>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        {{ vacio('Todas las fichas tienen cobertura', 'No hay semanas lectivas descubiertas en las fichas visibles.', icono='check-circle-2') }}
+        {% endif %}
+    </section>
+</div>
+
+<section class="card prg-resumen-tabla-card" aria-labelledby="prg-resumen-equipos-titulo">
+    <div class="prg-seccion-cabecera">
+        <h2 id="prg-resumen-equipos-titulo">Resumen semanal por equipo ejecutor</h2>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for(ruta, vista=params.vista, perspectiva='equipos', fecha=params.fecha.isoformat(), equipo=params.equipo, programa=programa_actual, jornada=jornada_actual) }}">Abrir cronograma</a>
+    </div>
+    {% if res_equipos %}
+    <div class="table-responsive prg-tabla-contenedor" data-manual-filters tabindex="0" role="region" aria-label="Resumen semanal por equipo ejecutor">
+        <table class="prg-tabla prg-tabla--resumen">
+            <thead>
+                <tr>
+                    <th scope="col" class="prg-col-instructor">Equipo ejecutor</th>
+                    <th scope="col">Instructores</th>
+                    {% for s in semanas %}
+                    <th scope="col" class="prg-col-semana-resumen">
+                        <span>{{ s.etiqueta }}</span>
+                        <small class="prg-semana-rango">{{ s.rango_texto }}</small>
+                    </th>
+                    {% endfor %}
+                    <th scope="col" class="prg-col-ocupacion">Ocupación</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for eq in res_equipos %}
+                {% set eq_nombre = eq.nombre if eq.nombre is defined else (eq.equipo.nombre if eq.equipo else 'Sin equipo asignado') %}
+                {% set eq_id = eq.equipo.id if eq.equipo is defined and eq.equipo else none %}
+                {% set eq_pct = eq.porcentaje if eq.porcentaje is defined else eq.porcentaje_ocupacion %}
+                <tr>
+                    <th scope="row" class="prg-col-instructor">
+                        {% if eq_id %}
+                        <a class="prg-enlace-fila" href="{{ url_for(ruta, vista=params.vista, perspectiva='equipos', fecha=params.fecha.isoformat(), equipo=eq_id, programa=programa_actual, jornada=jornada_actual) }}">{{ eq_nombre }}</a>
+                        {% else %}
+                        <span class="prg-nombre">{{ eq_nombre }}</span>
+                        {% endif %}
+                    </th>
+                    <td>{{ eq.instructores if eq.instructores is defined else (eq.total_instructores if eq.total_instructores is defined else '—') }}</td>
+                    {% if eq.semanas is defined and eq.semanas is mapping %}
+                        {% for s in semanas %}
+                        {% set cel = eq.semanas.get(s.clave, {}) %}
+                        {% set cel_pct = cel.porcentaje if cel.porcentaje is defined else (cel.porcentaje_ocupacion if cel.porcentaje_ocupacion is defined else none) %}
+                        <td class="prg-celda-resumen">
+                            {% if cel_pct is none %}
+                            <span class="text-muted">Sin datos</span>
+                            {% else %}
+                            <span class="prg-pill-pct prg-pill-pct--{{ viz_estado(cel_pct) }}">{{ cel_pct }}%</span>
+                            {% endif %}
+                        </td>
+                        {% endfor %}
+                    {% else %}
+                        {% for cel in (eq.semanas if eq.semanas is defined else []) %}
+                        {% set cel_pct = cel.porcentaje if cel.porcentaje is defined else (cel.porcentaje_ocupacion if cel.porcentaje_ocupacion is defined else none) %}
+                        <td class="prg-celda-resumen">
+                            {% if cel_pct is none %}
+                            <span class="text-muted">Sin datos</span>
+                            {% else %}
+                            <span class="prg-pill-pct prg-pill-pct--{{ viz_estado(cel_pct) }}">{{ cel_pct }}%</span>
+                            {% endif %}
+                        </td>
+                        {% endfor %}
+                    {% endif %}
+                    <td class="prg-col-ocupacion">{{ barra(eq_pct, 'Ocupación') }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    {{ vacio('Sin equipos para resumir', 'No hay equipos ejecutores con instructores activos en este periodo.', icono='users') }}
+    {% endif %}
+</section>
+
+<section class="card prg-resumen-tabla-card" aria-labelledby="prg-resumen-programas-titulo">
+    <div class="prg-seccion-cabecera">
+        <h2 id="prg-resumen-programas-titulo">Resumen semanal por programa de formación</h2>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for(ruta, vista=params.vista, perspectiva='programas', fecha=params.fecha.isoformat(), equipo=params.equipo, programa=programa_actual, jornada=jornada_actual) }}">Ver fichas</a>
+    </div>
+    {% if res_programas %}
+    <div class="table-responsive prg-tabla-contenedor" data-manual-filters tabindex="0" role="region" aria-label="Resumen semanal por programa de formación">
+        <table class="prg-tabla prg-tabla--resumen">
+            <thead>
+                <tr>
+                    <th scope="col" class="prg-col-instructor">Programa de formación</th>
+                    <th scope="col">Fichas</th>
+                    {% for s in semanas %}
+                    <th scope="col" class="prg-col-semana-resumen">
+                        <span>{{ s.etiqueta }}</span>
+                        <small class="prg-semana-rango">{{ s.rango_texto }}</small>
+                    </th>
+                    {% endfor %}
+                    <th scope="col" class="prg-col-ocupacion">Cobertura</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for pr in res_programas %}
+                {% set pr_pct = pr.cobertura_pct if pr.cobertura_pct is defined else pr.porcentaje %}
+                <tr>
+                    <th scope="row" class="prg-col-instructor">
+                        <a class="prg-enlace-fila" href="{{ url_for(ruta, vista=params.vista, perspectiva='programas', fecha=params.fecha.isoformat(), equipo=params.equipo, programa=pr.programa, jornada=jornada_actual) }}">{{ pr.programa }}</a>
+                    </th>
+                    <td>{{ pr.fichas_total if pr.fichas_total is defined else (pr.fichas if pr.fichas is defined else '—') }}</td>
+                    {% if pr.semanas is defined and pr.semanas is mapping %}
+                        {% for s in semanas %}
+                        {% set cel = pr.semanas.get(s.clave, {}) %}
+                        {% set cel_pct = cel.cobertura_pct if cel.cobertura_pct is defined else (cel.porcentaje if cel.porcentaje is defined else none) %}
+                        <td class="prg-celda-resumen">
+                            {% if cel_pct is none %}
+                            <span class="text-muted">Sin datos</span>
+                            {% else %}
+                            <span class="prg-pill-pct prg-pill-pct--{{ viz_estado(cel_pct) }}">{{ cel_pct }}%</span>
+                            {% endif %}
+                        </td>
+                        {% endfor %}
+                    {% else %}
+                        {% for cel in (pr.semanas if pr.semanas is defined else []) %}
+                        {% set cel_pct = cel.cobertura_pct if cel.cobertura_pct is defined else (cel.porcentaje if cel.porcentaje is defined else none) %}
+                        <td class="prg-celda-resumen">
+                            {% if cel_pct is none %}
+                            <span class="text-muted">Sin datos</span>
+                            {% else %}
+                            <span class="prg-pill-pct prg-pill-pct--{{ viz_estado(cel_pct) }}">{{ cel_pct }}%</span>
+                            {% endif %}
+                        </td>
+                        {% endfor %}
+                    {% endif %}
+                    <td class="prg-col-ocupacion">{{ barra(pr_pct, 'Cobertura') }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    {{ vacio('Sin programas para resumir', 'No hay fichas activas registradas para el filtro actual.', icono='book-open') }}
+    {% endif %}
+</section>

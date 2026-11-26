@@ -1,27 +1,68 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const S = require('../app/static/js/programacion_seleccion.js');
 const P = require('../app/static/js/programacion.js');
+
+class ClassListMock {
+    constructor() { this.set = new Set(); }
+    add(...clases) { clases.forEach(c => this.set.add(c)); }
+    remove(...clases) { clases.forEach(c => this.set.delete(c)); }
+    toggle(clase, forzar) {
+        const activo = forzar !== undefined ? Boolean(forzar) : !this.set.has(clase);
+        if (activo) this.set.add(clase);
+        else this.set.delete(clase);
+        return activo;
+    }
+    contains(clase) { return this.set.has(clase); }
+}
 
 class Nodo {
     constructor(datos = {}) {
-        Object.assign(this, { hidden: false, value: '', checked: false, required: false, textContent: '', dataset: {}, listeners: {} }, datos);
+        this.classList = new ClassListMock();
+        this.attrs = {};
+        Object.assign(this, {
+            hidden: false,
+            disabled: false,
+            value: '',
+            checked: false,
+            required: false,
+            textContent: '',
+            dataset: {},
+            listeners: {},
+        }, datos);
     }
     addEventListener(nombre, callback) { (this.listeners[nombre] ??= []).push(callback); }
-    emitir(nombre, evento = {}) { for (const callback of this.listeners[nombre] ?? []) callback(evento); }
+    emitir(nombre, evento = {}) {
+        const ev = { preventDefault() { this.defaultPrevented = true; }, defaultPrevented: false, ...evento };
+        for (const callback of this.listeners[nombre] ?? []) callback(ev);
+        return ev;
+    }
+    setAttribute(nombre, valor) { this.attrs[nombre] = String(valor); }
+    getAttribute(nombre) { return this.attrs[nombre] ?? null; }
 }
 
 function grupo(nombre, valores, marcados = []) {
-    const lista = valores.map(value => new Nodo({ name: nombre, value, checked: marcados.includes(value) }));
-    return lista; // NodeList-like: tiene length y no tiene tagName
+    return valores.map(value => new Nodo({ name: nombre, value, checked: marcados.includes(value) }));
 }
 
-function entorno({ conContenedor = true, conEliminar = true } = {}) {
+function crearSelect(nombre, opcionesBase = []) {
+    const opciones = [new Nodo({ value: '', textContent: 'Elige' }), ...opcionesBase.map(o => new Nodo(o))];
+    const select = new Nodo({ tagName: 'SELECT', name: nombre, options: opciones });
+    return select;
+}
+
+function entorno({ conContenedor = true, conEliminar = true, completo = false } = {}) {
     const documento = {
         ids: {},
         listeners: {},
+        celdas: [],
         getElementById(id) { return this.ids[id] ?? null; },
         createElement() { return new Nodo(); },
         addEventListener(nombre, callback) { (this.listeners[nombre] ??= []).push(callback); },
+        querySelectorAll(selector) {
+            if (selector === '[data-prg-seleccion-celda]') return this.celdas;
+            return [];
+        },
     };
     const datalist = new Nodo({ innerHTML: 'x', hijos: [], ownerDocument: documento });
     datalist.appendChild = hijo => datalist.hijos.push(hijo);
@@ -32,39 +73,234 @@ function entorno({ conContenedor = true, conEliminar = true } = {}) {
     const soloSemanas = [new Nodo(), new Nodo()];
     const etiqueta = new Nodo({ textContent: 'Desde' });
     const quitar = new Nodo({ hidden: true });
-    const contenedor = new Nodo({ dataset: { urlCrear: '/programacion/asignaciones', urlCompetencias: '/programacion/fichas/0/competencias' } });
+    const panelTramo = new Nodo({ hidden: true });
+    const apoyoContenedor = new Nodo({ hidden: true });
+    const alertaInline = new Nodo({ hidden: true, textContent: '' });
+    const resumenDisp = new Nodo({ textContent: '' });
+    const botonGuardar = new Nodo({ type: 'submit', disabled: false });
+    const chipsSemana = [
+        new Nodo({ dataset: { prgSemana: '', inicio: '2026-11-02', fin: '2026-11-07', dias: '0,1,2,3,4' } }),
+        new Nodo({ dataset: { prgSemana: '', inicio: '2026-11-16', fin: '2026-11-21', dias: '0,1,2,3,4' } }),
+    ];
+    const contenedor = new Nodo({
+        dataset: {
+            urlCrear: '/programacion/asignaciones',
+            urlCompetencias: '/programacion/fichas/0/competencias',
+            urlDisponibilidad: '/programacion/disponibilidad',
+        },
+    });
+
     const elements = {
-        instructor_id: new Nodo({ tagName: 'SELECT' }),
-        ficha_id: new Nodo({ tagName: 'SELECT' }),
+        csrf_token: new Nodo({ value: 'tok-123' }),
+        vista: new Nodo({ value: 'mes' }),
+        perspectiva: new Nodo({ value: 'equipos' }),
+        fecha: new Nodo({ value: '2026-11-16' }),
+        equipo: new Nodo({ value: '' }),
+        programa: new Nodo({ value: '' }),
+        instructor_id: completo
+            ? crearSelect('instructor_id', [
+                { value: '1', textContent: 'Ana Sistemas · Sistemas' },
+                { value: '2', textContent: 'Beto Agrícola · Agrícola' },
+            ])
+            : new Nodo({ tagName: 'SELECT' }),
+        ficha_id: completo
+            ? crearSelect('ficha_id', [
+                { value: '10', textContent: '2900001 · ADSO · Sistemas' },
+                { value: '20', textContent: '2900002 · Agropecuaria · Agrícola' },
+            ])
+            : new Nodo({ tagName: 'SELECT' }),
         competencia: new Nodo({ tagName: 'INPUT' }),
         fecha_inicio: new Nodo({ tagName: 'INPUT' }),
         fecha_fin: new Nodo({ tagName: 'INPUT' }),
         observacion: new Nodo({ tagName: 'INPUT' }),
+        es_apoyo_transversal: new Nodo({ tagName: 'INPUT', type: 'checkbox', checked: false }),
         modo: grupo('modo', ['dia', 'semanas'], ['semanas']),
         dias_semana: grupo('dias_semana', ['0', '1', '2', '3', '4', '5'], ['0', '1', '2', '3', '4']),
         jornada: grupo('jornada', ['manana', 'tarde', 'noche'], ['manana']),
     };
+
+    const filtroFicha = new Nodo({ value: '' });
+    const tramoDesde = new Nodo({ value: '' });
+    const tramoHasta = new Nodo({ value: '' });
+    const reempInstructor = crearSelect('nuevo_instructor_id', [
+        { value: '1', textContent: 'Ana Sistemas · Sistemas' },
+        { value: '2', textContent: 'Beto Agrícola · Agrícola' },
+    ]);
+    const reempDesde = new Nodo({ value: '' });
+    const reempHasta = new Nodo({ value: '' });
+    const reempApoyo = new Nodo({ checked: false });
+
+    if (completo) {
+        documento.ids['prg-alerta-disponibilidad'] = alertaInline;
+        documento.ids['prg-disponibilidad-resumen'] = resumenDisp;
+        documento.ids['prg-ficha-filtro'] = filtroFicha;
+        documento.ids['prg-tramo-desde'] = tramoDesde;
+        documento.ids['prg-tramo-hasta'] = tramoHasta;
+        documento.ids['prg-reemplazo-instructor'] = reempInstructor;
+        documento.ids['prg-reemplazo-desde'] = reempDesde;
+        documento.ids['prg-reemplazo-hasta'] = reempHasta;
+        documento.ids['prg-reemplazo-apoyo'] = reempApoyo;
+    }
+
     const form = new Nodo({
-        action: '/inicial', elements, ownerDocument: documento,
+        action: '/inicial',
+        elements,
+        ownerDocument: documento,
         reset() {
             this.resets = (this.resets || 0) + 1;
-            for (const nombre of ['instructor_id', 'ficha_id', 'competencia', 'fecha_inicio', 'fecha_fin', 'observacion']) elements[nombre].value = '';
+            for (const nombre of ['instructor_id', 'ficha_id', 'competencia', 'fecha_inicio', 'fecha_fin', 'observacion']) {
+                elements[nombre].value = '';
+            }
+            elements.es_apoyo_transversal.checked = false;
+            elements.modo[0].checked = false;
+            elements.modo[1].checked = true;
+            filtroFicha.value = '';
         },
-        querySelectorAll(selector) { return selector === '[data-prg-solo-semanas]' ? soloSemanas : []; },
+        querySelectorAll(selector) {
+            if (selector === '[data-prg-solo-semanas]') return soloSemanas;
+            if (completo && selector === '[data-prg-solo-editar]') return [quitar, panelTramo];
+            if (completo && selector === '[data-prg-semana]') return chipsSemana;
+            return [];
+        },
         querySelector(selector) {
-            return {
+            const mapa = {
                 '[data-prg-etiqueta-inicio]': etiqueta,
                 '[data-prg-solo-editar]': quitar,
                 '[data-url-crear]': conContenedor ? contenedor : null,
                 '[data-url-competencias]': conContenedor ? contenedor : null,
-            }[selector] ?? null;
+                '[data-url-disponibilidad]': conContenedor && completo ? contenedor : null,
+                '[data-prg-apoyo-transversal]': completo ? apoyoContenedor : null,
+                '[data-prg-guardar], button[type="submit"]': completo ? botonGuardar : null,
+            };
+            return mapa[selector] ?? null;
         },
     });
     documento.ids['form-asignacion'] = form;
-    return { documento, form, elements, soloSemanas, etiqueta, quitar, eliminar, datalist };
+    return {
+        documento, form, elements, soloSemanas, etiqueta, quitar, panelTramo,
+        eliminar, datalist, apoyoContenedor, alertaInline, resumenDisp, botonGuardar,
+        chipsSemana, filtroFicha, tramoDesde, tramoHasta, reempInstructor, reempDesde,
+        reempHasta, reempApoyo,
+    };
 }
 
 const marcados = lista => lista.filter(o => o.checked).map(o => o.value);
+
+// --- Pruebas puras de programacion_seleccion.js ---
+
+test('normalizarRangoFechas ordena fechas y maneja entradas parciales o inválidas', () => {
+    assert.deepEqual(S.normalizarRangoFechas('2026-11-20', '2026-11-16'), { inicio: '2026-11-16', fin: '2026-11-20' });
+    assert.deepEqual(S.normalizarRangoFechas('2026-11-18', ''), { inicio: '2026-11-18', fin: '2026-11-18' });
+    assert.deepEqual(S.normalizarRangoFechas('', '2026-11-19'), { inicio: '2026-11-19', fin: '2026-11-19' });
+    assert.deepEqual(S.normalizarRangoFechas('2026-02-30', 'invalida'), { inicio: '', fin: '' });
+});
+
+test('calcularSemanasMes agrupa un mes en semanas consecutivas S1..S5', () => {
+    // Noviembre 2026 inicia en domingo (1) -> S1 arranca lunes 2 al sábado 7; termina lunes 30 (S5).
+    const nov = S.calcularSemanasMes(2026, 11);
+    assert.equal(nov.length, 5);
+    assert.equal(nov[0].clave, 'S1');
+    assert.equal(nov[0].inicio_iso, '2026-11-02');
+    assert.equal(nov[0].fin_iso, '2026-11-07');
+    assert.equal(nov[4].clave, 'S5');
+    assert.equal(nov[4].inicio_iso, '2026-11-30');
+    assert.equal(nov[4].fin_iso, '2026-11-30');
+    assert.deepEqual(S.calcularSemanasMes(2026, 13), []);
+});
+
+test('normalizarSeleccionCeldas y celdaEnRangoSeleccionado solo permiten rango del mismo instructor', () => {
+    const sel = S.normalizarSeleccionCeldas(
+        { instructor: '3', fecha: '2026-11-20' },
+        { instructor: '3', fecha: '2026-11-17' },
+    );
+    assert.deepEqual(sel, { instructor: '3', inicio: '2026-11-17', fin: '2026-11-20', mismoInstructor: true });
+    assert.equal(S.celdaEnRangoSeleccionado('3', '2026-11-18', sel), true);
+    assert.equal(S.celdaEnRangoSeleccionado('3', '2026-11-21', sel), false);
+    assert.equal(S.celdaEnRangoSeleccionado('4', '2026-11-18', sel), false);
+
+    const cruzada = S.normalizarSeleccionCeldas(
+        { instructor: '3', fecha: '2026-11-17' },
+        { instructor: '4', fecha: '2026-11-20' },
+    );
+    assert.deepEqual(cruzada, { instructor: '3', inicio: '2026-11-17', fin: '2026-11-17', mismoInstructor: false });
+    assert.equal(S.normalizarSeleccionCeldas(null, null), null);
+});
+
+test('diasSeleccionadosEnRango deduce días L-S para tramos cortos y L-V para varias semanas', () => {
+    assert.deepEqual(S.diasSeleccionadosEnRango('2026-11-17', '2026-11-19'), ['1', '2', '3']);
+    assert.deepEqual(S.diasSeleccionadosEnRango('2026-11-16', '2026-11-21'), ['0', '1', '2', '3', '4', '5']);
+    assert.deepEqual(S.diasSeleccionadosEnRango('2026-11-02', '2026-11-20'), ['0', '1', '2', '3', '4']);
+});
+
+test('evaluarDisponibilidadInstructor detecta choques, bloqueos técnicos y confirmación transversal', () => {
+    const payload = {
+        valido: true,
+        instructores: {
+            '1': {
+                estado: 'bloqueado',
+                choques: [{ fecha_texto: '18/11/2026', ficha_codigo: '2900001', jornada_etiqueta: 'Mañana' }],
+                jornadas_libres: ['tarde', 'noche'],
+            },
+            '2': {
+                estado: 'disponible',
+                cruce_equipo: true,
+                requiere_apoyo_transversal: true,
+                bloqueo_equipo_tecnica: false,
+                jornadas_libres: ['manana', 'tarde', 'noche'],
+            },
+            '3': {
+                estado: 'disponible',
+                cruce_equipo: true,
+                bloqueo_equipo_tecnica: true,
+            },
+            '4': {
+                estado: 'disponible',
+                cruce_equipo: false,
+            },
+        },
+    };
+
+    const choque = S.evaluarDisponibilidadInstructor(payload, '1');
+    assert.equal(choque.bloquearGuardar, true);
+    assert.equal(choque.nivelAlerta, 'danger');
+    assert.match(choque.mensaje, /18\/11\/2026/);
+    assert.match(choque.mensaje, /Tarde, Noche/);
+
+    const sinConfirmar = S.evaluarDisponibilidadInstructor(payload, '2', { esApoyoTransversal: false });
+    assert.equal(sinConfirmar.bloquearGuardar, true);
+    assert.equal(sinConfirmar.requiereApoyoTransversal, true);
+    assert.equal(sinConfirmar.nivelAlerta, 'warning');
+
+    const confirmado = S.evaluarDisponibilidadInstructor(payload, '2', { esApoyoTransversal: true });
+    assert.equal(confirmado.bloquearGuardar, false);
+    assert.equal(confirmado.nivelAlerta, 'info');
+
+    const bloqueadoTecnica = S.evaluarDisponibilidadInstructor(payload, '3');
+    assert.equal(bloqueadoTecnica.bloquearGuardar, true);
+    assert.equal(bloqueadoTecnica.bloqueoEquipoTecnica, true);
+
+    const libre = S.evaluarDisponibilidadInstructor(payload, '4');
+    assert.equal(libre.bloquearGuardar, false);
+    assert.equal(libre.nivelAlerta, null);
+
+    assert.deepEqual(S.resumirDisponibilidad(payload), { disponibles: 2, bloqueados: 2, total: 4 });
+});
+
+test('etiquetaOpcionInstructor formatea y deshabilita instructores bloqueados', () => {
+    const ocupado = S.etiquetaOpcionInstructor('Ana Sistemas · Sistemas', {
+        estado: 'bloqueado',
+        choques: [{ ficha_codigo: '2900001' }],
+        jornadas_libres: ['tarde'],
+    });
+    assert.equal(ocupado.disabled, true);
+    assert.match(ocupado.texto, /Ocupado · Ficha 2900001 · Libre: Tarde/);
+
+    const disponible = S.etiquetaOpcionInstructor('Ana Sistemas · Sistemas', { estado: 'disponible' });
+    assert.equal(disponible.disabled, false);
+    assert.equal(disponible.texto, 'Ana Sistemas · Sistemas');
+});
+
+// --- Pruebas de compatibilidad y lógica de programacion.js ---
 
 test('diasDesdeMascara convierte la máscara en días y tolera valores vacíos', () => {
     assert.deepEqual(P.diasDesdeMascara(0b100101), ['0', '2', '5']);
@@ -105,6 +341,18 @@ test('prepararNuevo desde una celda: instructor y día preseleccionados, modo «
     assert.equal(quitar.hidden, true);
 });
 
+test('prepararNuevo con rango multi-día o semana preselecciona «Varias semanas», ficha y jornada', () => {
+    const { form, elements } = entorno({ completo: true });
+    P.prepararNuevo(form, {
+        ficha: '20', inicio: '2026-11-16', fin: '2026-11-20', dias: '0,1,2,3,4', jornada: 'tarde',
+    });
+    assert.equal(elements.ficha_id.value, '20');
+    assert.equal(elements.fecha_inicio.value, '2026-11-16');
+    assert.equal(elements.fecha_fin.value, '2026-11-20');
+    assert.deepEqual(marcados(elements.modo), ['semanas']);
+    assert.deepEqual(marcados(elements.jornada), ['tarde']);
+});
+
 test('prepararNuevo sin datos (botón principal) deja el formulario vacío en «Varias semanas»', () => {
     const { form, elements } = entorno({ conContenedor: false });
     P.prepararNuevo(form);
@@ -113,27 +361,35 @@ test('prepararNuevo sin datos (botón principal) deja el formulario vacío en «
     assert.deepEqual(marcados(elements.modo), ['semanas']);
 });
 
-test('prepararEdicion rellena todos los campos y habilita «Quitar asignación»', () => {
-    const { form, elements, quitar, eliminar } = entorno();
+test('prepararEdicion rellena todos los campos y habilita acciones de edición y tramo', () => {
+    const { form, elements, quitar, panelTramo, eliminar, tramoDesde, tramoHasta } = entorno({ completo: true });
     P.prepararEdicion(form, {
-        url: '/programacion/asignaciones/4', urlEliminar: '/programacion/asignaciones/4/eliminar',
-        instructor: '2', ficha: '9', competencia: 'Ética', inicio: '2026-11-16', fin: '2026-11-28',
-        dias: '34', jornada: 'noche', observacion: 'Ambiente 2',
+        id: '4', url: '/programacion/asignaciones/4', urlEliminar: '/programacion/asignaciones/4/eliminar',
+        urlLiberar: '/programacion/asignaciones/4/liberar-tramo',
+        urlReemplazar: '/programacion/asignaciones/4/reemplazar',
+        instructor: '2', ficha: '10', competencia: 'Ética', apoyoTransversal: '1',
+        inicio: '2026-11-16', fin: '2026-11-28', dias: '34', jornada: 'noche', observacion: 'Ambiente 2',
     });
     assert.equal(form.action, '/programacion/asignaciones/4');
-    assert.equal(elements.ficha_id.value, '9');
+    assert.equal(form.dataset.asignacionId, '4');
+    assert.equal(elements.ficha_id.value, '10');
     assert.equal(elements.observacion.value, 'Ambiente 2');
+    assert.equal(elements.es_apoyo_transversal.checked, true);
     assert.deepEqual(marcados(elements.modo), ['semanas']);
     assert.deepEqual(marcados(elements.dias_semana), ['1', '5']);
     assert.deepEqual(marcados(elements.jornada), ['noche']);
     assert.equal(quitar.hidden, false);
+    assert.equal(panelTramo.hidden, false);
     assert.equal(eliminar.action, '/programacion/asignaciones/4/eliminar');
+    assert.equal(tramoDesde.value, '2026-11-16');
+    assert.equal(tramoHasta.value, '2026-11-28');
 });
 
 test('prepararEdicion de un solo día sin nota ni formulario de eliminación', () => {
     const { form, elements } = entorno({ conEliminar: false });
-    P.prepararEdicion(form, { url: '/a/1', instructor: '1', ficha: '1', competencia: 'X', inicio: '2026-11-18', fin: '2026-11-18', dias: '4', jornada: 'tarde' });
+    P.prepararEdicion(form, { url: '/a/1', instructor: '1', ficha: '1', competencia: '', inicio: '2026-11-18', fin: '2026-11-18', dias: '4', jornada: 'tarde' });
     assert.deepEqual(marcados(elements.modo), ['dia']);
+    assert.equal(elements.competencia.value, '');
     assert.equal(elements.observacion.value, '');
 });
 
@@ -172,6 +428,204 @@ test('cargarCompetencias consulta la ficha elegida y maneja errores sin inventar
     const sinDatalist = entorno();
     sinDatalist.documento.ids['prg-competencias'] = null;
     assert.deepEqual(await P.cargarCompetencias(sinDatalist.form, () => assert.fail('no debe consultar')), []);
+});
+
+test('flujo en vivo de disponibilidad: bloqueo inmediato, alerta inline, apoyo transversal y 4 estados del formulario', async () => {
+    const {
+        documento, form, elements, alertaInline, resumenDisp, apoyoContenedor,
+        botonGuardar, chipsSemana, filtroFicha,
+    } = entorno({ completo: true });
+    const cuadros = [];
+    const navegaciones = [];
+    let siguienteRespuestaPost = null;
+
+    const payloadDisponibilidad = {
+        valido: true,
+        instructores: {
+            '1': {
+                estado: 'bloqueado',
+                choques: [{ fecha_texto: '18/11/2026', ficha_codigo: '2900001', jornada_etiqueta: 'Mañana' }],
+                jornadas_libres: ['tarde'],
+            },
+            '2': {
+                estado: 'disponible',
+                cruce_equipo: true,
+                requiere_apoyo_transversal: true,
+                jornadas_libres: ['manana', 'tarde', 'noche'],
+            },
+        },
+    };
+
+    const ventana = {
+        abrirModal: () => {},
+        requestAnimationFrame: cb => cuadros.push(cb),
+        location: { assign: url => navegaciones.push(url) },
+        fetch: (url, opts) => {
+            if (url.startsWith('/programacion/disponibilidad')) {
+                return Promise.resolve({ ok: true, json: () => payloadDisponibilidad });
+            }
+            if (url.includes('/competencias')) {
+                return Promise.resolve({ ok: true, json: () => [] });
+            }
+            if (opts && opts.method === 'POST') {
+                return Promise.resolve(siguienteRespuestaPost);
+            }
+            return Promise.resolve({ ok: false });
+        },
+    };
+
+    P.initProgramacion(documento, ventana);
+
+    // 1. Selección rápida de semana S2
+    documento.listeners.click[0]({ target: { closest: s => (s === '[data-prg-semana]' ? chipsSemana[1] : null) } });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(elements.fecha_inicio.value, '2026-11-16');
+    assert.equal(elements.fecha_fin.value, '2026-11-21');
+    assert.match(resumenDisp.textContent, /1 disponible\(s\) · 1 ocupado\(s\)/);
+    assert.equal(elements.instructor_id.options[1].disabled, true);
+    assert.match(elements.instructor_id.options[1].textContent, /Ocupado · Ficha 2900001/);
+
+    // 2. Estado INVÁLIDO (choque): al elegir instructor ocupado, alerta inline y botón Guardar bloqueado
+    elements.instructor_id.value = '1';
+    elements.instructor_id.emitir('change');
+    assert.equal(alertaInline.hidden, false);
+    assert.match(alertaInline.textContent, /18\/11\/2026/);
+    assert.equal(botonGuardar.disabled, true);
+    const evBloqueado = form.emitir('submit');
+    assert.equal(evBloqueado.defaultPrevented, true);
+    assert.equal(navegaciones.length, 0);
+
+    // 3. Cruce entre equipos sin competencia: muestra checkbox y habilita al confirmar apoyo transversal
+    elements.instructor_id.value = '2';
+    elements.ficha_id.value = '10';
+    elements.instructor_id.emitir('change');
+    assert.equal(apoyoContenedor.hidden, false);
+    assert.equal(botonGuardar.disabled, true);
+
+    elements.es_apoyo_transversal.checked = true;
+    elements.es_apoyo_transversal.emitir('change');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(botonGuardar.disabled, false);
+
+    // Filtro de fichas oculta las que no coinciden y deja la elegida
+    filtroFicha.value = 'agro';
+    filtroFicha.emitir('input');
+    assert.equal(elements.ficha_id.options[2].hidden, false);
+
+    // 4. Envío resiliente ante 409 conserva los datos del formulario
+    elements.observacion.value = 'Ambiente 301';
+    siguienteRespuestaPost = {
+        ok: false,
+        status: 409,
+        headers: { get: () => 'application/json' },
+        json: () => Promise.resolve({ ok: false, error: 'Choque concurrente detectado.' }),
+    };
+    form.emitir('submit');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(alertaInline.hidden, false);
+    assert.equal(alertaInline.textContent, 'Choque concurrente detectado.');
+    assert.equal(elements.observacion.value, 'Ambiente 301');
+    assert.equal(botonGuardar.disabled, false);
+
+    // 5. Estado VÁLIDO: envío exitoso redirige al destino confirmado
+    siguienteRespuestaPost = {
+        ok: true,
+        status: 200,
+        headers: { get: () => 'application/json' },
+        json: () => Promise.resolve({ ok: true, redirect: '/programacion/?vista=mes' }),
+    };
+    form.emitir('submit');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(navegaciones, ['/programacion/?vista=mes']);
+
+    // 6. Estado VACÍO + REINICIO: reset limpia alertas, opciones bloqueadas, filtro y vuelve a «Varias semanas»
+    form.reset();
+    form.emitir('reset');
+    assert.equal(cuadros.length, 1);
+    cuadros[0]();
+    assert.equal(alertaInline.hidden, true);
+    assert.equal(apoyoContenedor.hidden, true);
+    assert.equal(botonGuardar.disabled, false);
+    assert.equal(elements.instructor_id.options[1].disabled, false);
+    assert.equal(elements.instructor_id.options[1].textContent, 'Ana Sistemas · Sistemas');
+});
+
+test('selección visual por arrastre en el calendario marca celdas y abre el modal con el rango', () => {
+    const { documento, form, elements } = entorno({ completo: true });
+    const celdas = [
+        new Nodo({ dataset: { instructor: '2', fecha: '2026-11-16' } }),
+        new Nodo({ dataset: { instructor: '2', fecha: '2026-11-17' } }),
+        new Nodo({ dataset: { instructor: '2', fecha: '2026-11-18' } }),
+    ];
+    documento.celdas = celdas;
+    const abiertos = [];
+    P.initProgramacion(documento, {
+        abrirModal: id => abiertos.push(id),
+        requestAnimationFrame: () => {},
+    });
+
+    documento.listeners.mousedown[0]({ button: 0, target: { closest: s => (s === '[data-prg-seleccion-celda]' ? celdas[0] : null) } });
+    assert.equal(celdas[0].classList.contains('prg-celda--seleccionada'), true);
+
+    documento.listeners.mouseover[0]({ target: { closest: s => (s === '[data-prg-seleccion-celda]' ? celdas[2] : null) } });
+    assert.equal(celdas[1].classList.contains('prg-celda--seleccionada'), true);
+    assert.equal(celdas[2].classList.contains('prg-celda--seleccionada'), true);
+
+    documento.listeners.mouseup[0]({ target: { closest: s => (s === '[data-prg-seleccion-celda]' ? celdas[2] : null) } });
+    assert.equal(celdas[0].classList.contains('prg-celda--seleccionada'), false);
+    assert.equal(elements.instructor_id.value, '2');
+    assert.equal(elements.fecha_inicio.value, '2026-11-16');
+    assert.equal(elements.fecha_fin.value, '2026-11-18');
+    assert.deepEqual(marcados(elements.modo), ['semanas']);
+    assert.deepEqual(marcados(elements.dias_semana), ['0', '1', '2']);
+    assert.deepEqual(abiertos, ['modal-asignacion']);
+});
+
+test('acciones de tramo: liberar tramo y reemplazar instructor validan y gestionan errores 409', async () => {
+    const { documento, form, alertaInline, reempInstructor, tramoDesde, tramoHasta } = entorno({ completo: true });
+    const peticiones = [];
+    const navegaciones = [];
+    const ventana = {
+        abrirModal: () => {},
+        location: { assign: url => navegaciones.push(url) },
+        fetch: (url, opts) => {
+            peticiones.push({ url, body: opts.body.toString() });
+            if (url.endsWith('/liberar-tramo')) {
+                return Promise.resolve({
+                    ok: true, status: 200, headers: { get: () => 'application/json' },
+                    json: () => Promise.resolve({ ok: true, redirect: '/programacion/?liberado=1' }),
+                });
+            }
+            return Promise.resolve({
+                ok: false, status: 409, headers: { get: () => 'application/json' },
+                json: () => Promise.resolve({ ok: false, error: 'El reemplazo tiene choque.' }),
+            });
+        },
+    };
+    P.prepararEdicion(form, {
+        id: '9', url: '/programacion/asignaciones/9',
+        urlEliminar: '/programacion/asignaciones/9/eliminar',
+        urlLiberar: '/programacion/asignaciones/9/liberar-tramo',
+        urlReemplazar: '/programacion/asignaciones/9/reemplazar',
+        instructor: '1', ficha: '10', competencia: '', inicio: '2026-11-16', fin: '2026-11-27',
+        dias: '31', jornada: 'manana',
+    });
+
+    tramoDesde.value = '2026-11-23';
+    tramoHasta.value = '2026-11-27';
+    await P.ejecutarAccionTramo(form, 'liberar', ventana.fetch, ventana);
+    assert.deepEqual(navegaciones, ['/programacion/?liberado=1']);
+    assert.match(peticiones[0].body, /fecha_desde=2026-11-23/);
+
+    // Sin nuevo instructor muestra aviso sin llamar fetch
+    reempInstructor.value = '';
+    await P.ejecutarAccionTramo(form, 'reemplazar', ventana.fetch, ventana);
+    assert.equal(alertaInline.hidden, false);
+    assert.match(alertaInline.textContent, /instructor de reemplazo/i);
+
+    reempInstructor.value = '2';
+    await P.ejecutarAccionTramo(form, 'reemplazar', ventana.fetch, ventana);
+    assert.equal(alertaInline.textContent, 'El reemplazo tiene choque.');
 });
 
 test('initProgramacion abre el formulario desde celdas y asignaciones, y reacciona a cambios y reinicio', async () => {

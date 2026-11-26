@@ -1,0 +1,97 @@
+{#- Perspectiva Equipos: cronograma mensual (agrupado en S1..S5) o semanal (L-S) por equipo ejecutor. -#}
+{% if not solo_lectura and puede_programar is not none and compacta %}
+<p class="prg-ayuda-seleccion text-muted">
+    <i data-lucide="mouse-pointer-click" class="icon-sm" aria-hidden="true"></i>
+    Haz clic en una celda libre, arrastra entre varios días del mismo instructor o usa los botones de semana S1..S5 para programar rápido.
+</p>
+{% endif %}
+
+{% for g in grupos %}
+<section class="card prg-equipo" aria-labelledby="prg-equipo-{{ loop.index }}">
+    <header class="prg-equipo-cabecera">
+        <h2 id="prg-equipo-{{ loop.index }}">{{ g.nombre }}</h2>
+        <span class="text-muted">{{ g.filas|length }} instructor{{ 'es' if g.filas|length != 1 }}{% if g.equipo and g.equipo.lider %} · Líder: {{ g.equipo.lider.nombre }}{% endif %}</span>
+        {% if g.alertas %}{{ semaforo('warning', g.alertas ~ ' por programar') }}{% endif %}
+        <div class="prg-equipo-barra">{{ barra(g.porcentaje, 'Ocupación del equipo') }}</div>
+    </header>
+    <div class="table-responsive prg-tabla-contenedor" data-manual-filters tabindex="0" role="region" aria-label="Calendario de {{ g.nombre }}">
+        <table class="prg-tabla{% if compacta %} prg-tabla--mes{% endif %}">
+            <caption class="sr-only">Programación de {{ g.nombre }}, {{ titulo_rango }}</caption>
+            <thead>
+                {% if compacta and semanas %}
+                <tr>
+                    <th scope="col" rowspan="2" class="prg-col-instructor">Instructor</th>
+                    {% for s in semanas %}
+                    <th scope="colgroup" colspan="{{ s.dias|length }}" class="prg-col-semana">
+                        <div class="prg-semana-cabecera">
+                            <span class="prg-semana-titulo">{{ s.etiqueta }}</span>
+                            <small class="prg-semana-rango">{{ s.rango_texto }}</small>
+                            {% if not solo_lectura and puede_programar is not none %}
+                            <button type="button" class="btn btn-outline btn-xs prg-btn-semana"
+                                    data-prg-programar data-inicio="{{ s.inicio_iso }}" data-fin="{{ s.fin_iso }}" data-dias="0,1,2,3,4"
+                                    aria-haspopup="dialog" aria-controls="modal-asignacion"
+                                    title="Programar semana {{ s.etiqueta }} ({{ s.rango_texto }})">
+                                + {{ s.etiqueta }}
+                            </button>
+                            {% endif %}
+                        </div>
+                    </th>
+                    {% endfor %}
+                    <th scope="col" rowspan="2" class="prg-col-ocupacion">Ocupación</th>
+                </tr>
+                <tr>
+                    {% for s in semanas %}
+                    {% for d in s.dias %}
+                    <th scope="col" class="prg-col-dia{% if d.fecha == hoy %} prg-col-dia--hoy{% endif %}{% if not d.laborable %} prg-col-dia--no-laborable{% endif %}">
+                        <abbr title="{{ d.nombre }} {{ d.fecha.day }}">{{ d.nombre[:1] }}<br>{{ d.fecha.day }}</abbr>
+                    </th>
+                    {% endfor %}
+                    {% endfor %}
+                </tr>
+                {% else %}
+                <tr>
+                    <th scope="col" class="prg-col-instructor">Instructor</th>
+                    {% for d in dias %}
+                    <th scope="col" class="prg-col-dia{% if d.fecha == hoy %} prg-col-dia--hoy{% endif %}{% if not d.laborable %} prg-col-dia--no-laborable{% endif %}">
+                        {% if compacta %}<abbr title="{{ d.nombre }} {{ d.fecha.day }}">{{ d.nombre[:1] }}<br>{{ d.fecha.day }}</abbr>
+                        {% else %}{{ d.nombre }} <span class="prg-dia-numero">{{ d.fecha.day }}</span>{% endif %}
+                    </th>
+                    {% endfor %}
+                    <th scope="col" class="prg-col-ocupacion">Ocupación</th>
+                </tr>
+                {% endif %}
+            </thead>
+            <tbody>
+                {% for f in g.filas %}
+                <tr class="prg-fila prg-fila--{{ f.nivel }}">
+                    <th scope="row" class="prg-col-instructor">
+                        <span class="prg-nombre">{{ f.instructor.nombre }}</span>
+                        {% if f.externo %}<span class="badge badge-secondary">De otro equipo</span>{% endif %}
+                    </th>
+                    {% if compacta and semanas %}
+                        {% for s in semanas %}
+                            {% for d in s.dias %}{{ celda(f, d, puede_programar, compacta) }}{% endfor %}
+                        {% endfor %}
+                    {% else %}
+                        {% for d in dias %}{{ celda(f, d, puede_programar, compacta) }}{% endfor %}
+                    {% endif %}
+                    <td class="prg-col-ocupacion">
+                        {{ barra(f.porcentaje, f.dias_programados ~ ' de ' ~ f.dias_laborables ~ ' días', estado=niveles[f.nivel] if f.nivel != 'sin_dias_habiles' else None) }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% else %}
+<section class="card">
+    {% if solo_lectura %}
+    {{ vacio('Tu equipo aún no tiene instructores activos', 'Coordinación asigna los instructores a cada equipo ejecutor.', icono='users') }}
+    {% elif current_user.es_coordinacion %}
+    {{ vacio('Aún no hay instructores para mostrar', 'Crea los equipos ejecutores y asigna a cada instructor su equipo.', url=url_for('equipos.listar'), accion='Ir a equipos', icono='users') }}
+    {% else %}
+    {{ vacio('Tu equipo aún no tiene instructores', 'Pide a coordinación que asigne los instructores a tu equipo.', icono='users') }}
+    {% endif %}
+</section>
+{% endfor %}

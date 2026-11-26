@@ -1,12 +1,58 @@
-/* Programación de instructores: calendario panorámico, alertas y equipos.
-   Usa solo tokens del sistema (styles.css); sin colores literales. */
+/* Programación de instructores: perspectivas (general, equipos, programas, jornadas),
+   semanas S1..S5, selección visual de rango, carriles por jornada y formulario ágil.
+   Usa exclusivamente tokens del sistema (styles.css); cero colores literales. */
 
+/* --- Pestañas de perspectiva (General / Equipos / Programas / Jornadas) --- */
+.prg-perspectivas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-block: 0 1rem;
+    padding-block-end: 0.65rem;
+    border-block-end: 1px solid var(--border-divider);
+}
+
+.prg-perspectiva-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-block-size: var(--control-h-md);
+    padding: 0.45rem 0.95rem;
+    border: 1px solid var(--border-control);
+    border-radius: var(--radius-pill);
+    background: var(--surface-control);
+    color: var(--text-strong);
+    font-weight: 600;
+    font-size: 0.92rem;
+    text-decoration: none;
+    transition: background-color var(--dur-fast) var(--ease-standard),
+                border-color var(--dur-fast) var(--ease-standard);
+}
+
+.prg-perspectiva-tab:hover {
+    background: var(--surface-hover);
+    border-color: var(--accent-primary);
+}
+
+.prg-perspectiva-tab.is-active {
+    background: var(--surface-selected);
+    color: var(--text-strong);
+    border-color: var(--accent-primary);
+    box-shadow: inset 0 0 0 1px var(--accent-primary);
+}
+
+.prg-perspectiva-tab:focus-visible {
+    outline: var(--focus-width) solid var(--accent-primary);
+    outline-offset: var(--focus-offset);
+}
+
+/* --- Barra de periodo, vistas y filtros --- */
 .prg-barra {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem 1rem;
-    margin-block: 1rem;
+    margin-block: 0.75rem 1rem;
 }
 
 .prg-periodo {
@@ -14,31 +60,46 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
-    flex: 1 1 20rem;
+    flex: 1 1 min(100%, 20rem);
     min-inline-size: 0;
 }
 
 .prg-periodo-titulo {
-    margin: 0 0 0 0.5rem;
+    margin: 0 0 0 0.35rem;
     font-size: 1.1rem;
+    color: var(--text-strong);
 }
 
 .prg-vistas,
 .prg-filtro {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+}
+
+.prg-filtro-campo {
+    flex: 1 1 min(100%, 11rem);
+    min-inline-size: 0;
 }
 
 .prg-filtro .form-control {
-    min-inline-size: 12rem;
+    inline-size: 100%;
+    min-block-size: var(--control-h-sm);
 }
 
+/* --- KPIs y resumen --- */
 .prg-resumen {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
     gap: 0.75rem;
     margin-block-end: 1rem;
+}
+
+.prg-resumen--general {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr));
 }
 
 .prg-resumen-barra {
@@ -47,14 +108,37 @@
     min-inline-size: 0;
 }
 
-@media (max-width: 40rem) {
+@media (max-width: 48rem) {
     .prg-resumen-barra {
         grid-column: 1 / -1;
     }
 }
 
+.prg-general-alertas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: 1rem;
+    margin-block-end: 1rem;
+}
+
+.prg-seccion-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-block-end: 0.75rem;
+}
+
+.prg-seccion-cabecera h2 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
 .prg-alertas,
-.prg-equipo {
+.prg-equipo,
+.prg-resumen-tabla-card,
+.prg-programa-card {
     margin-block-end: 1rem;
 }
 
@@ -64,10 +148,17 @@
     font-size: 1.1rem;
 }
 
+.prg-alerta-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    margin-block-end: 1rem;
+}
+
 .prg-alertas-lista,
 .prg-lista {
     list-style: none;
-    margin: 0.75rem 0 0;
+    margin: 0.5rem 0 0;
     padding: 0;
     display: grid;
     gap: 0.5rem;
@@ -79,21 +170,21 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem 0.75rem;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--border-light);
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--border-data);
     border-radius: var(--radius-md);
-    background: var(--surface-1);
+    background: var(--surface-data);
 }
 
 .prg-alerta-texto {
-    flex: 1 1 16rem;
+    flex: 1 1 min(100%, 14rem);
     min-inline-size: 0;
 }
 
 .prg-alerta-detalle {
     display: block;
-    color: var(--text-secondary);
-    font-size: 0.9rem;
+    color: var(--text-main);
+    font-size: 0.875rem;
 }
 
 .prg-equipo-cabecera {
@@ -105,7 +196,7 @@
 }
 
 .prg-equipo-barra {
-    flex: 1 1 14rem;
+    flex: 1 1 min(100%, 14rem);
     min-inline-size: 0;
     margin-block-end: 0.5rem;
 }
@@ -114,11 +205,22 @@
     opacity: 0.75;
 }
 
-/* Calendario: la tabla se desplaza dentro de su propio contenedor. */
+.prg-ayuda-seleccion {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-block: 0 0.75rem;
+    font-size: 0.9rem;
+}
+
+/* --- Tablas sobre superficie sólida --surface-data con desplazamiento contenido --- */
 .prg-tabla-contenedor {
-    position: relative; /* contiene los textos .sr-only (absolutos) dentro del desplazamiento */
+    position: relative;
     overflow-x: auto;
     max-inline-size: 100%;
+    border: 1px solid var(--border-data);
+    border-radius: var(--radius-md);
+    background: var(--surface-data);
 }
 
 .prg-tabla {
@@ -126,51 +228,103 @@
     border-collapse: separate;
     border-spacing: 0;
     font-size: 0.9rem;
+    background: var(--surface-data);
 }
 
 .prg-tabla th,
 .prg-tabla td {
-    border-block-end: 1px solid var(--border-light);
-    padding: 0.4rem;
+    border-block-end: 1px solid var(--border-data);
+    border-inline-end: 1px solid var(--border-divider);
+    padding: 0.45rem;
     vertical-align: top;
     text-align: start;
+    background: var(--surface-data);
+    color: var(--text-strong);
+}
+
+.prg-tabla th:last-child,
+.prg-tabla td:last-child {
+    border-inline-end: 0;
 }
 
 .prg-tabla thead th {
     position: sticky;
     inset-block-start: 0;
-    background: var(--surface-card);
-    font-weight: 600;
+    background: var(--surface-header);
+    color: var(--text-strong);
+    font-weight: 700;
     white-space: nowrap;
 }
 
 .prg-col-instructor {
     position: sticky;
     inset-inline-start: 0;
-    z-index: 1;
-    background: var(--surface-card);
-    min-inline-size: 11rem;
+    z-index: 2;
+    background: var(--surface-data);
+    min-inline-size: 11.5rem;
+}
+
+.prg-tabla thead .prg-col-instructor {
+    z-index: 3;
+    background: var(--surface-header);
 }
 
 .prg-col-dia {
     min-inline-size: 8.5rem;
 }
 
+.prg-col-semana {
+    text-align: center;
+    background: var(--surface-header);
+    border-inline-start: 1px solid var(--border-data);
+}
+
+.prg-semana-cabecera {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.prg-semana-titulo {
+    display: block;
+    font-weight: 700;
+    color: var(--text-strong);
+}
+
+.prg-semana-rango {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--text-muted);
+}
+
+.prg-btn-semana {
+    min-block-size: var(--control-h-sm);
+    padding-inline: 0.65rem;
+}
+
+.prg-col-semana-resumen,
+.prg-col-semana-prog {
+    min-inline-size: 8rem;
+}
+
 .prg-tabla--mes .prg-col-dia {
-    min-inline-size: 2.2rem;
+    min-inline-size: 2.85rem;
     text-align: center;
 }
 
 .prg-tabla--mes .prg-celda {
     text-align: center;
+    vertical-align: middle;
 }
 
 .prg-col-dia--hoy {
-    color: var(--accent);
+    color: var(--accent-primary);
 }
 
 .prg-col-dia--no-laborable {
-    color: var(--text-secondary);
+    color: var(--text-muted);
 }
 
 .prg-col-ocupacion {
@@ -178,17 +332,33 @@
 }
 
 .prg-dia-numero {
-    color: var(--text-secondary);
-    font-weight: 400;
+    color: var(--text-muted);
+    font-weight: 500;
 }
 
 .prg-nombre {
     display: block;
     font-weight: 600;
+    color: var(--text-strong);
+}
+
+.prg-enlace-fila {
+    display: inline-block;
+    font-weight: 700;
+    color: var(--accent-primary);
+    text-decoration: none;
+}
+
+.prg-enlace-fila:hover,
+.prg-enlace-fila:focus-visible {
+    text-decoration: underline;
+    outline: var(--focus-width) solid var(--accent-primary);
+    outline-offset: var(--focus-offset);
 }
 
 .prg-celda {
-    min-block-size: 3rem;
+    min-block-size: 3.25rem;
+    user-select: none;
 }
 
 .prg-celda--libre {
@@ -200,27 +370,85 @@
 }
 
 .prg-celda--hoy {
-    box-shadow: inset 0 0 0 2px var(--accent);
+    box-shadow: inset 0 0 0 2px var(--accent-primary);
+}
+
+.prg-celda--seleccionada {
+    background: var(--surface-selected);
+    box-shadow: inset 0 0 0 2px var(--accent-primary);
+}
+
+.prg-celda--descubierta {
+    background: var(--status-warning-bg);
+}
+
+.prg-celda-resumen {
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.prg-pill-pct {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 3rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: var(--radius-pill);
+    font-weight: 700;
+    font-size: 0.85rem;
+    border: 1px solid var(--border-control);
+}
+
+.prg-pill-pct--success {
+    background: var(--status-success-bg);
+    color: var(--status-success-text);
+    border-color: var(--status-success-border);
+}
+
+.prg-pill-pct--warning {
+    background: var(--status-warning-bg);
+    color: var(--status-warning-text);
+    border-color: var(--status-warning-border);
+}
+
+.prg-pill-pct--danger {
+    background: var(--status-danger-bg);
+    color: var(--status-danger-text);
+    border-color: var(--status-danger-border);
+}
+
+.prg-pill-pct--info {
+    background: var(--status-info-bg);
+    color: var(--status-info-text);
+    border-color: var(--status-info-border);
+}
+
+.prg-pill-pct--neutral {
+    background: var(--surface-control);
+    color: var(--text-main);
+    border-color: var(--border-control);
 }
 
 .prg-festivo {
     display: block;
-    color: var(--text-secondary);
+    color: var(--text-muted);
     font-size: 0.8rem;
 }
 
+/* --- Chips de asignación --- */
 .prg-chip {
     display: flex;
     flex-direction: column;
-    gap: 0.1rem;
+    gap: 0.12rem;
     inline-size: 100%;
+    min-block-size: var(--control-h-sm);
     margin-block-end: 0.25rem;
-    padding: 0.3rem 0.45rem;
+    padding: 0.35rem 0.5rem;
     border: 1px solid var(--status-info-border);
     border-inline-start-width: 4px;
     border-radius: var(--radius-sm);
     background: var(--status-info-bg);
-    color: var(--text-primary);
+    color: var(--text-strong);
     font: inherit;
     text-align: start;
     cursor: default;
@@ -232,7 +460,14 @@ button.prg-chip {
 
 button.prg-chip:hover,
 button.prg-chip:focus-visible {
-    border-color: var(--accent);
+    border-color: var(--accent-primary);
+    outline: var(--focus-width) solid var(--accent-primary);
+    outline-offset: var(--focus-offset);
+}
+
+.prg-chip--manana {
+    border-color: var(--status-info-border);
+    background: var(--status-info-bg);
 }
 
 .prg-chip--tarde {
@@ -245,24 +480,31 @@ button.prg-chip:focus-visible {
     background: var(--status-success-bg);
 }
 
+.prg-chip--transversal {
+    border-style: dashed;
+}
+
 .prg-chip--compacto {
     display: inline-flex;
-    inline-size: auto;
-    min-inline-size: 1.6rem;
+    align-items: center;
     justify-content: center;
-    padding: 0.1rem 0.3rem;
+    inline-size: auto;
+    min-inline-size: 1.75rem;
+    min-block-size: 1.75rem;
+    padding: 0.15rem 0.35rem;
     border-inline-start-width: 1px;
-    font-weight: 600;
+    font-weight: 700;
 }
 
 .prg-chip-jornada {
     font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--text-secondary);
+    font-weight: 700;
+    color: var(--text-main);
 }
 
 .prg-chip-ficha {
-    font-weight: 600;
+    font-weight: 700;
+    color: var(--text-strong);
 }
 
 .prg-chip-competencia {
@@ -274,31 +516,193 @@ button.prg-chip:focus-visible {
     align-items: center;
     justify-content: center;
     inline-size: 100%;
-    min-block-size: 1.8rem;
-    border: 1px dashed var(--border-color);
+    min-block-size: var(--control-h-sm);
+    border: 1px dashed var(--border-control);
     border-radius: var(--radius-sm);
     background: transparent;
-    color: var(--text-secondary);
+    color: var(--text-main);
     cursor: pointer;
+}
+
+.prg-agregar--mes {
+    min-block-size: var(--control-h-sm);
+    min-inline-size: var(--control-h-sm);
+    inline-size: auto;
+    padding: 0.25rem;
+}
+
+.prg-agregar--compacto {
+    min-block-size: var(--control-h-sm);
+    margin-block-start: 0.25rem;
 }
 
 .prg-agregar:hover,
 .prg-agregar:focus-visible {
-    border-color: var(--accent);
-    color: var(--accent);
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+    background: var(--surface-hover);
+    outline: var(--focus-width) solid var(--accent-primary);
+    outline-offset: var(--focus-offset);
+}
+
+.prg-programa-hueco {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.25rem 0;
+}
+
+/* --- Matriz por jornadas (carriles M / T / N) --- */
+.prg-celda--jornadas {
+    min-inline-size: 12rem;
+}
+
+.prg-carriles {
+    display: grid;
+    gap: 0.35rem;
+}
+
+.prg-carril {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    inline-size: 100%;
+    min-block-size: var(--control-h-md);
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--border-control);
+    border-radius: var(--radius-sm);
+    font: inherit;
+    font-size: 0.85rem;
+    text-align: start;
+}
+
+.prg-carril--disponible {
+    background: var(--status-success-bg);
+    border-color: var(--status-success-border);
+    color: var(--status-success-text);
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.prg-carril--disponible:hover,
+.prg-carril--disponible:focus-visible {
+    border-color: var(--accent-primary);
+    background: var(--surface-hover);
+    outline: var(--focus-width) solid var(--accent-primary);
+    outline-offset: var(--focus-offset);
+}
+
+.prg-carril--bloqueado {
+    background: var(--surface-2);
+    border-color: var(--border-divider);
+    color: var(--text-muted);
+}
+
+.prg-carril--parcial {
+    background: var(--status-warning-bg);
+    border-color: var(--status-warning-border);
+    color: var(--status-warning-text);
+}
+
+.prg-carril--festivo {
+    background: var(--bg-surface-soft);
+    border-color: var(--border-divider);
+    color: var(--text-muted);
+}
+
+.prg-carril-clave {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 1.5rem;
+    min-block-size: 1.5rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-data);
+    color: var(--text-strong);
+    font-weight: 800;
+    font-size: 0.78rem;
+}
+
+.prg-carril-etiqueta {
+    font-weight: 600;
+}
+
+.prg-carril-estado {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+}
+
+.prg-carril-btn {
+    margin-inline-start: auto;
 }
 
 .prg-leyenda {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    gap: 0.45rem;
+}
+
+/* --- Formulario y modal --- */
+.prg-form {
+    display: grid;
+    gap: 0.85rem;
+}
+
+.prg-bloque-semanas {
+    display: grid;
     gap: 0.4rem;
 }
 
-/* Formulario */
-.prg-form {
+.prg-campo-etiqueta {
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+.prg-semanas-rapidas {
     display: grid;
-    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
+    gap: 0.45rem;
+}
+
+.prg-semana-chip {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.1rem;
+    min-block-size: var(--control-h-md);
+    padding: 0.4rem 0.65rem;
+    border: 1px solid var(--border-control);
+    border-radius: var(--radius-control);
+    background: var(--surface-control);
+    color: var(--text-strong);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+    text-align: start;
+}
+
+.prg-semana-chip small {
+    font-size: 0.74rem;
+    color: var(--text-muted);
+}
+
+.prg-semana-chip:hover,
+.prg-semana-chip:focus-visible {
+    border-color: var(--accent-primary);
+    background: var(--surface-hover);
+    outline: var(--focus-width) solid var(--accent-primary);
+    outline-offset: var(--focus-offset);
+}
+
+.prg-semana-chip.is-active {
+    background: var(--surface-selected);
+    border-color: var(--accent-primary);
+    box-shadow: inset 0 0 0 1px var(--accent-primary);
 }
 
 .prg-fieldset {
@@ -310,33 +714,59 @@ button.prg-chip:focus-visible {
 .prg-fieldset legend {
     margin-block-end: 0.35rem;
     font-weight: 600;
+    color: var(--text-strong);
 }
 
 .prg-opciones {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: 0.45rem;
 }
 
 .prg-opcion {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    padding: 0.35rem 0.6rem;
-    border: 1px solid var(--border-color);
+    gap: 0.4rem;
+    min-block-size: var(--control-h-sm);
+    padding: 0.4rem 0.75rem;
+    border: 1px solid var(--border-control);
     border-radius: var(--radius-pill);
+    background: var(--surface-control);
+    color: var(--text-strong);
     cursor: pointer;
 }
 
 .prg-opcion:has(input:checked) {
-    border-color: var(--accent);
-    background: var(--bg-hover);
+    border-color: var(--accent-primary);
+    background: var(--surface-selected);
 }
 
 .prg-fechas {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
     gap: 0.75rem;
+}
+
+.prg-ficha-filtro {
+    margin-block-end: 0.4rem;
+}
+
+.prg-disponibilidad-resumen {
+    display: block;
+    margin-block-start: 0.3rem;
+}
+
+.prg-alerta-inline {
+    margin-block: 0;
+}
+
+.prg-apoyo-transversal {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid var(--status-warning-border);
+    border-radius: var(--radius-md);
+    background: var(--status-warning-bg);
 }
 
 .prg-form-acciones {
@@ -350,7 +780,35 @@ button.prg-chip:focus-visible {
     color: var(--danger-text);
 }
 
-/* Equipos */
+.prg-tramo-edicion {
+    padding-block-start: 0.75rem;
+    border-block-start: 1px solid var(--border-divider);
+}
+
+.prg-tramo-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 1rem;
+    margin-block-start: 0.75rem;
+}
+
+.prg-tramo-bloque {
+    display: grid;
+    gap: 0.55rem;
+    align-content: start;
+    padding: 0.85rem;
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-md);
+    background: var(--surface-data);
+}
+
+.prg-tramo-bloque h3 {
+    margin: 0;
+    font-size: 0.98rem;
+    color: var(--text-strong);
+}
+
+/* --- Equipos --- */
 .prg-equipos-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
@@ -374,14 +832,22 @@ button.prg-chip:focus-visible {
     display: inline;
 }
 
-/* En celular la columna fija del nombre ocupa menos para dejar ver los días. */
+/* --- Accesibilidad y móvil --- */
 @media (max-width: 40rem) {
     .prg-col-instructor {
-        min-inline-size: 7rem;
-        max-inline-size: 7rem;
+        min-inline-size: 7.5rem;
+        max-inline-size: 9rem;
     }
 
     .prg-col-dia {
         min-inline-size: 7.5rem;
+    }
+}
+
+@media (forced-colors: active) {
+    .prg-celda--seleccionada,
+    .prg-semana-chip.is-active,
+    .prg-perspectiva-tab.is-active {
+        outline: 2px solid Highlight;
     }
 }
