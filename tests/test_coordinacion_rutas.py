@@ -115,7 +115,12 @@ class CalendarioTest(BaseRutas):
         self.assertNotIn('De otro equipo', html_semana)
 
     def test_cuatro_perspectivas_y_filtros(self):
-        pi.guardar_asignacion(self.form(), None)
+        # S2 completa (L-S) -> bloqueado; S3 parcial (L-X) -> parcial con días hábiles L-V libres (J-V: 3,4).
+        pi.guardar_asignacion(self.form(
+            fecha_inicio='2026-11-09', fecha_fin='2026-11-14',
+            dias_semana=['0', '1', '2', '3', '4', '5'],
+        ), None)
+        pi.guardar_asignacion(self.form(dias_semana=['0', '1', '2']), None)
         self.entrar(self.coord)
 
         html_eq = self.texto(self.client.get(
@@ -140,6 +145,11 @@ class CalendarioTest(BaseRutas):
         ))
         self.assertIn('Disponibilidad por jornada', html_jor)
         self.assertIn('Bloqueado · Ficha 2900001', html_jor)
+        self.assertIn('prg-carril--parcial', html_jor)
+        self.assertIn('Parcial · Ficha 2900001', html_jor)
+        self.assertIn('Completar</button>', html_jor)
+        self.assertIn('data-dias="3,4"', html_jor)
+        self.assertIn('name="jornada_filtro" value="manana"', html_jor)
         self.assertIn('Mañana:', html_jor)
         self.assertNotIn('Tarde:', html_jor)
 
@@ -326,6 +336,20 @@ class AsignacionesTest(BaseRutas):
             data=self.form(jornada='tarde', jornada_filtro='noche'),
         )
         self.assertIn('jornada=noche', resp_jf.headers['Location'])
+
+        asig = AsignacionProgramacion.query.filter_by(jornada='tarde').first()
+        r_lib = self.client.post(
+            f'/programacion/asignaciones/{asig.id}/liberar-tramo',
+            data={'fecha_desde': '2026-11-17', 'fecha_hasta': '2026-11-17', 'vista': 'mes', 'jornada_filtro': 'noche'},
+            headers={'Accept': 'application/json'},
+        )
+        self.assertIn('jornada=noche', r_lib.get_json()['redirect'])
+
+        r_del = self.client.post(
+            f'/programacion/asignaciones/{asig.id}/eliminar',
+            data={'vista': 'mes', 'perspectiva': 'jornadas', 'jornada_filtro': 'noche'},
+        )
+        self.assertIn('jornada=noche', r_del.headers['Location'])
 
     def test_entrada_vacia_e_invalida_muestran_mensaje(self):
         self.entrar(self.coord)

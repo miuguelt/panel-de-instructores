@@ -41,8 +41,19 @@
                             {% for j_clave, j_etiqueta, j_letra in lista_jornadas %}
                             {% set j_info = sem_item.jornadas.get(j_clave, {}) if sem_item.jornadas is mapping else {} %}
                             {% set j_estado = j_info.estado if j_info.estado is defined else 'disponible' %}
+                            {% set j_parcial = j_info.parcial if j_info.parcial is defined else (j_estado == 'parcial') %}
                             {% set j_ficha = j_info.ficha_codigo if j_info.ficha_codigo is defined else (j_info.ficha.codigo if j_info.ficha is defined and j_info.ficha else '') %}
                             {% set j_comp = j_info.etiqueta_competencia if j_info.etiqueta_competencia is defined else (j_info.competencia if j_info.competencia is defined else '') %}
+                            {% set dias_libres_raw = j_info.dias_disponibles if j_info.dias_disponibles is defined else [] %}
+                            {% set ns_dias = namespace(lv=[], todos=[]) %}
+                            {% for d in dias_libres_raw %}
+                                {% set idx = d.weekday() if d.weekday is defined else none %}
+                                {% if idx is not none %}
+                                    {% set _ = ns_dias.todos.append(idx|string) %}
+                                    {% if idx < 5 %}{% set _ = ns_dias.lv.append(idx|string) %}{% endif %}
+                                {% endif %}
+                            {% endfor %}
+                            {% set data_dias = (ns_dias.lv or ns_dias.todos)|join(',') if (ns_dias.lv or ns_dias.todos) else '0,1,2,3,4' %}
                             {% if j_estado == 'disponible' and puede_programar is not none %}
                             <button type="button" class="prg-carril prg-carril--disponible"
                                     data-prg-programar data-instructor="{{ fila.instructor.id }}"
@@ -54,7 +65,7 @@
                                 <span class="prg-carril-etiqueta">{{ j_etiqueta }}:</span>
                                 <span class="prg-carril-estado">Disponible</span>
                             </button>
-                            {% elif j_estado == 'parcial' %}
+                            {% elif j_parcial %}
                             <div class="prg-carril prg-carril--parcial">
                                 <span class="prg-carril-clave">{{ j_letra }}</span>
                                 <span class="prg-carril-estado">Parcial{% if j_ficha %} · Ficha {{ j_ficha }}{% endif %}</span>
@@ -62,7 +73,7 @@
                                 <button type="button" class="btn btn-outline btn-xs prg-carril-btn"
                                         data-prg-programar data-instructor="{{ fila.instructor.id }}"
                                         data-inicio="{{ sem.inicio_iso }}" data-fin="{{ sem.fin_iso }}"
-                                        data-dias="0,1,2,3,4" data-jornada="{{ j_clave }}"
+                                        data-dias="{{ data_dias }}" data-jornada="{{ j_clave }}"
                                         aria-haspopup="dialog" aria-controls="modal-asignacion">Completar</button>
                                 {% endif %}
                             </div>

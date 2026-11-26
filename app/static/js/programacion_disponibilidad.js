@@ -297,7 +297,7 @@
         if (!url) return Promise.resolve({ ok: false });
 
         const params = new URLSearchParams();
-        ['csrf_token', 'vista', 'perspectiva', 'fecha', 'equipo', 'programa', 'jornada'].forEach(function (n) {
+        ['csrf_token', 'vista', 'perspectiva', 'fecha', 'equipo', 'programa', 'jornada_filtro'].forEach(function (n) {
             const el = campo(form, n);
             if (el && el.value !== undefined) params.set(n, el.value);
         });

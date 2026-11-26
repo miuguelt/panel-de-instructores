@@ -97,6 +97,7 @@ function entorno({ conContenedor = true, conEliminar = true, completo = false } 
         fecha: new Nodo({ value: '2026-11-16' }),
         equipo: new Nodo({ value: '' }),
         programa: new Nodo({ value: '' }),
+        jornada_filtro: new Nodo({ value: '' }),
         instructor_id: completo
             ? crearSelect('instructor_id', [
                 { value: '1', textContent: 'Ana Sistemas · Sistemas' },
@@ -611,11 +612,13 @@ test('acciones de tramo: liberar tramo y reemplazar instructor validan y gestion
         dias: '31', jornada: 'manana',
     });
 
+    form.elements.jornada_filtro.value = 'tarde';
     tramoDesde.value = '2026-11-23';
     tramoHasta.value = '2026-11-27';
     await P.ejecutarAccionTramo(form, 'liberar', ventana.fetch, ventana);
     assert.deepEqual(navegaciones, ['/programacion/?liberado=1']);
     assert.match(peticiones[0].body, /fecha_desde=2026-11-23/);
+    assert.match(peticiones[0].body, /jornada_filtro=tarde/);
 
     // Sin nuevo instructor muestra aviso sin llamar fetch
     reempInstructor.value = '';
