@@ -1,6 +1,7 @@
 """Pruebas de perspectivas mensuales de programación con SQLite real en memoria."""
 
 from datetime import date
+from types import SimpleNamespace
 import unittest
 
 from app import create_app, db
@@ -264,12 +265,12 @@ class MatrizJornadasTest(BasePerspectivasTest):
         )
 
         # Objeto en memoria sin relación ficha cargada ni competencia para cubrir rama defensiva y etiqueta_competencia.
-        asig_mem = AsignacionProgramacion(
-            id=None, instructor_id=self.ciro.id, ficha_id=self.ficha_adso_1.id, competencia=None,
+        asig_mem = SimpleNamespace(
+            id=None, instructor_id=self.ciro.id, ficha_id=self.ficha_adso_1.id, ficha=None,
+            competencia=None, etiqueta_competencia='Seminario SENA',
             fecha_inicio=date(2026, 11, 3), fecha_fin=date(2026, 11, 3),
             dias_semana=0b000010, jornada='noche',
         )
-        asig_mem.etiqueta_competencia = 'Seminario SENA'
 
         filas = pi.ocupacion([self.ana, self.beto, self.ciro], desde, hasta)
         filas[2]['celdas'][date(2026, 11, 3)] = [asig_mem]

@@ -6,7 +6,7 @@ Los equipos, instructores y fichas son datos de práctica; no corresponden a reg
 import sys
 from datetime import date, timedelta
 
-from flask import redirect
+from flask import redirect, request
 from flask_login import login_user
 
 from app import csrf, db
@@ -26,13 +26,23 @@ def servidor_programacion(ruta):
             db.session.flush()
             coord = Instructor(nombre='Carla Coordinación', correo='coord@example.com', rol='coordinacion')
             ana = Instructor(nombre='Ana María Rodríguez Castañeda', correo='ana@example.com', equipo_id=sistemas.id)
+            eva = Instructor(nombre='Eva Lucía Sistemas', correo='eva@example.com', equipo_id=sistemas.id)
             beto = Instructor(nombre='Beto Agrícola', correo='beto@example.com', equipo_id=agricola.id)
-            for inst in (coord, ana, beto):
+            for inst in (coord, ana, eva, beto):
                 inst.set_password('no-se-usa-en-pruebas')
-            db.session.add_all([coord, ana, beto])
+            db.session.add_all([coord, ana, eva, beto])
             db.session.flush()
             sistemas.lider_id = ana.id
-            db.session.add(Ficha(id=2, codigo='2900002', nombre_programa='Producción agropecuaria', instructor_id=beto.id))
+            ficha1 = db.session.get(Ficha, 1)
+            if ficha1 is not None:
+                ficha1.codigo_programa = '228118'
+                ficha1.equipo_id = sistemas.id
+            db.session.add_all([
+                Ficha(id=2, codigo='2900002', codigo_programa='723100',
+                      nombre_programa='Producción agropecuaria', instructor_id=beto.id),
+                Ficha(id=3, codigo='2900003', codigo_programa='228118',
+                      nombre_programa='Análisis y Desarrollo de Software', instructor_id=eva.id),
+            ])
             db.session.commit()
             lunes = lunes_de(date.today())
             guardar_asignacion({
@@ -46,6 +56,9 @@ def servidor_programacion(ruta):
     @csrf.exempt
     def entrar(instructor_id):
         login_user(db.session.get(Instructor, instructor_id))
+        siguiente = request.args.get('next')
+        if siguiente and siguiente.startswith('/programacion/'):
+            return redirect(siguiente)
         return redirect('/programacion/')
 
     return servidor
