@@ -136,7 +136,6 @@ class ValidacionTest(BaseProgramacion):
             ({'instructor_id': 'abc'}, 'instructor'),
             ({'instructor_id': 999}, 'instructor'),
             ({'ficha_id': 999}, 'ficha'),
-            ({'competencia': '   '}, 'competencia'),
             ({'competencia': 'x' * 301}, '300'),
             ({'fecha_inicio': ''}, 'inicio'),
             ({'fecha_fin': 'mañana'}, 'finalización'),
@@ -151,6 +150,21 @@ class ValidacionTest(BaseProgramacion):
                 with self.assertRaises(pi.ErrorProgramacion) as error:
                     pi.validar_datos(self.datos(**cambio))
                 self.assertIn(texto, str(error.exception))
+                self.assertEqual(error.exception.codigo, 'validacion')
+
+    def test_competencia_opcional_y_banderas_booleanas(self):
+        limpio = pi.validar_datos(self.datos(competencia='   ', es_apoyo_transversal='sí'))
+        self.assertIsNone(limpio['competencia'])
+        self.assertTrue(limpio['es_apoyo_transversal'])
+        for verdadero in (True, 1, '1', 'true', 'si', 'sí', 'on', 'ON'):
+            self.assertTrue(pi.parsear_booleano(verdadero))
+        for falso in (False, None, 0, '0', 'false', 'no', ''):
+            self.assertFalse(pi.parsear_booleano(falso))
+        self.assertEqual(pi.normalizar_mascara_dias(True), 0)
+        self.assertEqual(pi.normalizar_mascara_dias(2), 1 << 2)
+        self.assertEqual(pi.normalizar_mascara_dias(0b011111), 0b011111)
+        self.assertEqual(pi.normalizar_mascara_dias(999), 0)
+        self.assertEqual(pi.normalizar_mascara_dias('0,2,4'), 0b010101)
 
 
 class PersistenciaTest(BaseProgramacion):
@@ -170,7 +184,7 @@ class PersistenciaTest(BaseProgramacion):
         self.assertEqual((prog.fecha_inicio, prog.fecha_fin), (LUNES, date(2026, 11, 27)))
         self.assertEqual(prog.instructor_id, companera.id)
 
-    def test_choque_misma_jornada_bloquea_y_otra_jornada_no(self):
+    def test_choque_misma_jornada_bloquea_con_detalle_y_otra_jornada_no(self):
         pi.guardar_asignacion(self.datos(), None)
         with self.assertRaises(pi.ErrorProgramacion) as error:
             pi.guardar_asignacion(self.datos(ficha_id=self.ficha_agr.id, competencia='Transversal ética',
@@ -179,15 +193,67 @@ class PersistenciaTest(BaseProgramacion):
         self.assertIn('18/11/2026', mensaje)
         self.assertIn('2900001', mensaje)
         self.assertIn('1 día(s) más', mensaje)
+        self.assertEqual(error.exception.codigo, 'choque')
+        detalle = error.exception.detalle
+        self.assertEqual(detalle['fechas_choque'], ['2026-11-18', '2026-11-19'])
+        self.assertEqual(detalle['fechas_libres'], [])
+        self.assertEqual(detalle['jornadas_libres'], ['tarde', 'noche'])
+        self.assertEqual(detalle['ocupado_por'][0]['ficha_codigo'], '2900001')
+
+        # Choque parcial de 1 día dentro de un rango de 4 días expone fechas libres y jornadas libres.
         otra = pi.guardar_asignacion(self.datos(ficha_id=self.ficha_agr.id, competencia='Transversal ética',
-                                                jornada='tarde'), None)
+                                                jornada='tarde', modo='dia', fecha_inicio='2026-11-18'), None)
         self.assertEqual(otra.jornada_etiqueta, 'Tarde')
+        pi.guardar_asignacion(self.datos(ficha_id=self.ficha_agr.id, competencia='Inglés',
+                                         jornada='noche', modo='dia', fecha_inicio='2026-11-19'), None)
+        with self.assertRaises(pi.ErrorProgramacion) as error_parcial:
+            pi.guardar_asignacion(self.datos(jornada='tarde'), None)
+        self.assertEqual(error_parcial.exception.detalle['fechas_choque'], ['2026-11-18'])
+        self.assertEqual(error_parcial.exception.detalle['fechas_libres'], ['2026-11-17', '2026-11-19', '2026-11-20'])
+        self.assertEqual(error_parcial.exception.detalle['jornadas_libres'], [])
+        self.assertIn('No tiene jornadas libres', str(error_parcial.exception))
+
+        # Editar una asignación chocando con otra usa excluir_id al consultar jornadas libres.
+        editable = pi.guardar_asignacion(self.datos(jornada='tarde', modo='dia', fecha_inicio='2026-11-20'), None)
+        with self.assertRaises(pi.ErrorProgramacion) as error_edit:
+            pi.guardar_asignacion(self.datos(jornada='tarde', modo='dia', fecha_inicio='2026-11-18'), None, asignacion=editable)
+        self.assertEqual(error_edit.exception.codigo, 'choque')
+
+        # Asignación existente en la misma semana pero en un día distinto al consultado no ocupa esa jornada.
+        pi.guardar_asignacion(self.datos(instructor_id=self.beto.id, ficha_id=self.ficha_agr.id,
+                                         jornada='tarde', modo='dia', fecha_inicio='2026-11-17'), None)
+        libres_beto = pi.jornadas_libres_en_rango(
+            self.beto.id, date(2026, 11, 16), date(2026, 11, 21), 1 << 3,  # solo jueves
+        )
+        self.assertEqual(libres_beto, ['manana', 'tarde', 'noche'])
 
     def test_choque_de_un_solo_dia_sin_sufijo(self):
         pi.guardar_asignacion(self.datos(modo='dia', fecha_inicio='2026-11-18'), None)
         choques = pi.detectar_choques(pi.validar_datos(self.datos()))
         self.assertEqual(len(choques), 1)
         self.assertNotIn('más', pi.mensaje_choque(choques))
+        # Ficha sin relación cargada (transitoria) en mensaje_choque.
+        asig_sin_ficha = AsignacionProgramacion(jornada='manana', competencia=None, es_apoyo_transversal=False)
+        self.assertIn('otra ficha', pi.mensaje_choque([(date(2026, 11, 18), asig_sin_ficha)]))
+
+    def test_guardar_y_editar_sin_competencia_no_rompe_planeacion(self):
+        asig_sin = pi.guardar_asignacion(self.datos(competencia=''), None)
+        self.assertIsNone(asig_sin.competencia)
+        self.assertEqual(asig_sin.etiqueta_competencia, 'Formación en ficha')
+        self.assertEqual(FichaCompetenciaProgramacion.query.count(), 0)
+        self.assertIsNone(pi.sincronizar_competencia(self.ficha_sis.id, None))
+        self.assertIsNone(pi.sincronizar_competencia(0, COMP))
+
+        # Dos asignaciones de la misma competencia; al vaciar una, la otra recalcula Planeación.
+        asig_uno = pi.guardar_asignacion(self.datos(fecha_inicio='2026-11-23', fecha_fin='2026-11-27'), None)
+        eva = self._instructor('Eva', 'eva2', self.sistemas)
+        db.session.commit()
+        asig_dos = pi.guardar_asignacion(self.datos(instructor_id=eva.id, jornada='tarde'), None)
+        pi.guardar_asignacion(self.datos(instructor_id=eva.id, jornada='tarde', competencia=''), None, asignacion=asig_dos)
+        prog = FichaCompetenciaProgramacion.query.filter_by(ficha_id=self.ficha_sis.id, competencia=COMP).one()
+        self.assertEqual((prog.fecha_inicio, prog.fecha_fin, prog.instructor_id),
+                         (date(2026, 11, 23), date(2026, 11, 27), self.ana.id))
+        self.assertIsNotNone(asig_uno.id)
 
     def test_rango_sin_dias_habiles_se_rechaza(self):
         with self.assertRaises(pi.ErrorProgramacion) as error:
@@ -300,6 +366,93 @@ class VisibilidadTest(BaseProgramacion):
     def test_sin_equipos_liderados_no_ve_a_nadie(self):
         visibles, propios = pi.instructores_visibles(self.ciro, LUNES, SABADO)
         self.assertEqual((visibles, propios), ([], set()))
+        self.assertEqual(pi.instructores_visibles(None, LUNES, SABADO), ([], set()))
+
+
+class DisponibilidadTest(BaseProgramacion):
+    def test_disponibilidad_en_rango_reporta_libres_choques_y_cruce(self):
+        coord = self._instructor('Coordinadora', 'coord_disp', None, rol='coordinacion')
+        db.session.commit()
+        asig_ana = pi.guardar_asignacion(self.datos(modo='dia', fecha_inicio='2026-11-18'), None)
+        pi.guardar_asignacion(self.datos(modo='dia', fecha_inicio='2026-11-19'), None)
+        pi.guardar_asignacion(self.datos(jornada='tarde', modo='dia', fecha_inicio='2026-11-17'), None)
+
+        # Consulta en mañana para ficha_sis sin competencia: Ana bloqueada por choque, Beto requiere apoyo, Ciro requiere apoyo.
+        res = pi.disponibilidad_en_rango(
+            coord, '2026-11-16', '2026-11-21', ['0', '1', '2', '3', '4'], 'manana',
+            ficha_id=self.ficha_sis.id,
+        )
+        ana_info = res['por_instructor'][self.ana.id]
+        beto_info = res['por_instructor'][self.beto.id]
+        ciro_info = res['por_instructor'][self.ciro.id]
+
+        self.assertEqual(ana_info['estado'], 'bloqueado')
+        self.assertFalse(ana_info['disponible'])
+        self.assertEqual(ana_info['motivos_bloqueo'], ['choque'])
+        self.assertEqual(ana_info['fechas_choque'], ['2026-11-18', '2026-11-19'])
+        self.assertEqual(ana_info['fechas_libres'], ['2026-11-17', '2026-11-20'])
+        self.assertEqual(ana_info['jornadas_libres'], ['noche'])
+        self.assertEqual(ana_info['choques'][0]['programa'], 'ADSO')
+        self.assertFalse(ana_info['cruce_equipo'])
+        self.assertFalse(ana_info['requiere_apoyo_transversal'])
+
+        self.assertEqual(beto_info['estado'], 'disponible')
+        self.assertTrue(beto_info['cruce_equipo'])
+        self.assertTrue(beto_info['requiere_apoyo_transversal'])
+        self.assertIn('apoyo transversal', beto_info['mensaje'])
+
+        self.assertEqual(ciro_info['estado'], 'disponible')
+        self.assertIsNone(ciro_info['equipo_nombre'])
+        self.assertTrue(ciro_info['requiere_apoyo_transversal'])
+
+        # Con competencia técnica, Beto queda bloqueado por cruce_equipo_tecnica.
+        res_tec = pi.disponibilidad_en_rango(
+            coord, LUNES, SABADO, [0, 1, 2, 3, 4], 'manana',
+            ficha_id=self.ficha_sis.id, competencia=COMP,
+        )
+        self.assertEqual(res_tec['por_instructor'][self.beto.id]['estado'], 'bloqueado')
+        self.assertEqual(res_tec['por_instructor'][self.beto.id]['motivos_bloqueo'], ['cruce_equipo_tecnica'])
+
+        # Con es_apoyo_transversal=True y sin competencia, Beto no requiere confirmación; excluir_id libera a Ana.
+        res_edit = pi.disponibilidad_en_rango(
+            coord, '2026-11-18', '2026-11-18', '2', 'manana',
+            ficha_id=self.ficha_sis.id, es_apoyo_transversal='on', excluir_id=asig_ana.id,
+        )
+        self.assertEqual(res_edit['por_instructor'][self.ana.id]['estado'], 'disponible')
+        self.assertFalse(res_edit['por_instructor'][self.beto.id]['requiere_apoyo_transversal'])
+        self.assertIsNone(res_edit['por_instructor'][self.beto.id]['mensaje'])
+
+        # Sin ficha_id y como usuario sin permisos no hay choques de equipo ni instructores visibles.
+        res_sin_ficha = pi.disponibilidad_en_rango(self.ciro, '2026-11-17', '2026-11-17', [1], 'tarde')
+        self.assertEqual(res_sin_ficha['instructores'], [])
+        res_coord_sin_ficha = pi.disponibilidad_en_rango(
+            coord, '2026-11-17', '2026-11-17', [1], 'tarde', ficha_id='', excluir_id='abc',
+        )
+        self.assertEqual(len(res_coord_sin_ficha['disponibles']), 2)
+        self.assertEqual(res_coord_sin_ficha['bloqueados'], [self.ana.id])
+        res_noche_libre = pi.disponibilidad_en_rango(coord, '2026-11-17', '2026-11-17', [1], 'noche')
+        self.assertEqual(len(res_noche_libre['disponibles']), 3)
+
+    def test_disponibilidad_en_rango_valida_parametros_invalidos(self):
+        coord = self._instructor('Coordinadora', 'coord_val', None, rol='coordinacion')
+        db.session.commit()
+        casos = [
+            ('', '2026-11-20', ['0'], 'manana', None, None, 'inicio'),
+            ('2026-11-16', '', ['0'], 'manana', None, None, 'finalización'),
+            ('2026-11-20', '2026-11-16', ['0'], 'manana', None, None, 'anterior'),
+            ('2026-11-16', '2028-01-01', ['0'], 'manana', None, None, 'un año'),
+            ('2026-11-16', '2026-11-20', ['0'], 'madrugada', None, None, 'jornada'),
+            ('2026-11-16', '2026-11-20', [], 'manana', None, None, 'día'),
+            ('2026-11-16', '2026-11-16', ['0'], 'manana', None, None, 'ningún día hábil'),
+            ('2026-11-17', '2026-11-20', ['1'], 'manana', 'abc', None, 'ficha'),
+            ('2026-11-17', '2026-11-20', ['1'], 'manana', 999, None, 'ficha'),
+            ('2026-11-17', '2026-11-20', ['1'], 'manana', self.ficha_sis.id, 'x' * 301, '300'),
+        ]
+        for ini, fin, dias, jor, fid, comp, texto in casos:
+            with self.subTest(texto=texto, ini=ini, fin=fin, fid=fid):
+                with self.assertRaises(pi.ErrorProgramacion) as err:
+                    pi.disponibilidad_en_rango(coord, ini, fin, dias, jor, ficha_id=fid, competencia=comp)
+                self.assertIn(texto, str(err.exception))
 
 
 class PermisosTest(BaseProgramacion):
@@ -338,6 +491,13 @@ class ModeloTest(BaseProgramacion):
         self.assertFalse(asig.incluye_dia(6))
         transitoria = AsignacionProgramacion(jornada='otra')
         self.assertEqual(transitoria.jornada_etiqueta, 'otra')
+        self.assertEqual(transitoria.etiqueta_competencia, 'Formación en ficha')
+        apoyo = AsignacionProgramacion(competencia=None, es_apoyo_transversal=True)
+        self.assertEqual(apoyo.etiqueta_competencia, 'Apoyo transversal')
+        self.assertEqual(asig.etiqueta_competencia, COMP)
+        self.assertEqual(pi.ErrorProgramacion('msg').codigo, 'validacion')
+        self.assertIsNone(pi.ErrorProgramacion('msg').detalle)
+        self.assertEqual(pi.tipo_de_competencia(self.ficha_sis.id, None), pi.TIPO_TECNICA)
         self.assertFalse(self.ana.es_lider)
         self.sistemas.lider_id = self.ana.id
         db.session.commit()

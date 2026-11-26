@@ -1,0 +1,192 @@
+"""Evaluación inmediata de disponibilidad y conflictos por instructor visible en un rango."""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Any
+
+from app import db
+from app.models.ficha import Ficha
+from app.models.instructor import Instructor
+from app.models.programacion import JORNADAS, AsignacionProgramacion
+from app.services.programacion_base import (
+    MAX_DIAS_ASIGNACION,
+    ErrorProgramacion,
+    _Rango,
+    dias_desde_mascara,
+    es_cruce_de_equipo,
+    es_transversal,
+    fechas_de_asignacion,
+    normalizar_mascara_dias,
+    parsear_booleano,
+    parsear_fecha,
+)
+from app.services.programacion_choques import choques_desde_existentes, detalle_choques, mensaje_choque
+from app.services.programacion_consultas import asignaciones_en_rango, instructores_visibles
+
+
+def _resolver_entero_opcional(valor: Any) -> int | None:
+    if valor in (None, '', 0, '0'):
+        return None
+    try:
+        numero = int(valor)
+    except (TypeError, ValueError):
+        return 0
+    return numero if numero > 0 else 0
+
+
+def _validar_parametros_disponibilidad(
+    fecha_inicio: Any,
+    fecha_fin: Any,
+    dias_semana: Any,
+    jornada: str,
+    ficha_id: Any,
+    competencia: str | None,
+    excluir_id: Any,
+) -> tuple[date, date, int, list[date], Ficha | None, str | None, int | None]:
+    f_ini = parsear_fecha(fecha_inicio)
+    f_fin = parsear_fecha(fecha_fin)
+    if not f_ini:
+        raise ErrorProgramacion('Indica la fecha de inicio.')
+    if not f_fin:
+        raise ErrorProgramacion('Indica la fecha de finalización.')
+    if f_fin < f_ini:
+        raise ErrorProgramacion('La fecha de finalización no puede ser anterior a la de inicio.')
+    if (f_fin - f_ini).days + 1 > MAX_DIAS_ASIGNACION:
+        raise ErrorProgramacion('Una asignación no puede superar un año; divídela en varias.')
+    if jornada not in JORNADAS:
+        raise ErrorProgramacion('Elige la jornada: mañana, tarde o noche.')
+    mascara = normalizar_mascara_dias(dias_semana)
+    if not mascara:
+        raise ErrorProgramacion('Marca al menos un día de la semana.')
+    fechas_solicitadas = fechas_de_asignacion(_Rango({
+        'fecha_inicio': f_ini, 'fecha_fin': f_fin, 'dias_semana': mascara,
+    }))
+    if not fechas_solicitadas:
+        raise ErrorProgramacion('Las fechas y días elegidos no incluyen ningún día hábil.')
+    ficha_num = _resolver_entero_opcional(ficha_id)
+    ficha = None
+    if ficha_num is not None:
+        ficha = db.session.get(Ficha, ficha_num) if ficha_num > 0 else None
+        if not ficha:
+            raise ErrorProgramacion('Elige la ficha donde se orienta la competencia.')
+    comp_limpia = ' '.join(str(competencia or '').split()) or None
+    if comp_limpia and len(comp_limpia) > 300:
+        raise ErrorProgramacion('El nombre de la competencia no puede superar 300 caracteres.')
+    excluir_num = _resolver_entero_opcional(excluir_id)
+    excluir_int = excluir_num if (excluir_num and excluir_num > 0) else None
+    return f_ini, f_fin, mascara, fechas_solicitadas, ficha, comp_limpia, excluir_int
+
+
+def _evaluar_instructor(
+    inst: Instructor,
+    ficha: Ficha | None,
+    comp_limpia: str | None,
+    comp_transversal: bool,
+    apoyo: bool,
+    jornada: str,
+    f_ini: date,
+    f_fin: date,
+    mascara: int,
+    fechas_set: set[date],
+    existentes: list[AsignacionProgramacion],
+    equipos_propios: set[int] | None,
+    excluir_int: int | None,
+) -> dict[str, Any]:
+    choques = choques_desde_existentes(existentes, f_ini, f_fin, fechas_set, jornada)
+    datos_inst = {
+        'instructor_id': inst.id, 'fecha_inicio': f_ini, 'fecha_fin': f_fin,
+        'dias_semana': mascara, 'jornada': jornada,
+    }
+    detalle = detalle_choques(datos_inst, choques, excluir_id=excluir_int, existentes=existentes)
+    cruce = es_cruce_de_equipo(inst, ficha)
+    requiere_apoyo = bool(cruce and not comp_limpia and not apoyo)
+    bloqueado_tecnica = bool(cruce and comp_limpia and not comp_transversal)
+
+    motivos = []
+    mensajes = []
+    if choques:
+        motivos.append('choque')
+        mensajes.append(mensaje_choque(choques, detalle))
+    if bloqueado_tecnica:
+        motivos.append('cruce_equipo_tecnica')
+        equipo_ficha = ficha.equipo.nombre if ficha.equipo else 'de la ficha'
+        mensajes.append(
+            f'{inst.nombre} no pertenece al equipo ejecutor {equipo_ficha}: '
+            'entre equipos solo se programan competencias transversales.'
+        )
+    if not motivos and requiere_apoyo:
+        equipo_ficha = ficha.equipo.nombre if ficha.equipo else 'de la ficha'
+        equipo_inst = inst.equipo.nombre if inst.equipo else 'Sin equipo asignado'
+        mensajes.append(
+            f'{inst.nombre} pertenece a {equipo_inst}; requiere confirmar apoyo transversal en {equipo_ficha}.'
+        )
+    estado = 'bloqueado' if motivos else 'disponible'
+    return {
+        'instructor_id': inst.id,
+        'nombre': inst.nombre,
+        'equipo_id': inst.equipo_id,
+        'equipo_nombre': inst.equipo.nombre if inst.equipo else None,
+        'externo': equipos_propios is not None and inst.equipo_id not in equipos_propios,
+        'estado': estado,
+        'disponible': estado == 'disponible',
+        'motivos_bloqueo': motivos,
+        'mensaje': ' '.join(mensajes) if mensajes else None,
+        'choques': detalle['choques'],
+        'fechas_choque': detalle['fechas_choque'],
+        'fechas_libres': detalle['fechas_libres'],
+        'jornadas_libres': detalle['jornadas_libres'],
+        'jornadas_libres_etiquetas': detalle['jornadas_libres_etiquetas'],
+        'ocupado_por': detalle['ocupado_por'],
+        'cruce_equipo': cruce,
+        'requiere_apoyo_transversal': requiere_apoyo,
+        'es_transversal_competencia': bool(ficha and comp_limpia and comp_transversal),
+    }
+
+
+def disponibilidad_en_rango(
+    usuario,
+    fecha_inicio: Any,
+    fecha_fin: Any,
+    dias_semana: Any,
+    jornada: str,
+    ficha_id: Any = None,
+    competencia: str | None = None,
+    es_apoyo_transversal: Any = False,
+    excluir_id: Any = None,
+) -> dict[str, Any]:
+    """Devuelve disponibilidad inmediata y conflictos por cada instructor visible en el rango."""
+    f_ini, f_fin, mascara, fechas_solicitadas, ficha, comp_limpia, excluir_int = _validar_parametros_disponibilidad(
+        fecha_inicio, fecha_fin, dias_semana, jornada, ficha_id, competencia, excluir_id,
+    )
+    apoyo = parsear_booleano(es_apoyo_transversal)
+    comp_transversal = es_transversal(ficha.id, comp_limpia) if (ficha and comp_limpia) else False
+    visibles, equipos_propios = instructores_visibles(usuario, f_ini, f_fin)
+
+    por_instructor: dict[int, list[AsignacionProgramacion]] = {i.id: [] for i in visibles}
+    for asig in asignaciones_en_rango(por_instructor, f_ini, f_fin):
+        if excluir_int is None or asig.id != excluir_int:
+            por_instructor[asig.instructor_id].append(asig)
+
+    fechas_set = set(fechas_solicitadas)
+    items = [
+        _evaluar_instructor(
+            inst, ficha, comp_limpia, comp_transversal, apoyo, jornada, f_ini, f_fin,
+            mascara, fechas_set, por_instructor[inst.id], equipos_propios, excluir_int,
+        )
+        for inst in visibles
+    ]
+    return {
+        'fecha_inicio': f_ini.isoformat(),
+        'fecha_fin': f_fin.isoformat(),
+        'dias_semana': dias_desde_mascara(mascara),
+        'jornada': jornada,
+        'ficha_id': ficha.id if ficha else None,
+        'competencia': comp_limpia,
+        'es_apoyo_transversal': apoyo,
+        'fechas_solicitadas': [f.isoformat() for f in fechas_solicitadas],
+        'instructores': items,
+        'por_instructor': {item['instructor_id']: item for item in items},
+        'disponibles': [item['instructor_id'] for item in items if item['estado'] == 'disponible'],
+        'bloqueados': [item['instructor_id'] for item in items if item['estado'] == 'bloqueado'],
+    }

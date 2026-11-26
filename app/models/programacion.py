@@ -1,5 +1,7 @@
 """Asignaciones de programación: qué instructor orienta qué competencia, en qué ficha y cuándo."""
 
+import sqlalchemy as sa
+
 from app import db
 from app.helpers import utc_now
 
@@ -20,7 +22,8 @@ class AsignacionProgramacion(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     instructor_id = db.Column(db.Integer, db.ForeignKey('instructores.id'), nullable=False, index=True)
     ficha_id = db.Column(db.Integer, db.ForeignKey('fichas.id'), nullable=False, index=True)
-    competencia = db.Column(db.String(300), nullable=False)
+    competencia = db.Column(db.String(300), nullable=True)
+    es_apoyo_transversal = db.Column(db.Boolean, nullable=False, default=False, server_default=sa.false())
     fecha_inicio = db.Column(db.Date, nullable=False, index=True)
     fecha_fin = db.Column(db.Date, nullable=False, index=True)
     dias_semana = db.Column(db.Integer, nullable=False, default=MASCARA_LUNES_A_VIERNES)
@@ -40,6 +43,8 @@ class AsignacionProgramacion(db.Model):
         db.CheckConstraint('fecha_fin >= fecha_inicio', name='ck_asignacion_fechas'),
         db.CheckConstraint('dias_semana > 0 AND dias_semana < 64', name='ck_asignacion_dias'),
         db.CheckConstraint("jornada IN ('manana', 'tarde', 'noche')", name='ck_asignacion_jornada'),
+        db.Index('ix_asig_inst_jornada_fechas', 'instructor_id', 'jornada', 'fecha_inicio', 'fecha_fin'),
+        db.Index('ix_asig_ficha_fechas', 'ficha_id', 'fecha_inicio', 'fecha_fin'),
     )
 
     def incluye_dia(self, dia_semana: int) -> bool:
@@ -53,3 +58,10 @@ class AsignacionProgramacion(db.Model):
     @property
     def dias_etiqueta(self) -> str:
         return ' '.join(letra for bit, letra, _ in DIAS_SEMANA if self.dias_semana & (1 << bit))
+
+    @property
+    def etiqueta_competencia(self) -> str:
+        """Etiqueta legible de competencia o apoyo cuando la asignación no detalla competencia."""
+        if self.competencia and self.competencia.strip():
+            return self.competencia
+        return 'Apoyo transversal' if self.es_apoyo_transversal else 'Formación en ficha'

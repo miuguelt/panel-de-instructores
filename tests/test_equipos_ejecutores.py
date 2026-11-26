@@ -81,10 +81,42 @@ class CruceDeEquipoTest(BaseRutas):
         mensaje = str(error.exception)
         self.assertIn('Beto Agrícola no pertenece al equipo ejecutor Sistemas', mensaje)
         self.assertIn('solo se programan competencias transversales', mensaje)
+        self.assertEqual(error.exception.codigo, 'cruce_equipo_tecnica')
         self.assertEqual(AsignacionProgramacion.query.count(), 0)
+        # Incluso con es_apoyo_transversal=True, una competencia técnica entre equipos sigue bloqueada.
+        with self.assertRaises(pi.ErrorProgramacion) as error_apoyo_tec:
+            pi.guardar_asignacion(self.form(instructor_id=self.beto.id, es_apoyo_transversal=True), None)
+        self.assertEqual(error_apoyo_tec.exception.codigo, 'cruce_equipo_tecnica')
         pi.guardar_asignacion(self.form(instructor_id=self.beto.id, competencia=ETICA), None)
         pi.guardar_asignacion(self.form(instructor_id=self.beto.id, competencia='Inglés', jornada='tarde'), None)
         self.assertEqual(AsignacionProgramacion.query.count(), 2)
+
+    def test_sin_competencia_mismo_equipo_libre_y_otro_equipo_exige_apoyo_transversal(self):
+        # Mismo equipo sin competencia: permitido sin bandera transversal.
+        misma = pi.guardar_asignacion(self.form(competencia=''), None)
+        self.assertFalse(misma.es_apoyo_transversal)
+        self.assertEqual(misma.etiqueta_competencia, 'Formación en ficha')
+
+        # Otro equipo sin competencia y sin confirmación transversal: bloquea con código específico.
+        with self.assertRaises(pi.ErrorProgramacion) as err:
+            pi.guardar_asignacion(self.form(instructor_id=self.beto.id, competencia=''), None)
+        self.assertEqual(err.exception.codigo, 'requiere_confirmacion_transversal')
+        self.assertEqual(err.exception.detalle['equipo_instructor'], 'Agrícola')
+        self.assertEqual(err.exception.detalle['equipo_ficha'], 'Sistemas')
+
+        # Con confirmación transversal: permitido y no se reporta como fuera de equipo indebida.
+        apoyo = pi.guardar_asignacion(
+            self.form(instructor_id=self.beto.id, competencia='', es_apoyo_transversal='1'), None,
+        )
+        self.assertTrue(apoyo.es_apoyo_transversal)
+        self.assertEqual(apoyo.etiqueta_competencia, 'Apoyo transversal')
+        self.assertEqual(pi.asignaciones_fuera_de_equipo(self.beto, desde=LUNES), [])
+
+        # Ficha sin equipo permite a cualquier instructor sin competencia ni confirmación.
+        self.ficha_sis.equipo_id = None
+        db.session.commit()
+        libre = pi.guardar_asignacion(self.form(instructor_id=self.beto.id, competencia='', jornada='tarde'), None)
+        self.assertFalse(libre.es_apoyo_transversal)
 
     def test_instructor_sin_equipo_solo_transversales_y_ficha_sin_equipo_libre(self):
         ciro = self._inst('Ciro Sin Equipo', 'ciro', None)
