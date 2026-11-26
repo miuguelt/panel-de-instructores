@@ -58,7 +58,7 @@
         <li class="prg-lista-item">
             <span class="prg-chip prg-chip--{{ a.jornada }} prg-chip--compacto" aria-hidden="true">{{ a.jornada_etiqueta[:1] }}</span>
             <span>
-                <strong>{{ a.competencia }}</strong>
+                <strong>{{ a.etiqueta_competencia if a.etiqueta_competencia is defined else (a.competencia or ('Apoyo transversal' if a.es_apoyo_transversal else 'Formación en ficha')) }}</strong>
                 <span class="text-muted">· Ficha {{ a.ficha.codigo }} · {{ a.fecha_inicio.strftime('%d/%m/%Y') }}{% if a.fecha_fin != a.fecha_inicio %} al {{ a.fecha_fin.strftime('%d/%m/%Y') }}{% endif %} · {{ a.dias_etiqueta }} · {{ a.jornada_etiqueta }}</span>
                 {% if a.observacion %}<span class="prg-alerta-detalle">{{ a.observacion }}</span>{% endif %}
             </span>

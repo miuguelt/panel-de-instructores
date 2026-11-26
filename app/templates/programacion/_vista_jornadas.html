@@ -1,0 +1,94 @@
+{#- Perspectiva Jornadas: matriz de disponibilidad Mañana / Tarde / Noche por instructor y semana. -#}
+{% set mj = matriz_jornadas if matriz_jornadas is defined and matriz_jornadas else {} %}
+{% set filas_jornadas = mj.filas if mj.filas is defined else [] %}
+{% set lista_jornadas = [('manana', 'Mañana', 'M'), ('tarde', 'Tarde', 'T'), ('noche', 'Noche', 'N')] %}
+{% if jornada_actual in ('manana', 'tarde', 'noche') %}
+    {% set lista_jornadas = lista_jornadas|selectattr('0', 'equalto', jornada_actual)|list %}
+{% endif %}
+
+{% if filas_jornadas %}
+<section class="card prg-equipo" aria-labelledby="prg-jornadas-titulo">
+    <header class="prg-equipo-cabecera">
+        <h2 id="prg-jornadas-titulo">Disponibilidad por jornada</h2>
+        <span class="text-muted">Haz clic en cualquier carril «Disponible» para programar esa jornada al instructor.</span>
+    </header>
+    <div class="table-responsive prg-tabla-contenedor" data-manual-filters tabindex="0" role="region" aria-label="Matriz de disponibilidad por jornada">
+        <table class="prg-tabla prg-tabla--jornadas">
+            <caption class="sr-only">Matriz de disponibilidad por jornada, {{ titulo_rango }}</caption>
+            <thead>
+                <tr>
+                    <th scope="col" class="prg-col-instructor">Instructor</th>
+                    {% for s in semanas %}
+                    <th scope="col" class="prg-col-semana-prog">
+                        <span class="prg-semana-titulo">{{ s.etiqueta }}</span>
+                        <small class="prg-semana-rango">{{ s.rango_texto }}</small>
+                    </th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for fila in filas_jornadas %}
+                <tr class="prg-fila">
+                    <th scope="row" class="prg-col-instructor">
+                        <span class="prg-nombre">{{ fila.instructor.nombre }}</span>
+                        {% if fila.equipo %}<span class="prg-alerta-detalle">{{ fila.equipo.nombre }}</span>{% endif %}
+                        {% if fila.externo %}<span class="badge badge-secondary">De otro equipo</span>{% endif %}
+                    </th>
+                    {% for sem_item in fila.semanas %}
+                    {% set sem = sem_item.semana %}
+                    <td class="prg-celda prg-celda--jornadas">
+                        <div class="prg-carriles">
+                            {% for j_clave, j_etiqueta, j_letra in lista_jornadas %}
+                            {% set j_info = sem_item.jornadas.get(j_clave, {}) if sem_item.jornadas is mapping else {} %}
+                            {% set j_estado = j_info.estado if j_info.estado is defined else 'disponible' %}
+                            {% set j_ficha = j_info.ficha_codigo if j_info.ficha_codigo is defined else (j_info.ficha.codigo if j_info.ficha is defined and j_info.ficha else '') %}
+                            {% set j_comp = j_info.etiqueta_competencia if j_info.etiqueta_competencia is defined else (j_info.competencia if j_info.competencia is defined else '') %}
+                            {% if j_estado == 'disponible' and puede_programar is not none %}
+                            <button type="button" class="prg-carril prg-carril--disponible"
+                                    data-prg-programar data-instructor="{{ fila.instructor.id }}"
+                                    data-inicio="{{ sem.inicio_iso }}" data-fin="{{ sem.fin_iso }}"
+                                    data-dias="0,1,2,3,4" data-jornada="{{ j_clave }}"
+                                    aria-haspopup="dialog" aria-controls="modal-asignacion"
+                                    title="Programar a {{ fila.instructor.nombre }} en jornada {{ j_etiqueta|lower }} ({{ sem.rango_texto }})">
+                                <span class="prg-carril-clave">{{ j_letra }}</span>
+                                <span class="prg-carril-etiqueta">{{ j_etiqueta }}:</span>
+                                <span class="prg-carril-estado">Disponible</span>
+                            </button>
+                            {% elif j_estado == 'parcial' %}
+                            <div class="prg-carril prg-carril--parcial">
+                                <span class="prg-carril-clave">{{ j_letra }}</span>
+                                <span class="prg-carril-estado">Parcial{% if j_ficha %} · Ficha {{ j_ficha }}{% endif %}</span>
+                                {% if puede_programar is not none %}
+                                <button type="button" class="btn btn-outline btn-xs prg-carril-btn"
+                                        data-prg-programar data-instructor="{{ fila.instructor.id }}"
+                                        data-inicio="{{ sem.inicio_iso }}" data-fin="{{ sem.fin_iso }}"
+                                        data-dias="0,1,2,3,4" data-jornada="{{ j_clave }}"
+                                        aria-haspopup="dialog" aria-controls="modal-asignacion">Completar</button>
+                                {% endif %}
+                            </div>
+                            {% elif j_estado == 'festivo' %}
+                            <div class="prg-carril prg-carril--festivo">
+                                <span class="prg-carril-clave">{{ j_letra }}</span>
+                                <span class="prg-carril-estado">{{ j_etiqueta }}: sin días hábiles</span>
+                            </div>
+                            {% else %}
+                            <div class="prg-carril prg-carril--bloqueado" title="Bloqueado{% if j_ficha %}: Ficha {{ j_ficha }}{% endif %}{% if j_comp %} · {{ j_comp }}{% endif %}">
+                                <span class="prg-carril-clave">{{ j_letra }}</span>
+                                <span class="prg-carril-estado">Bloqueado{% if j_ficha %} · Ficha {{ j_ficha }}{% endif %}</span>
+                            </div>
+                            {% endif %}
+                            {% endfor %}
+                        </div>
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% else %}
+<section class="card">
+    {{ vacio('Sin instructores para consultar', 'Ajusta los filtros de equipo o jornada para ver la disponibilidad semanal.', icono='clock') }}
+</section>
+{% endif %}
