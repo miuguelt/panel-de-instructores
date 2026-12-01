@@ -177,17 +177,63 @@ def _listening_pids(port: int) -> set[int]:
     return _listening_pids_win(port) if IS_WIN else _listening_pids_posix(port)
 
 
+def _ancestor_pids() -> set[int]:
+    """Return current PID plus ancestor PIDs so cleanup never kills the caller tree."""
+    ancestors: set[int] = {os.getpid()}
+    if IS_WIN:
+        ps = shutil.which("pwsh") or shutil.which("powershell")
+        if ps:
+            ps_code = (
+                "$map = @{}; "
+                "Get-CimInstance Win32_Process | ForEach-Object { $map[[int]$_.ProcessId] = [int]$_.ParentProcessId }; "
+                "$cur = __ME__; "
+                "for ($i=0; $i -lt 16; $i++) { if ($map.ContainsKey($cur)) { $p = $map[$cur]; if ($p -le 4) { break }; Write-Output $p; $cur = $p } else { break } }"
+            )
+            cmd = ps_code.replace("__ME__", str(os.getpid()))
+            try:
+                out = subprocess.check_output(
+                    [ps, "-NoProfile", "-Command", cmd],
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    stderr=subprocess.DEVNULL,
+                )
+                for line in out.splitlines():
+                    if line.strip().isdigit():
+                        ancestors.add(int(line.strip()))
+            except (OSError, subprocess.SubprocessError):
+                pass
+        return ancestors
+    cur = os.getpid()
+    for _ in range(16):
+        stat_path = Path(f"/proc/{cur}/stat")
+        if not stat_path.is_file():
+            break
+        try:
+            parts = stat_path.read_text(encoding="utf-8", errors="replace").split()
+            if len(parts) < 4 or not parts[3].isdigit():
+                break
+            ppid = int(parts[3])
+            if ppid <= 1 or ppid in ancestors:
+                break
+            ancestors.add(ppid)
+            cur = ppid
+        except OSError:
+            break
+    return ancestors
+
+
 def _find_pids_by_cmdline(marker: str) -> set[int]:
     needle = marker.lower()
     found: set[int] = set()
-    me = os.getpid()
+    protected = _ancestor_pids()
     if IS_WIN:
         ps = shutil.which("pwsh") or shutil.which("powershell")
         if ps:
             cmd = (
                 "Get-CimInstance Win32_Process | "
                 "Where-Object { $_.CommandLine } | "
-                "ForEach-Object { \"$($_.ProcessId)|$($_.CommandLine)\" }"
+                "ForEach-Object { \"$($_.ProcessId)|$($_.Name)|$($_.CommandLine)\" }"
             )
             try:
                 out = subprocess.check_output(
@@ -198,13 +244,21 @@ def _find_pids_by_cmdline(marker: str) -> set[int]:
                     stderr=subprocess.DEVNULL,
                 )
                 for line in out.splitlines():
-                    if "|" not in line:
+                    parts = line.split("|", 2)
+                    if len(parts) != 3:
                         continue
-                    pid_s, cmdline = line.split("|", 1)
-                    if pid_s.strip().isdigit() and needle in cmdline.lower():
-                        pid = int(pid_s.strip())
-                        if pid > 4 and pid != me:
-                            found.add(pid)
+                    pid_s, pname, cmdline = parts
+                    if not pid_s.strip().isdigit():
+                        continue
+                    pid = int(pid_s.strip())
+                    if pid <= 4 or pid in protected:
+                        continue
+                    if pname.strip().lower() in ("pwsh.exe", "powershell.exe", "cmd.exe", "conhost.exe"):
+                        continue
+                    if "start.py" in cmdline.lower():
+                        continue
+                    if needle in cmdline.lower() or needle == pname.strip().lower():
+                        found.add(pid)
             except (OSError, subprocess.SubprocessError):
                 pass
         return found
@@ -212,11 +266,13 @@ def _find_pids_by_cmdline(marker: str) -> set[int]:
         if not proc_dir.name.isdigit():
             continue
         pid = int(proc_dir.name)
-        if pid == me:
+        if pid in protected:
             continue
         try:
             raw = (proc_dir / "cmdline").read_bytes()
             cmdline = raw.replace(b"\x00", b" ").decode("utf-8", errors="replace").lower()
+            if "start.py" in cmdline:
+                continue
             if needle in cmdline:
                 found.add(pid)
         except OSError:
