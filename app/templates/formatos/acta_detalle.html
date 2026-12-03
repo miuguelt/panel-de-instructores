@@ -1,0 +1,672 @@
+{% extends "base.html" %}
+{% block title %}{{ acta.tipo_etiqueta }} No. {{ acta.numero_acta }} - Ficha {{ ficha.codigo }} - SENA Control{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/instructor_comunes.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/formatos.css') }}">
+{% endblock %}
+
+{% block content %}
+<header class="page-header">
+    <div class="page-title-cluster">
+        <span class="eyebrow">Ficha {{ ficha.codigo }} · GOR-F-084 V02 · Versión {{ acta.version }}</span>
+        <h1>
+            <i data-lucide="file-text" class="icon-lg" aria-hidden="true"></i>
+            {{ acta.tipo_etiqueta }} No. {{ acta.numero_acta }}
+        </h1>
+        <p class="text-muted">
+            Estado:
+            <span class="badge {{ 'badge-success' if acta.esta_aprobada else 'badge-warning' }}">{{ acta.estado_etiqueta }}</span>
+            {% if acta.esta_aprobada and acta.aprobada_en %}
+                · Aprobada el {{ acta.aprobada_en.strftime('%d/%m/%Y %H:%M') }}
+                {% if acta.aprobado_por %} por {{ acta.aprobado_por.nombre }}{% endif %}
+            {% endif %}
+        </p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{{ url_for('formatos.ficha_formatos', ficha_id=ficha.id) }}" class="btn btn-outline">Volver a actas</a>
+        <a href="{{ url_for('formatos.descargar_acta', ficha_id=ficha.id, acta_id=acta.id) }}" class="btn btn-primary">
+            <i data-lucide="download" class="icon-sm" aria-hidden="true"></i>
+            {{ 'Descargar acta oficial (.docx)' if acta.esta_aprobada else 'Descargar borrador (.docx)' }}
+        </a>
+        {% if acta.esta_aprobada %}
+        <form method="POST" action="{{ url_for('formatos.nueva_version', ficha_id=ficha.id, acta_id=acta.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline">Nueva versión</button>
+        </form>
+        {% endif %}
+    </div>
+</header>
+
+{% if acta.esta_aprobada %}
+<div class="card reglamento-card">
+    <p class="devbrain-prose">
+        Esta acta fue aprobada y su documento oficial en formato <strong>GOR-F-084 V02</strong> quedó guardado en el servidor
+        para descarga individual. Si necesitas hacer ajustes, crea una nueva versión para conservar la trazabilidad.
+    </p>
+</div>
+{% endif %}
+
+<div class="acta-tabs" role="tablist" aria-label="Vistas del acta">
+    {% if not acta.esta_aprobada %}
+    <button type="button" role="tab" class="acta-tab-btn is-active" id="tab-edicion" aria-selected="true" aria-controls="panel-edicion">
+        <i data-lucide="edit-3" class="icon-sm" aria-hidden="true"></i>
+        Editar borrador
+    </button>
+    {% endif %}
+    <button type="button" role="tab" class="acta-tab-btn {% if acta.esta_aprobada %}is-active{% endif %}"
+            id="tab-preview" aria-selected="{{ 'true' if acta.esta_aprobada else 'false' }}" aria-controls="panel-preview">
+        <i data-lucide="eye" class="icon-sm" aria-hidden="true"></i>
+        Vista previa GOR-F-084 V02
+    </button>
+</div>
+
+{% if not acta.esta_aprobada %}
+<section id="panel-edicion" role="tabpanel" aria-labelledby="tab-edicion">
+    <form id="form-acta" method="POST" enctype="multipart/form-data"
+          action="{{ url_for('formatos.detalle_acta', ficha_id=ficha.id, acta_id=acta.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="compromisos_json" id="compromisos_json" value="[]">
+        <input type="hidden" name="asistentes_json" id="asistentes_json" value="[]">
+        <input type="hidden" name="anexos_imagenes_json" id="anexos_imagenes_json" value="[]">
+
+        <div class="acta-form-section">
+            <h2>1. Encabezado e información de la reunión</h2>
+            <div class="acta-fields-grid acta-fields-grid--3">
+                <div class="acta-field">
+                    <label for="numero_acta">ACTA No.</label>
+                    <input id="numero_acta" name="numero_acta" type="text" maxlength="30" required value="{{ acta.numero_acta }}">
+                </div>
+                <div class="acta-field">
+                    <label for="ciudad">Ciudad</label>
+                    <input id="ciudad" name="ciudad" type="text" maxlength="120" required value="{{ acta.ciudad }}">
+                </div>
+                <div class="acta-field">
+                    <label for="fecha_reunion">Fecha de reunión</label>
+                    <input id="fecha_reunion" name="fecha_reunion" type="date" required value="{{ acta.fecha_reunion.strftime('%Y-%m-%d') }}">
+                </div>
+                <div class="acta-field">
+                    <label for="hora_inicio">Hora inicio</label>
+                    <input id="hora_inicio" name="hora_inicio" type="text" maxlength="20" required value="{{ acta.hora_inicio }}">
+                </div>
+                <div class="acta-field">
+                    <label for="hora_fin">Hora fin</label>
+                    <input id="hora_fin" name="hora_fin" type="text" maxlength="20" required value="{{ acta.hora_fin }}">
+                </div>
+                <div class="acta-field">
+                    <label for="lugar_enlace">Lugar y/o enlace</label>
+                    <input id="lugar_enlace" name="lugar_enlace" type="text" maxlength="255" value="{{ acta.lugar_enlace }}">
+                </div>
+                <div class="acta-field acta-field--full">
+                    <label for="direccion_regional_centro">Dirección / Regional / Centro</label>
+                    <input id="direccion_regional_centro" name="direccion_regional_centro" type="text" maxlength="255"
+                           value="{{ acta.direccion_regional_centro }}">
+                </div>
+                <div class="acta-field acta-field--full">
+                    <label for="titulo_reunion">Nombre del comité o de la reunión</label>
+                    <input id="titulo_reunion" name="titulo_reunion" type="text" maxlength="300" required value="{{ acta.titulo_reunion }}">
+                </div>
+            </div>
+        </div>
+
+        {% if acta.tipo == 'inicio' %}
+        {% set d = acta.datos_dict %}
+        <div class="acta-form-section">
+            <h2>2. Condiciones de alistamiento (Acta de inicio)</h2>
+            <div class="acta-fields-grid acta-fields-grid--3">
+                <div class="acta-field">
+                    <label for="codigo_proyecto">Código proyecto formativo (SOFIA Plus)</label>
+                    <input id="codigo_proyecto" name="codigo_proyecto" type="text" maxlength="60" value="{{ d.get('codigo_proyecto', '') }}">
+                </div>
+                <div class="acta-field">
+                    <label for="modalidad">Modalidad</label>
+                    <select id="modalidad" name="modalidad">
+                        {% for mod in ('Presencial', 'Virtual', 'Mixta') %}
+                        <option value="{{ mod }}" {% if d.get('modalidad', 'Presencial') == mod %}selected{% endif %}>{{ mod }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="acta-field">
+                    <label for="materiales_disponibles">Materiales de formación disponibles</label>
+                    <select id="materiales_disponibles" name="materiales_disponibles">
+                        {% for op in ('Sí', 'No', 'Parcialmente') %}
+                        <option value="{{ op }}" {% if d.get('materiales_disponibles', 'No') == op %}selected{% endif %}>{{ op }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="acta-field acta-field--full">
+                    <label for="ambientes_equipos">Disponibilidad de ambientes y equipos</label>
+                    <input id="ambientes_equipos" name="ambientes_equipos" type="text" value="{{ d.get('ambientes_equipos', '') }}">
+                </div>
+                <div class="acta-field acta-field--full">
+                    <label for="perfil_instructores">Perfil profesional requerido de instructores</label>
+                    <input id="perfil_instructores" name="perfil_instructores" type="text" value="{{ d.get('perfil_instructores', '') }}">
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="acta-form-section">
+            <h2>{{ '3.' if acta.tipo == 'inicio' else '2.' }} Desarrollo y conclusiones</h2>
+            <div class="acta-fields-grid">
+                <div class="acta-field">
+                    <label for="agenda">Agenda o puntos para desarrollar</label>
+                    <textarea id="agenda" name="agenda">{{ acta.agenda }}</textarea>
+                </div>
+                <div class="acta-field">
+                    <label for="objetivos">Objetivo(s) de la reunión</label>
+                    <textarea id="objetivos" name="objetivos">{{ acta.objetivos }}</textarea>
+                </div>
+                <div class="acta-field">
+                    <label for="desarrollo">Desarrollo de la reunión</label>
+                    <textarea id="desarrollo" name="desarrollo" class="textarea-lg">{{ acta.desarrollo }}</textarea>
+                </div>
+                <div class="acta-field">
+                    <label for="conclusiones">Conclusiones</label>
+                    <textarea id="conclusiones" name="conclusiones">{{ acta.conclusiones }}</textarea>
+                </div>
+            </div>
+        </div>
+
+        <div class="acta-form-section">
+            <h2>{{ '4.' if acta.tipo == 'inicio' else '3.' }} Establecimiento y aceptación de compromisos</h2>
+            <div class="acta-dyn-table-wrap">
+                <table class="acta-dyn-table" id="tabla-compromisos">
+                    <thead>
+                        <tr>
+                            <th>Actividad / Decisión</th>
+                            <th>Fecha</th>
+                            <th>Responsable</th>
+                            <th>Firma o participación virtual (texto y/o imagen)</th>
+                            <th>Quitar</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline" id="btn-agregar-compromiso">
+                <i data-lucide="plus" class="icon-sm" aria-hidden="true"></i>
+                Agregar compromiso
+            </button>
+        </div>
+
+        <div class="acta-form-section">
+            <h2>{{ '5.' if acta.tipo == 'inicio' else '4.' }} Asistentes y aprobación de decisiones</h2>
+            <div class="acta-dyn-table-wrap">
+                <table class="acta-dyn-table" id="tabla-asistentes">
+                    <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>Dependencia / Empresa</th>
+                            <th>Aprueba (SI/NO)</th>
+                            <th>Observación</th>
+                            <th>Firma o participación virtual (texto y/o imagen)</th>
+                            <th>Quitar</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline" id="btn-agregar-asistente">
+                <i data-lucide="plus" class="icon-sm" aria-hidden="true"></i>
+                Agregar asistente
+            </button>
+        </div>
+
+        <div class="acta-form-section">
+            <h2>{{ '6.' if acta.tipo == 'inicio' else '5.' }} Anexos y capturas de soporte</h2>
+            <div class="acta-field" style="margin-bottom: 1rem;">
+                <label for="anexos_texto">Descripción de anexos</label>
+                <textarea id="anexos_texto" name="anexos_texto">{{ acta.anexos_texto }}</textarea>
+            </div>
+
+            <div id="contenedor-anexos-existentes" class="anexos-img-grid"></div>
+
+            <div class="acta-fields-grid acta-fields-grid--2" id="contenedor-nuevos-anexos">
+                <div class="acta-field">
+                    <label for="nuevo_anexo_titulo_0">Título de captura / imagen anexa (opcional)</label>
+                    <input id="nuevo_anexo_titulo_0" name="nuevo_anexo_titulo" type="text" placeholder="Ej. Captura de asistencia virtual">
+                </div>
+                <div class="acta-field">
+                    <label for="nuevos_anexos_imagen_0">Subir imagen PNG o JPG</label>
+                    <input id="nuevos_anexos_imagen_0" name="nuevos_anexos_imagen" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg">
+                </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline" id="btn-agregar-anexo-img" style="margin-top: 0.75rem;">
+                <i data-lucide="image-plus" class="icon-sm" aria-hidden="true"></i>
+                Agregar otra imagen anexa
+            </button>
+        </div>
+
+        <div class="acta-sticky-bar">
+            <div class="acta-sticky-actions">
+                <button type="submit" name="accion" value="guardar" class="btn btn-outline">
+                    Guardar borrador
+                </button>
+                <button type="submit" name="accion" value="aprobar" class="btn btn-primary"
+                        data-confirm="Al aprobar el acta se generará el documento oficial GOR-F-084 V02 y quedará bloqueada para descarga. ¿Deseas continuar?"
+                        data-confirm-title="Aprobar acta oficial"
+                        data-confirm-label="Aprobar acta">
+                    <i data-lucide="check-circle" class="icon-sm" aria-hidden="true"></i>
+                    Guardar y aprobar acta
+                </button>
+            </div>
+            <button type="submit" formaction="{{ url_for('formatos.eliminar_borrador', ficha_id=ficha.id, acta_id=acta.id) }}"
+                    class="btn btn-ghost"
+                    data-confirm="¿Eliminar este borrador de acta?"
+                    data-confirm-title="Eliminar borrador"
+                    data-confirm-label="Eliminar borrador"
+                    data-confirm-intent="danger">
+                Eliminar borrador
+            </button>
+        </div>
+    </form>
+</section>
+{% endif %}
+
+<section id="panel-preview" role="tabpanel" aria-labelledby="tab-preview" {% if not acta.esta_aprobada %}hidden{% endif %}>
+    <div class="gor-preview-sheet">
+        <div class="gor-preview-header">
+            <div>
+                <strong>SERVICIO NACIONAL DE APRENDIZAJE — SENA</strong><br>
+                <small class="text-muted">{{ acta.direccion_regional_centro }}</small>
+            </div>
+            <span class="badge badge-info">Formato GOR-F-084 V02</span>
+        </div>
+
+        <table class="gor-preview-table">
+            <tbody>
+                <tr>
+                    <td colspan="4"><strong>ACTA No. {{ acta.numero_acta }}</strong></td>
+                </tr>
+                <tr>
+                    <td colspan="4">
+                        <strong>NOMBRE DEL COMITÉ O DE LA REUNIÓN:</strong><br>
+                        {{ acta.titulo_reunion }}
+                    </td>
+                </tr>
+                <tr>
+                    <td><strong>CIUDAD Y FECHA:</strong></td>
+                    <td>{{ acta.ciudad }}, {{ acta.fecha_reunion.strftime('%d/%m/%Y') }}</td>
+                    <td><strong>HORA INICIO:</strong> {{ acta.hora_inicio }}</td>
+                    <td><strong>HORA FIN:</strong> {{ acta.hora_fin }}</td>
+                </tr>
+                <tr>
+                    <td><strong>LUGAR Y/O ENLACE:</strong></td>
+                    <td>{{ acta.lugar_enlace }}</td>
+                    <td colspan="2"><strong>DIRECCIÓN / REGIONAL / CENTRO:</strong> {{ acta.direccion_regional_centro }}</td>
+                </tr>
+                <tr>
+                    <td colspan="4">
+                        <strong>AGENDA O PUNTOS PARA DESARROLLAR:</strong>
+                        <p class="gor-preformatted">{{ acta.agenda }}</p>
+                    </td>
+                </tr>
+                <tr>
+                    <td colspan="4">
+                        <strong>OBJETIVO(S) DE LA REUNIÓN:</strong>
+                        <p class="gor-preformatted">{{ acta.objetivos }}</p>
+                    </td>
+                </tr>
+                <tr>
+                    <td colspan="4" class="gor-section-bar">DESARROLLO DE LA REUNIÓN</td>
+                </tr>
+                <tr>
+                    <td colspan="4">
+                        <p class="gor-preformatted">{{ acta.desarrollo }}</p>
+                        {% if acta.tipo == 'inicio' %}
+                        {% set d = acta.datos_dict %}
+                        {% if d.get('codigo_proyecto') or d.get('modalidad') or d.get('ambientes_equipos') %}
+                        <p class="gor-preformatted">
+<strong>Condiciones verificadas de alistamiento:</strong>
+{% if d.get('codigo_proyecto') %}Código proyecto formativo SOFIA Plus: {{ d.get('codigo_proyecto') }}
+{% endif %}{% if d.get('modalidad') %}Modalidad: {{ d.get('modalidad') }}
+{% endif %}{% if d.get('ambientes_equipos') %}Ambientes y equipos: {{ d.get('ambientes_equipos') }}
+{% endif %}{% if d.get('materiales_disponibles') %}Materiales disponibles: {{ d.get('materiales_disponibles') }}
+{% endif %}{% if d.get('perfil_instructores') %}Perfil instructores: {{ d.get('perfil_instructores') }}{% endif %}
+                        </p>
+                        {% endif %}
+                        {% endif %}
+                    </td>
+                </tr>
+                <tr>
+                    <td colspan="4" class="gor-section-bar">CONCLUSIONES</td>
+                </tr>
+                <tr>
+                    <td colspan="4"><p class="gor-preformatted">{{ acta.conclusiones }}</p></td>
+                </tr>
+                <tr>
+                    <td colspan="4" class="gor-section-bar">ESTABLECIMIENTO Y ACEPTACIÓN DE COMPROMISOS</td>
+                </tr>
+                <tr>
+                    <th>ACTIVIDAD / DECISIÓN</th>
+                    <th>FECHA</th>
+                    <th>RESPONSABLE</th>
+                    <th>FIRMA O PARTICIPACIÓN VIRTUAL</th>
+                </tr>
+                {% for comp in acta.compromisos %}
+                <tr>
+                    <td>{{ comp.get('actividad', '') }}</td>
+                    <td>{{ comp.get('fecha', '') }}</td>
+                    <td>{{ comp.get('responsable', '') }}</td>
+                    <td>
+                        {% if comp.get('firma_imagen_ruta') %}
+                        <img class="firma-thumb" alt="Firma de {{ comp.get('responsable', 'responsable') }}"
+                             src="{{ url_for('formatos.ver_imagen_acta', ficha_id=ficha.id, acta_id=acta.id, ruta=comp.get('firma_imagen_ruta')) }}">
+                        {% endif %}
+                        {{ comp.get('firma_texto', '') }}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="text-muted">Sin compromisos registrados.</td></tr>
+                {% endfor %}
+                <tr>
+                    <td colspan="4" class="gor-section-bar">DE: ASISTENTES Y APROBACIÓN DECISIONES</td>
+                </tr>
+                <tr>
+                    <th>NOMBRE</th>
+                    <th>DEPENDENCIA / EMPRESA</th>
+                    <th>APRUEBA (SI/NO) · OBSERVACIÓN</th>
+                    <th>FIRMA O PARTICIPACIÓN VIRTUAL</th>
+                </tr>
+                {% for asist in acta.asistentes %}
+                <tr>
+                    <td>{{ asist.get('nombre', '') }}</td>
+                    <td>{{ asist.get('dependencia', '') }}</td>
+                    <td>
+                        <strong>{{ asist.get('aprueba', '') }}</strong>
+                        {% if asist.get('observacion') %}<br><small>{{ asist.get('observacion') }}</small>{% endif %}
+                    </td>
+                    <td>
+                        {% if asist.get('firma_imagen_ruta') %}
+                        <img class="firma-thumb" alt="Firma de {{ asist.get('nombre', 'asistente') }}"
+                             src="{{ url_for('formatos.ver_imagen_acta', ficha_id=ficha.id, acta_id=acta.id, ruta=asist.get('firma_imagen_ruta')) }}">
+                        {% endif %}
+                        {{ asist.get('firma_texto', '') }}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="text-muted">Sin asistentes registrados.</td></tr>
+                {% endfor %}
+                <tr>
+                    <td colspan="4" class="gor-ley-1581">
+                        De acuerdo con La Ley 1581 de 2012, Protección de Datos Personales, el Servicio Nacional de Aprendizaje SENA,
+                        se compromete a garantizar la seguridad y protección de los datos personales que se encuentran almacenados en
+                        este documento, y les dará el tratamiento correspondiente en cumplimiento de lo establecido legalmente.
+                    </td>
+                </tr>
+                <tr>
+                    <td colspan="4">
+                        <strong>ANEXOS</strong>
+                        <p class="gor-preformatted">{{ acta.anexos_texto }}</p>
+                        {% if acta.anexos_imagenes %}
+                        <div class="anexos-img-grid" style="margin-top: 0.75rem;">
+                            {% for img in acta.anexos_imagenes %}
+                            <div class="anexo-img-card">
+                                <strong>{{ img.get('titulo') or img.get('nombre_original') }}</strong>
+                                <img alt="{{ img.get('titulo') or 'Anexo del acta' }}"
+                                     src="{{ url_for('formatos.ver_imagen_acta', ficha_id=ficha.id, acta_id=acta.id, ruta=img.get('ruta')) }}">
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<script>
+(function () {
+    const tabEdicion = document.getElementById('tab-edicion');
+    const tabPreview = document.getElementById('tab-preview');
+    const panelEdicion = document.getElementById('panel-edicion');
+    const panelPreview = document.getElementById('panel-preview');
+
+    function activarTab(modo) {
+        if (!tabEdicion || !panelEdicion || !tabPreview || !panelPreview) return;
+        const esEdicion = modo === 'edicion';
+        tabEdicion.classList.toggle('is-active', esEdicion);
+        tabEdicion.setAttribute('aria-selected', esEdicion ? 'true' : 'false');
+        panelEdicion.hidden = !esEdicion;
+
+        tabPreview.classList.toggle('is-active', !esEdicion);
+        tabPreview.setAttribute('aria-selected', !esEdicion ? 'true' : 'false');
+        panelPreview.hidden = esEdicion;
+    }
+
+    if (tabEdicion && tabPreview) {
+        tabEdicion.addEventListener('click', () => activarTab('edicion'));
+        tabPreview.addEventListener('click', () => activarTab('preview'));
+    }
+
+    const form = document.getElementById('form-acta');
+    if (!form) return;
+
+    const imagenBaseUrl = {{ url_for('formatos.ver_imagen_acta', ficha_id=ficha.id, acta_id=acta.id)|tojson }};
+    let compromisos = {{ acta.compromisos|tojson }};
+    let asistentes = {{ acta.asistentes|tojson }};
+    let anexosImagenes = {{ acta.anexos_imagenes|tojson }};
+
+    function urlImagen(ruta) {
+        return imagenBaseUrl + '?ruta=' + encodeURIComponent(ruta);
+    }
+
+    function crearInput(tipo, valor, placeholder) {
+        const el = document.createElement('input');
+        el.type = tipo;
+        el.value = valor || '';
+        if (placeholder) el.placeholder = placeholder;
+        return el;
+    }
+
+    function renderCompromisos() {
+        const tbody = document.querySelector('#tabla-compromisos tbody');
+        tbody.innerHTML = '';
+        compromisos.forEach((item, idx) => {
+            const tr = document.createElement('tr');
+
+            const tdAct = document.createElement('td');
+            const inpAct = crearInput('text', item.actividad, 'Actividad o decisión');
+            inpAct.addEventListener('input', () => { item.actividad = inpAct.value; });
+            tdAct.appendChild(inpAct);
+
+            const tdFecha = document.createElement('td');
+            const inpFecha = crearInput('text', item.fecha, 'DD/MM/AAAA');
+            inpFecha.addEventListener('input', () => { item.fecha = inpFecha.value; });
+            tdFecha.appendChild(inpFecha);
+
+            const tdResp = document.createElement('td');
+            const inpResp = crearInput('text', item.responsable, 'Responsable');
+            inpResp.addEventListener('input', () => { item.responsable = inpResp.value; });
+            tdResp.appendChild(inpResp);
+
+            const tdFirma = document.createElement('td');
+            const inpFirmaTxt = crearInput('text', item.firma_texto, 'Texto o participación virtual');
+            inpFirmaTxt.addEventListener('input', () => { item.firma_texto = inpFirmaTxt.value; });
+            tdFirma.appendChild(inpFirmaTxt);
+
+            if (item.firma_imagen_ruta && !item.eliminar_firma) {
+                const img = document.createElement('img');
+                img.src = urlImagen(item.firma_imagen_ruta);
+                img.alt = 'Firma compromiso';
+                img.className = 'firma-thumb';
+                img.style.marginTop = '0.35rem';
+                tdFirma.appendChild(img);
+
+                const chkWrap = document.createElement('label');
+                chkWrap.style.fontSize = '0.78rem';
+                const chk = document.createElement('input');
+                chk.type = 'checkbox';
+                chk.style.width = 'auto';
+                chk.addEventListener('change', () => { item.eliminar_firma = chk.checked; });
+                chkWrap.append(chk, ' Quitar imagen');
+                tdFirma.appendChild(chkWrap);
+            }
+            const inpFile = document.createElement('input');
+            inpFile.type = 'file';
+            inpFile.name = 'compromiso_firma_' + idx;
+            inpFile.accept = '.png,.jpg,.jpeg,image/png,image/jpeg';
+            inpFile.style.marginTop = '0.35rem';
+            tdFirma.appendChild(inpFile);
+
+            const tdDel = document.createElement('td');
+            const btnDel = document.createElement('button');
+            btnDel.type = 'button';
+            btnDel.className = 'btn btn-sm btn-ghost';
+            btnDel.textContent = 'Quitar';
+            btnDel.addEventListener('click', () => {
+                compromisos.splice(idx, 1);
+                renderCompromisos();
+            });
+            tdDel.appendChild(btnDel);
+
+            tr.append(tdAct, tdFecha, tdResp, tdFirma, tdDel);
+            tbody.appendChild(tr);
+        });
+    }
+
+    function renderAsistentes() {
+        const tbody = document.querySelector('#tabla-asistentes tbody');
+        tbody.innerHTML = '';
+        asistentes.forEach((item, idx) => {
+            const tr = document.createElement('tr');
+
+            const tdNom = document.createElement('td');
+            const inpNom = crearInput('text', item.nombre, 'Nombre completo');
+            inpNom.addEventListener('input', () => { item.nombre = inpNom.value; });
+            tdNom.appendChild(inpNom);
+
+            const tdDep = document.createElement('td');
+            const inpDep = crearInput('text', item.dependencia, 'Dependencia / Empresa');
+            inpDep.addEventListener('input', () => { item.dependencia = inpDep.value; });
+            tdDep.appendChild(inpDep);
+
+            const tdApr = document.createElement('td');
+            const selApr = document.createElement('select');
+            ['SI', 'NO', ''].forEach((op) => {
+                const o = document.createElement('option');
+                o.value = op;
+                o.textContent = op || '—';
+                if ((item.aprueba || '') === op) o.selected = true;
+                selApr.appendChild(o);
+            });
+            selApr.addEventListener('change', () => { item.aprueba = selApr.value; });
+            tdApr.appendChild(selApr);
+
+            const tdObs = document.createElement('td');
+            const inpObs = crearInput('text', item.observacion, 'Observación');
+            inpObs.addEventListener('input', () => { item.observacion = inpObs.value; });
+            tdObs.appendChild(inpObs);
+
+            const tdFirma = document.createElement('td');
+            const inpFirmaTxt = crearInput('text', item.firma_texto, 'Texto o participación virtual');
+            inpFirmaTxt.addEventListener('input', () => { item.firma_texto = inpFirmaTxt.value; });
+            tdFirma.appendChild(inpFirmaTxt);
+
+            if (item.firma_imagen_ruta && !item.eliminar_firma) {
+                const img = document.createElement('img');
+                img.src = urlImagen(item.firma_imagen_ruta);
+                img.alt = 'Firma asistente';
+                img.className = 'firma-thumb';
+                img.style.marginTop = '0.35rem';
+                tdFirma.appendChild(img);
+
+                const chkWrap = document.createElement('label');
+                chkWrap.style.fontSize = '0.78rem';
+                const chk = document.createElement('input');
+                chk.type = 'checkbox';
+                chk.style.width = 'auto';
+                chk.addEventListener('change', () => { item.eliminar_firma = chk.checked; });
+                chkWrap.append(chk, ' Quitar imagen');
+                tdFirma.appendChild(chkWrap);
+            }
+            const inpFile = document.createElement('input');
+            inpFile.type = 'file';
+            inpFile.name = 'asistente_firma_' + idx;
+            inpFile.accept = '.png,.jpg,.jpeg,image/png,image/jpeg';
+            inpFile.style.marginTop = '0.35rem';
+            tdFirma.appendChild(inpFile);
+
+            const tdDel = document.createElement('td');
+            const btnDel = document.createElement('button');
+            btnDel.type = 'button';
+            btnDel.className = 'btn btn-sm btn-ghost';
+            btnDel.textContent = 'Quitar';
+            btnDel.addEventListener('click', () => {
+                asistentes.splice(idx, 1);
+                renderAsistentes();
+            });
+            tdDel.appendChild(btnDel);
+
+            tr.append(tdNom, tdDep, tdApr, tdObs, tdFirma, tdDel);
+            tbody.appendChild(tr);
+        });
+    }
+
+    function renderAnexosExistentes() {
+        const cont = document.getElementById('contenedor-anexos-existentes');
+        cont.innerHTML = '';
+        anexosImagenes.forEach((imgMeta, idx) => {
+            const card = document.createElement('div');
+            card.className = 'anexo-img-card';
+
+            const inpTit = crearInput('text', imgMeta.titulo || imgMeta.nombre_original, 'Título de la imagen');
+            inpTit.addEventListener('input', () => { imgMeta.titulo = inpTit.value; });
+
+            const img = document.createElement('img');
+            img.src = urlImagen(imgMeta.ruta);
+            img.alt = imgMeta.titulo || 'Anexo';
+
+            const chkWrap = document.createElement('label');
+            chkWrap.style.fontSize = '0.82rem';
+            const chk = document.createElement('input');
+            chk.type = 'checkbox';
+            chk.addEventListener('change', () => { imgMeta.eliminar = chk.checked; });
+            chkWrap.append(chk, ' Eliminar imagen al guardar');
+
+            card.append(inpTit, img, chkWrap);
+            cont.appendChild(card);
+        });
+    }
+
+    document.getElementById('btn-agregar-compromiso').addEventListener('click', () => {
+        compromisos.push({ actividad: '', fecha: '', responsable: '', firma_texto: '', firma_imagen_ruta: '' });
+        renderCompromisos();
+    });
+
+    document.getElementById('btn-agregar-asistente').addEventListener('click', () => {
+        asistentes.push({ nombre: '', dependencia: 'INSTRUCTOR', aprueba: 'SI', observacion: 'N/A', firma_texto: '', firma_imagen_ruta: '' });
+        renderAsistentes();
+    });
+
+    let contadorAnexos = 1;
+    document.getElementById('btn-agregar-anexo-img').addEventListener('click', () => {
+        const cont = document.getElementById('contenedor-nuevos-anexos');
+        const idNum = contadorAnexos++;
+
+        const fTit = document.createElement('div');
+        fTit.className = 'acta-field';
+        fTit.innerHTML = `<label for="nuevo_anexo_titulo_${idNum}">Título de captura / imagen anexa</label>
+                          <input id="nuevo_anexo_titulo_${idNum}" name="nuevo_anexo_titulo" type="text" placeholder="Ej. Evidencia fotográfica">`;
+
+        const fFile = document.createElement('div');
+        fFile.className = 'acta-field';
+        fFile.innerHTML = `<label for="nuevos_anexos_imagen_${idNum}">Subir imagen PNG o JPG</label>
+                           <input id="nuevos_anexos_imagen_${idNum}" name="nuevos_anexos_imagen" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg">`;
+
+        cont.append(fTit, fFile);
+    });
+
+    form.addEventListener('submit', () => {
+        document.getElementById('compromisos_json').value = JSON.stringify(compromisos);
+        document.getElementById('asistentes_json').value = JSON.stringify(asistentes);
+        document.getElementById('anexos_imagenes_json').value = JSON.stringify(anexosImagenes);
+    });
+
+    renderCompromisos();
+    renderAsistentes();
+    renderAnexosExistentes();
+})();
+</script>
+{% endblock %}

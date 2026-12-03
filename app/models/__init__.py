@@ -46,6 +46,17 @@ from app.models.archivo_ficha import (
 from app.models.observador import NotaObservador
 from app.models.novedades import EtapaProductiva, NovedadAprendiz, SeguimientoProductiva
 from app.models.resultado_calculado import ResultadoCalculadoFicha
+from app.models.acta import (
+    ActaFicha,
+    ESTADO_ACTA_APROBADA,
+    ESTADO_ACTA_BORRADOR,
+    ESTADOS_ACTA,
+    ORDEN_TIPOS_ACTA,
+    TIPO_ACTA_AVANCE,
+    TIPO_ACTA_CIERRE,
+    TIPO_ACTA_INICIO,
+    TIPOS_ACTA,
+)
 from app.features.personalizacion_aprendiz.models import PersonalizacionAprendiz
 from app.features.experiencia_aprendiz.models import ExperienciaAprendiz
 
@@ -64,6 +75,10 @@ __all__ = [
     'MaterialFicha', 'ImportacionJob', 'ArchivoFichaVersion', 'CargaArchivo', 'EnvioCarga',
     'TIPO_PLANEACION', 'TIPO_REPORTE_JUICIOS', 'TIPO_PROGRAMA', 'ETIQUETAS_TIPO', 'NotaObservador',
     'ResultadoCalculadoFicha',
+    'ActaFicha',
+    'TIPO_ACTA_INICIO', 'TIPO_ACTA_AVANCE', 'TIPO_ACTA_CIERRE',
+    'TIPOS_ACTA', 'ORDEN_TIPOS_ACTA', 'ESTADO_ACTA_BORRADOR',
+    'ESTADO_ACTA_APROBADA', 'ESTADOS_ACTA',
     'PersonalizacionAprendiz',
     'ExperienciaAprendiz',
 ]

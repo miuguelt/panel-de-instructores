@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Formatos y actas - Ficha {{ ficha.codigo }} - SENA Control{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/instructor_comunes.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/formatos.css') }}">
+{% endblock %}
+
+{% block content %}
+<header class="page-header">
+    <div class="page-title-cluster">
+        <span class="eyebrow">Ficha {{ ficha.codigo }} · Formato oficial GOR-F-084 V02</span>
+        <h1><i data-lucide="file-text" class="icon-lg" aria-hidden="true"></i> Informes y formatos</h1>
+        <p class="text-muted">{{ ficha.nombre_programa }}</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{{ url_for('formatos.index') }}" class="btn btn-outline">Todas las fichas</a>
+        <a href="{{ url_for('instructor.vision_general', ficha_id=ficha.id) }}" class="btn btn-ghost">Visión general</a>
+    </div>
+</header>
+
+<section class="formatos-grid formatos-grid--tres" aria-label="Actas de la ficha">
+    {% set meta_tipos = {
+        'inicio': {
+            'titulo': 'Acta de inicio',
+            'icono': 'play-circle',
+            'descripcion': 'Alistamiento de actividades de aprendizaje, cronograma, equipo ejecutor, aprendices matriculados, ambientes y materiales.'
+        },
+        'avance': {
+            'titulo': 'Actas de avance',
+            'icono': 'trending-up',
+            'descripcion': 'Seguimiento por corte o periodo frente a la línea de tiempo, juicios evaluativos, alertas, planes de mejoramiento y novedades.'
+        },
+        'cierre': {
+            'titulo': 'Acta de cierre',
+            'icono': 'check-circle-2',
+            'descripcion': 'Verificación de juicios en SOFIA Plus, competencias desarrolladas, estado final de aprendices y novedades para coordinación.'
+        }
+    } %}
+
+    {% for tipo in orden_tipos %}
+    {% set info = meta_tipos[tipo] %}
+    {% set lista = por_tipo.get(tipo, []) %}
+    {% set borrador_abierto = lista|selectattr('estado', 'equalto', 'borrador')|first %}
+    {% set aprobada_vigente = lista|selectattr('estado', 'equalto', 'aprobada')|selectattr('es_vigente')|first %}
+
+    <article class="formato-card" aria-labelledby="card-{{ tipo }}-title">
+        <div class="formato-card-head">
+            <h2 class="formato-card-title" id="card-{{ tipo }}-title">
+                <i data-lucide="{{ info.icono }}" class="icon-md" aria-hidden="true"></i>
+                {{ info.titulo }}
+            </h2>
+            {% if aprobada_vigente %}
+                <span class="badge badge-success">Aprobada</span>
+            {% elif borrador_abierto %}
+                <span class="badge badge-warning">En borrador</span>
+            {% else %}
+                <span class="badge badge-secondary">Pendiente</span>
+            {% endif %}
+        </div>
+
+        <p class="formato-card-desc">{{ info.descripcion }}</p>
+
+        {% if lista %}
+        <ul class="acta-lista">
+            {% for acta in lista %}
+            <li class="acta-item">
+                <div class="acta-item-top">
+                    <strong>Acta No. {{ acta.numero_acta }} · v{{ acta.version }}</strong>
+                    <span class="badge {{ 'badge-success' if acta.esta_aprobada else 'badge-warning' }}">
+                        {{ acta.estado_etiqueta }}
+                    </span>
+                </div>
+                <div class="acta-item-meta">
+                    <span>Fecha: {{ acta.fecha_reunion.strftime('%d/%m/%Y') }}</span>
+                    {% if acta.corte %}<span>{{ acta.corte.nombre }}</span>{% endif %}
+                    {% if acta.esta_aprobada and acta.aprobada_en %}
+                        <span>Aprobada: {{ acta.aprobada_en.strftime('%d/%m/%Y') }}</span>
+                    {% endif %}
+                </div>
+                <div class="acta-item-actions">
+                    <a href="{{ url_for('formatos.detalle_acta', ficha_id=ficha.id, acta_id=acta.id) }}"
+                       class="btn btn-sm {{ 'btn-outline' if acta.esta_aprobada else 'btn-primary' }}">
+                        {{ 'Ver / Gestionar' if acta.esta_aprobada else 'Editar y aprobar' }}
+                    </a>
+                    {% if acta.esta_aprobada %}
+                    <a href="{{ url_for('formatos.descargar_acta', ficha_id=ficha.id, acta_id=acta.id) }}"
+                       class="btn btn-sm btn-primary">
+                        <i data-lucide="download" class="icon-sm" aria-hidden="true"></i>
+                        Descargar DOCX
+                    </a>
+                    {% else %}
+                    <a href="{{ url_for('formatos.descargar_acta', ficha_id=ficha.id, acta_id=acta.id) }}"
+                       class="btn btn-sm btn-outline">
+                        Borrador DOCX
+                    </a>
+                    {% endif %}
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-muted">Aún no se ha generado ningún registro de {{ info.titulo|lower }}.</p>
+        {% endif %}
+
+        <div class="formato-card-actions">
+            {% if tipo == 'avance' %}
+            <form method="POST" action="{{ url_for('formatos.crear_acta', ficha_id=ficha.id, tipo='avance') }}"
+                  style="display:flex; flex-wrap:wrap; gap:0.5rem; width:100%;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% if cortes %}
+                <label for="corte_avance" class="sr-only">Corte para acta de avance</label>
+                <select id="corte_avance" name="corte_id" style="flex:1 1 140px; padding:0.45rem; border-radius:var(--radius-sm); border:1px solid var(--border-subtle);">
+                    <option value="">Seguimiento general</option>
+                    {% for c in cortes %}
+                    <option value="{{ c.id }}">{{ c.nombre }}</option>
+                    {% endfor %}
+                </select>
+                {% endif %}
+                <button type="submit" class="btn btn-primary">
+                    <i data-lucide="plus" class="icon-sm" aria-hidden="true"></i>
+                    Nueva acta de avance
+                </button>
+            </form>
+            {% elif borrador_abierto %}
+            <a href="{{ url_for('formatos.detalle_acta', ficha_id=ficha.id, acta_id=borrador_abierto.id) }}" class="btn btn-primary">
+                Continuar borrador
+            </a>
+            {% elif not aprobada_vigente %}
+            <form method="POST" action="{{ url_for('formatos.crear_acta', ficha_id=ficha.id, tipo=tipo) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-primary">
+                    <i data-lucide="plus" class="icon-sm" aria-hidden="true"></i>
+                    Generar {{ info.titulo|lower }}
+                </button>
+            </form>
+            {% else %}
+            <form method="POST" action="{{ url_for('formatos.nueva_version', ficha_id=ficha.id, acta_id=aprobada_vigente.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline">
+                    Crear nueva versión
+                </button>
+            </form>
+            {% endif %}
+        </div>
+    </article>
+    {% endfor %}
+</section>
+{% endblock %}

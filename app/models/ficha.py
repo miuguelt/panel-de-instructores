@@ -56,6 +56,8 @@ class Ficha(db.Model):
                              cascade='all, delete-orphan')
     archivos_versionados = db.relationship('ArchivoFichaVersion', back_populates='ficha',
                                            lazy='dynamic', cascade='all, delete-orphan')
+    actas = db.relationship('ActaFicha', back_populates='ficha',
+                            lazy='dynamic', cascade='all, delete-orphan')
 
     def __repr__(self):
         return f'<Ficha {self.codigo} - {self.nombre_programa}>'

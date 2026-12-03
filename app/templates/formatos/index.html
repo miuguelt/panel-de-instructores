@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Informes y formatos - SENA Control{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/instructor_comunes.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/formatos.css') }}">
+{% endblock %}
+
+{% block content %}
+<header class="page-header">
+    <div class="page-title-cluster">
+        <span class="eyebrow">Gestión documental SENA</span>
+        <h1><i data-lucide="file-text" class="icon-lg" aria-hidden="true"></i> Informes y formatos</h1>
+        <p class="text-muted">Genera, aprueba y descarga los formatos institucionales por ficha.</p>
+    </div>
+</header>
+
+<section aria-labelledby="catalogo-formatos-title" class="formatos-grid formatos-grid--dos">
+    {% for fmt in catalogo_formatos %}
+    <article class="formato-card" id="catalogo-formatos-title">
+        <div class="formato-card-head">
+            <h2 class="formato-card-title">
+                <i data-lucide="file-check-2" class="icon-md" aria-hidden="true"></i>
+                {{ fmt.titulo }}
+            </h2>
+            <span class="badge badge-success">Disponible</span>
+        </div>
+        <p class="formato-card-desc">{{ fmt.descripcion }}</p>
+    </article>
+    {% endfor %}
+
+    <article class="formato-card">
+        <div class="formato-card-head">
+            <h2 class="formato-card-title">
+                <i data-lucide="layers" class="icon-md" aria-hidden="true"></i>
+                Nuevos formatos e informes
+            </h2>
+            <span class="badge badge-secondary">Escalable</span>
+        </div>
+        <p class="formato-card-desc">
+            Esta área centraliza la generación documental del centro de formación. Selecciona una ficha
+            para gestionar sus actas o consultar los formatos habilitados.
+        </p>
+    </article>
+</section>
+
+<section class="formato-card" aria-labelledby="selector-fichas-title">
+    <div class="formato-card-head">
+        <h2 class="formato-card-title" id="selector-fichas-title">
+            <i data-lucide="folder-open" class="icon-md" aria-hidden="true"></i>
+            Fichas disponibles
+        </h2>
+        <span class="badge badge-info">{{ fichas|length }} {{ 'ficha' if fichas|length == 1 else 'fichas' }}</span>
+    </div>
+
+    {% if not fichas %}
+    <div class="empty-state">
+        <h3>No tienes fichas asignadas</h3>
+        <p>Cuando crees o te vinculen a una ficha podrás generar y descargar sus actas.</p>
+    </div>
+    {% else %}
+    <div class="table-responsive">
+        <table class="fichas-formatos-tabla">
+            <thead>
+                <tr>
+                    <th>Ficha</th>
+                    <th>Programa de formación</th>
+                    <th>Inicio</th>
+                    <th>Avance</th>
+                    <th>Cierre</th>
+                    <th>Acción</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in fichas %}
+                {% set info = resumen_actas.get(f.id, {}) %}
+                {% set acta_ini = info.get('inicio') %}
+                {% set actas_av = info.get('avance', []) %}
+                {% set acta_cie = info.get('cierre') %}
+                <tr>
+                    <td><strong>{{ f.codigo }}</strong></td>
+                    <td>{{ f.nombre_programa }}</td>
+                    <td>
+                        {% if acta_ini %}
+                            <span class="badge {{ 'badge-success' if acta_ini.esta_aprobada else 'badge-warning' }}">
+                                {{ acta_ini.estado_etiqueta }}
+                            </span>
+                        {% else %}
+                            <span class="badge badge-secondary">Sin generar</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if actas_av %}
+                            <span class="badge badge-info">{{ actas_av|length }} {{ 'acta' if actas_av|length == 1 else 'actas' }}</span>
+                        {% else %}
+                            <span class="badge badge-secondary">Sin generar</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if acta_cie %}
+                            <span class="badge {{ 'badge-success' if acta_cie.esta_aprobada else 'badge-warning' }}">
+                                {{ acta_cie.estado_etiqueta }}
+                            </span>
+                        {% else %}
+                            <span class="badge badge-secondary">Sin generar</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="{{ url_for('formatos.ficha_formatos', ficha_id=f.id) }}" class="btn btn-sm btn-primary">
+                            Abrir formatos
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

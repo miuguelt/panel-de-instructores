@@ -2,7 +2,7 @@
 (function (host) {
   function initProseLayout(document, view) {
     const selector = 'p, dd, blockquote';
-    const excluded = 'nav, button, table, pre, code, [role="button"], [role="alert"], [role="status"], .toast, .notification, .alert, .eyebrow, .overline, .kicker, .document-type';
+    const excluded = 'nav, button, table, pre, code, [popover], [role="button"], [role="alert"], [role="status"], .toast, .notification, .alert, .eyebrow, .overline, .kicker, .document-type';
     const tracked = new Set();
     const initialAlignments = new Map();
     function update(element) {

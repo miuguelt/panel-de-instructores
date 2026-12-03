@@ -1,0 +1,363 @@
+/* =========================================
+   INFORMES Y FORMATOS — SENA Control
+   Consume exclusivamente los tokens de styles.css.
+   ========================================= */
+
+.formatos-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+    margin-bottom: 1.5rem;
+}
+
+@media (min-width: 768px) {
+    .formatos-grid--dos {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .formatos-grid--tres {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.formato-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    padding: 1.35rem;
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius);
+    background: var(--bg-card);
+    box-shadow: var(--shadow-sm);
+    min-width: 0;
+}
+
+.formato-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.formato-card-title {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0;
+    font-size: 1.05rem;
+    color: var(--text-strong);
+}
+
+.formato-card-desc {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.92rem;
+    line-height: 1.5;
+}
+
+.formato-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: auto;
+    padding-top: 0.5rem;
+}
+
+.acta-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.acta-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    padding: 0.95rem 1.05rem;
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+}
+
+.acta-item-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.acta-item-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem 0.9rem;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+}
+
+.acta-item-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+/* ---- Editor de Acta ---- */
+.acta-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.25rem;
+    border-bottom: 1px solid var(--border-divider);
+    padding-bottom: 0.75rem;
+}
+
+.acta-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.55rem 1rem;
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-sm);
+    background: var(--bg-card);
+    color: var(--text-muted);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.acta-tab-btn.is-active {
+    border-color: var(--sena-green);
+    background: var(--sena-green-light);
+    color: var(--status-success-text);
+}
+
+.acta-form-section {
+    padding: 1.35rem;
+    margin-bottom: 1.25rem;
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius);
+    background: var(--bg-card);
+}
+
+.acta-form-section h2 {
+    margin: 0 0 1rem;
+    font-size: 1.05rem;
+    color: var(--text-strong);
+}
+
+.acta-fields-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+}
+
+@media (min-width: 768px) {
+    .acta-fields-grid--2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .acta-fields-grid--3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.acta-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+.acta-field--full {
+    grid-column: 1 / -1;
+}
+
+.acta-field label {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--text-strong);
+}
+
+.acta-field input,
+.acta-field select,
+.acta-field textarea {
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    color: var(--text-strong);
+    font: inherit;
+    box-sizing: border-box;
+}
+
+.acta-field textarea {
+    min-height: 110px;
+    resize: vertical;
+    line-height: 1.5;
+}
+
+.acta-field textarea.textarea-lg {
+    min-height: 220px;
+}
+
+.acta-dyn-table-wrap {
+    overflow-x: auto;
+    margin-bottom: 0.75rem;
+}
+
+.acta-dyn-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 680px;
+}
+
+.acta-dyn-table th,
+.acta-dyn-table td {
+    padding: 0.55rem;
+    border: 1px solid var(--border-divider);
+    vertical-align: top;
+    text-align: left;
+    font-size: 0.88rem;
+}
+
+.acta-dyn-table th {
+    background: var(--bg-surface);
+    color: var(--text-strong);
+    font-weight: 700;
+}
+
+.acta-dyn-table input,
+.acta-dyn-table select {
+    width: 100%;
+    padding: 0.4rem 0.55rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    background: var(--bg-card);
+    color: var(--text-strong);
+    font: inherit;
+    box-sizing: border-box;
+}
+
+.firma-thumb {
+    display: block;
+    max-width: 130px;
+    max-height: 56px;
+    object-fit: contain;
+    margin-bottom: 0.35rem;
+    padding: 0.2rem;
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-sm);
+    background: #fff;
+}
+
+.anexos-img-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.anexo-img-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.85rem;
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+}
+
+.anexo-img-card img {
+    width: 100%;
+    max-height: 180px;
+    object-fit: contain;
+    border-radius: var(--radius-sm);
+    background: #fff;
+}
+
+.acta-sticky-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 1rem 1.35rem;
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius);
+    background: var(--bg-card);
+}
+
+.acta-sticky-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+/* ---- Vista previa oficial GOR-F-084 V02 ---- */
+.gor-preview-sheet {
+    padding: 1.5rem;
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius);
+    background: var(--bg-card);
+    overflow-x: auto;
+}
+
+.gor-preview-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.85rem 1rem;
+    margin-bottom: 1rem;
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+}
+
+.gor-preview-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 680px;
+    font-size: 0.9rem;
+    line-height: 1.48;
+}
+
+.gor-preview-table th,
+.gor-preview-table td {
+    border: 1px solid var(--border-subtle);
+    padding: 0.65rem 0.75rem;
+    vertical-align: top;
+    text-align: left;
+    color: var(--text-strong);
+}
+
+.gor-section-bar {
+    background: var(--bg-surface);
+    font-weight: 700;
+    text-align: center;
+}
+
+.gor-preformatted {
+    white-space: pre-wrap;
+    margin: 0.35rem 0 0;
+}
+
+.gor-ley-1581 {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    line-height: 1.45;
+}
+
+.fichas-formatos-tabla {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.fichas-formatos-tabla th,
+.fichas-formatos-tabla td {
+    padding: 0.75rem 0.85rem;
+    border-bottom: 1px solid var(--border-divider);
+    text-align: left;
+    vertical-align: middle;
+}

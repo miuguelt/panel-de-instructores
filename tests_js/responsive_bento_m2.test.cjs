@@ -15,14 +15,14 @@ const alertasHtml = fs.readFileSync(alertasPath, 'utf8');
 const observadorHtml = fs.readFileSync(observadorPath, 'utf8');
 const juiciosHtml = fs.readFileSync(juiciosPath, 'utf8');
 
-test('F07: adaptación y contención de cabecera en .nav-shell para viewports móviles (<= 420px y <= 360px)', () => {
-    // En pantallas de 420px o menos, nav-shell debe permitir flex-wrap y limitar su caja
-    assert.match(stylesCss, /@media\s*\(max-width:\s*420px\)\s*\{[\s\S]*?\.nav-shell\s*\{[\s\S]*?flex-wrap:\s*wrap;/);
-    assert.match(stylesCss, /@media\s*\(max-width:\s*420px\)\s*\{[\s\S]*?\.nav-shell\s*\{[\s\S]*?box-sizing:\s*border-box;/);
+test('F07: adaptación y contención de cabecera en .nav-shell para viewports móviles (<= 1279px y <= 760px)', () => {
+    // Por debajo de 1280px, nav-shell permite flex-wrap y baja la navegación primaria a su propia fila
+    assert.match(stylesCss, /@media\s*\(max-width:\s*1279px\)\s*\{[\s\S]*?\.nav-shell\s*\{\s*flex-wrap:\s*wrap;\s*\}/);
 
-    // En pantallas ultraestrechas (<= 360px), se garantiza contención del brand y ellipsis en el título
-    assert.match(stylesCss, /@media\s*\(max-width:\s*360px\)\s*\{[\s\S]*?\.nav-shell\s*\{[\s\S]*?flex-wrap:\s*wrap;/);
-    assert.match(stylesCss, /@media\s*\(max-width:\s*360px\)\s*\{[\s\S]*?\.nav-brand\s*\{[\s\S]*?max-width:\s*calc/);
+    // En móvil (<= 760px), la marca comparte la fila superior con min-width: 0 y los enlaces pasan al menú hamburguesa
+    assert.match(stylesCss, /@media\s*\(max-width:\s*760px\)\s*\{[\s\S]*?\.nav-brand\s*\{[\s\S]*?flex:\s*1 1 0;[\s\S]*?min-width:\s*0;/);
+    assert.match(stylesCss, /@media\s*\(max-width:\s*760px\)\s*\{[\s\S]*?\.nav-shell\s*>\s*\.nav-primary\s*\{\s*display:\s*none;\s*\}/);
+    assert.match(stylesCss, /@media\s*\(max-width:\s*760px\)\s*\{[\s\S]*?\.nav-shell:has\(\.nav-context-slot\)\s*\{[\s\S]*?flex-wrap:\s*wrap;/);
 });
 
 test('F06: encapsulación accesible en .table-responsive de tablas del panel de instructores', () => {

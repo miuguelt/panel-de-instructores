@@ -131,3 +131,7 @@ PROJECT_GENOME.md
 conversations/
 memory-bank/
 # --- end DevBrain rastros de agentes IA ---
+
+# Ejemplos reales con datos personales en docs/Formatos (solo se empaqueta la plantilla oficial)
+docs/Formatos/*
+!docs/Formatos/GOR-F-084FormatodeActaV02.docx

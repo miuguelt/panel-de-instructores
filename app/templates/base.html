@@ -15,6 +15,7 @@
     <script src="{{ url_for('static', filename='js/loading-indicator.js') }}" defer></script>
     <script src="{{ url_for('static', filename='vendor/htmx/htmx.min.js') }}" defer></script>
     <script src="{{ url_for('static', filename='vendor/lucide/lucide.min.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/menu-navegacion.js') }}" defer></script>
     {% block head %}{% endblock %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/modal-system.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/loading-indicator.css') }}">
@@ -66,6 +67,7 @@
                 {% set ep_general = request.endpoint %}
                 {% set enlaces_generales = [
                     {'label': 'Mis fichas', 'icon': 'layout-grid', 'url': url_for('instructor.dashboard'), 'activo': ep_general in ('instructor.dashboard', 'instructor.fichas', 'instructor.importar_reporte_ficha')},
+                    {'label': 'Informes y formatos', 'icon': 'file-text', 'url': url_for('formatos.index'), 'activo': request.blueprint == 'formatos' and (ficha is not defined or not ficha)},
                     {'label': 'Fichas por certificar', 'icon': 'award', 'url': url_for('comite.fichas_terminadas'), 'activo': ep_general == 'comite.fichas_terminadas'},
                 ] %}
                 {% set enlaces_generales = enlaces_generales + [{'label': 'Programación', 'icon': 'calendar-range', 'url': url_for('programacion.calendario'), 'activo': request.blueprint in ('programacion', 'equipos'), 'contador': alertas_programacion}] %}
@@ -94,7 +96,7 @@
                     </a>
                     {% set partes_nombre = (current_user.nombre or '?').split() %}
                     <button type="button" class="nav-user-trigger" popovertarget="nav-user-menu" aria-haspopup="true"
-                            aria-label="Menú de usuario: {{ current_user.nombre }}">
+                            aria-expanded="false" aria-label="Menú de usuario: {{ current_user.nombre }}">
                         <span class="nav-avatar" aria-hidden="true">{{ (partes_nombre[0][:1] ~ (partes_nombre[1][:1] if partes_nombre|length > 1 else ''))|upper }}</span>
                         <i data-lucide="menu" class="icon-sm nav-user-hamburger" aria-hidden="true"></i>
                         <i data-lucide="chevron-down" class="icon-sm nav-user-chevron" aria-hidden="true"></i>
@@ -109,6 +111,7 @@
                             <a href="{{ e.url }}" class="app-popover-item {% if e.activo %}is-active{% endif %}"{% if e.activo %} aria-current="page"{% endif %}>
                                 <i data-lucide="{{ e.icon }}" class="icon-sm" aria-hidden="true"></i>
                                 <span>{{ e.label }}</span>
+                                {% if e.contador %}<span class="app-popover-count">{{ e.contador|contador_compacto }}</span>{% endif %}
                             </a>
                             {% endfor %}
                             <a href="{{ url_for('seguimiento.notificaciones_instructor') }}" class="app-popover-item">
@@ -117,11 +120,28 @@
                                 {% if notificaciones_no_leidas %}<span class="app-popover-count">{{ notificaciones_no_leidas|contador_compacto }}</span>{% endif %}
                             </a>
                         </div>
-                        <button type="button" onclick="toggleTheme()" class="app-popover-item theme-toggle-btn"
-                                title="Cambiar tema de interfaz. Tema actual: SENA" aria-label="Cambiar tema de interfaz">
-                            <i data-lucide="palette" class="icon-sm" aria-hidden="true"></i>
-                            <span>Cambiar tema</span>
-                        </button>
+                        <div class="nav-theme-section" role="group" aria-label="Tema de interfaz">
+                            <button type="button" onclick="toggleTheme()" class="app-popover-item theme-toggle-btn"
+                                    title="Cambiar tema de interfaz. Tema actual: SENA" aria-label="Cambiar tema de interfaz">
+                                <i data-lucide="palette" class="icon-sm" aria-hidden="true"></i>
+                                <span>Cambiar tema</span>
+                                <span id="nav-theme-active-badge" class="badge badge-subtle badge-sm">SENA</span>
+                            </button>
+                            <div class="nav-theme-grid">
+                                <button type="button" class="nav-theme-option" data-theme-option="sena" onclick="setTheme('sena')" aria-pressed="false">
+                                    <span class="nav-theme-swatch nav-theme-swatch--sena" aria-hidden="true"></span>
+                                    <span>SENA</span>
+                                </button>
+                                <button type="button" class="nav-theme-option" data-theme-option="elegant" onclick="setTheme('elegant')" aria-pressed="false">
+                                    <span class="nav-theme-swatch nav-theme-swatch--elegant" aria-hidden="true"></span>
+                                    <span>Elegante</span>
+                                </button>
+                                <button type="button" class="nav-theme-option" data-theme-option="ocean" onclick="setTheme('ocean')" aria-pressed="false">
+                                    <span class="nav-theme-swatch nav-theme-swatch--ocean" aria-hidden="true"></span>
+                                    <span>Océano</span>
+                                </button>
+                            </div>
+                        </div>
                         <span id="theme-float-status" class="sr-only" aria-live="polite"></span>
                         <form method="POST" action="{{ url_for('auth.logout') }}" class="logout-form" hx-boost="false">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -158,7 +178,7 @@
                     </a>
                     {% endif %}
                     {% endfor %}
-                    <button type="button" class="ficha-nav-more{% if activo_mas %} is-active{% endif %}" popovertarget="ficha-nav-mas" aria-haspopup="true" aria-label="Más módulos{% if activo_mas %}. Módulo actual: {{ activo_mas.label }}{% endif %}">
+                    <button type="button" class="ficha-nav-more{% if activo_mas %} is-active{% endif %}" popovertarget="ficha-nav-mas" aria-haspopup="true" aria-expanded="false" aria-label="Más módulos{% if activo_mas %}. Módulo actual: {{ activo_mas.label }}{% endif %}">
                         <i data-lucide="{{ activo_mas.icon if activo_mas else 'layout-grid' }}" class="nav-icon" aria-hidden="true"></i>
                         <span class="ficha-nav-more-text">{{ activo_mas.label if activo_mas else 'Más módulos' }}</span>
                         <i data-lucide="chevron-down" class="nav-icon ficha-nav-more-chevron" aria-hidden="true"></i>
@@ -171,7 +191,10 @@
                         {% for m in grupo.modulos %}
                         <a href="{{ m.url }}" class="ficha-nav-item{% if m.activo %} is-active{% endif %}" title="{{ m.title }}"{% if m.activo %} aria-current="page"{% endif %}>
                             <i data-lucide="{{ m.icon }}" class="nav-icon" aria-hidden="true"></i>
-                            <span class="ficha-nav-label">{{ m.label }}</span>
+                            <span class="ficha-nav-item-copy">
+                                <span class="ficha-nav-item-title"><span class="ficha-nav-label">{{ m.label }}</span></span>
+                                {% if m.title %}<small class="ficha-nav-item-desc">{{ m.title }}</small>{% endif %}
+                            </span>
                         </a>
                         {% endfor %}
                     </div>
@@ -232,11 +255,7 @@
                 }, 4000 + (index * 500));
             });
 
-            // Mantener visible el módulo activo en la barra horizontal
-            const activeFichaLink = document.querySelector('.ficha-nav a.is-active');
-            if (activeFichaLink) {
-                activeFichaLink.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-            }
+            // Los avisos temporales se cierran solos tras 4 segundos.
         }
         document.addEventListener('DOMContentLoaded', inicializarUIBase);
         document.addEventListener('htmx:load', inicializarUIBase);
@@ -314,6 +333,13 @@
                 boton.setAttribute('title', 'Cambiar tema de interfaz. Tema actual: ' + nombre);
                 boton.setAttribute('aria-label', 'Cambiar tema de interfaz');
             }
+            var insignia = document.getElementById('nav-theme-active-badge');
+            if (insignia) insignia.textContent = nombre;
+            document.querySelectorAll('[data-theme-option]').forEach(function(el) {
+                var activo = el.getAttribute('data-theme-option') === themeName;
+                el.classList.toggle('is-active', activo);
+                el.setAttribute('aria-pressed', activo ? 'true' : 'false');
+            });
             var estado = document.getElementById('theme-float-status');
             if (estado) estado.textContent = 'Tema ' + nombre + ' activo.';
         }
@@ -365,16 +391,16 @@
         </section>
     </dialog>
     <script>
-        document.addEventListener('DOMContentLoaded', function() {
+        function inicializarIconosYSincronizarMenu() {
             if (window.lucide && typeof window.lucide.createIcons === 'function') {
                 window.lucide.createIcons();
             }
-        });
-        document.body.addEventListener('htmx:afterSwap', function() {
-            if (window.lucide && typeof window.lucide.createIcons === 'function') {
-                window.lucide.createIcons();
+            if (window.ADSO_MENU && typeof window.ADSO_MENU.sincronizar === 'function') {
+                window.ADSO_MENU.sincronizar();
             }
-        });
+        }
+        document.addEventListener('DOMContentLoaded', inicializarIconosYSincronizarMenu);
+        document.body.addEventListener('htmx:afterSwap', inicializarIconosYSincronizarMenu);
     </script>
 </body>
 </html>

@@ -96,13 +96,24 @@ done
 echo "PostgreSQL listo."
 
 if [ "$RUN_MIGRATIONS" = "true" ]; then
-  # --- Migraciones ---
-  echo "Aplicando migraciones desde el proceso '${PROCESS_ROLE}'..."
-  if ! python3 -m flask db upgrade; then
-    echo "[ERROR] No se pudieron aplicar las migraciones. Abortando para proteger los datos." >&2
+  # --- Migraciones idempotentes (solo si hay revisiones pendientes) ---
+  set +e
+  python3 scripts/asegurar_migraciones.py --verificar
+  MIG_STATUS=$?
+  set -e
+  if [ "$MIG_STATUS" -eq 0 ]; then
+    echo "Base de datos al día; se omite 'flask db upgrade'."
+  elif [ "$MIG_STATUS" -eq 10 ]; then
+    echo "Aplicando migraciones pendientes desde el proceso '${PROCESS_ROLE}'..."
+    if ! python3 scripts/asegurar_migraciones.py --ejecutar -- python3 -m flask db upgrade; then
+      echo "[ERROR] No se pudieron aplicar las migraciones. Abortando para proteger los datos." >&2
+      exit 1
+    fi
+    echo "Migraciones aplicadas."
+  else
+    echo "[ERROR] No se pudo verificar el estado de migraciones (código $MIG_STATUS)." >&2
     exit 1
   fi
-  echo "Migraciones aplicadas."
 else
   echo "Migraciones omitidas en el proceso '${PROCESS_ROLE}'; las ejecuta el servicio web."
 fi

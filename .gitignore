@@ -258,3 +258,7 @@ memory-bank/
 /tmp_pytest*/
 /temp_*.html
 /test_*.html
+
+# Ejemplos reales con datos personales en docs/Formatos (solo se sube la plantilla oficial)
+docs/Formatos/*
+!docs/Formatos/GOR-F-084FormatodeActaV02.docx

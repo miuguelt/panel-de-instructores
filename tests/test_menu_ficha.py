@@ -21,7 +21,7 @@ from app.models import (
 PRINCIPALES = ('Visión general', 'Asistencia', 'Tareas', 'Aprendices', 'Juicios', 'Planeación', 'Seguimiento')
 # Casos, planes, novedades y observador son pestañas de «Seguimiento», no entradas sueltas del menú.
 SECUNDARIOS = ('Aseo', 'Ranking', 'Grupos', 'Fila de atención',
-               'Estadísticas', 'Pruebas Saber TyT', 'Materiales')
+               'Formatos y actas', 'Estadísticas', 'Pruebas Saber TyT', 'Materiales')
 
 
 class MenuFichaTestCase(unittest.TestCase):
@@ -135,7 +135,9 @@ class MenuFichaTestCase(unittest.TestCase):
         menu = re.search(r'<div id="nav-user-menu" popover[\s\S]*?</form>\s*</div>', html)
         self.assertIsNotNone(menu)
         self.assertIn('popovertarget="nav-user-menu"', html)
-        for texto in ('Instructora de prueba', 'Notificaciones', 'Cambiar tema', 'Salir', 'name="csrf_token"', 'toggleTheme()'):
+        self.assertIn('aria-expanded="false"', html)
+        for texto in ('Instructora de prueba', 'Notificaciones', 'Cambiar tema', 'Salir',
+                      'name="csrf_token"', 'toggleTheme()', "setTheme('sena')", "setTheme('elegant')", "setTheme('ocean')"):
             self.assertIn(texto, menu.group(0))
         self.assertNotIn('class="theme-float"', html)
         self.assertIn('class="nav-icon-button"', html)

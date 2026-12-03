@@ -27,6 +27,7 @@ class ModulosFichaTestCase(unittest.TestCase):
                                               'Juicios', 'Planeación', 'Seguimiento'])
         secundarios = [m['label'] for g in menu['grupos'] for m in g['modulos']]
         self.assertIn('Aseo', secundarios)
+        self.assertIn('Formatos y actas', secundarios)
         self.assertNotIn('Alertas', secundarios)
         for pestana in ('Observador', 'Casos de seguimiento', 'Novedades'):
             self.assertNotIn(pestana, secundarios)
@@ -56,6 +57,8 @@ class ModulosFichaTestCase(unittest.TestCase):
         menu = modulos_ficha(self.ficha, 'ranking.ranking', 'ranking')
         self.assertEqual(menu['activo_secundario']['label'], 'Ranking')
         self.assertFalse(any(m['activo'] for m in menu['principales']))
+        menu_fmt = modulos_ficha(self.ficha, 'formatos.ficha_formatos', 'formatos')
+        self.assertEqual(menu_fmt['activo_secundario']['label'], 'Formatos y actas')
 
     def test_alertas_activo_y_contador(self):
         menu = modulos_ficha(self.ficha, 'instructor.alertas', 'instructor', alertas=4)

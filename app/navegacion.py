@@ -19,7 +19,7 @@ ENDPOINTS_SEGUIMIENTO = ('seguimiento.casos_seguimiento', 'seguimiento.gestionar
 
 # Blueprints en los que se muestra la barra de la ficha.
 BLUEPRINTS_CON_MENU = ('instructor', 'ranking', 'aseo', 'seguimiento', 'planeacion',
-                       'grupos', 'atencion', 'tyt', 'comite')
+                       'grupos', 'atencion', 'tyt', 'comite', 'formatos')
 
 
 def _modulo(label, icon, title, url, activo):
@@ -85,6 +85,8 @@ def modulos_ficha(ficha, endpoint, blueprint, corte_id=None, alertas=None):
                     url_for('atencion.fila_atencion', ficha_id=fid), blueprint == 'atencion'),
         ]},
         {'titulo': 'Informes y recursos', 'modulos': [
+            _modulo('Formatos y actas', 'file-text', 'Actas de inicio, avance, cierre y otros formatos',
+                    url_for('formatos.ficha_formatos', ficha_id=fid), blueprint == 'formatos'),
             _modulo('Estadísticas', 'bar-chart-3', 'Estadísticas de juicios de la ficha',
                     url_for('instructor.estadisticas', ficha_id=fid), ep == 'instructor.estadisticas'),
             _modulo('Pruebas Saber TyT', 'target', 'Preparación para las pruebas Saber TyT',

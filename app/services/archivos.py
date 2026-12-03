@@ -180,6 +180,7 @@ class TiposCarpeta(str, Enum):
     ENTREGAS = 'entregas'
     PLANES_MEJORAMIENTO = 'planes_mejoramiento'
     JUSTIFICACIONES = 'justificaciones'
+    ACTAS = 'actas'
 
     def __str__(self) -> str:
         return self.value
@@ -481,6 +482,64 @@ class ArchivoService:
 
         return ResultadoGuardar(
             url=url,
+            ruta=ruta_completa,
+            nombre_original=nombre_original,
+            nombre_archivo=nombre_archivo,
+            tamano=tamano,
+        )
+
+    @staticmethod
+    def guardar_bytes(
+        contenido: bytes,
+        nombre_archivo_original: str,
+        carpeta: TiposCarpeta | str,
+        subcarpeta: str = '',
+        prefijo_extra: str = '',
+    ) -> ResultadoGuardar:
+        """Guarda un documento generado en memoria de forma atómica dentro de UPLOAD_FOLDER."""
+        if not contenido:
+            raise ErrorArchivoVacio('El contenido del archivo generado está vacío.')
+
+        nombre_original = secure_filename(nombre_archivo_original) or 'documento.bin'
+        uuid_prefijo = uuid4().hex[:12]
+        nombre_archivo = (
+            f'{prefijo_extra}_{uuid_prefijo}_{nombre_original}'
+            if prefijo_extra else f'{uuid_prefijo}_{nombre_original}'
+        )
+
+        partes = [current_app.config['UPLOAD_FOLDER'], str(carpeta)]
+        if subcarpeta:
+            partes.append(str(subcarpeta))
+        directorio = os.path.join(*partes)
+        try:
+            os.makedirs(directorio, exist_ok=True)
+        except OSError as exc:
+            current_app.logger.error('No se pudo crear %s: %s', directorio, exc)
+            raise ErrorArchivo('El servidor no pudo preparar la carpeta de destino.') from exc
+
+        ruta_completa = os.path.join(directorio, nombre_archivo)
+        ruta_parcial = f'{ruta_completa}.part'
+        try:
+            with open(ruta_parcial, 'wb') as handle:
+                handle.write(contenido)
+            tamano = os.path.getsize(ruta_parcial)
+            if tamano == 0:
+                raise ErrorArchivoVacio('El archivo generado quedó vacío.')
+            os.replace(ruta_parcial, ruta_completa)
+        except ErrorArchivo:
+            _borrar_silencioso(ruta_parcial)
+            raise
+        except OSError as exc:
+            _borrar_silencioso(ruta_parcial)
+            current_app.logger.error('Fallo al escribir %s: %s', ruta_completa, exc)
+            raise ErrorArchivo('El servidor no pudo guardar el archivo generado.') from exc
+
+        partes_url = [str(carpeta)]
+        if subcarpeta:
+            partes_url.append(str(subcarpeta))
+        partes_url.append(nombre_archivo)
+        return ResultadoGuardar(
+            url='/'.join(partes_url),
             ruta=ruta_completa,
             nombre_original=nombre_original,
             nombre_archivo=nombre_archivo,

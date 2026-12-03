@@ -240,12 +240,39 @@ def motivos_evidencia_desactualizada(funciones, ruta_evidencia, raiz):
     return motivos
 
 
+def _resolver_python_pruebas(raiz):
+    """Prefiere el entorno virtual del proyecto si tiene pytest disponible."""
+    raiz = Path(raiz)
+    candidatos = (
+        raiz / 'venv_win' / 'Scripts' / 'python.exe',
+        raiz / '.venv' / 'Scripts' / 'python.exe',
+        raiz / 'venv' / 'Scripts' / 'python.exe',
+        raiz / '.venv' / 'bin' / 'python',
+        raiz / 'venv' / 'bin' / 'python',
+    )
+    for candidato in candidatos:
+        if not candidato.is_file():
+            continue
+        try:
+            probe = subprocess.run(
+                [str(candidato), '-c', 'import pytest'],
+                capture_output=True,
+                timeout=10,
+                check=False,
+            )
+            if probe.returncode == 0:
+                return str(candidato)
+        except (OSError, subprocess.SubprocessError):
+            continue
+    return sys.executable
+
+
 def ejecutar_pruebas_relacionadas(archivos, destino, raiz, tiempo_limite=TIEMPO_LIMITE_SEGUNDOS):
     """Corre pytest sobre los archivos elegidos registrando las invocaciones reales."""
     destino = Path(destino)
     destino.parent.mkdir(parents=True, exist_ok=True)
     comando = [
-        sys.executable, '-m', 'pytest', *archivos,
+        _resolver_python_pruebas(raiz), '-m', 'pytest', *archivos,
         '-q', '-p', 'no:cacheprovider', '-o', 'addopts=',
         f'--function-calls-json={destino}',
     ]

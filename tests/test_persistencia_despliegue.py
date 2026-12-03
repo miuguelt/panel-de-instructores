@@ -105,13 +105,24 @@ class PersistenciaDespliegueTestCase(unittest.TestCase):
     def test_solo_el_servicio_web_aplica_migraciones_antes_de_arrancar(self):
         entrypoint = _leer(os.path.join(RAIZ, 'docker-entrypoint.sh'))
         dockerfile = _leer(DOCKERFILE)
+        dockerignore = _leer(os.path.join(RAIZ, '.dockerignore'))
         self.assertIn('RUN_MIGRATIONS="${RUN_MIGRATIONS:-true}"', entrypoint)
         self.assertIn('python3 -m flask db upgrade', entrypoint)
+        self.assertIn('scripts/asegurar_migraciones.py --verificar', entrypoint)
+        self.assertIn('scripts/asegurar_migraciones.py --ejecutar', entrypoint)
         self.assertIn('- RUN_MIGRATIONS=true', self.servicios['app'])
         self.assertIn('- RUN_MIGRATIONS=false', self.servicios['worker'])
         self.assertIn('FLASK_APP=wsgi.py', dockerfile)
         self.assertIn('RUN_MIGRATIONS=true', dockerfile)
         self.assertIn('COPY --chown=adso:adso . .', dockerfile)
+        self.assertNotRegex(dockerignore, r'(?m)^docs/?\s*$')
+        self.assertIn('docs/Formatos/*', dockerignore)
+        self.assertIn('!docs/Formatos/GOR-F-084FormatodeActaV02.docx', dockerignore)
+        gitignore = _leer(os.path.join(RAIZ, '.gitignore'))
+        self.assertIn('docs/Formatos/*', gitignore)
+        self.assertIn('!docs/Formatos/GOR-F-084FormatodeActaV02.docx', gitignore)
+        self.assertTrue(os.path.isfile(os.path.join(RAIZ, 'docs', 'Formatos', 'GOR-F-084FormatodeActaV02.docx')))
+        self.assertTrue(os.path.isfile(os.path.join(RAIZ, 'migrations', 'versions', 'z53_actas_ficha.py')))
 
     def test_worker_espera_salud_del_servicio_web_para_evitar_carreras_de_migracion(self):
         worker_block = self.servicios['worker']

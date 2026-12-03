@@ -380,6 +380,7 @@ def create_app(test_config=None):
     _register('app.routes.seguimiento', 'aprendiz_seguimiento_bp', url_prefix='/aprendiz')
     _register('app.routes.grupos', 'grupos_bp', url_prefix='/instructor')
     _register('app.routes.atencion', 'atencion_bp', url_prefix='/instructor')
+    _register('app.routes.formatos', 'formatos_bp', url_prefix='/instructor')
     _register('app.tyt.vistas', 'tyt_bp', url_prefix='/instructor')
     _register('app.routes.programacion', 'programacion_bp', url_prefix='/programacion')
     _register('app.routes.equipos', 'equipos_bp', url_prefix='/programacion/equipos')
