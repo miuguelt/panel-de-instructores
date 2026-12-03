@@ -19,7 +19,10 @@ function bloque(nombre, marcador) {
 function pagina(cuerpo, scripts = '') { return `<!doctype html><html lang="es-CO"><meta charset="utf-8"><title>Prueba del panel</title><body>${cuerpo}<script>${scripts}</script></body></html>`; }
 function atributo(valor) { return String(valor).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'); }
 function render(fragmento, contexto) {
-    const python = process.env.PYTHON || (process.platform === 'win32' ? path.join(raiz, 'venv_win/Scripts/python.exe') : 'python3');
+    const venvWin = path.join(raiz, 'venv_win', 'Scripts', 'python.exe');
+    const python = process.env.PYTHON || (process.platform === 'win32' && fs.existsSync(venvWin)
+        ? venvWin
+        : (process.platform === 'win32' ? 'python' : 'python3'));
     return execFileSync(python, ['-c', 'import json,sys; from jinja2 import Environment; d=json.load(sys.stdin); e=Environment(autoescape=True); e.globals["url_for"]=lambda *a,**kw:"/archivos/imagen.png"; print(e.from_string(d["template"]).render(**d["context"]))'], { cwd: raiz, input: JSON.stringify({ template: fragmento, context: contexto }), encoding: 'utf8' });
 }
 let servidor, browser, url;
@@ -54,12 +57,12 @@ test.before(async () => {
 test.after(async () => { if (browser) await browser.close(); if (servidor) await new Promise(resolve => servidor.close(resolve)); });
 
 test('la importación de fichas recupera su botón después del error', async () => {
-    const controlador = bloque('app/templates/instructor/fichas.html', "getElementById('import-report-form')");
-    paginas.set('/fichas', pagina('<form id="import-report-form" action="/importar" method="POST" enctype="multipart/form-data"><input type="file" name="archivo" accept=".xlsx"><button type="submit">Importar reporte</button></form>', controlador) + '<script src="/uploads.js"></script>');
+    const controlador = bloque('app/templates/instructor/dashboard.html', "getElementById('import-report-form')");
+    paginas.set('/fichas', pagina('<form id="import-report-form" action="/importar" method="POST" enctype="multipart/form-data"><input type="file" name="archivo" accept=".xlsx"><button type="submit">Crear ficha e importar reporte</button></form>', controlador) + '<script src="/uploads.js"></script>');
     const page = await browser.newPage(); await page.goto(`${url}/fichas`);
     await page.locator('input').setInputFiles({ name: 'reporte.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('contenido') });
     await page.locator('button[type=submit]').click(); await page.getByRole('alert').waitFor();
-    assert.equal(await page.locator('button[type=submit]').textContent(), 'Importar reporte');
+    assert.equal(await page.locator('button[type=submit]').textContent(), 'Crear ficha e importar reporte');
     assert.equal(await page.locator('button[type=submit]').isEnabled(), true);
     assert.notEqual(await page.locator('button[type=submit]').evaluate(el => getComputedStyle(el).pointerEvents), 'none');
     await page.close();
@@ -212,7 +215,7 @@ test('el chat conserva el borrador hasta recibir confirmación del mensaje guard
 });
 
 test('la cobertura de horas no presenta cien por ciento cuando falta una referencia', async () => {
-    const fuente = leer('app/templates/instructor/planeacion.html');
+    const fuente = leer('app/static/js/planeacion.js');
     const calculo = fuente.slice(fuente.indexOf('// Métricas resumidas gráficas'), fuente.indexOf('// Conteo en badges de pestañas'));
     paginas.set('/horas', pagina('<div id="metricas"></div>', 'window.renderMetricas=function(dato){const metricsBar=document.getElementById("metricas");' + calculo + '};'));
     const page = await browser.newPage(); await page.goto(`${url}/horas`);

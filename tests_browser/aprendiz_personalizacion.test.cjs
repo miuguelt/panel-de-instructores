@@ -10,7 +10,10 @@ const base = path.join(raiz, 'test-results', `personalizacion-e2e-${process.pid}
 let proceso, browser, url;
 
 async function iniciar() {
-    const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+    const venvWin = path.join(raiz, 'venv_win', 'Scripts', 'python.exe');
+    const python = process.env.PYTHON || (process.platform === 'win32' && fs.existsSync(venvWin)
+        ? venvWin
+        : (process.platform === 'win32' ? 'python' : 'python3'));
     proceso = spawn(python, ['-u', '-m', 'tests.servidor_personalizacion', base], {
         cwd: raiz,
         env: { ...process.env, FLASK_ENV: 'testing', REDIS_URL: '', DATABASE_URL: 'sqlite:///:memory:', LOG_LEVEL: 'ERROR' },
@@ -44,6 +47,15 @@ async function ingresar(page, documento = '1001') {
     await page.waitForFunction(() => !document.getElementById('btn-save-personalizacion').disabled);
 }
 
+async function abrirPersonalizador(page) {
+    const boton = page.locator('#btn-open-customizer');
+    if (!(await boton.isVisible())) {
+        await page.locator('[popovertarget="aprendiz-mas-acciones"]').click();
+        await boton.waitFor({ state: 'visible' });
+    }
+    await boton.click();
+}
+
 async function guardar(page) {
     const respuesta = page.waitForResponse(r => r.url() === `${url}/aprendiz/1/personalizacion` && r.request().method() === 'POST');
     await page.locator('#btn-save-personalizacion').click();
@@ -72,7 +84,7 @@ test('las preferencias y la foto sobreviven a recarga, otro navegador y reinicio
     const errores = [];
     page.on('pageerror', error => errores.push(error.message));
     await ingresar(page);
-    await page.locator('#btn-open-customizer').click();
+    await abrirPersonalizador(page);
     assert.equal(await page.locator('#personalizacion-modal').evaluate(el => el.open), true);
     await page.locator('#customizer-alias-input').fill('Ana desarrolladora');
     await page.locator('#customizer-motto-input').fill('Código claro y metas propias.');
@@ -120,7 +132,7 @@ test('un guardado fallido conserva el borrador y permite reintentar sin anunciar
     const page = await contexto.newPage();
     await ingresar(page);
     const anterior = await page.locator('#learner-display-name').textContent();
-    await page.locator('#btn-open-customizer').click();
+    await abrirPersonalizador(page);
     await page.locator('#customizer-alias-input').fill('Borrador recuperable');
     await page.route('**/aprendiz/1/personalizacion', route => route.request().method() === 'POST'
         ? route.fulfill({ status: 503, contentType: 'application/problem+json', body: JSON.stringify({ ok: false, detail: 'No se pudo guardar. Intenta de nuevo.' }) })
@@ -147,9 +159,9 @@ test('dos pestañas detectan conflicto y cancelar un restablecimiento conserva d
     const segunda = await contexto.newPage();
     await segunda.goto(`${url}/aprendiz/1/panel`);
     await segunda.waitForFunction(() => !document.getElementById('btn-save-personalizacion').disabled);
-    await segunda.locator('#btn-open-customizer').click();
+    await abrirPersonalizador(segunda);
     await segunda.locator('#customizer-alias-input').fill('Cambio obsoleto');
-    await primera.locator('#btn-open-customizer').click();
+    await abrirPersonalizador(primera);
     await primera.locator('#customizer-alias-input').fill('Cambio reciente');
     await guardar(primera);
     const conflicto = segunda.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/personalizacion'));
@@ -165,7 +177,7 @@ test('dos pestañas detectan conflicto y cancelar un restablecimiento conserva d
     const datos = await (await contexto.request.get(`${url}/aprendiz/1/personalizacion`)).json();
     assert.equal(datos.preferences.alias, 'Cambio reciente');
     assert.ok(datos.photoUrl);
-    await segunda.locator('#btn-open-customizer').click();
+    await abrirPersonalizador(segunda);
     await segunda.locator('#btn-reset-personalizacion').click();
     const restablecido = await guardar(segunda);
     assert.equal(restablecido.preferences.alias, '');
@@ -178,7 +190,7 @@ test('el personalizador conserva controles legibles en celular, escritorio y zoo
     const contexto = await browser.newContext();
     const page = await contexto.newPage();
     await ingresar(page);
-    await page.locator('#btn-open-customizer').click();
+    await abrirPersonalizador(page);
     for (const ancho of [320, 390, 768, 1440, 1920, 2560]) {
         await page.setViewportSize({ width: ancho, height: 900 });
         await page.locator('#btn-save-personalizacion').click({ trial: true });
@@ -220,7 +232,7 @@ test('el personalizador conserva controles legibles en celular, escritorio y zoo
     const ampliado = await browser.newContext({ viewport: { width: 320, height: 450 }, deviceScaleFactor: 2 });
     const zoomPage = await ampliado.newPage();
     await ingresar(zoomPage);
-    await zoomPage.locator('#btn-open-customizer').click();
+    await abrirPersonalizador(zoomPage);
     await zoomPage.locator('#personalizacion-modal[open]').waitFor();
     await zoomPage.locator('#btn-save-personalizacion').click({ trial: true });
     const zoom = await zoomPage.locator('#personalizacion-modal .app-modal-content').boundingBox();
@@ -241,7 +253,7 @@ test('recuperar preferencias del navegador y mover tarjetas produce un guardado 
         localStorage.setItem('sena_learner_prefs_2', JSON.stringify({ alias: 'Luis con metas', motto: 'Aprender y construir', themeName: 'indigo', accent: '#2563eb', avatar: '🚀' }));
         await window.learnerPersonalization.load();
     });
-    await page.locator('#btn-open-customizer').click();
+    await abrirPersonalizador(page);
     await page.locator('#personalizacion-legacy').click();
     assert.equal(await page.locator('#customizer-alias-input').inputValue(), 'Luis con metas');
     const mover = page.locator('#personalizacion-order-list li').nth(1).getByRole('button', { name: /^Subir / });
@@ -255,7 +267,7 @@ test('recuperar preferencias del navegador y mover tarjetas produce un guardado 
     await page.waitForFunction(() => document.getElementById('learner-display-name').textContent === 'Luis con metas');
     const persistido = await (await contexto.request.get(`${url}/aprendiz/1/personalizacion`)).json();
     assert.deepEqual(persistido.preferences.sectionOrder, resultado.preferences.sectionOrder);
-    await page.locator('#btn-open-customizer').click();
+    await abrirPersonalizador(page);
     const primero = page.locator('#personalizacion-order-list li').first();
     assert.equal(await primero.getByRole('button', { name: /^Subir / }).getAttribute('id'), `customizer-move-${id}--1`);
     assert.equal(await primero.getByRole('button', { name: /^Subir / }).isDisabled(), true);
@@ -266,7 +278,7 @@ test('cambiar de aprendiz en otra pestaña impide guardar desde el formulario an
     const contexto = await browser.newContext();
     const anterior = await contexto.newPage();
     await ingresar(anterior, '1001');
-    await anterior.locator('#btn-open-customizer').click();
+    await abrirPersonalizador(anterior);
     await anterior.locator('#customizer-alias-input').fill('Formulario de Ana');
     const otra = await contexto.newPage();
     await ingresar(otra, '1002');

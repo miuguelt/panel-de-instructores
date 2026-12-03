@@ -159,7 +159,6 @@ test('El cronograma reserva el ancho para la línea de tiempo y abre eventos des
     await page.locator('#pl-gantt-evento-cerrar').click();
     await page.keyboard.press('Space');
     assert.equal(await page.locator('#pl-gantt-evento').evaluate(e => e.open), true);
-    await page.locator('#evento-0-0 [data-gantt-tab="pedagogia"]').click();
     await page.locator('#evento-0-0 [data-pedagogico-target]').click();
     assert.equal(await page.locator('#pl-gantt-evento').evaluate(e => e.open), false);
     await page.waitForFunction(() => document.querySelector('#modal-pedagogico').getAttribute('aria-hidden') === 'false', null, { timeout: 2000 });
@@ -171,7 +170,6 @@ test('El cronograma reserva el ancho para la línea de tiempo y abre eventos des
     assert.equal(await page.evaluate(() => document.activeElement.dataset.ganttTarget), 'evento-0-0');
     for (let repeticion = 0; repeticion < 3; repeticion++) {
         await track.click();
-        await page.locator('#evento-0-0 [data-gantt-tab="pedagogia"]').click();
         await page.locator('#evento-0-0 [data-pedagogico-target]').click();
         await page.waitForFunction(() => document.querySelector('#modal-pedagogico').contains(document.activeElement), null, { timeout: 2000 });
         await page.keyboard.press('Escape');
@@ -200,15 +198,15 @@ test('Ocultar la columna amplía el calendario, conserva los nombres y permite n
         assert.equal(await page.locator('.pl-gantt-label').first().isVisible(), true);
         await fila.locator('.pl-gantt-track').click();
         const tabs = page.locator('#evento-0-0 [role="tab"]');
-        assert.equal(await tabs.count(), 4);
+        assert.equal(await tabs.count(), 3);
         await tabs.first().focus();
         await page.keyboard.press('ArrowRight');
         assert.equal(await tabs.nth(1).getAttribute('aria-selected'), 'true');
         assert.equal(await page.locator('#evento-0-0-resultados-pane').isVisible(), true);
         assert.equal(await page.locator('#evento-0-0-resumen-pane').isVisible(), false);
         await page.keyboard.press('End');
-        assert.equal(await tabs.nth(3).getAttribute('aria-selected'), 'true');
-        assert.match(await page.locator('#evento-0-0-pedagogia-pane').innerText(), /programa de formación/i);
+        assert.equal(await tabs.nth(2).getAttribute('aria-selected'), 'true');
+        assert.equal(await page.locator('#evento-0-0-aprendices-pane').isVisible(), true);
         await page.keyboard.press('Home');
         assert.equal(await tabs.first().getAttribute('aria-selected'), 'true');
         for (const tab of await tabs.all()) {
