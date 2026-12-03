@@ -175,19 +175,31 @@ def seleccionar_pruebas(funciones, raiz, ampliar=False, excluir=()):
         prefijo = partes[-1].split('_')[0]
         patron_import = re.compile(rf'\bfrom\s+{re.escape(padre)}\s+import\b')
         nombre = item['nombre'].lower()
+        patron_nombre = re.compile(rf'\b{re.escape(nombre)}\b')
 
+        coincidencias_modulo = []
         for archivo, texto in textos.items():
             tallo = archivo.stem.lower()
-            es_directo = tallo == f'test_{partes[-1].lower()}' or tallo == f'test_{prefijo}'
-            coincide_nombre = nombre in texto
-            coincide_prefijo = tallo.startswith(f'test_{prefijo}')
-            coincide_ampliado = False
-            if not (es_directo or coincide_nombre or coincide_prefijo) and ampliar:
-                coincide_ampliado = modulo_clave in texto or bool(patron_import.search(texto))
+            mod_stem = partes[-1].lower()
+            es_directo = tallo == f'test_{mod_stem}' or tallo == f'test_{prefijo}'
+            coincide_prefijo = tallo.startswith(f'test_{prefijo}') or (len(mod_stem) >= 4 and mod_stem in tallo)
+            if es_directo or coincide_prefijo:
+                coincidencias_modulo.append((archivo, 0 if es_directo else 2))
 
-            if es_directo or coincide_nombre or coincide_prefijo or coincide_ampliado:
-                # Prioridad menor = mayor precedencia: directos primero, luego por coincidencia de nombre.
-                prioridad = 0 if es_directo else (1 if coincide_nombre else (2 if coincide_prefijo else 3))
+        for archivo, prio in coincidencias_modulo:
+            if archivo not in elegidos or prio < elegidos[archivo]:
+                elegidos[archivo] = prio
+
+        # Si el módulo ya tiene pruebas directas o por prefijo y estamos en la
+        # primera pasada, no arrastramos suites ajenas por coincidencias léxicas.
+        if coincidencias_modulo and not ampliar:
+            continue
+
+        for archivo, texto in textos.items():
+            coincide_nombre = bool(patron_nombre.search(texto))
+            coincide_ampliado = bool(ampliar and (modulo_clave in texto or patron_import.search(texto)))
+            if coincide_nombre or coincide_ampliado:
+                prioridad = 1 if coincide_nombre else 3
                 if archivo not in elegidos or prioridad < elegidos[archivo]:
                     elegidos[archivo] = prioridad
 
