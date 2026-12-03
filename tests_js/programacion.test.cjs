@@ -656,6 +656,7 @@ test('initProgramacion abre el formulario desde celdas y asignaciones, y reaccio
     elements.modo[0].emitir('change');
     assert.equal(elements.fecha_fin.required, false);
     elements.ficha_id.emitir('change');
+    elements.instructor_id.emitir('change');
 
     elements.modo[0].checked = false; elements.modo[1].checked = true;
     form.emitir('reset');
@@ -674,17 +675,23 @@ test('initProgramacion sin formulario ni fetch no falla', async () => {
     await new Promise(resolve => setImmediate(resolve));
 });
 
-test('en el navegador se expone window.Programacion y se inicia según el estado del documento', () => {
+test('en el navegador se expone window.Programacion y se inicia según el estado del documento', async () => {
     const fs = require('node:fs');
     const vm = require('node:vm');
-    const codigo = fs.readFileSync(require.resolve('../app/static/js/programacion.js'), 'utf8');
+    const { pathToFileURL } = require('node:url');
+    const rutaProgramacion = require.resolve('../app/static/js/programacion.js');
+    const codigo = fs.readFileSync(rutaProgramacion, 'utf8');
     for (const readyState of ['loading', 'complete']) {
         const eventos = {};
         const documento = { readyState, getElementById: () => null, addEventListener: (n, c) => { eventos[n] = c; } };
         const ventana = { document: documento };
         ventana.window = ventana;
-        vm.runInNewContext(codigo, ventana);
+        vm.runInNewContext(codigo, ventana, { filename: pathToFileURL(rutaProgramacion).href });
         assert.equal(typeof ventana.Programacion.initProgramacion, 'function');
+        assert.equal(await ventana.Programacion.cargarDisponibilidad(), null);
+        assert.equal(ventana.Programacion.aplicarDisponibilidad(), null);
+        assert.equal((await ventana.Programacion.enviarFormularioResiliente()).ok, false);
+        assert.equal((await ventana.Programacion.ejecutarAccionTramo()).ok, false);
         if (readyState === 'loading') eventos.DOMContentLoaded();
         assert.equal(Boolean(eventos.DOMContentLoaded), readyState === 'loading');
     }
