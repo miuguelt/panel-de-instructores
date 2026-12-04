@@ -243,7 +243,7 @@ const focusViolations = [];
 allRules.forEach(rule => {
     const decls = parseDeclarations(rule.body);
 
-    // Ignorar :focus:not(:focus-visible) que es la práctica estándar para ratón
+    // Ignorar :focus:not(:focus-visible) que es la práctica estándar para mouse
     const isMouseOnlyReset = /:focus:not\(:focus-visible\)/i.test(rule.selector);
 
     if (!isMouseOnlyReset && /:focus-visible/i.test(rule.selector)) {

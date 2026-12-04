@@ -53,11 +53,11 @@
                     if (btnTexto) {
                         btnTexto.textContent = `Ejecutar Análisis Completo (${totalSeleccionados} ${totalSeleccionados === 1 ? 'archivo listo' : 'archivos listos'})`;
                     }
-                    if (btnAnalizar) btnAnalizar.classList.add('is-pulse');
+                    if (btnAnalizar) btnAnalizar.classList.add('is-pulsing');
                 } else {
                     bannerSeleccionados.style.display = 'none';
                     if (btnTexto) btnTexto.textContent = 'Ejecutar Análisis Completo';
-                    if (btnAnalizar) btnAnalizar.classList.remove('is-pulse');
+                    if (btnAnalizar) btnAnalizar.classList.remove('is-pulsing');
                 }
             }
         }
