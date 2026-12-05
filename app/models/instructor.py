@@ -24,6 +24,7 @@ class Instructor(UserMixin, db.Model):
     rol = db.Column(db.String(20), nullable=False, default='colaborador')
     activo = db.Column(db.Boolean, default=True)
     creado_en = db.Column(db.DateTime, default=utc_now)
+    ultima_conexion = db.Column(db.DateTime, nullable=True, index=True)
     equipo_id = db.Column(db.Integer, db.ForeignKey('equipos_ejecutores.id', name='fk_instructor_equipo'),
                           nullable=True, index=True)
 

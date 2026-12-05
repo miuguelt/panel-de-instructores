@@ -327,3 +327,73 @@ def test_paginas_de_formatos_ofrecen_la_hoja_de_control(entorno_hoja_control):
     assert 'Descargar paquete (.zip)' in ficha
     assert 'Descargar hoja de control por aprendiz' in ficha
     assert f"formatos/hoja-control/{entorno_hoja_control['aprendiz_ids'][0]}/descargar" in ficha
+    assert 'data-zip-preparar-url=' in indice
+    assert 'data-zip-preparar-url=' in ficha
+    assert 'formatos_descarga.js' in indice
+    assert 'formatos_descarga.js' in ficha
+
+
+def test_cache_en_disco_reutiliza_paquete_y_limpia_version_obsoleta(entorno_hoja_control, tmp_path):
+    from app.services.hoja_control import obtener_o_generar_paquete_hojas_control
+
+    cache_dir = tmp_path / 'cache_formatos'
+    with entorno_hoja_control['app'].app_context():
+        ficha = db.session.get(Ficha, entorno_hoja_control['ficha_id'])
+        aprendices = Aprendiz.query.filter_by(ficha_id=ficha.id).all()
+
+        ruta_1, desde_cache_1 = obtener_o_generar_paquete_hojas_control(ficha, aprendices, cache_dir)
+        assert desde_cache_1 is False
+        assert ruta_1.is_file()
+
+        ruta_2, desde_cache_2 = obtener_o_generar_paquete_hojas_control(ficha, aprendices, cache_dir)
+        assert desde_cache_2 is True
+        assert ruta_2 == ruta_1
+
+        aprendices[0].nombre = 'NOMBRE ACTUALIZADO'
+        ruta_3, desde_cache_3 = obtener_o_generar_paquete_hojas_control(ficha, aprendices, cache_dir)
+        assert desde_cache_3 is False
+        assert ruta_3 != ruta_1
+        assert ruta_3.is_file()
+        assert not ruta_1.exists()
+
+
+def test_endpoint_preparar_paquete_usa_cache_y_valida_errores(entorno_hoja_control, monkeypatch, tmp_path):
+    from pathlib import Path
+    from app.services import hoja_control
+
+    app = entorno_hoja_control['app']
+    monkeypatch.setattr(app, 'instance_path', str(tmp_path / 'instance'))
+    client = app.test_client()
+    _iniciar_sesion(client, entorno_hoja_control['inst_correo'])
+
+    ficha_id = entorno_hoja_control['ficha_id']
+    url_preparar = f'/instructor/fichas/{ficha_id}/formatos/hoja-control/paquete/preparar'
+
+    r1 = client.post(url_preparar)
+    assert r1.status_code == 200
+    d1 = r1.get_json()
+    assert d1['ok'] is True
+    assert d1['desde_cache'] is False
+    assert d1['url_descarga'].endswith('/hoja-control/paquete/descargar')
+
+    r2 = client.post(url_preparar)
+    assert r2.status_code == 200
+    d2 = r2.get_json()
+    assert d2['ok'] is True
+    assert d2['desde_cache'] is True
+
+    r_vacia = client.post(
+        f"/instructor/fichas/{entorno_hoja_control['ficha_vacia_id']}/formatos/"
+        'hoja-control/paquete/preparar'
+    )
+    assert r_vacia.status_code == 400
+    assert r_vacia.get_json()['ok'] is False
+
+    faltante = Path(app.config['UPLOAD_FOLDER']) / 'no-existe.xlsx'
+    monkeypatch.setattr(hoja_control, 'ruta_plantilla_gd_f_003', lambda: faltante)
+    r_sin_plantilla = client.post(url_preparar)
+    assert r_sin_plantilla.status_code == 404
+    assert r_sin_plantilla.get_json()['ok'] is False
+
+    _iniciar_sesion(client, entorno_hoja_control['otro_correo'])
+    assert client.post(url_preparar).status_code == 404

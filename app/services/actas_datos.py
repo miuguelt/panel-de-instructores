@@ -27,53 +27,90 @@ DIRECCION_DEFECTO = 'Regional Santander / Centro de Gestión Agroempresarial del
 LUGAR_DEFECTO = 'Centro de Gestión Agroempresarial del Oriente — Subsede Vélez'
 
 
-def _prellenar_inicio(ficha, periodo, aprendices, instructores) -> dict[str, Any]:
+def _prellenar_inicio(ficha, periodo, aprendices, instructores, datos_reunion: dict[str, Any]) -> dict[str, Any]:
     fases, competencias, resumen_horas = competencias_y_fases_planeacion(ficha.id)
     en_formacion = sum(1 for a in aprendices if a.en_formacion)
     matriculados = len(aprendices)
     nombres_inst = ', '.join(i['nombre'] for i in instructores) or 'Por asignar'
 
+    fecha_reunion = datos_reunion['fecha_reunion']
+    hora_inicio = datos_reunion['hora_inicio']
+    hora_fin = datos_reunion['hora_fin']
+    lugar_enlace = datos_reunion['lugar_enlace']
+    modalidad = datos_reunion['modalidad']
+    ambientes_equipos = (
+        'Ambiente de formación dotado con equipos de cómputo, conectividad, tablero y televisor '
+        'en el Centro de Gestión Agroempresarial del Oriente — Subsede Vélez.'
+    )
+    perfil_instructores = 'Según el diseño curricular vigente del programa de formación.'
+
     lines_desarrollo = [
-        f'1. Alistamiento de las actividades de aprendizaje a orientar del programa de formación '
-        f'{ficha.nombre_programa}, Ficha {ficha.codigo}.',
-        f'   - Fecha de inicio en SOFIA Plus: {fecha_es(ficha.fecha_inicio)} | '
-        f'Fecha de finalización: {fecha_es(ficha.fecha_fin)}.',
-        f'   - Etapa lectiva: {fecha_es(periodo.get("inicio_lectiva"))} al {fecha_es(periodo.get("fin_lectiva"))}.',
-        f'   - Etapa productiva ({ficha.duracion_productiva_meses or 6} meses): '
-        f'{fecha_es(periodo.get("inicio_productiva"))} al {fecha_es(periodo.get("fin_productiva"))}.',
-        f'2. Grupo ejecutor de instructores vinculados: {nombres_inst}.',
-        f'3. Aprendices registrados en la ficha a la fecha: {matriculados} en total ({en_formacion} en formación activa).',
-        '4. Disponibilidad de ambientes, equipos y materiales de formación: '
-        'Ambiente de formación dotado con puestos de trabajo, tablero y recursos tecnológicos del CGAO Subsede Vélez.',
+        '1. Verificación del proceso de inducción y apertura formal del programa:',
+        (
+            f'   Se reunió el equipo ejecutor el {fecha_es(fecha_reunion)}, de {hora_inicio} a {hora_fin}, '
+            f'en {lugar_enlace} (modalidad {modalidad}), con el propósito de formalizar el inicio del programa '
+            f'de formación {ficha.nombre_programa}, ficha {ficha.codigo}. Conforme al registro en SENA SOFIA Plus, '
+            f'la ficha inicia el {fecha_es(ficha.fecha_inicio)} y finaliza el {fecha_es(ficha.fecha_fin)}, con etapa '
+            f'lectiva del {fecha_es(periodo.get("inicio_lectiva"))} al {fecha_es(periodo.get("fin_lectiva"))} y '
+            f'etapa productiva de {ficha.duracion_productiva_meses or 6} meses del '
+            f'{fecha_es(periodo.get("inicio_productiva"))} al {fecha_es(periodo.get("fin_productiva"))}. '
+            'Durante la jornada se dio apertura al proceso de inducción para socializar el reglamento del aprendiz, '
+            'la metodología de formación por proyectos y los canales institucionales.'
+        ),
+        '2. Validación de criterios de inicio (equipo ejecutor, aprendices, ambientes y materiales):',
+        (
+            f'   • Equipo ejecutor vinculado: {nombres_inst}, quienes cumplen con el perfil requerido '
+            'según el diseño curricular vigente del programa.'
+        ),
+        (
+            f'   • Aprendices registrados en la ficha a la fecha: {matriculados} en total '
+            f'({en_formacion} en formación activa).'
+        ),
+        f'   • Modalidad y condiciones locativas: modalidad {modalidad}. {ambientes_equipos}',
+        (
+            '   • Materiales de formación: queda consignada la revisión inicial de disponibilidad de materiales '
+            'para su verificación y gestión oportuna ante la coordinación.'
+        ),
+        '3. Alistamiento de actividades de aprendizaje, fases y competencias:',
     ]
+    horas_total = resumen_horas.get('horas_total', 0) if isinstance(resumen_horas, dict) else 0
+    if horas_total:
+        lines_desarrollo.append(
+            f'   Se revisó la planeación pedagógica registrada, la cual contempla una carga total de {horas_total:g} horas.'
+        )
     if fases:
-        lines_desarrollo.append('5. Fases del proyecto formativo identificadas en planeación:')
+        lines_desarrollo.append('   • Fases del proyecto formativo identificadas en planeación:')
         for f in fases:
             desc = f' — {f["actividad"]}' if f.get('actividad') else ''
-            lines_desarrollo.append(f'   • {f["fase"]}{desc}')
+            lines_desarrollo.append(f'     - {f["fase"]}{desc}')
     if competencias:
-        lines_desarrollo.append(f'6. Competencias del programa ({len(competencias)} registradas):')
+        lines_desarrollo.append(f'   • Competencias del programa registradas ({len(competencias)}):')
         for idx, c in enumerate(competencias, 1):
             hrs = f' ({c["horas"]:g} h)' if c.get('horas') else ''
-            lines_desarrollo.append(f'   {idx}. {c["nombre"]}{hrs}')
+            lines_desarrollo.append(f'     {idx}. {c["nombre"]}{hrs}')
+    if not fases and not competencias:
+        lines_desarrollo.append(
+            '   No se registra aún planeación pedagógica ni diseño curricular cargado en el sistema; '
+            'el equipo ejecutor realizará el cargue correspondiente para el seguimiento académico.'
+        )
 
     compromisos = [
         {
-            'actividad': f'Verificar disponibilidad y programación de instructores de la ficha {ficha.codigo} en SOFIA Plus.',
+            'actividad': f'Verificar la disponibilidad y programación de instructores de la ficha {ficha.codigo} en SENA SOFIA Plus.',
             'fecha': fecha_es(ficha.fecha_inicio),
             'responsable': 'Coordinación Académica',
             'firma_texto': '',
             'firma_imagen_ruta': '',
         },
         {
-            'actividad': 'Cargar planeación pedagógica, cronograma e información inicial de la ficha en la plataforma institucional.',
+            'actividad': 'Cargar la planeación pedagógica, el cronograma y la información inicial de la ficha en la plataforma institucional.',
             'fecha': fecha_es(ficha.fecha_inicio),
             'responsable': 'Equipo Ejecutor',
             'firma_texto': '',
             'firma_imagen_ruta': '',
         },
         {
-            'actividad': 'Desarrollar y evaluar el proceso de inducción con los aprendices matriculados.',
+            'actividad': 'Desarrollar y evaluar el proceso de inducción con los aprendices matriculados en la ficha.',
             'fecha': fecha_es(ficha.fecha_inicio),
             'responsable': ficha.instructor.nombre if ficha.instructor else 'Instructor responsable',
             'firma_texto': '',
@@ -83,33 +120,36 @@ def _prellenar_inicio(ficha, periodo, aprendices, instructores) -> dict[str, Any
 
     return {
         'titulo_reunion': (
-            f'ALISTAMIENTO ACTIVIDADES DE APRENDIZAJE — ACTA DE INICIO FICHA {ficha.codigo} '
+            f'ALISTAMIENTO DE ACTIVIDADES DE APRENDIZAJE — ACTA DE INICIO FICHA {ficha.codigo} '
             f'({ficha.nombre_programa})'
         ),
         'agenda': (
-            '1. Desarrollo e inicio de inducción del programa de formación.\n'
-            '2. Verificación de criterios de inicio (ambientes, equipos, materiales y perfil de instructores).\n'
-            '3. Alistamiento de actividades de aprendizaje según planeación pedagógica y proyecto formativo.'
+            '1. Verificación del proceso de inducción y apertura formal del programa de formación.\n'
+            '2. Validación de criterios de inicio: equipo ejecutor, aprendices matriculados, modalidad, ambientes, equipos y materiales de formación.\n'
+            '3. Alistamiento de las actividades de aprendizaje según planeación pedagógica, fases del proyecto formativo y competencias del programa.'
         ),
         'objetivos': (
-            f'1. Realizar el alistamiento de las actividades de aprendizaje a orientar en el programa '
+            f'1. Verificar las condiciones académicas, operativas y locativas requeridas para el inicio oportuno del programa '
             f'{ficha.nombre_programa}, ficha {ficha.codigo}.\n'
-            '2. Verificar condiciones locativas, materiales de formación y equipo ejecutor asignado.'
+            '2. Realizar el alistamiento de las actividades de aprendizaje, fases y competencias a orientar por el equipo ejecutor asignado.'
         ),
         'desarrollo': '\n'.join(lines_desarrollo),
         'conclusiones': (
-            f'El programa de formación {ficha.nombre_programa}, ficha {ficha.codigo}, '
-            f'inicia su proceso formativo el {fecha_es(ficha.fecha_inicio)} con {matriculados} aprendices registrados '
-            f'({en_formacion} en formación activa) y el equipo ejecutor definido.'
+            f'1. En cumplimiento del primer objetivo, se verificaron las fechas oficiales de la ficha {ficha.codigo} '
+            f'({ficha.nombre_programa}), el registro de {matriculados} aprendices ({en_formacion} en formación activa), '
+            f'la modalidad {modalidad} y la conformación del equipo ejecutor en {lugar_enlace}.\n'
+            '2. En cumplimiento del segundo objetivo, se socializó la estructura de fases y competencias disponibles en el sistema '
+            'y se establecieron los compromisos iniciales de inducción y alistamiento.\n'
+            f'Siendo las {hora_fin} del {fecha_es(fecha_reunion)}, se da por terminada la reunión y se suscribe la presente acta.'
         ),
         'anexos_texto': 'Listado oficial de aprendices matriculados y planeación pedagógica de la ficha.',
         'datos_especificos': {
             'codigo_proyecto': '',
-            'modalidad': 'Presencial',
-            'materiales_disponibles': 'No',
-            'ambientes_equipos': 'Ambiente de formación con equipos de cómputo, conectividad, tablero y televisor.',
-            'perfil_instructores': 'Según diseño curricular vigente del programa de formación.',
-            'horas_planeacion': resumen_horas.get('horas_total', 0),
+            'modalidad': modalidad,
+            'materiales_disponibles': 'Por verificar',
+            'ambientes_equipos': ambientes_equipos,
+            'perfil_instructores': perfil_instructores,
+            'horas_planeacion': horas_total,
             'fases': fases,
             'competencias': competencias,
             'compromisos': compromisos,
@@ -119,9 +159,23 @@ def _prellenar_inicio(ficha, periodo, aprendices, instructores) -> dict[str, Any
     }
 
 
-def construir_borrador_prellenado(ficha, tipo: str, corte_id: int | None = None, hoy: date | None = None) -> dict[str, Any]:
+def construir_borrador_prellenado(
+    ficha,
+    tipo: str,
+    corte_id: int | None = None,
+    hoy: date | None = None,
+    datos_reunion: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Genera el diccionario completo de campos prellenados para crear un borrador de acta."""
     hoy = hoy or date.today()
+    reunion_cfg = datos_reunion or {}
+    datos_norm = {
+        'fecha_reunion': reunion_cfg.get('fecha_reunion') or hoy,
+        'hora_inicio': str(reunion_cfg.get('hora_inicio') or '08:00').strip() or '08:00',
+        'hora_fin': str(reunion_cfg.get('hora_fin') or '10:00').strip() or '10:00',
+        'lugar_enlace': str(reunion_cfg.get('lugar_enlace') or LUGAR_DEFECTO).strip() or LUGAR_DEFECTO,
+        'modalidad': str(reunion_cfg.get('modalidad') or 'Presencial').strip() or 'Presencial',
+    }
     periodo = obtener_periodo_formacion(ficha, hoy)
     aprendices = (
         Aprendiz.query
@@ -133,11 +187,11 @@ def construir_borrador_prellenado(ficha, tipo: str, corte_id: int | None = None,
     corte = Corte.query.filter_by(id=corte_id, ficha_id=ficha.id).first() if corte_id else None
 
     if tipo == TIPO_ACTA_INICIO:
-        especifico = _prellenar_inicio(ficha, periodo, aprendices, instructores)
+        especifico = _prellenar_inicio(ficha, periodo, aprendices, instructores, datos_norm)
     elif tipo == TIPO_ACTA_AVANCE:
-        especifico = prellenar_avance(ficha, periodo, aprendices, instructores, hoy, corte=corte)
+        especifico = prellenar_avance(ficha, periodo, aprendices, instructores, hoy, corte=corte, datos_reunion=datos_norm)
     elif tipo == TIPO_ACTA_CIERRE:
-        especifico = prellenar_cierre(ficha, periodo, aprendices, instructores, hoy)
+        especifico = prellenar_cierre(ficha, periodo, aprendices, instructores, hoy, datos_reunion=datos_norm)
     else:
         raise ValueError(f'Tipo de acta no soportado: {tipo}')
 
@@ -146,10 +200,10 @@ def construir_borrador_prellenado(ficha, tipo: str, corte_id: int | None = None,
         'corte_id': corte.id if corte else None,
         'numero_acta': siguiente_numero_acta(ficha.id),
         'ciudad': CIUDAD_DEFECTO,
-        'fecha_reunion': hoy,
-        'hora_inicio': '08:00',
-        'hora_fin': '10:00',
-        'lugar_enlace': LUGAR_DEFECTO,
+        'fecha_reunion': datos_norm['fecha_reunion'],
+        'hora_inicio': datos_norm['hora_inicio'],
+        'hora_fin': datos_norm['hora_fin'],
+        'lugar_enlace': datos_norm['lugar_enlace'],
         'direccion_regional_centro': DIRECCION_DEFECTO,
         **especifico,
     }

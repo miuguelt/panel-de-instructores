@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block title %}Perfil de {{ instructor.nombre }} - SENA Control{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="page-title-cluster">
+        <a href="{{ url_for('admin.listar_instructores') }}" class="btn btn-sm btn-outline">
+            <i data-lucide="arrow-left" class="icon-sm" aria-hidden="true"></i>
+            <span>Volver al listado</span>
+        </a>
+        <h1><i data-lucide="user" class="icon-lg" aria-hidden="true"></i> {{ instructor.nombre }}</h1>
+        <p class="text-muted">
+            {{ instructor.correo }} · {{ roles.get(instructor.rol, 'Instructor') }}
+            · {% if instructor.equipo %}{{ instructor.equipo.nombre }}{% else %}Sin equipo{% endif %}
+        </p>
+    </div>
+</div>
+
+<!-- Resumen del usuario -->
+<div class="card form-card">
+    <div class="table-responsive">
+        <table class="table table-sena">
+            <caption class="sr-only">Información general de la cuenta</caption>
+            <tbody>
+                <tr>
+                    <th scope="row">Estado de la cuenta</th>
+                    <td>
+                        {% if instructor.activo %}
+                        <span class="badge badge-success">Activo</span>
+                        {% else %}
+                        <span class="badge badge-danger">Inactivo</span>
+                        {% endif %}
+                    </td>
+                    <th scope="row">Última conexión</th>
+                    <td>
+                        {% if instructor.ultima_conexion %}
+                        <strong>{{ instructor.ultima_conexion|fecha_hora_colombia }}</strong>
+                        {% else %}
+                        <span class="text-muted">Sin registro</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">Fecha de registro</th>
+                    <td>
+                        {% if instructor.creado_en %}
+                        {{ instructor.creado_en|fecha_hora_colombia }}
+                        {% else %}
+                        <span class="text-muted">Sin registro</span>
+                        {% endif %}
+                    </td>
+                    <th scope="row">Fichas cargadas / Archivos</th>
+                    <td>
+                        <strong>{{ fichas_cargadas|length }}</strong> fichas cargadas ·
+                        <strong>{{ archivos_cargados|length }}</strong> archivos subidos
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Fichas cargadas por el usuario -->
+<div class="table-container">
+    <h2>Fichas cargadas por {{ instructor.nombre }}</h2>
+    <div class="table-responsive" tabindex="0" aria-label="Fichas cargadas por el usuario">
+        <table class="table table-sena">
+            <caption class="sr-only">Listado de fichas cargadas por el usuario</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Ficha</th>
+                    <th scope="col">Programa de formación</th>
+                    <th scope="col">Participación</th>
+                    <th scope="col">Archivos cargados</th>
+                    <th scope="col">Última actividad</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in fichas_cargadas %}
+                {% set ficha_item = item.ficha %}
+                <tr>
+                    <td>
+                        {% if item.puede_abrir %}
+                        <a href="{{ url_for('instructor.vision_general', ficha_id=ficha_item.id) }}">
+                            <strong>{{ ficha_item.codigo }}</strong>
+                        </a>
+                        {% else %}
+                        <strong>{{ ficha_item.codigo }}</strong>
+                        {% endif %}
+                    </td>
+                    <td>{{ ficha_item.nombre_programa }}</td>
+                    <td>
+                        {% if item.es_responsable %}
+                        <span class="badge badge-success">Responsable</span>
+                        {% endif %}
+                        {% if item.es_colaborador %}
+                        <span class="badge badge-info">Colaborador</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if item.archivos %}
+                        <span>{{ item.archivos|length }} archivo(s)</span>
+                        <br>
+                        <small class="text-muted">
+                            {% for arch in item.archivos[:3] %}
+                            {{ etiquetas_tipo.get(arch.tipo, arch.tipo) }} (v{{ arch.version }}){% if not loop.last %}, {% endif %}
+                            {% endfor %}
+                            {% if item.archivos|length > 3 %}…{% endif %}
+                        </small>
+                        {% else %}
+                        <span class="text-muted">Creación manual</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if item.ultima_carga %}
+                        {{ item.ultima_carga|fecha_hora_colombia }}
+                        {% else %}
+                        <span class="text-muted">Sin fecha</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5" class="text-center">
+                        <p class="text-muted">Este usuario aún no ha cargado fichas en el sistema.</p>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if fichas_colaborador %}
+<div class="table-container">
+    <h2>Otras fichas vinculadas como colaborador</h2>
+    <div class="table-responsive" tabindex="0" aria-label="Fichas vinculadas como colaborador">
+        <table class="table table-sena">
+            <caption class="sr-only">Fichas donde participa como colaborador sin cargas registradas</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Ficha</th>
+                    <th scope="col">Programa de formación</th>
+                    <th scope="col">Fecha de vinculación</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in fichas_colaborador %}
+                <tr>
+                    <td>
+                        {% if item.puede_abrir %}
+                        <a href="{{ url_for('instructor.vision_general', ficha_id=item.ficha.id) }}">
+                            <strong>{{ item.ficha.codigo }}</strong>
+                        </a>
+                        {% else %}
+                        <strong>{{ item.ficha.codigo }}</strong>
+                        {% endif %}
+                    </td>
+                    <td>{{ item.ficha.nombre_programa }}</td>
+                    <td>
+                        {% if item.fecha_asignacion %}
+                        {{ item.fecha_asignacion|fecha_hora_colombia }}
+                        {% else %}
+                        <span class="text-muted">Sin fecha</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+{% if archivos_cargados %}
+<div class="table-container">
+    <h2>Detalle de archivos cargados</h2>
+    <div class="table-responsive" tabindex="0" aria-label="Detalle de archivos cargados">
+        <table class="table table-sena">
+            <caption class="sr-only">Historial de archivos cargados por el usuario</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Ficha</th>
+                    <th scope="col">Tipo documental</th>
+                    <th scope="col">Archivo</th>
+                    <th scope="col">Versión</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Fecha de carga</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for arch in archivos_cargados %}
+                <tr>
+                    <td><strong>{{ arch.ficha.codigo if arch.ficha else arch.ficha_id }}</strong></td>
+                    <td>{{ etiquetas_tipo.get(arch.tipo, arch.tipo) }}</td>
+                    <td>{{ arch.nombre_archivo }}</td>
+                    <td>v{{ arch.version }}</td>
+                    <td>{{ arch.estado }}</td>
+                    <td>
+                        {% if arch.creado_en %}
+                        {{ arch.creado_en|fecha_hora_colombia }}
+                        {% else %}
+                        <span class="text-muted">Sin fecha</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

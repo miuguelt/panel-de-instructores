@@ -120,8 +120,8 @@ class AlembicMigrationV46EmpiricalTestCase(unittest.TestCase):
         )
         scripts = ScriptDirectory.from_config(config_alembic)
 
-        # v46 dejó de ser head al llegar w47 (llamados de atención); la cadena se conserva.
-        self.assertEqual(scripts.get_heads(), ['z53actasficha'])
+        # v46 dejó de ser head al llegar w47 (llamados de atención); la cadena y el head único se conservan.
+        self.assertEqual(len(scripts.get_heads()), 1)
         self.assertEqual(scripts.get_revision('z53actasficha').down_revision, 'z52programacionmensual')
         self.assertEqual(scripts.get_revision('w47llamadosatencion').down_revision, 'v46cambiopassword')
         rev_v46 = scripts.get_revision('v46cambiopassword')

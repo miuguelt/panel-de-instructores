@@ -4,6 +4,7 @@ from datetime import datetime
 from flask import (
     current_app,
     flash,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -12,10 +13,12 @@ from flask import (
 from flask_login import current_user, login_required
 
 from app import db
+from app.helpers import utc_now
 from app.models.archivo_ficha import (
     TIPO_PLANEACION,
     TIPO_REPORTE_JUICIOS,
 )
+from app.models.ficha_instructor import OrdenFichaInstructor
 from app.services.cronograma import obtener_cronograma
 from app.services.estadisticas_fichas import calcular_estadisticas_fichas
 from app.services.fases_dashboard import obtener_seguimiento_fases_dashboard
@@ -42,7 +45,8 @@ def dashboard():
         return render_template('dashboard.html', fichas=[], cronogramas={},
                                estadisticas_fichas={}, estadisticas_extra={},
                                fases_fichas={}, tyt_fichas={},
-                               recomendaciones_fichas={}, resumen_hoy=None)
+                               recomendaciones_fichas={}, resumen_hoy=None,
+                               tiene_orden_personalizado=False)
 
 
 def _dashboard_inner():
@@ -74,7 +78,20 @@ def _dashboard_inner():
         for ficha in fichas
     }
 
-    fichas = ordenar_por_urgencia(fichas, cronogramas, estadisticas_extra, fases_fichas)
+    orden_registros = (
+        OrdenFichaInstructor.query
+        .filter_by(instructor_id=current_user.id)
+        .order_by(OrdenFichaInstructor.posicion.asc())
+        .all()
+    )
+    orden_personalizado = {r.ficha_id: r.posicion for r in orden_registros}
+    fichas = ordenar_por_urgencia(
+        fichas,
+        cronogramas,
+        estadisticas_extra,
+        fases_fichas,
+        orden_personalizado=orden_personalizado,
+    )
     resumen_hoy = resumen_global(fichas, cronogramas, estadisticas_extra)
 
     from app.services.recomendaciones import obtener_recomendaciones_ficha
@@ -115,4 +132,63 @@ def _dashboard_inner():
                            fases_fichas=fases_fichas,
                            tyt_fichas=tyt_fichas,
                            recomendaciones_fichas=recomendaciones_fichas,
-                           resumen_hoy=resumen_hoy)
+                           resumen_hoy=resumen_hoy,
+                           tiene_orden_personalizado=bool(orden_personalizado))
+
+
+@instructor_bp.route('/fichas/orden', methods=['POST'])
+@login_required
+def guardar_orden_fichas():
+    """Guarda el orden personalizado de las fichas del instructor actual."""
+    datos = request.get_json(silent=True)
+    if not isinstance(datos, dict) or not isinstance(datos.get('orden'), list):
+        return jsonify({'ok': False, 'error': 'Envía una lista válida de fichas para ordenar.'}), 400
+
+    orden_limpio = []
+    vistos = set()
+    for valor in datos['orden']:
+        if isinstance(valor, bool) or not isinstance(valor, int) or valor <= 0:
+            return jsonify({'ok': False, 'error': 'Los identificadores de ficha deben ser enteros positivos.'}), 400
+        if valor not in vistos:
+            vistos.add(valor)
+            orden_limpio.append(valor)
+
+    if not orden_limpio:
+        return jsonify({'ok': False, 'error': 'La lista de orden no puede estar vacía.'}), 400
+
+    fichas_permitidas = {f.id for f in obtener_fichas()}
+    if not set(orden_limpio).issubset(fichas_permitidas):
+        return jsonify({'ok': False, 'error': 'No tienes permisos para ordenar una o más fichas indicadas.'}), 403
+
+    try:
+        ahora = utc_now()
+        OrdenFichaInstructor.query.filter_by(instructor_id=current_user.id).delete()
+        for posicion, ficha_id in enumerate(orden_limpio):
+            db.session.add(OrdenFichaInstructor(
+                instructor_id=current_user.id,
+                ficha_id=ficha_id,
+                posicion=posicion,
+                actualizado_en=ahora,
+            ))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception('Error guardando el orden personalizado de fichas.')
+        return jsonify({'ok': False, 'error': 'No se pudo guardar el orden de las fichas.'}), 500
+
+    return jsonify({'ok': True, 'orden': orden_limpio})
+
+
+@instructor_bp.route('/fichas/orden', methods=['DELETE'])
+@login_required
+def restablecer_orden_fichas():
+    """Elimina el orden personalizado para volver al orden automático por urgencia."""
+    try:
+        OrdenFichaInstructor.query.filter_by(instructor_id=current_user.id).delete()
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception('Error restableciendo el orden de fichas.')
+        return jsonify({'ok': False, 'error': 'No se pudo restablecer el orden automático.'}), 500
+
+    return jsonify({'ok': True})

@@ -452,3 +452,80 @@
         padding: 0.625rem 0.75rem;
     }
 }
+
+/* Reordenamiento manual de fichas en «Mis fichas» (tarjetas y lista compacta) */
+.ficha-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.ficha-drag-handle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 2.625rem;
+    min-block-size: 2.625rem;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-muted);
+    cursor: grab;
+    touch-action: none;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.ficha-drag-handle:hover {
+    color: var(--text-strong);
+    background: var(--surface-hover, rgba(15, 23, 42, 0.05));
+    border-color: var(--border-divider);
+}
+
+.ficha-drag-handle:active {
+    cursor: grabbing;
+}
+
+.ficha-drag-handle:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
+.compact-ficha-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.ficha-drag-handle--compact {
+    flex-shrink: 0;
+}
+
+.card-ficha.is-dragging,
+.compact-ficha-row.is-dragging {
+    opacity: 0.55;
+    outline: 2px dashed var(--accent-primary);
+    outline-offset: 2px;
+}
+
+.card-ficha.is-drag-over,
+.compact-ficha-row.is-drag-over {
+    box-shadow: 0 0 0 2px var(--accent-primary);
+}
+
+.dashboard-order-reset {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    white-space: nowrap;
+}
+
+.dashboard-order-status {
+    margin: 0.25rem 0 0.75rem;
+    font-size: 0.875rem;
+    color: var(--text-muted);
+}
+
+.dashboard-order-status.is-error {
+    color: var(--danger, #b91c1c);
+}

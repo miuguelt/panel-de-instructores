@@ -20,7 +20,7 @@
 {% set brecha = viz_brecha(pct_raps, pct_tiempo) %}
 {% set desfase = (fases_data.desfase_fases if (fases_data and fases_data.desfase_fases is defined) else 0) or 0 %}
 {% set activos = extra.get('total_aprendices', stats.activos if stats else 0) %}
-<article class="card card-ficha ficha-card-v2 ficha-{{ crono.fase or 'sin_fechas' }}" id="card-ficha-{{ ficha.codigo }}">
+<article class="card card-ficha ficha-card-v2 ficha-{{ crono.fase or 'sin_fechas' }}" id="card-ficha-{{ ficha.codigo }}" data-ficha-id="{{ ficha.id }}" data-ficha-codigo="{{ ficha.codigo }}"{% if not archivada %} draggable="true"{% endif %}>
     <header class="ficha-card-header">
         <div class="ficha-card-identity">
             <div class="ficha-card-labels">
@@ -36,6 +36,15 @@
             <p class="ficha-card-meta">{{ activos }} aprendices activos{% if ficha.codigo_programa %} · Programa {{ ficha.codigo_programa }}{% endif %}</p>
         </div>
         <div class="ficha-header-actions">
+            {% if not archivada %}
+            <button type="button"
+                    class="ficha-drag-handle"
+                    data-ficha-drag-handle
+                    aria-label="Reordenar ficha {{ ficha.codigo }}. Arrastra o usa las flechas o la tecla Inicio para moverla."
+                    title="Arrastra para reordenar (teclado: flechas o Inicio)">
+                <i data-lucide="grip-vertical" class="icon-sm" aria-hidden="true"></i>
+            </button>
+            {% endif %}
             {{ acciones_ficha('ficha-acciones-' ~ ficha.id, ficha) }}
         </div>
     </header>

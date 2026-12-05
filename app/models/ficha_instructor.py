@@ -20,3 +20,30 @@ class FichaInstructor(db.Model):
         db.UniqueConstraint('ficha_id', 'instructor_id', name='uq_ficha_instructor'),
     )
 
+
+class OrdenFichaInstructor(db.Model):
+    """Guarda la posición personalizada de cada ficha en «Mis fichas» por instructor."""
+
+    __tablename__ = 'orden_fichas_instructor'
+
+    id = db.Column(db.Integer, primary_key=True)
+    instructor_id = db.Column(
+        db.Integer,
+        db.ForeignKey('instructores.id', ondelete='CASCADE'),
+        nullable=False,
+        index=True,
+    )
+    ficha_id = db.Column(
+        db.Integer,
+        db.ForeignKey('fichas.id', ondelete='CASCADE'),
+        nullable=False,
+        index=True,
+    )
+    posicion = db.Column(db.Integer, nullable=False, default=0)
+    actualizado_en = db.Column(db.DateTime, nullable=False, default=utc_now)
+
+    __table_args__ = (
+        db.UniqueConstraint('instructor_id', 'ficha_id', name='uq_orden_ficha_instructor'),
+    )
+
+

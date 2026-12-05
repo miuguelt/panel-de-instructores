@@ -47,14 +47,23 @@ def _finalizada(cronograma):
     return (cronograma or {}).get('fase') == 'finalizada'
 
 
-def ordenar_por_urgencia(fichas, cronogramas, estadisticas_extra, fases_fichas):
-    """Fichas activas por urgencia; empates por fase y código; finalizadas al final."""
+def ordenar_por_urgencia(fichas, cronogramas, estadisticas_extra, fases_fichas, orden_personalizado=None):
+    """Fichas activas por orden personalizado o urgencia; empates por fase y código; finalizadas al final."""
     fases_fichas = fases_fichas or {}
+    if isinstance(orden_personalizado, dict):
+        mapa_orden = orden_personalizado
+    elif orden_personalizado:
+        mapa_orden = {fid: idx for idx, fid in enumerate(orden_personalizado)}
+    else:
+        mapa_orden = {}
 
     def clave(ficha):
         crono = cronogramas.get(ficha.id, {})
+        pos = mapa_orden.get(ficha.id)
         return (
             _finalizada(crono),
+            0 if pos is not None else 1,
+            pos if pos is not None else 0,
             -puntaje_urgencia(crono, estadisticas_extra.get(ficha.id), fases_fichas.get(ficha.id)),
             ORDEN_FASE.get(crono.get('fase'), 99),
             str(ficha.codigo),

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 import io
 
 from flask import abort, flash, redirect, render_template, request, send_file, url_for
@@ -43,8 +44,22 @@ def crear_acta(ficha_id: int, tipo: str):
         return redirect(url_for('formatos.index'))
 
     corte_id = request.form.get('corte_id', type=int)
+    fecha_raw = (request.form.get('fecha_reunion') or '').strip()
+    fecha_reunion = None
+    if fecha_raw:
+        try:
+            fecha_reunion = date.fromisoformat(fecha_raw)
+        except ValueError:
+            fecha_reunion = None
+    datos_reunion = {
+        'fecha_reunion': fecha_reunion,
+        'hora_inicio': (request.form.get('hora_inicio') or '').strip(),
+        'hora_fin': (request.form.get('hora_fin') or '').strip(),
+        'lugar_enlace': (request.form.get('lugar_enlace') or '').strip(),
+        'modalidad': (request.form.get('modalidad') or '').strip(),
+    }
     try:
-        acta = crear_borrador_acta(ficha, current_user, tipo, corte_id=corte_id)
+        acta = crear_borrador_acta(ficha, current_user, tipo, corte_id=corte_id, datos_reunion=datos_reunion)
         flash(f'Borrador de {acta.tipo_etiqueta.lower()} preparado con los datos actuales de la ficha.', 'success')
         return redirect(url_for('formatos.detalle_acta', ficha_id=ficha.id, acta_id=acta.id))
     except ErrorCicloActa as exc:

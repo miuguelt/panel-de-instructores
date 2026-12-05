@@ -105,6 +105,7 @@
         <div class="formato-card-actions">
             {% if tipo == 'avance' %}
             <form method="POST" action="{{ url_for('formatos.crear_acta', ficha_id=ficha.id, tipo='avance') }}"
+                  data-acta-modal="1" data-acta-titulo="Datos para nueva acta de avance"
                   style="display:flex; flex-wrap:wrap; gap:0.5rem; width:100%;">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 {% if cortes %}
@@ -126,7 +127,8 @@
                 Continuar borrador
             </a>
             {% elif not aprobada_vigente %}
-            <form method="POST" action="{{ url_for('formatos.crear_acta', ficha_id=ficha.id, tipo=tipo) }}">
+            <form method="POST" action="{{ url_for('formatos.crear_acta', ficha_id=ficha.id, tipo=tipo) }}"
+                  data-acta-modal="1" data-acta-titulo="Datos para {{ info.titulo|lower }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="btn btn-primary">
                     <i data-lucide="plus" class="icon-sm" aria-hidden="true"></i>
@@ -186,6 +188,8 @@
     </p>
     <div class="formato-card-actions">
         <a href="{{ url_for('formatos.descargar_paquete_hojas_control', ficha_id=ficha.id) }}"
+           data-zip-preparar-url="{{ url_for('formatos.preparar_paquete_hojas_control', ficha_id=ficha.id) }}"
+           data-zip-ficha="{{ ficha.codigo }}"
            class="btn btn-primary">
             <i data-lucide="package" class="icon-sm" aria-hidden="true"></i>
             Descargar paquete (.zip)
@@ -226,4 +230,57 @@
     <p class="text-muted">La ficha no tiene aprendices matriculados.</p>
     {% endif %}
 </section>
+
+<dialog id="modal-datos-acta" class="acta-modal" aria-labelledby="modal-datos-acta-titulo">
+    <form id="form-modal-datos-acta" method="POST" action="">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="corte_id" id="modal_corte_id" value="">
+        <div class="acta-modal-head">
+            <h2 id="modal-datos-acta-titulo">Datos de la reunión</h2>
+            <button type="button" id="btn-cerrar-modal-acta" class="btn btn-sm btn-ghost" aria-label="Cerrar ventana">✕</button>
+        </div>
+        <div class="acta-modal-body">
+            <p class="acta-modal-intro">
+                El sistema generará automáticamente el acta con la información verídica de la ficha.
+                Completa los datos propios de esta sesión para emitir el borrador completo.
+            </p>
+            <div class="acta-modal-grid">
+                <div class="acta-modal-field">
+                    <label for="modal_fecha_reunion">Fecha de reunión</label>
+                    <input id="modal_fecha_reunion" name="fecha_reunion" type="date" required>
+                </div>
+                <div class="acta-modal-field">
+                    <label for="modal_modalidad">Modalidad</label>
+                    <select id="modal_modalidad" name="modalidad" required>
+                        <option value="Presencial" selected>Presencial</option>
+                        <option value="Virtual">Virtual</option>
+                        <option value="Mixta">Mixta</option>
+                    </select>
+                </div>
+                <div class="acta-modal-field">
+                    <label for="modal_hora_inicio">Hora inicio</label>
+                    <input id="modal_hora_inicio" name="hora_inicio" type="time" value="08:00" required>
+                </div>
+                <div class="acta-modal-field">
+                    <label for="modal_hora_fin">Hora fin</label>
+                    <input id="modal_hora_fin" name="hora_fin" type="time" value="10:00" required>
+                </div>
+                <div class="acta-modal-field acta-modal-field--full">
+                    <label for="modal_lugar_enlace">Lugar y/o enlace</label>
+                    <input id="modal_lugar_enlace" name="lugar_enlace" type="text" maxlength="255"
+                           value="Centro de Gestión Agroempresarial del Oriente — Subsede Vélez" required>
+                </div>
+            </div>
+        </div>
+        <div class="acta-modal-actions">
+            <button type="button" id="btn-cancelar-modal-acta" class="btn btn-outline">Cancelar</button>
+            <button type="submit" class="btn btn-primary">Generar acta completa</button>
+        </div>
+    </form>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/formatos_descarga.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/actas_modal.js') }}" defer></script>
 {% endblock %}

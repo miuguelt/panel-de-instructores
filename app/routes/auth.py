@@ -166,6 +166,8 @@ def login():
                 return render_template('login.html')
             login_user(instructor, remember=True)
             session.permanent = True
+            instructor.ultima_conexion = utc_now()
+            db.session.commit()
             if getattr(instructor, 'debe_cambiar_password', False):
                 return redirect(url_for('auth.cambiar_password_obligatorio'))
             next_page = _destino_interno(request.args.get('next'))

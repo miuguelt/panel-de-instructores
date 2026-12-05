@@ -13,7 +13,9 @@ from sqlalchemy import create_engine, text
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REVISION_MERGE = 'e025798e7b92'
-REVISION_HEAD = 'z53actasficha'
+REVISION_HEAD = 'z55ultimaconexion'
+REVISION_ORDEN_FICHAS = 'z54ordenfichas'
+REVISION_ACTAS_FICHA = 'z53actasficha'
 REVISION_PROGRAMACION = 'z52programacionmensual'
 REVISION_COMPETENCIAS_PROG = 's42competenciasprogramacion'
 REVISION_EXPERIENCIA = 'r41experienciaaprendiz'
@@ -53,6 +55,14 @@ class MigrationHeadsTestCase(unittest.TestCase):
         )
         self.assertEqual(
             scripts.get_revision(REVISION_HEAD).down_revision,
+            REVISION_ORDEN_FICHAS,
+        )
+        self.assertEqual(
+            scripts.get_revision(REVISION_ORDEN_FICHAS).down_revision,
+            REVISION_ACTAS_FICHA,
+        )
+        self.assertEqual(
+            scripts.get_revision(REVISION_ACTAS_FICHA).down_revision,
             REVISION_PROGRAMACION,
         )
         self.assertEqual(

@@ -55,6 +55,27 @@ class OrdenTest(unittest.TestCase):
         orden = ordenar_por_urgencia(fichas, cronos, {}, None)
         self.assertEqual([f.codigo for f in orden], ['M', 'Z', 'A'])
 
+    def test_orden_personalizado_respeta_posicion_y_mantiene_finalizadas_al_final(self):
+        fichas = [ficha(1, 'A'), ficha(2, 'B'), ficha(3, 'C'), ficha(4, 'D')]
+        cronos = {
+            1: LECTIVA,
+            2: LECTIVA,
+            3: {'configurado': True, 'fase': 'finalizada'},
+            4: LECTIVA,
+        }
+        extra = {1: {}, 2: {'alertas_activas': 5}, 3: {}, 4: {}}
+        # Sin orden personalizado, B (id=2) sería primera por alertas.
+        # Con orden personalizado [4, 1, 2], D (id=4) va primero aunque no tenga alertas.
+        orden = ordenar_por_urgencia(fichas, cronos, extra, {}, orden_personalizado=[4, 1, 2])
+        self.assertEqual([f.codigo for f in orden], ['D', 'A', 'B', 'C'])
+
+    def test_orden_personalizado_con_ficha_nueva_sin_posicion(self):
+        fichas = [ficha(1, 'A'), ficha(2, 'B'), ficha(5, 'E')]
+        cronos = {1: LECTIVA, 2: LECTIVA, 5: LECTIVA}
+        extra = {1: {}, 2: {}, 5: {'alertas_activas': 2}}
+        orden = ordenar_por_urgencia(fichas, cronos, extra, {}, orden_personalizado={1: 0, 2: 1})
+        self.assertEqual([f.codigo for f in orden], ['A', 'B', 'E'])
+
 
 class PendientesTest(unittest.TestCase):
     def test_solo_pendientes_con_valor_en_orden_de_prioridad(self):

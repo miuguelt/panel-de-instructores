@@ -55,7 +55,13 @@ def _fecha_desde_texto(valor: str | date | None, defecto: date) -> date:
     return defecto
 
 
-def crear_borrador_acta(ficha, usuario, tipo: str, corte_id: int | None = None) -> ActaFicha:
+def crear_borrador_acta(
+    ficha,
+    usuario,
+    tipo: str,
+    corte_id: int | None = None,
+    datos_reunion: dict[str, Any] | None = None,
+) -> ActaFicha:
     """Crea y persiste un nuevo borrador de acta prellenado con datos de la ficha."""
     tipo = _validar_tipo(tipo)
 
@@ -76,7 +82,7 @@ def crear_borrador_acta(ficha, usuario, tipo: str, corte_id: int | None = None) 
     )
     nueva_version = (version_anterior.version + 1) if (version_anterior and tipo != TIPO_ACTA_AVANCE) else 1
 
-    base = construir_borrador_prellenado(ficha, tipo, corte_id=corte_id)
+    base = construir_borrador_prellenado(ficha, tipo, corte_id=corte_id, datos_reunion=datos_reunion)
     acta = ActaFicha(
         ficha_id=ficha.id,
         corte_id=base.get('corte_id'),

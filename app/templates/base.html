@@ -71,7 +71,7 @@
                     {'label': 'Fichas por certificar', 'icon': 'award', 'url': url_for('comite.fichas_terminadas'), 'activo': ep_general == 'comite.fichas_terminadas'},
                 ] %}
                 {% set enlaces_generales = enlaces_generales + [{'label': 'Programación', 'icon': 'calendar-range', 'url': url_for('programacion.calendario'), 'activo': request.blueprint in ('programacion', 'equipos'), 'contador': alertas_programacion}] %}
-                {% if current_user.es_admin %}
+                {% if current_user.es_coordinacion %}
                 {% set enlaces_generales = enlaces_generales + [{'label': 'Administración', 'icon': 'shield-check', 'url': url_for('admin.listar_instructores'), 'activo': request.blueprint == 'admin'}] %}
                 {% endif %}
                 <div class="nav-primary" aria-label="Secciones generales">

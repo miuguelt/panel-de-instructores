@@ -378,3 +378,127 @@
     outline: 2px solid var(--focus-ring, #1d4ed8);
     outline-offset: 2px;
 }
+
+/* ---- Testigo de preparación y descarga ZIP ---- */
+.btn.is-loading {
+    opacity: 0.78;
+    cursor: wait;
+    pointer-events: none;
+}
+
+.formato-btn-spinner {
+    display: inline-block;
+    width: 0.95rem;
+    height: 0.95rem;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: app-loading-spin 0.75s linear infinite;
+    vertical-align: middle;
+}
+
+.formato-zip-aviso {
+    margin: 0.45rem 0 0;
+    font-size: 0.84rem;
+    line-height: 1.4;
+    color: var(--status-success-text, #166534);
+    font-weight: 500;
+}
+
+.formato-zip-aviso.is-error {
+    color: var(--status-danger-text, #991b1b);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .formato-btn-spinner {
+        animation: none;
+    }
+}
+
+.acta-modal {
+    border: 1px solid var(--border-subtle, #cbd5e1);
+    border-radius: var(--radius-md, 12px);
+    padding: 0;
+    width: min(520px, calc(100vw - 2rem));
+    max-width: 100%;
+    background: var(--surface-card, #ffffff);
+    color: var(--text-main, #0f172a);
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+}
+
+.acta-modal::backdrop {
+    background: rgba(15, 23, 42, 0.55);
+}
+
+.acta-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--border-subtle, #e2e8f0);
+}
+
+.acta-modal-head h2 {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.acta-modal-body {
+    padding: 1rem 1.25rem;
+    display: grid;
+    gap: 0.85rem;
+}
+
+.acta-modal-intro {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--text-muted, #475569);
+    line-height: 1.45;
+}
+
+.acta-modal-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.acta-modal-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.acta-modal-field--full {
+    grid-column: 1 / -1;
+}
+
+.acta-modal-field label {
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.acta-modal-field input,
+.acta-modal-field select {
+    padding: 0.5rem 0.65rem;
+    border-radius: var(--radius-sm, 8px);
+    border: 1px solid var(--border-subtle, #cbd5e1);
+    font-size: 0.92rem;
+    background: var(--surface-data, #ffffff);
+    color: inherit;
+}
+
+.acta-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.6rem;
+    padding: 0.9rem 1.25rem;
+    border-top: 1px solid var(--border-subtle, #e2e8f0);
+}
+
+@media (max-width: 520px) {
+    .acta-modal-grid {
+        grid-template-columns: 1fr;
+    }
+}

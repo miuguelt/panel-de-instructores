@@ -257,17 +257,20 @@ def generar_docx_acta(
 
     lineas_desarrollo = _bloques_texto(acta.desarrollo)
     if acta.tipo == TIPO_ACTA_INICIO:
+        desarrollo_txt = acta.desarrollo or ''
+        ya_integrado = '2. Validación de criterios de inicio' in desarrollo_txt
         extras = []
-        if datos.get('codigo_proyecto'):
+        if datos.get('codigo_proyecto') and datos['codigo_proyecto'] not in desarrollo_txt:
             extras.append((f'Código proyecto formativo SOFIA Plus: {datos["codigo_proyecto"]}', False))
-        if datos.get('modalidad'):
-            extras.append((f'Modalidad de formación: {datos["modalidad"]}', False))
-        if datos.get('ambientes_equipos'):
-            extras.append((f'Ambientes y equipos: {datos["ambientes_equipos"]}', False))
-        if datos.get('materiales_disponibles'):
-            extras.append((f'Materiales de formación disponibles: {datos["materiales_disponibles"]}', False))
-        if datos.get('perfil_instructores'):
-            extras.append((f'Perfil requerido de instructores: {datos["perfil_instructores"]}', False))
+        if not ya_integrado:
+            if datos.get('modalidad'):
+                extras.append((f'Modalidad de formación: {datos["modalidad"]}', False))
+            if datos.get('ambientes_equipos'):
+                extras.append((f'Ambientes y equipos: {datos["ambientes_equipos"]}', False))
+            if datos.get('materiales_disponibles'):
+                extras.append((f'Materiales de formación disponibles: {datos["materiales_disponibles"]}', False))
+            if datos.get('perfil_instructores'):
+                extras.append((f'Perfil requerido de instructores: {datos["perfil_instructores"]}', False))
         if extras:
             lineas_desarrollo.append(('', False))
             lineas_desarrollo.append(('Condiciones verificadas de alistamiento:', True))

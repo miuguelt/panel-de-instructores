@@ -757,7 +757,10 @@ class AdminPerfilTest(BaseRutas):
 
     def test_coordinacion_no_es_admin(self):
         self.entrar(self.coord)
-        self.assertEqual(self.client.get('/admin/instructores').status_code, 403)
+        self.assertEqual(self.client.get('/admin/instructores').status_code, 200)
+        self.assertEqual(self.client.get(f'/admin/instructores/{self.ana.id}').status_code, 200)
+        self.assertEqual(self.client.post(f'/admin/instructores/{self.ana.id}/rol', data={'rol': 'admin'}).status_code, 403)
+        self.assertEqual(self.client.post(f'/admin/instructores/{self.ana.id}/restablecer-clave').status_code, 403)
         html = self.texto(self.client.get('/programacion/'))
         self.assertIn('<small>Coordinación</small>', html)
 

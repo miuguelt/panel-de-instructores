@@ -20,7 +20,7 @@ from app.models.ranking import ConfiguracionRanking, PuntajeHistorico
 from app.models.insignia import Insignia, InsigniaOtorgada
 from app.models.grupo import Grupo, GrupoAprendiz, GrupoMensaje
 from app.models.atencion import TurnoAtencion
-from app.models.ficha_instructor import FichaInstructor
+from app.models.ficha_instructor import FichaInstructor, OrdenFichaInstructor
 from app.models.juicio import (
     JuicioEvaluativo,
     JuicioEvaluativoInstructor,

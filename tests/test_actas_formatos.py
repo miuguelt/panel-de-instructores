@@ -423,3 +423,95 @@ def test_vistas_borrador_errores_y_respaldo_descarga(entorno_actas):
     resp_reapr = client.post(f'/instructor/fichas/{ficha2_id}/formatos/actas/{acta_id}/aprobar', follow_redirects=True)
     assert 'ya se encuentra aprobada' in resp_reapr.get_data(as_text=True)
     assert client.get(f'/instructor/fichas/{ficha2_id}/formatos/actas/{acta_id}/imagen?ruta=no_existe.png').status_code == 404
+
+
+def test_modal_datos_reunion_trazabilidad_y_subgrupos_actas(entorno_actas):
+    """Verifica el modal de datos globales, la trazabilidad 1:1 y los 3 subgrupos en cierre."""
+    app = entorno_actas['app']
+    ficha_id = entorno_actas['ficha'].id
+    corte_id = entorno_actas['corte'].id
+
+    client = app.test_client()
+    _iniciar_sesion(client, 'miguel@sena.edu.co')
+
+    # Verificar que el modal de datos de reunión está presente en la vista de formatos de la ficha
+    resp_ficha = client.get(f'/instructor/fichas/{ficha_id}/formatos')
+    html_ficha = resp_ficha.get_data(as_text=True)
+    assert 'id="modal-datos-acta"' in html_ficha
+    assert 'name="modalidad"' in html_ficha
+
+    # Crear acta de inicio enviando los datos del modal
+    client.post(
+        f'/instructor/fichas/{ficha_id}/formatos/actas/nueva/inicio',
+        data={
+            'fecha_reunion': '2026-03-10',
+            'hora_inicio': '14:00',
+            'hora_fin': '16:30',
+            'lugar_enlace': 'Ambiente 204 — CGAO Vélez',
+            'modalidad': 'Mixta',
+        },
+        follow_redirects=True,
+    )
+    # Crear acta de avance enviando datos del modal y corte
+    client.post(
+        f'/instructor/fichas/{ficha_id}/formatos/actas/nueva/avance',
+        data={
+            'corte_id': str(corte_id),
+            'fecha_reunion': '2026-05-15',
+            'hora_inicio': '09:00',
+            'hora_fin': '11:15',
+            'lugar_enlace': 'Sala Virtual Teams',
+            'modalidad': 'Virtual',
+        },
+        follow_redirects=True,
+    )
+    # Crear acta de cierre enviando datos del modal
+    client.post(
+        f'/instructor/fichas/{ficha_id}/formatos/actas/nueva/cierre',
+        data={
+            'fecha_reunion': '2026-11-20',
+            'hora_inicio': '08:30',
+            'hora_fin': '10:45',
+            'lugar_enlace': 'Auditorio CGAO Vélez',
+            'modalidad': 'Presencial',
+        },
+        follow_redirects=True,
+    )
+
+    with app.app_context():
+        inicio = ActaFicha.query.filter_by(ficha_id=ficha_id, tipo='inicio').first()
+        avance = ActaFicha.query.filter_by(ficha_id=ficha_id, tipo='avance').first()
+        cierre = ActaFicha.query.filter_by(ficha_id=ficha_id, tipo='cierre').first()
+
+        assert inicio is not None
+        assert inicio.hora_inicio == '14:00'
+        assert inicio.hora_fin == '16:30'
+        assert inicio.lugar_enlace == 'Ambiente 204 — CGAO Vélez'
+        assert inicio.datos_dict.get('modalidad') == 'Mixta'
+        assert '1. Verificación del proceso de inducción' in inicio.desarrollo
+        assert '2. Validación de criterios de inicio' in inicio.desarrollo
+        assert '3. Alistamiento de actividades de aprendizaje' in inicio.desarrollo
+        assert 'Siendo las 16:30 del 10/03/2026' in inicio.conclusiones
+
+        assert avance is not None
+        assert avance.datos_dict.get('modalidad') == 'Virtual'
+        assert '1. Revisión del avance cronológico' in avance.desarrollo
+        assert '2. Análisis de juicios evaluativos' in avance.desarrollo
+        assert '3. Seguimiento a aprendices' in avance.desarrollo
+        assert 'Siendo las 11:15 del 15/05/2026' in avance.conclusiones
+
+        assert cierre is not None
+        assert '1. Verificación del reporte oficial' in cierre.desarrollo
+        assert '2. Consolidado de competencias desarrolladas' in cierre.desarrollo
+        assert '3. Estado final de aprendices' in cierre.desarrollo
+        assert 'Aprendices en formación sin RAPs pendientes' in cierre.desarrollo
+        assert 'Aprendices en formación con RAPs pendientes por evaluar' in cierre.desarrollo
+        assert 'Aprendices con novedad académica' in cierre.desarrollo
+        assert 'Siendo las 10:45 del 20/11/2026' in cierre.conclusiones
+
+    # Verificar que el DOCX de inicio no duplica el bloque de condiciones verificadas
+    resp_docx = client.get(f'/instructor/fichas/{ficha_id}/formatos/actas/{inicio.id}/descargar')
+    assert resp_docx.status_code == 200
+    doc_inicio = docx.Document(io.BytesIO(resp_docx.data))
+    texto_desarrollo = doc_inicio.tables[0].rows[7].cells[0].text
+    assert 'Condiciones verificadas de alistamiento:' not in texto_desarrollo

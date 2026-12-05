@@ -406,6 +406,36 @@ def create_app(test_config=None):
                     return resp
                 return redirect(url_for('auth.cambiar_password_obligatorio'))
 
+    @app.before_request
+    def registrar_ultima_conexion_activa():
+        nombre_remember = app.config.get('REMEMBER_COOKIE_NAME', 'remember_token')
+        if not session.get('_user_id') and nombre_remember not in request.cookies:
+            return None
+        endpoint = request.endpoint or ''
+        if endpoint in ('static', 'health') or endpoint.startswith('static.') or request.path.startswith('/static/'):
+            return None
+        if not current_user.is_authenticated:
+            return None
+        from datetime import timedelta
+        from app.helpers import utc_now
+        from app.models.instructor import Instructor
+
+        if not isinstance(current_user, Instructor):
+            return None
+        ahora = utc_now()
+        ultima = getattr(current_user, 'ultima_conexion', None)
+        if ultima is None or (ahora - ultima) >= timedelta(minutes=5):
+            try:
+                db.session.execute(
+                    db.update(Instructor)
+                    .where(Instructor.id == current_user.id)
+                    .values(ultima_conexion=ahora)
+                )
+                db.session.commit()
+                current_user.ultima_conexion = ahora
+            except Exception:
+                db.session.rollback()
+
     @app.teardown_request
     def _limpiar_usuario_solicitud(exc=None):
         g.pop('_login_user', None)
@@ -577,6 +607,18 @@ def create_app(test_config=None):
             val /= 1024
             i += 1
         return f'{val:.1f} {units[i]}'
+
+    @app.template_filter('fecha_hora_colombia')
+    def fecha_hora_colombia_filter(dt):
+        if dt is None:
+            return ''
+        from datetime import timezone
+        from zoneinfo import ZoneInfo
+
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        local_dt = dt.astimezone(ZoneInfo('America/Bogota'))
+        return local_dt.strftime('%d/%m/%Y %I:%M %p')
 
     @app.route('/health')
     def health():
