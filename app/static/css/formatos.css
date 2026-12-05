@@ -343,6 +343,73 @@
     margin: 0.35rem 0 0;
 }
 
+.gor-rich-block {
+    margin-top: 0.45rem;
+    line-height: 1.55;
+    color: var(--text-strong);
+}
+
+.gor-rich-heading {
+    font-weight: 700;
+    color: var(--text-strong);
+    margin: 0.85rem 0 0.3rem;
+}
+
+.gor-rich-heading:first-child {
+    margin-top: 0.2rem;
+}
+
+.gor-rich-p {
+    margin: 0.25rem 0 0.5rem;
+}
+
+.gor-rich-bullet {
+    padding-left: 1.1rem;
+    margin: 0.22rem 0;
+}
+
+.gor-rich-subbullet {
+    padding-left: 2.1rem;
+    margin: 0.18rem 0;
+    color: var(--text-muted);
+}
+
+.gor-subtable-wrap {
+    margin-top: 0.9rem;
+    overflow-x: auto;
+}
+
+.gor-subtable {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 0.35rem;
+    font-size: 0.84rem;
+    line-height: 1.42;
+}
+
+.gor-subtable th,
+.gor-subtable td {
+    border: 1px solid var(--border-subtle);
+    padding: 0.48rem 0.62rem;
+    vertical-align: top;
+    text-align: left;
+}
+
+.gor-subtable th {
+    background: var(--sena-green-light, #e8f3ea);
+    color: var(--status-success-text, #14532d);
+    font-weight: 700;
+}
+
+.gor-subtable tbody tr:nth-child(even) td {
+    background: var(--bg-surface);
+}
+
+.gor-subtable .is-center {
+    text-align: center;
+    white-space: nowrap;
+}
+
 .gor-ley-1581 {
     font-size: 0.8rem;
     color: var(--text-muted);

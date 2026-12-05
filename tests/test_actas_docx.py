@@ -156,3 +156,58 @@ def test_generar_docx_imagen_vertical_y_textos_vacios(tmp_path):
     contenido, _ = generar_docx_acta(acta, resolver_ruta_imagen=lambda rel: img_alta if rel == 'alta.png' else None)
     doc = docx.Document(io.BytesIO(contenido))
     assert len(doc.inline_shapes) == 2
+
+
+def test_generar_docx_avance_con_subtablas_y_formato_enriquecido():
+    acta = SimpleNamespace(
+        tipo='avance',
+        numero_acta='03',
+        titulo_reunion='SEGUIMIENTO Y AVANCE DE FORMACIÓN — FICHA 2931558',
+        ciudad='Vélez, Santander',
+        fecha_reunion=date(2026, 12, 5),
+        hora_inicio='08:00',
+        hora_fin='10:00',
+        lugar_enlace='Sede Vélez',
+        direccion_regional_centro='Regional Santander / CGAO',
+        agenda='1. Revisión de avance\n2. Competencias',
+        objetivos='1. Evaluar avance académico',
+        desarrollo=(
+            '1. Revisión del avance cronológico:\n'
+            'Resumen general del avance.\n'
+            '• Modalidad de formación: Presencial\n'
+            '  - Subdetalle de ambiente'
+        ),
+        conclusiones='1. Conclusión de prueba.',
+        anexos_texto='Reporte de juicios.',
+        datos_dict={
+            'tabla_fases': [
+                {'fase': 'Inducción', 'fecha_inicio': '01/02/2025', 'fecha_fin': '05/02/2025', 'duracion': '48 horas'},
+                {'fase': 'Análisis', 'fecha_inicio': '06/02/2025', 'fecha_fin': '06/05/2025', 'duracion': '3 meses, 0 días'},
+            ],
+            'tabla_competencias': [
+                {
+                    'numero': 1,
+                    'competencia': '220501092 - Especificación de requisitos',
+                    'evaluados': 8,
+                    'por_evaluar': 0,
+                    'observaciones': 'Se evalúan los 2 RAPs.',
+                },
+            ],
+        },
+        compromisos=[],
+        asistentes=[],
+        anexos_imagenes=[],
+    )
+    contenido, _ = generar_docx_acta(acta)
+    doc = docx.Document(io.BytesIO(contenido))
+    assert len(doc.tables) == 1
+    celda_desarrollo = doc.tables[0].rows[7].cells[0]
+    assert len(celda_desarrollo.tables) == 2
+    assert 'Fases del proyecto formativo' in celda_desarrollo.tables[0].rows[0].cells[0].text
+    assert 'Inducción' in celda_desarrollo.tables[0].rows[1].cells[0].text
+    assert 'Nombre de la competencia' in celda_desarrollo.tables[1].rows[0].cells[0].text
+    assert '220501092 - Especificación de requisitos' in celda_desarrollo.tables[1].rows[1].cells[0].text
+    # Título numerado en negrita y viñeta con etiqueta en negrita
+    assert celda_desarrollo.paragraphs[0].runs[0].bold is True
+    p_viñeta = next(p for p in celda_desarrollo.paragraphs if 'Modalidad de formación:' in p.text)
+    assert p_viñeta.runs[0].bold is True

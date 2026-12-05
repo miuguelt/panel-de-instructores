@@ -23,7 +23,11 @@ from app.models.tarea import MODALIDAD_EVIDENCIA, Tarea
 from app.services.alertas import actualizar_alertas_ficha
 from app.services.archivos import ArchivoService, ErrorArchivo
 from app.services.cortes import corte_actual, cortes_visibles
-from app.services.metricas_tareas import contar_por_calificar, resumir_plazos
+from app.services.metricas_tareas import (
+    contar_por_calificar,
+    resumir_panorama_tareas,
+    resumir_plazos,
+)
 from app.services.permisos import (
     puede_crear_tarea_en_corte,
     puede_gestionar_ficha,
@@ -185,6 +189,7 @@ def tareas(ficha_id):
 
     metricas_resumen = resumir_plazos(lista_tareas)
     metricas_resumen['por_calificar'] = contar_por_calificar([t.id for t in lista_tareas])
+    panorama_tareas = resumir_panorama_tareas(ficha_id, lista_tareas)
 
     return render_template(
         'tareas.html',
@@ -198,6 +203,7 @@ def tareas(ficha_id):
         grupos=grupos,
         grupos_instructor=grupos_instructor,
         metricas_resumen=metricas_resumen,
+        panorama_tareas=panorama_tareas,
         puede_editar_corte=puede_crear_tarea_en_corte(corte, ficha),
         filtro_instructor=filtro_instructor,
         instructores_ficha=instructores_ficha,

@@ -394,3 +394,312 @@
 .material-actual {
     margin-block-start: 0.5rem;
 }
+
+/* =========================================
+   TARJETAS PANORÁMICAS DE TAREAS (2 COLUMNAS)
+   ========================================= */
+
+.tasks-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: stretch;
+}
+
+@media (max-width: 920px) {
+    .tasks-list {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.task-card--panoramic {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.task-card--panoramic:hover {
+    transform: translateY(-2px);
+}
+
+.task-card--panoramic .task-card-footer {
+    margin-top: auto;
+    justify-content: space-between;
+}
+
+/* Chips de filtro rápido */
+.task-filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 12px 0 18px;
+}
+
+.task-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-divider);
+    background: var(--bg-card);
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.task-chip:hover {
+    border-color: var(--accent-primary);
+    color: var(--text-strong);
+}
+
+.task-chip.is-active {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: #ffffff;
+}
+
+.task-chip-count {
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg-surface) 85%, transparent);
+    color: inherit;
+}
+
+.task-chip.is-active .task-chip-count {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+}
+
+/* Bloque panorámico de gráficos dentro de la tarjeta */
+.task-panorama-grid {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 16px;
+    align-items: center;
+    padding: 12px 14px;
+    margin: 10px 0 6px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-divider);
+}
+
+@media (max-width: 520px) {
+    .task-panorama-grid {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: center;
+    }
+}
+
+.task-panorama-donut-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.task-donut-canvas-wrap {
+    position: relative;
+    width: 108px;
+    height: 108px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.task-donut-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    line-height: 1.1;
+}
+
+.task-donut-center strong {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--text-strong);
+}
+
+.task-donut-center span {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.task-panorama-caption {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.task-panorama-breakdown {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+}
+
+.task-breakdown-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.task-breakdown-title {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text-strong);
+}
+
+.task-breakdown-aprob-pct {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--success);
+}
+
+.task-bar-canvas-wrap {
+    position: relative;
+    height: 26px;
+    width: 100%;
+}
+
+.task-metrics-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.task-metric-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border-divider);
+    color: var(--text-muted);
+}
+
+.task-metric-pill strong {
+    color: var(--text-strong);
+    font-weight: 700;
+}
+
+.task-metric-pill .metric-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.task-metric-pill.tone-success .metric-dot { background: var(--success); }
+.task-metric-pill.tone-warning .metric-dot { background: var(--warning); }
+.task-metric-pill.tone-danger .metric-dot { background: var(--danger); }
+.task-metric-pill.tone-neutral .metric-dot { background: var(--border-divider); }
+
+/* Descripción truncada a 2 líneas */
+.task-desc-wrap {
+    margin: 6px 0 8px;
+}
+
+.task-desc--clamped {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin: 0;
+}
+
+.task-desc--clamped.is-expanded {
+    display: block;
+    -webkit-line-clamp: unset;
+    overflow: visible;
+}
+
+.task-desc-toggle {
+    background: none;
+    border: none;
+    padding: 2px 0;
+    margin-top: 2px;
+    color: var(--accent-primary);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.task-desc-toggle:hover {
+    text-decoration: underline;
+}
+
+/* Modal de edición de tarea */
+.task-edit-modal {
+    width: min(94vw, 660px);
+    max-height: 90vh;
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    color: var(--text-strong);
+    padding: 0;
+    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.25);
+}
+
+.task-edit-modal::backdrop {
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(2px);
+}
+
+.task-edit-modal .app-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border-divider);
+}
+
+.task-edit-modal .app-modal-title {
+    margin: 0;
+    font-size: 1.05rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.task-edit-modal .app-modal-close {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 4px;
+    border-radius: var(--radius-sm);
+}
+
+.task-edit-modal .app-modal-body {
+    padding: 16px 18px 20px;
+    overflow-y: auto;
+    max-height: calc(90vh - 60px);
+}
+
+.task-edit-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-top: 12px;
+}

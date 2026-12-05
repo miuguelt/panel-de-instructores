@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from app.models.acta import ActaFicha
 from app.models.archivo_ficha import (
@@ -11,6 +11,7 @@ from app.models.archivo_ficha import (
     TIPO_PROGRAMA,
 )
 from app.models.ficha_instructor import FichaInstructor
+from app.services.emparejamiento_juicios import es_aprobado
 
 
 def fecha_es(valor: date | datetime | None) -> str:
@@ -123,3 +124,188 @@ def asistentes_base(instructores: list[dict[str, str]]) -> list[dict[str, str]]:
         'firma_texto': '',
         'firma_imagen_ruta': '',
     }]
+
+
+def _formatear_duracion_dias(dias: int) -> str:
+    """Convierte una cantidad de días en texto legible (meses y días)."""
+    if dias <= 0:
+        return 'Por definir'
+    meses, resto = divmod(dias, 30)
+    if meses == 0:
+        return f'{resto} día{"s" if resto != 1 else ""}'
+    etiq_m = f'{meses} mes{"es" if meses != 1 else ""}'
+    return f'{etiq_m}, {resto} día{"s" if resto != 1 else ""}'
+
+
+def _fases_desde_planeacion(version_plan) -> list[tuple[str, float]]:
+    if not version_plan or not isinstance(version_plan.contenido_extraido_json, dict):
+        return []
+    data = version_plan.contenido_extraido_json
+    horas_por_fase: dict[str, float] = {}
+    for item in (data.get('unidades') or data.get('items') or []):
+        fase = (item.get('fase') or '').strip()
+        if not fase:
+            continue
+        horas_por_fase[fase] = horas_por_fase.get(fase, 0.0) + max(0.0, float(item.get('horas_total') or 0))
+    return list(horas_por_fase.items())
+
+
+def construir_tabla_fases(ficha, periodo: dict, version_plan=None) -> list[dict[str, str]]:
+    """Genera las filas estructuradas de las fases del proyecto formativo."""
+    fases_plan = _fases_desde_planeacion(version_plan)
+    nombres_lectiva = [nombre for nombre, _ in fases_plan if 'inducc' not in nombre.lower()]
+    if not nombres_lectiva:
+        nombres_lectiva = ['Análisis', 'Planeación', 'Ejecución', 'Evaluación']
+
+    pesos = {nombre: max(horas, 1.0) for nombre, horas in fases_plan if 'inducc' not in nombre.lower()}
+    if not pesos:
+        pesos = {nombre: 1.0 for nombre in nombres_lectiva}
+
+    inicio_lectiva = periodo.get('inicio_lectiva') if isinstance(periodo, dict) else None
+    fin_lectiva = periodo.get('fin_lectiva') if isinstance(periodo, dict) else None
+    inicio_prod = periodo.get('inicio_productiva') if isinstance(periodo, dict) else None
+    fin_prod = periodo.get('fin_productiva') if isinstance(periodo, dict) else None
+    meses_prod = int(getattr(ficha, 'duracion_productiva_meses', None) or 6)
+
+    filas: list[dict[str, str]] = []
+    cursor: date | None = None
+    if isinstance(inicio_lectiva, date) and isinstance(fin_lectiva, date) and fin_lectiva >= inicio_lectiva:
+        fin_induccion = min(fin_lectiva, inicio_lectiva + timedelta(days=4))
+        filas.append({
+            'fase': 'Inducción',
+            'fecha_inicio': fecha_es(inicio_lectiva),
+            'fecha_fin': fecha_es(fin_induccion),
+            'duracion': '48 horas',
+        })
+        cursor = fin_induccion + timedelta(days=1)
+        dias_restantes = max(0, (fin_lectiva - cursor).days + 1)
+        total_peso = sum(pesos.get(n, 1.0) for n in nombres_lectiva) or 1.0
+        for idx, nombre in enumerate(nombres_lectiva):
+            if cursor > fin_lectiva or dias_restantes <= 0:
+                filas.append({
+                    'fase': nombre.capitalize() if nombre.isupper() else nombre,
+                    'fecha_inicio': 'Por definir',
+                    'fecha_fin': 'Por definir',
+                    'duracion': 'Por definir',
+                })
+                continue
+            if idx == len(nombres_lectiva) - 1:
+                fin_fase = fin_lectiva
+            else:
+                dias_fase = max(1, round(dias_restantes * (pesos.get(nombre, 1.0) / total_peso)))
+                fin_fase = min(fin_lectiva, cursor + timedelta(days=dias_fase - 1))
+            dur_dias = (fin_fase - cursor).days + 1
+            filas.append({
+                'fase': nombre.capitalize() if nombre.isupper() else nombre,
+                'fecha_inicio': fecha_es(cursor),
+                'fecha_fin': fecha_es(fin_fase),
+                'duracion': _formatear_duracion_dias(dur_dias),
+            })
+            cursor = fin_fase + timedelta(days=1)
+    else:
+        filas.append({
+            'fase': 'Inducción',
+            'fecha_inicio': 'Por definir',
+            'fecha_fin': 'Por definir',
+            'duracion': '48 horas',
+        })
+        for nombre in nombres_lectiva:
+            filas.append({
+                'fase': nombre.capitalize() if nombre.isupper() else nombre,
+                'fecha_inicio': 'Por definir',
+                'fecha_fin': 'Por definir',
+                'duracion': 'Por definir',
+            })
+
+    filas.append({
+        'fase': 'Etapa práctica',
+        'fecha_inicio': fecha_es(inicio_prod),
+        'fecha_fin': fecha_es(fin_prod),
+        'duracion': f'{meses_prod} mes{"es" if meses_prod != 1 else ""}, 0 días',
+    })
+    return filas
+
+
+def construir_tabla_competencias(
+    juicios,
+    aprendices,
+    version_plan=None,
+    version_prog=None,
+) -> list[dict[str, str | int]]:
+    """Construye la tabla completa de competencias con evaluados, por evaluar y detalle de RAPs."""
+    activos = [a for a in aprendices if getattr(a, 'en_formacion', False)] or list(aprendices)
+    activos_ids = {a.id for a in activos}
+    total_activos = len(activos_ids)
+
+    por_comp: dict[str, dict] = {}
+    for j in juicios:
+        if activos_ids and j.aprendiz_id not in activos_ids:
+            continue
+        nombre = (j.competencia or 'Sin nombre').strip()
+        bucket = por_comp.setdefault(nombre, {
+            'aprobados_ids': set(),
+            'raps_aprobados': set(),
+            'raps_pendientes': set(),
+        })
+        rap = (j.resultado_aprendizaje or '').strip()
+        if es_aprobado(j.juicio):
+            bucket['aprobados_ids'].add(j.aprendiz_id)
+            if rap:
+                bucket['raps_aprobados'].add(rap)
+        else:
+            if rap:
+                bucket['raps_pendientes'].add(rap)
+
+    # Completar con competencias de planeación o programa que aún no tengan juicios
+    nombres_extra: list[str] = []
+    if version_plan and isinstance(version_plan.contenido_extraido_json, dict):
+        for item in (version_plan.contenido_extraido_json.get('unidades') or version_plan.contenido_extraido_json.get('items') or []):
+            comp_n = (item.get('competencia') or '').strip()
+            if comp_n and comp_n not in por_comp and comp_n not in nombres_extra:
+                nombres_extra.append(comp_n)
+    elif version_prog and isinstance(version_prog.contenido_extraido_json, dict):
+        for comp in version_prog.contenido_extraido_json.get('competencias', []):
+            comp_n = (comp.get('nombre') or '').strip()
+            if comp_n and comp_n not in por_comp and comp_n not in nombres_extra:
+                nombres_extra.append(comp_n)
+
+    filas: list[dict[str, str | int]] = []
+    for idx, (nombre, info) in enumerate(por_comp.items(), 1):
+        evaluados = len(info['aprobados_ids'])
+        por_evaluar = max(0, total_activos - evaluados)
+        raps_ok = sorted(info['raps_aprobados'])
+        raps_pend = sorted(info['raps_pendientes'] - info['raps_aprobados'])
+
+        if evaluados == 0 and raps_pend:
+            obs = f'No se ha evaluado esta competencia. RAP(s) pendiente(s): {"; ".join(raps_pend)}.'
+        elif evaluados == 0:
+            obs = 'No se ha visto esta competencia.'
+        elif raps_ok and not raps_pend:
+            obs = f'Se evalúa(n) y califica(n) {len(raps_ok)} resultado(s) de aprendizaje: {"; ".join(raps_ok)}.'
+        elif raps_ok and raps_pend:
+            obs = (
+                f'Evaluado(s): {"; ".join(raps_ok)}. '
+                f'Falta por calificar: {"; ".join(raps_pend)}.'
+            )
+        else:
+            obs = 'Competencia en seguimiento académico.'
+
+        filas.append({
+            'numero': idx,
+            'competencia': nombre,
+            'evaluados': evaluados,
+            'por_evaluar': por_evaluar,
+            'observaciones': obs,
+        })
+
+    inicio_extra = len(filas) + 1
+    for offset, nombre in enumerate(nombres_extra):
+        filas.append({
+            'numero': inicio_extra + offset,
+            'competencia': nombre,
+            'evaluados': 0,
+            'por_evaluar': total_activos,
+            'observaciones': 'Pendiente por iniciar o sin juicios registrados en el reporte.',
+        })
+
+    return filas

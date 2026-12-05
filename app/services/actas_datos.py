@@ -11,10 +11,12 @@ from app.models.acta import (
     TIPO_ACTA_INICIO,
 )
 from app.models.aprendiz import Aprendiz
+from app.models.archivo_ficha import ArchivoFichaVersion, TIPO_PLANEACION
 from app.models.corte import Corte
 from app.services.actas_consultas import (
     asistentes_base,
     competencias_y_fases_planeacion,
+    construir_tabla_fases,
     fecha_es,
     instructores_de_ficha,
     siguiente_numero_acta,
@@ -29,6 +31,8 @@ LUGAR_DEFECTO = 'Centro de Gestión Agroempresarial del Oriente — Subsede Vél
 
 def _prellenar_inicio(ficha, periodo, aprendices, instructores, datos_reunion: dict[str, Any]) -> dict[str, Any]:
     fases, competencias, resumen_horas = competencias_y_fases_planeacion(ficha.id)
+    version_plan = ArchivoFichaVersion.obtener_version_activa(ficha.id, TIPO_PLANEACION)
+    tabla_fases = construir_tabla_fases(ficha, periodo, version_plan=version_plan)
     en_formacion = sum(1 for a in aprendices if a.en_formacion)
     matriculados = len(aprendices)
     nombres_inst = ', '.join(i['nombre'] for i in instructores) or 'Por asignar'
@@ -43,11 +47,13 @@ def _prellenar_inicio(ficha, periodo, aprendices, instructores, datos_reunion: d
         'en el Centro de Gestión Agroempresarial del Oriente — Subsede Vélez.'
     )
     perfil_instructores = 'Según el diseño curricular vigente del programa de formación.'
+    codigo_proyecto = str(datos_reunion.get('codigo_proyecto') or getattr(ficha, 'codigo_programa', '') or '').strip()
+    cod_txt = f' (código proyecto SENA SOFIA Plus: {codigo_proyecto})' if codigo_proyecto else ''
 
     lines_desarrollo = [
         '1. Verificación del proceso de inducción y apertura formal del programa:',
         (
-            f'   Se reunió el equipo ejecutor el {fecha_es(fecha_reunion)}, de {hora_inicio} a {hora_fin}, '
+            f'Se reunió el equipo ejecutor el {fecha_es(fecha_reunion)}, de {hora_inicio} a {hora_fin}, '
             f'en {lugar_enlace} (modalidad {modalidad}), con el propósito de formalizar el inicio del programa '
             f'de formación {ficha.nombre_programa}, ficha {ficha.codigo}. Conforme al registro en SENA SOFIA Plus, '
             f'la ficha inicia el {fecha_es(ficha.fecha_inicio)} y finaliza el {fecha_es(ficha.fecha_fin)}, con etapa '
@@ -57,40 +63,43 @@ def _prellenar_inicio(ficha, periodo, aprendices, instructores, datos_reunion: d
             'Durante la jornada se dio apertura al proceso de inducción para socializar el reglamento del aprendiz, '
             'la metodología de formación por proyectos y los canales institucionales.'
         ),
+        '',
         '2. Validación de criterios de inicio (equipo ejecutor, aprendices, ambientes y materiales):',
         (
-            f'   • Equipo ejecutor vinculado: {nombres_inst}, quienes cumplen con el perfil requerido '
+            f'• Equipo ejecutor vinculado: {nombres_inst}, quienes cumplen con el perfil requerido '
             'según el diseño curricular vigente del programa.'
         ),
         (
-            f'   • Aprendices registrados en la ficha a la fecha: {matriculados} en total '
+            f'• Aprendices registrados en la ficha a la fecha: {matriculados} en total '
             f'({en_formacion} en formación activa).'
         ),
-        f'   • Modalidad y condiciones locativas: modalidad {modalidad}. {ambientes_equipos}',
+        f'• Modalidad y condiciones locativas: modalidad {modalidad}. {ambientes_equipos}',
         (
-            '   • Materiales de formación: queda consignada la revisión inicial de disponibilidad de materiales '
+            f'• Materiales de formación{cod_txt}: queda consignada la revisión inicial de disponibilidad de materiales '
             'para su verificación y gestión oportuna ante la coordinación.'
         ),
+        '',
         '3. Alistamiento de actividades de aprendizaje, fases y competencias:',
     ]
     horas_total = resumen_horas.get('horas_total', 0) if isinstance(resumen_horas, dict) else 0
     if horas_total:
         lines_desarrollo.append(
-            f'   Se revisó la planeación pedagógica registrada, la cual contempla una carga total de {horas_total:g} horas.'
+            f'Se revisó la planeación pedagógica registrada, la cual contempla una carga total de {horas_total:g} horas '
+            '(el cronograma estimado por fases se presenta en la tabla adjunta).'
         )
     if fases:
-        lines_desarrollo.append('   • Fases del proyecto formativo identificadas en planeación:')
+        lines_desarrollo.append('• Fases del proyecto formativo identificadas en planeación:')
         for f in fases:
             desc = f' — {f["actividad"]}' if f.get('actividad') else ''
-            lines_desarrollo.append(f'     - {f["fase"]}{desc}')
+            lines_desarrollo.append(f'  - {f["fase"]}{desc}')
     if competencias:
-        lines_desarrollo.append(f'   • Competencias del programa registradas ({len(competencias)}):')
+        lines_desarrollo.append(f'• Competencias del programa registradas ({len(competencias)}):')
         for idx, c in enumerate(competencias, 1):
             hrs = f' ({c["horas"]:g} h)' if c.get('horas') else ''
-            lines_desarrollo.append(f'     {idx}. {c["nombre"]}{hrs}')
+            lines_desarrollo.append(f'  {idx}. {c["nombre"]}{hrs}')
     if not fases and not competencias:
         lines_desarrollo.append(
-            '   No se registra aún planeación pedagógica ni diseño curricular cargado en el sistema; '
+            '• No se registra aún planeación pedagógica ni diseño curricular cargado en el sistema; '
             'el equipo ejecutor realizará el cargue correspondiente para el seguimiento académico.'
         )
 
@@ -144,13 +153,15 @@ def _prellenar_inicio(ficha, periodo, aprendices, instructores, datos_reunion: d
         ),
         'anexos_texto': 'Listado oficial de aprendices matriculados y planeación pedagógica de la ficha.',
         'datos_especificos': {
-            'codigo_proyecto': '',
+            'plantilla_modelo_version': 2,
+            'codigo_proyecto': codigo_proyecto,
             'modalidad': modalidad,
             'materiales_disponibles': 'Por verificar',
             'ambientes_equipos': ambientes_equipos,
             'perfil_instructores': perfil_instructores,
             'horas_planeacion': horas_total,
             'fases': fases,
+            'tabla_fases': tabla_fases,
             'competencias': competencias,
             'compromisos': compromisos,
             'asistentes': asistentes_base(instructores),
@@ -175,6 +186,9 @@ def construir_borrador_prellenado(
         'hora_fin': str(reunion_cfg.get('hora_fin') or '10:00').strip() or '10:00',
         'lugar_enlace': str(reunion_cfg.get('lugar_enlace') or LUGAR_DEFECTO).strip() or LUGAR_DEFECTO,
         'modalidad': str(reunion_cfg.get('modalidad') or 'Presencial').strip() or 'Presencial',
+        'codigo_proyecto': str(reunion_cfg.get('codigo_proyecto') or '').strip(),
+        'materiales_disponibles': str(reunion_cfg.get('materiales_disponibles') or '').strip(),
+        'ambientes_equipos': str(reunion_cfg.get('ambientes_equipos') or '').strip(),
     }
     periodo = obtener_periodo_formacion(ficha, hoy)
     aprendices = (

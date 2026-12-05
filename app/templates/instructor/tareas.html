@@ -108,9 +108,26 @@
     {% endif %}
 
     <div class="busqueda-panel-wrap">
-        <input type="search" id="busqueda-tareas" class="busqueda-input" placeholder="Filtrar tareas por título o descripción…" aria-label="Filtrar tareas por título o descripción" oninput="filtrarTareas(this.value)">
+        <input type="search" id="busqueda-tareas" class="busqueda-input" placeholder="Filtrar tareas por título o descripción…" aria-label="Filtrar tareas por título o descripción" oninput="aplicarFiltrosTareas()">
     </div>
 </div>
+
+{% if tareas %}
+<div class="task-filter-chips" role="toolbar" aria-label="Filtros rápidos de tareas">
+    <button type="button" class="task-chip is-active" data-filtro-chip="todas" aria-pressed="true">
+        Todas <span class="task-chip-count">{{ tareas|length }}</span>
+    </button>
+    <button type="button" class="task-chip" data-filtro-chip="por_calificar" aria-pressed="false">
+        Por calificar <span class="task-chip-count" data-chip-count="por_calificar">0</span>
+    </button>
+    <button type="button" class="task-chip" data-filtro-chip="en_plazo" aria-pressed="false">
+        En plazo <span class="task-chip-count" data-chip-count="en_plazo">0</span>
+    </button>
+    <button type="button" class="task-chip" data-filtro-chip="vencidas" aria-pressed="false">
+        Vencidas <span class="task-chip-count" data-chip-count="vencidas">0</span>
+    </button>
+</div>
+{% endif %}
 
 {% if modo_todos %}
 <div class="alert alert-info" style="margin-top: 10px;">Vista agrupada: las tareas se separan por corte y, dentro de cada corte, por instructor responsable. Para crear una tarea nueva elige el corte destino en el formulario.</div>
@@ -320,36 +337,254 @@
 </div>
 {% endif %}
 
+<div id="sin-resultados-tareas" class="empty-state" hidden>
+    <div class="empty-icon" aria-hidden="true"><i data-lucide="search-x" class="icon-lg"></i></div>
+    <h3>Ninguna tarea coincide con el filtro</h3>
+    <p>Prueba cambiando el filtro rápido o limpiando la búsqueda.</p>
+</div>
+
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>
 <script>
-    document.querySelectorAll('[data-form-tarea]').forEach(function (contenedor) {
-        var soloEvidencia = contenedor.querySelector('[data-solo-evidencia]');
-        function sincronizarModalidad() {
-            if (!soloEvidencia) { return; }
-            var seleccion = contenedor.querySelector('[data-modalidad]:checked');
-            soloEvidencia.hidden = !seleccion || seleccion.value !== 'evidencia';
-        }
-        contenedor.querySelectorAll('[data-modalidad]').forEach(function (radio) {
-            radio.addEventListener('change', sincronizarModalidad);
-        });
-        sincronizarModalidad();
+    (function () {
+        document.querySelectorAll('[data-form-tarea]').forEach(function (contenedor) {
+            var soloEvidencia = contenedor.querySelector('[data-solo-evidencia]');
+            function sincronizarModalidad() {
+                if (!soloEvidencia) { return; }
+                var seleccion = contenedor.querySelector('[data-modalidad]:checked');
+                soloEvidencia.hidden = !seleccion || seleccion.value !== 'evidencia';
+            }
+            contenedor.querySelectorAll('[data-modalidad]').forEach(function (radio) {
+                radio.addEventListener('change', sincronizarModalidad);
+            });
+            sincronizarModalidad();
 
-        var selectorGrupos = contenedor.querySelector('[data-grupos-picker]');
-        var gruposSelect = contenedor.querySelector('[data-grupos-select]');
-        var radiosAsignacion = contenedor.querySelectorAll('[data-tipo-asignacion]');
-        if (!selectorGrupos || !gruposSelect || !radiosAsignacion.length) { return; }
+            var selectorGrupos = contenedor.querySelector('[data-grupos-picker]');
+            var gruposSelect = contenedor.querySelector('[data-grupos-select]');
+            var radiosAsignacion = contenedor.querySelectorAll('[data-tipo-asignacion]');
+            if (!selectorGrupos || !gruposSelect || !radiosAsignacion.length) { return; }
 
-        function sincronizarAsignacion() {
-            var esGrupal = contenedor.querySelector('[data-tipo-asignacion]:checked')?.value === 'grupal';
-            selectorGrupos.hidden = !esGrupal;
-            gruposSelect.required = esGrupal;
-            gruposSelect.disabled = !esGrupal;
-            gruposSelect.setAttribute('aria-required', esGrupal ? 'true' : 'false');
-        }
-        radiosAsignacion.forEach(function (radio) {
-            radio.addEventListener('change', sincronizarAsignacion);
+            function sincronizarAsignacion() {
+                var esGrupal = contenedor.querySelector('[data-tipo-asignacion]:checked')?.value === 'grupal';
+                selectorGrupos.hidden = !esGrupal;
+                gruposSelect.required = esGrupal;
+                gruposSelect.disabled = !esGrupal;
+                gruposSelect.setAttribute('aria-required', esGrupal ? 'true' : 'false');
+            }
+            radiosAsignacion.forEach(function (radio) {
+                radio.addEventListener('change', sincronizarAsignacion);
+            });
+            sincronizarAsignacion();
         });
-        sincronizarAsignacion();
-    });
+
+        // Expandir/contraer descripción truncada
+        document.querySelectorAll('[data-desc-toggle]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var wrap = btn.closest('[data-desc-wrap]');
+                var texto = wrap && wrap.querySelector('[data-desc-texto]');
+                if (!texto) return;
+                var expandido = texto.classList.toggle('is-expanded');
+                btn.textContent = expandido ? 'Ver menos' : 'Ver más';
+                btn.setAttribute('aria-expanded', expandido ? 'true' : 'false');
+            });
+        });
+
+        // Conteo dinámico para chips y filtrado combinado
+        var filtroChipActivo = 'todas';
+        function tarjetaCumpleChip(card, chip) {
+            if (chip === 'todas') return true;
+            var pendientes = parseInt(card.getAttribute('data-pendientes') || '0', 10);
+            var estadoPlazo = card.getAttribute('data-estado-plazo') || '';
+            if (chip === 'por_calificar') return pendientes > 0;
+            if (chip === 'en_plazo') return estadoPlazo === 'normal' || estadoPlazo === 'atencion' || estadoPlazo === 'urgente';
+            if (chip === 'vencidas') return estadoPlazo === 'vencida';
+            return true;
+        }
+
+        function actualizarContadoresChips() {
+            var tarjetas = document.querySelectorAll('[data-tarea-card]');
+            ['por_calificar', 'en_plazo', 'vencidas'].forEach(function (chip) {
+                var badge = document.querySelector('[data-chip-count="' + chip + '"]');
+                if (!badge) return;
+                var total = 0;
+                tarjetas.forEach(function (c) {
+                    if (tarjetaCumpleChip(c, chip)) total += 1;
+                });
+                badge.textContent = String(total);
+            });
+        }
+        actualizarContadoresChips();
+
+        window.aplicarFiltrosTareas = function () {
+            var input = document.getElementById('busqueda-tareas');
+            var q = (input ? input.value : '').toLowerCase().trim();
+            var tarjetas = document.querySelectorAll('[data-tarea-card]');
+            var visiblesTotales = 0;
+
+            tarjetas.forEach(function (card) {
+                var titulo = card.getAttribute('data-tarea-titulo') || '';
+                var desc = card.querySelector('[data-desc-texto]')?.textContent.toLowerCase() || '';
+                var matchTexto = !q || titulo.includes(q) || desc.includes(q);
+                var matchChip = tarjetaCumpleChip(card, filtroChipActivo);
+                var visible = matchTexto && matchChip;
+                card.style.display = visible ? '' : 'none';
+                if (visible) visiblesTotales += 1;
+            });
+
+            var hayFiltro = Boolean(q) || filtroChipActivo !== 'todas';
+            document.querySelectorAll('[data-instructor-card-bloque]').forEach(function (bloque) {
+                var visibles = bloque.querySelectorAll('[data-tarea-card]:not([style*="display: none"])');
+                bloque.style.display = (visibles.length > 0 || !hayFiltro) ? '' : 'none';
+            });
+
+            var vacio = document.getElementById('sin-resultados-tareas');
+            if (vacio) {
+                vacio.hidden = !(tarjetas.length > 0 && visiblesTotales === 0);
+            }
+        };
+
+        window.filtrarTareas = function () {
+            window.aplicarFiltrosTareas();
+        };
+
+        document.querySelectorAll('[data-filtro-chip]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                filtroChipActivo = btn.getAttribute('data-filtro-chip') || 'todas';
+                document.querySelectorAll('[data-filtro-chip]').forEach(function (otro) {
+                    var activo = otro === btn;
+                    otro.classList.toggle('is-active', activo);
+                    otro.setAttribute('aria-pressed', activo ? 'true' : 'false');
+                });
+                window.aplicarFiltrosTareas();
+            });
+        });
+
+        // Gráficos Chart.js por tarjeta panorámica
+        function leerTokenColor(nombre, respaldo) {
+            var val = getComputedStyle(document.documentElement).getPropertyValue(nombre).trim();
+            return val || respaldo;
+        }
+
+        function inicializarGraficosTareas() {
+            if (typeof window.Chart === 'undefined') return;
+            var colorSuccess = leerTokenColor('--success', '#16a34a');
+            var colorWarning = leerTokenColor('--warning', '#d97706');
+            var colorDanger = leerTokenColor('--danger', '#dc2626');
+            var colorNeutral = leerTokenColor('--border-divider', '#cbd5e1');
+            var colorCard = leerTokenColor('--bg-card', '#ffffff');
+
+            document.querySelectorAll('[data-tarea-card]').forEach(function (card) {
+                var aprobadas = parseInt(card.getAttribute('data-aprobadas') || '0', 10);
+                var pendientes = parseInt(card.getAttribute('data-pendientes') || '0', 10);
+                var rechazadas = parseInt(card.getAttribute('data-rechazadas') || '0', 10);
+                var sinEntregar = parseInt(card.getAttribute('data-sin-entregar') || '0', 10);
+                var esperados = parseInt(card.getAttribute('data-esperados') || '0', 10);
+
+                var canvasDona = card.querySelector('[data-chart-donut]');
+                if (canvasDona) {
+                    var sinDatos = (aprobadas + pendientes + rechazadas + sinEntregar) === 0;
+                    var datosDona = sinDatos ? [1] : [aprobadas, pendientes, rechazadas, sinEntregar];
+                    var etiquetasDona = sinDatos
+                        ? ['Sin destinatarios']
+                        : ['Aprobadas', 'Por calificar', 'Por corregir', 'Sin entregar'];
+                    var coloresDona = sinDatos
+                        ? [colorNeutral]
+                        : [colorSuccess, colorWarning, colorDanger, colorNeutral];
+
+                    new window.Chart(canvasDona, {
+                        type: 'doughnut',
+                        data: {
+                            labels: etiquetasDona,
+                            datasets: [{
+                                data: datosDona,
+                                backgroundColor: coloresDona,
+                                borderColor: colorCard,
+                                borderWidth: 2,
+                                hoverOffset: 3
+                            }]
+                        },
+                        options: {
+                            responsive: false,
+                            maintainAspectRatio: true,
+                            cutout: '72%',
+                            animation: { duration: 350 },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: {
+                                    enabled: !sinDatos,
+                                    callbacks: {
+                                        label: function (ctx) {
+                                            var val = ctx.parsed || 0;
+                                            var pct = esperados > 0 ? Math.round((val / esperados) * 100) : 0;
+                                            return ' ' + ctx.label + ': ' + val + ' (' + pct + '%)';
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
+
+                var canvasBar = card.querySelector('[data-chart-bar]');
+                if (canvasBar) {
+                    var totalBar = aprobadas + pendientes + rechazadas + sinEntregar;
+                    new window.Chart(canvasBar, {
+                        type: 'bar',
+                        data: {
+                            labels: ['Estado'],
+                            datasets: totalBar > 0 ? [
+                                { label: 'Aprobadas', data: [aprobadas], backgroundColor: colorSuccess, borderRadius: 4 },
+                                { label: 'Por calificar', data: [pendientes], backgroundColor: colorWarning, borderRadius: 4 },
+                                { label: 'Por corregir', data: [rechazadas], backgroundColor: colorDanger, borderRadius: 4 },
+                                { label: 'Sin entregar', data: [sinEntregar], backgroundColor: colorNeutral, borderRadius: 4 }
+                            ] : [
+                                { label: 'Sin datos', data: [1], backgroundColor: colorNeutral, borderRadius: 4 }
+                            ]
+                        },
+                        options: {
+                            indexAxis: 'y',
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            animation: { duration: 350 },
+                            scales: {
+                                x: { stacked: true, display: false, max: totalBar > 0 ? totalBar : 1 },
+                                y: { stacked: true, display: false }
+                            },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: {
+                                    enabled: totalBar > 0,
+                                    callbacks: {
+                                        title: function () { return ''; },
+                                        label: function (ctx) {
+                                            var val = ctx.parsed.x || 0;
+                                            var pct = totalBar > 0 ? Math.round((val / totalBar) * 100) : 0;
+                                            return ' ' + ctx.dataset.label + ': ' + val + ' (' + pct + '%)';
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
+            });
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', inicializarGraficosTareas);
+        } else {
+            inicializarGraficosTareas();
+        }
+    })();
+
+    function abrirModalEditarTarea(modalId) {
+        var modal = document.getElementById(modalId);
+        if (!modal) return;
+        if (window.AppModal && typeof window.AppModal.open === 'function') {
+            window.AppModal.open(modal);
+        } else if (typeof modal.showModal === 'function') {
+            modal.showModal();
+        }
+    }
 
     function toggleFormularioCrear() {
         var form = document.getElementById('contenedor-formulario-tarea');
@@ -373,23 +608,6 @@
         if (boton) {
             boton.innerHTML = estaOculto ? '<span>▾</span> Colapsar' : '<span>▸</span> Expandir';
         }
-    }
-
-    function filtrarTareas(termino) {
-        var q = (termino || '').toLowerCase().trim();
-        var tarjetas = document.querySelectorAll('[data-tarea-card]');
-        tarjetas.forEach(function (card) {
-            var titulo = card.getAttribute('data-tarea-titulo') || '';
-            var desc = card.querySelector('.task-desc')?.textContent.toLowerCase() || '';
-            var match = !q || titulo.includes(q) || desc.includes(q);
-            card.style.display = match ? '' : 'none';
-        });
-
-        // Ocultar bloques de instructor que no tengan tarjetas visibles
-        document.querySelectorAll('[data-instructor-card-bloque]').forEach(function (bloque) {
-            var visibles = bloque.querySelectorAll('[data-tarea-card]:not([style*="display: none"])');
-            bloque.style.display = (visibles.length > 0 || !q) ? '' : 'none';
-        });
     }
 </script>
 {% endblock %}

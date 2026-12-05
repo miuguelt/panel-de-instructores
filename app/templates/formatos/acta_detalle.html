@@ -108,10 +108,10 @@
             </div>
         </div>
 
-        {% if acta.tipo == 'inicio' %}
+        {% if acta.tipo in ('inicio', 'avance') %}
         {% set d = acta.datos_dict %}
         <div class="acta-form-section">
-            <h2>2. Condiciones de alistamiento (Acta de inicio)</h2>
+            <h2>2. Condiciones operativas y de alistamiento ({{ 'Acta de inicio' if acta.tipo == 'inicio' else 'Acta de avance' }})</h2>
             <div class="acta-fields-grid acta-fields-grid--3">
                 <div class="acta-field">
                     <label for="codigo_proyecto">Código proyecto formativo (SOFIA Plus)</label>
@@ -128,8 +128,8 @@
                 <div class="acta-field">
                     <label for="materiales_disponibles">Materiales de formación disponibles</label>
                     <select id="materiales_disponibles" name="materiales_disponibles">
-                        {% for op in ('Sí', 'No', 'Parcialmente') %}
-                        <option value="{{ op }}" {% if d.get('materiales_disponibles', 'No') == op %}selected{% endif %}>{{ op }}</option>
+                        {% for op in ('Sí', 'No', 'Parcialmente', 'Por verificar') %}
+                        <option value="{{ op }}" {% if d.get('materiales_disponibles', 'Sí') == op %}selected{% endif %}>{{ op }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -137,16 +137,18 @@
                     <label for="ambientes_equipos">Disponibilidad de ambientes y equipos</label>
                     <input id="ambientes_equipos" name="ambientes_equipos" type="text" value="{{ d.get('ambientes_equipos', '') }}">
                 </div>
+                {% if acta.tipo == 'inicio' %}
                 <div class="acta-field acta-field--full">
                     <label for="perfil_instructores">Perfil profesional requerido de instructores</label>
                     <input id="perfil_instructores" name="perfil_instructores" type="text" value="{{ d.get('perfil_instructores', '') }}">
                 </div>
+                {% endif %}
             </div>
         </div>
         {% endif %}
 
         <div class="acta-form-section">
-            <h2>{{ '3.' if acta.tipo == 'inicio' else '2.' }} Desarrollo y conclusiones</h2>
+            <h2>{{ '3.' if acta.tipo in ('inicio', 'avance') else '2.' }} Desarrollo y conclusiones</h2>
             <div class="acta-fields-grid">
                 <div class="acta-field">
                     <label for="agenda">Agenda o puntos para desarrollar</label>
@@ -168,7 +170,7 @@
         </div>
 
         <div class="acta-form-section">
-            <h2>{{ '4.' if acta.tipo == 'inicio' else '3.' }} Establecimiento y aceptación de compromisos</h2>
+            <h2>{{ '4.' if acta.tipo in ('inicio', 'avance') else '3.' }} Establecimiento y aceptación de compromisos</h2>
             <div class="acta-dyn-table-wrap">
                 <table class="acta-dyn-table" id="tabla-compromisos">
                     <thead>
@@ -190,7 +192,7 @@
         </div>
 
         <div class="acta-form-section">
-            <h2>{{ '5.' if acta.tipo == 'inicio' else '4.' }} Asistentes y aprobación de decisiones</h2>
+            <h2>{{ '5.' if acta.tipo in ('inicio', 'avance') else '4.' }} Asistentes y aprobación de decisiones</h2>
             <div class="acta-dyn-table-wrap">
                 <table class="acta-dyn-table" id="tabla-asistentes">
                     <thead>
@@ -213,7 +215,7 @@
         </div>
 
         <div class="acta-form-section">
-            <h2>{{ '6.' if acta.tipo == 'inicio' else '5.' }} Anexos y capturas de soporte</h2>
+            <h2>{{ '6.' if acta.tipo in ('inicio', 'avance') else '5.' }} Anexos y capturas de soporte</h2>
             <div class="acta-field" style="margin-bottom: 1rem;">
                 <label for="anexos_texto">Descripción de anexos</label>
                 <textarea id="anexos_texto" name="anexos_texto">{{ acta.anexos_texto }}</textarea>
@@ -242,6 +244,14 @@
                 <button type="submit" name="accion" value="guardar" class="btn btn-outline">
                     Guardar borrador
                 </button>
+                <button type="submit" formaction="{{ url_for('formatos.regenerar_borrador', ficha_id=ficha.id, acta_id=acta.id) }}"
+                        class="btn btn-outline"
+                        data-confirm="Se actualizarán el texto y las tablas del borrador con los datos vigentes de la ficha (juicios, planeación y aprendices). ¿Deseas continuar?"
+                        data-confirm-title="Regenerar borrador"
+                        data-confirm-label="Regenerar">
+                    <i data-lucide="refresh-cw" class="icon-sm" aria-hidden="true"></i>
+                    Regenerar con datos actuales
+                </button>
                 <button type="submit" name="accion" value="aprobar" class="btn btn-primary"
                         data-confirm="Al aprobar el acta se generará el documento oficial GOR-F-084 V02 y quedará bloqueada para descarga. ¿Deseas continuar?"
                         data-confirm-title="Aprobar acta oficial"
@@ -262,6 +272,32 @@
     </form>
 </section>
 {% endif %}
+
+{% macro render_gor_texto(texto) -%}
+<div class="gor-rich-block">
+    {%- for linea in (texto or '').splitlines() -%}
+        {%- set limpia = linea.strip() -%}
+        {%- if limpia -%}
+            {%- if linea.startswith('  - ') or linea.startswith('    -') -%}
+                <div class="gor-rich-subbullet">{{ limpia }}</div>
+            {%- elif limpia.startswith('• ') or limpia.startswith('- ') -%}
+                {%- set partes = limpia.split(':', 1) -%}
+                <div class="gor-rich-bullet">
+                    {%- if partes|length == 2 and partes[0]|length <= 55 -%}
+                        <strong>{{ partes[0] }}:</strong>{{ partes[1] }}
+                    {%- else -%}
+                        {{ limpia }}
+                    {%- endif -%}
+                </div>
+            {%- elif limpia[0].isdigit() and ('. ' in limpia[:6]) and limpia|length <= 130 -%}
+                <div class="gor-rich-heading">{{ limpia }}</div>
+            {%- else -%}
+                <p class="gor-rich-p">{{ limpia }}</p>
+            {%- endif -%}
+        {%- endif -%}
+    {%- endfor -%}
+</div>
+{%- endmacro %}
 
 <section id="panel-preview" role="tabpanel" aria-labelledby="tab-preview" {% if not acta.esta_aprobada %}hidden{% endif %}>
     <div class="gor-preview-sheet">
@@ -298,13 +334,13 @@
                 <tr>
                     <td colspan="4">
                         <strong>AGENDA O PUNTOS PARA DESARROLLAR:</strong>
-                        <p class="gor-preformatted">{{ acta.agenda }}</p>
+                        {{ render_gor_texto(acta.agenda) }}
                     </td>
                 </tr>
                 <tr>
                     <td colspan="4">
                         <strong>OBJETIVO(S) DE LA REUNIÓN:</strong>
-                        <p class="gor-preformatted">{{ acta.objetivos }}</p>
+                        {{ render_gor_texto(acta.objetivos) }}
                     </td>
                 </tr>
                 <tr>
@@ -312,19 +348,69 @@
                 </tr>
                 <tr>
                     <td colspan="4">
-                        <p class="gor-preformatted">{{ acta.desarrollo }}</p>
-                        {% if acta.tipo == 'inicio' %}
                         {% set d = acta.datos_dict %}
-                        {% if d.get('codigo_proyecto') or d.get('modalidad') or d.get('ambientes_equipos') %}
-                        <p class="gor-preformatted">
-<strong>Condiciones verificadas de alistamiento:</strong>
-{% if d.get('codigo_proyecto') %}Código proyecto formativo SOFIA Plus: {{ d.get('codigo_proyecto') }}
-{% endif %}{% if d.get('modalidad') %}Modalidad: {{ d.get('modalidad') }}
-{% endif %}{% if d.get('ambientes_equipos') %}Ambientes y equipos: {{ d.get('ambientes_equipos') }}
-{% endif %}{% if d.get('materiales_disponibles') %}Materiales disponibles: {{ d.get('materiales_disponibles') }}
-{% endif %}{% if d.get('perfil_instructores') %}Perfil instructores: {{ d.get('perfil_instructores') }}{% endif %}
-                        </p>
+                        {{ render_gor_texto(acta.desarrollo) }}
+                        {% if acta.tipo == 'inicio' and (d.get('codigo_proyecto') or d.get('modalidad') or d.get('ambientes_equipos')) %}
+                        <div class="gor-rich-block" style="margin-top: 0.6rem;">
+                            <div class="gor-rich-heading">Condiciones verificadas de alistamiento:</div>
+                            {% if d.get('codigo_proyecto') %}<div class="gor-rich-bullet"><strong>Código proyecto formativo SOFIA Plus:</strong> {{ d.get('codigo_proyecto') }}</div>{% endif %}
+                            {% if d.get('modalidad') %}<div class="gor-rich-bullet"><strong>Modalidad:</strong> {{ d.get('modalidad') }}</div>{% endif %}
+                            {% if d.get('ambientes_equipos') %}<div class="gor-rich-bullet"><strong>Ambientes y equipos:</strong> {{ d.get('ambientes_equipos') }}</div>{% endif %}
+                            {% if d.get('materiales_disponibles') %}<div class="gor-rich-bullet"><strong>Materiales disponibles:</strong> {{ d.get('materiales_disponibles') }}</div>{% endif %}
+                            {% if d.get('perfil_instructores') %}<div class="gor-rich-bullet"><strong>Perfil instructores:</strong> {{ d.get('perfil_instructores') }}</div>{% endif %}
+                        </div>
                         {% endif %}
+
+                        {% if d.get('tabla_fases') %}
+                        <div class="gor-subtable-wrap">
+                            <div class="gor-rich-heading">Duraciones establecidas por fases del proyecto formativo:</div>
+                            <table class="gor-subtable">
+                                <thead>
+                                    <tr>
+                                        <th>Fases del proyecto formativo</th>
+                                        <th class="is-center">Fecha de inicio</th>
+                                        <th class="is-center">Fecha de finalización</th>
+                                        <th class="is-center">Duración</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for f in d.get('tabla_fases', []) %}
+                                    <tr>
+                                        <td>{{ f.get('fase', '') }}</td>
+                                        <td class="is-center">{{ f.get('fecha_inicio', '') }}</td>
+                                        <td class="is-center">{{ f.get('fecha_fin', '') }}</td>
+                                        <td class="is-center">{{ f.get('duracion', '') }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% endif %}
+
+                        {% if d.get('tabla_competencias') %}
+                        <div class="gor-subtable-wrap">
+                            <div class="gor-rich-heading">Detalle de competencias, aprendices evaluados y resultados de aprendizaje (RAPs):</div>
+                            <table class="gor-subtable">
+                                <thead>
+                                    <tr>
+                                        <th>Nombre de la competencia</th>
+                                        <th class="is-center">Evaluados</th>
+                                        <th class="is-center">Por evaluar</th>
+                                        <th>Observaciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for c in d.get('tabla_competencias', []) %}
+                                    <tr>
+                                        <td>{{ c.get('numero', loop.index) }}. {{ c.get('competencia', '') }}</td>
+                                        <td class="is-center">{{ c.get('evaluados', 0) }}</td>
+                                        <td class="is-center">{{ c.get('por_evaluar', 0) }}</td>
+                                        <td>{{ c.get('observaciones', '') }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
                         {% endif %}
                     </td>
                 </tr>
@@ -332,7 +418,7 @@
                     <td colspan="4" class="gor-section-bar">CONCLUSIONES</td>
                 </tr>
                 <tr>
-                    <td colspan="4"><p class="gor-preformatted">{{ acta.conclusiones }}</p></td>
+                    <td colspan="4">{{ render_gor_texto(acta.conclusiones) }}</td>
                 </tr>
                 <tr>
                     <td colspan="4" class="gor-section-bar">ESTABLECIMIENTO Y ACEPTACIÓN DE COMPROMISOS</td>

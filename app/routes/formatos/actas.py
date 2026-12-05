@@ -28,6 +28,7 @@ from app.services.actas_ciclo import (
     crear_nueva_version_acta,
     eliminar_borrador_acta,
     nombre_descarga_acta,
+    regenerar_borrador_acta,
     resolver_imagen_acta,
 )
 from app.services.actas_docx import generar_docx_acta
@@ -92,6 +93,8 @@ def detalle_acta(ficha_id: int, acta_id: int):
             db.session.rollback()
             flash(str(exc), 'error')
         return redirect(url_for('formatos.detalle_acta', ficha_id=ficha.id, acta_id=acta.id))
+
+    regenerar_borrador_acta(acta, forzar=False)
 
     return render_template(
         'formatos/acta_detalle.html',
@@ -160,6 +163,23 @@ def eliminar_borrador(ficha_id: int, acta_id: int):
     return redirect(url_for('formatos.ficha_formatos', ficha_id=ficha.id))
 
 
+@formatos_bp.route('/fichas/<int:ficha_id>/formatos/actas/<int:acta_id>/regenerar', methods=['POST'])
+@login_required
+def regenerar_borrador(ficha_id: int, acta_id: int):
+    """Regenera un borrador con el modelo actualizado y los datos vigentes de la ficha."""
+    ficha, acta = _cargar_acta_autorizada(ficha_id, acta_id)
+    if not ficha or not acta:
+        flash('Acta no encontrada.', 'error')
+        return redirect(url_for('formatos.ficha_formatos', ficha_id=ficha_id) if ficha else url_for('formatos.index'))
+
+    if acta.esta_aprobada:
+        flash('No es posible regenerar un acta ya aprobada.', 'error')
+    else:
+        regenerar_borrador_acta(acta, forzar=True)
+        flash('Borrador actualizado con el modelo predefinido y los datos vigentes de la ficha.', 'success')
+    return redirect(url_for('formatos.detalle_acta', ficha_id=ficha.id, acta_id=acta.id))
+
+
 @formatos_bp.route('/fichas/<int:ficha_id>/formatos/actas/<int:acta_id>/descargar')
 @login_required
 def descargar_acta(ficha_id: int, acta_id: int):
@@ -180,6 +200,9 @@ def descargar_acta(ficha_id: int, acta_id: int):
         except FileNotFoundError:
             # Respaldo determinista si el volumen fue limpiado: reconstruir desde el registro aprobado.
             pass
+
+    if not acta.esta_aprobada:
+        regenerar_borrador_acta(acta, forzar=False)
 
     contenido, _ = generar_docx_acta(acta, resolver_ruta_imagen=resolver_imagen_acta)
     prefijo = '' if acta.esta_aprobada else 'BORRADOR_'

@@ -496,8 +496,12 @@ def test_modal_datos_reunion_trazabilidad_y_subgrupos_actas(entorno_actas):
         assert avance is not None
         assert avance.datos_dict.get('modalidad') == 'Virtual'
         assert '1. Revisión del avance cronológico' in avance.desarrollo
-        assert '2. Análisis de juicios evaluativos' in avance.desarrollo
-        assert '3. Seguimiento a aprendices' in avance.desarrollo
+        assert '2. Aprendices matriculados a la fecha' in avance.desarrollo
+        assert '3. Disponibilidad de ambientes, equipos, modalidad y materiales' in avance.desarrollo
+        assert '4. Análisis de juicios evaluativos y detalle de competencias' in avance.desarrollo
+        assert avance.datos_dict.get('plantilla_modelo_version') == 2
+        assert len(avance.datos_dict.get('tabla_fases') or []) >= 2
+        assert len(avance.datos_dict.get('tabla_competencias') or []) == 2
         assert 'Siendo las 11:15 del 15/05/2026' in avance.conclusiones
 
         assert cierre is not None
@@ -515,3 +519,56 @@ def test_modal_datos_reunion_trazabilidad_y_subgrupos_actas(entorno_actas):
     doc_inicio = docx.Document(io.BytesIO(resp_docx.data))
     texto_desarrollo = doc_inicio.tables[0].rows[7].cells[0].text
     assert 'Condiciones verificadas de alistamiento:' not in texto_desarrollo
+
+
+def test_actualizacion_automatica_borrador_antiguo_y_regeneracion(entorno_actas):
+    app = entorno_actas['app']
+    ficha_id = entorno_actas['ficha'].id
+    inst_id = entorno_actas['inst'].id
+    client = app.test_client()
+    _iniciar_sesion(client, 'miguel@sena.edu.co')
+
+    with app.app_context():
+        borrador_v1 = ActaFicha(
+            ficha_id=ficha_id,
+            creado_por_id=inst_id,
+            tipo='avance',
+            version=1,
+            es_vigente=True,
+            estado=ESTADO_ACTA_BORRADOR,
+            numero_acta='99',
+            titulo_reunion='ACTA ANTIGUA',
+            ciudad='Vélez, Santander',
+            fecha_reunion=date(2026, 6, 1),
+            hora_inicio='08:00',
+            hora_fin='10:00',
+            lugar_enlace='Sede Vélez',
+            direccion_regional_centro='Regional Santander',
+            agenda='1. Viejo',
+            objetivos='1. Viejo',
+            desarrollo='Texto plano sin tablas.',
+            conclusiones='Viejo.',
+            anexos_texto='Viejo.',
+            datos_especificos_json={'modalidad': 'Presencial'},
+        )
+        db.session.add(borrador_v1)
+        db.session.commit()
+        acta_id = borrador_v1.id
+
+    resp_get = client.get(f'/instructor/fichas/{ficha_id}/formatos/actas/{acta_id}')
+    assert resp_get.status_code == 200
+    html = resp_get.get_data(as_text=True)
+    assert 'Fases del proyecto formativo' in html
+    assert '220501092 - Especificación de requisitos' in html
+
+    with app.app_context():
+        actualizada = db.session.get(ActaFicha, acta_id)
+        assert actualizada.datos_dict.get('plantilla_modelo_version') == 2
+        assert len(actualizada.datos_dict.get('tabla_competencias') or []) == 2
+
+    resp_regen = client.post(
+        f'/instructor/fichas/{ficha_id}/formatos/actas/{acta_id}/regenerar',
+        follow_redirects=True,
+    )
+    assert resp_regen.status_code == 200
+    assert 'Borrador actualizado con el modelo predefinido' in resp_regen.get_data(as_text=True)

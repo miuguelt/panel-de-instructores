@@ -2,13 +2,8 @@
 
 from __future__ import annotations
 
-import json
 from datetime import date, datetime
-from pathlib import Path
 from typing import Any
-
-from flask import current_app
-from werkzeug.datastructures import FileStorage
 
 from app import db
 from app.helpers import utc_now
@@ -21,16 +16,20 @@ from app.models.acta import (
     TIPO_ACTA_INICIO,
     TIPOS_ACTA,
 )
+from app.services.actas_ciclo_adjuntos import (
+    EXTENSIONES_IMAGEN_ACTA,
+    _guardar_imagen_acta,
+    _normalizar_asistentes,
+    _normalizar_compromisos,
+    actualizar_adjuntos_acta,
+    resolver_imagen_acta,
+)
 from app.services.actas_datos import construir_borrador_prellenado, siguiente_numero_acta
 from app.services.actas_docx import generar_docx_acta
 from app.services.archivos import (
     ArchivoService,
-    ErrorArchivo,
     TiposCarpeta,
-    resolver_archivo_subido,
 )
-
-EXTENSIONES_IMAGEN_ACTA = {'png', 'jpg', 'jpeg'}
 
 
 class ErrorCicloActa(ValueError):
@@ -111,85 +110,6 @@ def crear_borrador_acta(
     return acta
 
 
-def _guardar_imagen_acta(archivo: FileStorage, ficha_id: int, subgrupo: str) -> dict[str, str]:
-    """Valida que el adjunto sea PNG/JPG y lo guarda en UPLOAD_FOLDER/actas/."""
-    ext = ArchivoService.validar_extension(archivo)
-    if ext not in EXTENSIONES_IMAGEN_ACTA:
-        raise ErrorArchivo('Solo se permiten imágenes PNG o JPG para firmas y capturas.')
-    res = ArchivoService.guardar(
-        archivo=archivo,
-        carpeta=TiposCarpeta.ACTAS,
-        subcarpeta=f'ficha_{ficha_id}/{subgrupo}',
-        check_mime=True,
-        check_magic=True,
-    )
-    return {'ruta': res.url, 'nombre_original': res.nombre_original}
-
-
-def _normalizar_compromisos(raw_items: list[dict], existentes: list[dict], files_map, ficha_id: int) -> list[dict]:
-    resultado = []
-    for idx, item in enumerate(raw_items):
-        actividad = str(item.get('actividad') or '').strip()
-        fecha = str(item.get('fecha') or '').strip()
-        responsable = str(item.get('responsable') or '').strip()
-        firma_texto = str(item.get('firma_texto') or '').strip()
-        ruta_actual = str(item.get('firma_imagen_ruta') or '').strip()
-        if not ruta_actual and idx < len(existentes):
-            ruta_actual = str(existentes[idx].get('firma_imagen_ruta') or '').strip()
-
-        if item.get('eliminar_firma'):
-            ruta_actual = ''
-
-        archivo = files_map.get(f'compromiso_firma_{idx}')
-        if archivo and getattr(archivo, 'filename', ''):
-            guardado = _guardar_imagen_acta(archivo, ficha_id, 'firmas')
-            ruta_actual = guardado['ruta']
-
-        if not any((actividad, fecha, responsable, firma_texto, ruta_actual)):
-            continue
-        resultado.append({
-            'actividad': actividad,
-            'fecha': fecha,
-            'responsable': responsable,
-            'firma_texto': firma_texto,
-            'firma_imagen_ruta': ruta_actual,
-        })
-    return resultado
-
-
-def _normalizar_asistentes(raw_items: list[dict], existentes: list[dict], files_map, ficha_id: int) -> list[dict]:
-    resultado = []
-    for idx, item in enumerate(raw_items):
-        nombre = str(item.get('nombre') or '').strip()
-        dependencia = str(item.get('dependencia') or '').strip()
-        aprueba = str(item.get('aprueba') or '').strip()
-        observacion = str(item.get('observacion') or '').strip()
-        firma_texto = str(item.get('firma_texto') or '').strip()
-        ruta_actual = str(item.get('firma_imagen_ruta') or '').strip()
-        if not ruta_actual and idx < len(existentes):
-            ruta_actual = str(existentes[idx].get('firma_imagen_ruta') or '').strip()
-
-        if item.get('eliminar_firma'):
-            ruta_actual = ''
-
-        archivo = files_map.get(f'asistente_firma_{idx}')
-        if archivo and getattr(archivo, 'filename', ''):
-            guardado = _guardar_imagen_acta(archivo, ficha_id, 'firmas')
-            ruta_actual = guardado['ruta']
-
-        if not any((nombre, dependencia, aprueba, observacion, firma_texto, ruta_actual)):
-            continue
-        resultado.append({
-            'nombre': nombre,
-            'dependencia': dependencia,
-            'aprueba': aprueba,
-            'observacion': observacion,
-            'firma_texto': firma_texto,
-            'firma_imagen_ruta': ruta_actual,
-        })
-    return resultado
-
-
 def actualizar_borrador_acta(acta: ActaFicha, form_data: dict[str, Any], files_map=None) -> ActaFicha:
     """Actualiza un borrador de acta con datos editados, firmas e imágenes anexas."""
     if acta.esta_aprobada:
@@ -224,75 +144,18 @@ def actualizar_borrador_acta(acta: ActaFicha, form_data: dict[str, Any], files_m
         if clave in form_data:
             datos[clave] = str(form_data.get(clave) or '').strip()
 
-    try:
-        comp_raw = json.loads(form_data.get('compromisos_json') or '[]')
-    except (ValueError, TypeError):
-        comp_raw = acta.compromisos
-    try:
-        asist_raw = json.loads(form_data.get('asistentes_json') or '[]')
-    except (ValueError, TypeError):
-        asist_raw = acta.asistentes
-    try:
-        anexos_exist_raw = json.loads(form_data.get('anexos_imagenes_json') or '[]')
-    except (ValueError, TypeError):
-        anexos_exist_raw = acta.anexos_imagenes
-
-    datos['compromisos'] = _normalizar_compromisos(
-        comp_raw if isinstance(comp_raw, list) else [],
+    actualizar_adjuntos_acta(
+        datos,
         acta.compromisos,
-        files_map,
-        acta.ficha_id,
-    )
-    datos['asistentes'] = _normalizar_asistentes(
-        asist_raw if isinstance(asist_raw, list) else [],
         acta.asistentes,
+        acta.anexos_imagenes,
+        form_data,
         files_map,
         acta.ficha_id,
     )
-
-    anexos_imagenes = [
-        {
-            'titulo': str(a.get('titulo') or '').strip(),
-            'ruta': str(a.get('ruta') or '').strip(),
-            'nombre_original': str(a.get('nombre_original') or '').strip(),
-        }
-        for a in (anexos_exist_raw if isinstance(anexos_exist_raw, list) else [])
-        if str(a.get('ruta') or '').strip() and not a.get('eliminar')
-    ]
-
-    if hasattr(files_map, 'getlist'):
-        nuevos_anexos = files_map.getlist('nuevos_anexos_imagen')
-        titulos_nuevos = form_data.getlist('nuevo_anexo_titulo') if hasattr(form_data, 'getlist') else []
-    else:
-        nuevos_anexos = []
-        titulos_nuevos = []
-
-    for idx, archivo in enumerate(nuevos_anexos):
-        if not archivo or not getattr(archivo, 'filename', ''):
-            continue
-        guardado = _guardar_imagen_acta(archivo, acta.ficha_id, 'anexos')
-        titulo = (titulos_nuevos[idx] if idx < len(titulos_nuevos) else '').strip()
-        anexos_imagenes.append({
-            'titulo': titulo or guardado['nombre_original'],
-            'ruta': guardado['ruta'],
-            'nombre_original': guardado['nombre_original'],
-        })
-
-    datos['anexos_imagenes'] = anexos_imagenes
     acta.datos_especificos_json = datos
     db.session.commit()
     return acta
-
-
-def resolver_imagen_acta(ruta_relativa: str) -> Path | None:
-    """Resuelve de forma segura una imagen de firma o anexo dentro de UPLOAD_FOLDER."""
-    if not ruta_relativa:
-        return None
-    try:
-        raiz, relativa, _ = resolver_archivo_subido(ruta_relativa)
-        return Path(raiz) / relativa
-    except FileNotFoundError:
-        return None
 
 
 def nombre_descarga_acta(acta: ActaFicha) -> str:
@@ -388,3 +251,52 @@ def eliminar_borrador_acta(acta: ActaFicha) -> None:
         raise ErrorCicloActa('No es posible eliminar un acta ya aprobada.')
     db.session.delete(acta)
     db.session.commit()
+
+
+MODELO_PLANTILLA_ACTUAL = 2
+
+
+def regenerar_borrador_acta(acta: ActaFicha, *, forzar: bool = True) -> bool:
+    """Actualiza un borrador con la plantilla de alta calidad v2 y datos actuales de la ficha."""
+    if acta.esta_aprobada:
+        return False
+    datos_act = dict(acta.datos_dict)
+    if not forzar and int(datos_act.get('plantilla_modelo_version') or 1) >= MODELO_PLANTILLA_ACTUAL:
+        return False
+
+    datos_reunion = {
+        'fecha_reunion': acta.fecha_reunion,
+        'hora_inicio': acta.hora_inicio,
+        'hora_fin': acta.hora_fin,
+        'lugar_enlace': acta.lugar_enlace,
+        'modalidad': datos_act.get('modalidad') or 'Presencial',
+        'codigo_proyecto': datos_act.get('codigo_proyecto') or '',
+        'materiales_disponibles': datos_act.get('materiales_disponibles') or '',
+        'ambientes_equipos': datos_act.get('ambientes_equipos') or '',
+    }
+    base = construir_borrador_prellenado(
+        acta.ficha,
+        acta.tipo,
+        corte_id=acta.corte_id,
+        hoy=acta.fecha_reunion,
+        datos_reunion=datos_reunion,
+    )
+    acta.titulo_reunion = base['titulo_reunion']
+    acta.agenda = base['agenda']
+    acta.objetivos = base['objetivos']
+    acta.desarrollo = base['desarrollo']
+    acta.conclusiones = base['conclusiones']
+    acta.anexos_texto = base['anexos_texto']
+
+    nuevos_datos = dict(base['datos_especificos'])
+    if datos_act.get('asistentes'):
+        nuevos_datos['asistentes'] = datos_act['asistentes']
+    if datos_act.get('anexos_imagenes'):
+        nuevos_datos['anexos_imagenes'] = datos_act['anexos_imagenes']
+    if datos_act.get('perfil_instructores'):
+        nuevos_datos['perfil_instructores'] = datos_act['perfil_instructores']
+    nuevos_datos['plantilla_modelo_version'] = MODELO_PLANTILLA_ACTUAL
+
+    acta.datos_especificos_json = nuevos_datos
+    db.session.commit()
+    return True
