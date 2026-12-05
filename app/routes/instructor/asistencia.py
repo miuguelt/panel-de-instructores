@@ -2,6 +2,7 @@
 from datetime import date, datetime
 
 from flask import (
+    abort,
     current_app,
     flash,
     redirect,
@@ -33,6 +34,7 @@ from app.services.asistencia import (
     resumen_asistencia_aprendiz,
     serie_asistencia,
 )
+from app.services.archivos import ArchivoService, nombre_original_desde_ruta, resolver_archivo_subido
 from app.services.cortes import corte_actual, cortes_visibles
 from app.services.permisos import puede_gestionar_asistencia, puede_gestionar_ficha
 
@@ -340,3 +342,33 @@ def asistencia_aprendiz_modal(ficha_id, aprendiz_id):
                            dia_mas_inasistencias=dia_mas_inasistencias,
                            max_faltas_dia=max_faltas_dia,
                            config_alertas=config_alertas)
+
+
+@instructor_bp.route('/asistencia/<int:registro_id>/soporte')
+@login_required
+def descargar_soporte_asistencia(registro_id):
+    """Permite al instructor descargar el soporte de justificación de un aprendiz."""
+    registro = db.session.get(RegistroAsistencia, registro_id)
+    if (
+        not registro
+        or not registro.soporte_url
+        or not registro.sesion
+        or not registro.aprendiz
+        or registro.aprendiz.ficha_id != registro.sesion.ficha_id
+        or not puede_gestionar_ficha(registro.sesion.ficha)
+    ):
+        abort(404)
+
+    try:
+        raiz, relativa, _ = resolver_archivo_subido(registro.soporte_url)
+    except FileNotFoundError:
+        abort(404)
+
+    return ArchivoService.enviar(
+        raiz,
+        relativa,
+        nombre_descarga=(
+            f'{registro.aprendiz.documento}_soporte_{registro.id}_'
+            f'{nombre_original_desde_ruta(registro.soporte_url)}'
+        ),
+    )

@@ -147,8 +147,20 @@ def _metadata_fila(label, value, metadata):
     elif clave in ('codigo', 'codigo programa', 'cogigo'):
         metadata['codigo_programa'] = _texto(value)
         return True
+    elif clave in ('version', 'version programa', 'version del programa'):
+        metadata['version_programa'] = _texto(value)
+        return True
     elif 'denominacion' in clave:
         metadata['nombre_programa'] = _texto(value)
+        return True
+    elif 'modalidad' in clave:
+        metadata['modalidad_formacion'] = _texto(value)
+        return True
+    elif clave == 'regional':
+        metadata['regional'] = _texto(value)
+        return True
+    elif 'centro de formacion' in clave:
+        metadata['centro_formacion'] = _texto(value)
         return True
     elif 'fecha del reporte' in clave:
         metadata['fecha_reporte'] = _fecha(value).date() if _fecha(value) else None
@@ -172,8 +184,11 @@ def _extraer_metadata(filas):
             clave = _clave(celda).replace(':', '')
             if not (
                 clave == 'ficha de caracterizacion'
-                or clave in ('codigo', 'codigo programa', 'cogigo')
+                or clave in ('codigo', 'codigo programa', 'cogigo', 'version', 'version programa', 'version del programa')
                 or 'denominacion' in clave
+                or 'modalidad' in clave
+                or clave == 'regional'
+                or 'centro de formacion' in clave
                 or 'fecha del reporte' in clave
                 or 'fecha inicio' in clave
                 or 'fecha fin' in clave

@@ -1471,3 +1471,87 @@
         font-size: 9.5px;
     }
 }
+
+/* Pestaña Mi perfil del aprendiz */
+.learner-profile-section {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+}
+
+.learner-profile-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 1rem;
+}
+
+.learner-profile-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    padding: 1.15rem;
+    background: var(--bg-surface-secondary, var(--surface-1, #f8fafc));
+    border: 1px solid var(--border-divider, #e2e8f0);
+    border-radius: var(--radius-sm, 10px);
+}
+
+.learner-profile-card__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.learner-profile-card__head h3 {
+    margin: 0.2rem 0 0;
+    font-size: 1.05rem;
+    color: var(--text-strong, #0f172a);
+}
+
+.learner-profile-dl {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.learner-profile-dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-bottom: 0.45rem;
+    border-bottom: 1px solid var(--border-divider, #e2e8f0);
+}
+
+.learner-profile-dl > div:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+
+.learner-profile-dl dt {
+    color: var(--text-muted, #64748b);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.learner-profile-dl dd {
+    margin: 0;
+    color: var(--text-strong, #0f172a);
+    font-size: 0.84rem;
+    font-weight: 700;
+    text-align: right;
+}
+
+.learner-profile-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: auto;
+}
+
+.learner-profile-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: auto;
+}

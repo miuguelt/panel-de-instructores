@@ -41,6 +41,7 @@
             {% else %}
             <a class="btn btn-sm btn-primary" href="#centro-carga">Cargar planeación</a>
             {% endif %}
+            <a class="btn btn-sm btn-outline" href="{{ url_for('formatos.editor_planeacion_v05', ficha_id=ficha.id) }}">Generar / actualizar V05</a>
         </article>
 
         <article class="pl-doc {{ 'is-listo' if version_reporte else 'is-falta' }}">

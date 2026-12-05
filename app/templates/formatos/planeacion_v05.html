@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block title %}Planeación Pedagógica GFPI-F-134 V05 - Ficha {{ ficha.codigo }} - SENA Control{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/instructor_comunes.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/formatos.css') }}">
+{% endblock %}
+
+{% block content %}
+{% set enc = datos.encabezado %}
+{% set fuentes = datos.estado_fuentes %}
+<header class="page-header">
+    <div class="page-title-cluster">
+        <span class="eyebrow">Ficha {{ ficha.codigo }} · GFPI-F-134 Versión 05 · {{ enc.regional_centro }}</span>
+        <h1>
+            <i data-lucide="file-spreadsheet" class="icon-lg" aria-hidden="true"></i>
+            Planeación Pedagógica (GFPI-F-134 V05)
+        </h1>
+        <p class="text-muted">
+            {% if registro %}
+                Versión {{ registro.version }} ·
+                <span class="badge {{ 'badge-success' if registro.esta_publicada else 'badge-warning' }}">{{ registro.estado_etiqueta }}</span>
+            {% else %}
+                Propuesta generada automáticamente desde las fuentes cargadas (sin guardar aún)
+            {% endif %}
+        </p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{{ url_for('formatos.ficha_formatos', ficha_id=ficha.id) }}" class="btn btn-outline">Volver a formatos</a>
+        <a href="{{ url_for('planeacion.analisis', ficha_id=ficha.id) }}" class="btn btn-outline">Ir a Planeación</a>
+        <a href="{{ url_for('formatos.descargar_planeacion_v05', ficha_id=ficha.id) }}" class="btn btn-primary">
+            <i data-lucide="download" class="icon-sm" aria-hidden="true"></i>
+            Descargar Excel V05 (.xlsx)
+        </a>
+    </div>
+</header>
+
+<section class="formato-card plan-v05-fuentes" aria-label="Estado de fuentes curriculares">
+    <div class="formato-card-head">
+        <h2 class="formato-card-title">
+            <i data-lucide="database" class="icon-md" aria-hidden="true"></i>
+            Fuentes para cualquier programa de formación
+        </h2>
+        <div class="plan-v05-chips">
+            <span class="badge {{ 'badge-success' if fuentes.tiene_programa_pdf else 'badge-warning' }}">
+                {{ 'Programa PDF cargado' if fuentes.tiene_programa_pdf else 'Sin PDF del programa' }}
+            </span>
+            <span class="badge {{ 'badge-success' if fuentes.tiene_reporte_juicios else 'badge-warning' }}">
+                {{ 'Reporte de juicios cargado' if fuentes.tiene_reporte_juicios else 'Sin reporte de juicios' }}
+            </span>
+            {% if fuentes.tiene_plantilla_hermana %}
+            <span class="badge badge-info">Proyecto reutilizable desde ficha {{ fuentes.plantilla_hermana_ficha }}</span>
+            {% endif %}
+        </div>
+    </div>
+    <p class="formato-card-desc">
+        {% if fuentes.tiene_programa_pdf %}
+            El sistema extrajo automáticamente competencias, resultados de aprendizaje, saberes de proceso y de saber, criterios de evaluación, horas máximas, perfil de instructor y dotación de ambientes del PDF oficial.
+        {% else %}
+            Aún no hay PDF del Programa de Formación en esta ficha: se reconstruyó la base desde los juicios evaluativos. Para obtener horas oficiales, saberes y criterios completos,
+            <a href="{{ url_for('planeacion.analisis', ficha_id=ficha.id) }}#centro-carga">carga el PDF del programa en Planeación</a>.
+        {% endif %}
+    </p>
+</section>
+
+<form id="form-planeacion-v05" method="POST" action="{{ url_for('formatos.guardar_planeacion_v05', ficha_id=ficha.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="equipo_curricular_json" id="equipo_curricular_json" value="[]">
+    <input type="hidden" name="filas_json" id="filas_json" value="[]">
+    <input type="hidden" name="accion" id="accion_planeacion" value="guardar">
+
+    <section class="acta-form-section" aria-labelledby="sec-encabezado-v05">
+        <h2 id="sec-encabezado-v05">1. Encabezado oficial GFPI-F-134 Versión 05</h2>
+        <div class="acta-fields-grid acta-fields-grid--3">
+            <div class="acta-field">
+                <label for="clasificacion_informacion">Clasificación de la información (GOR-G-015)</label>
+                <select id="clasificacion_informacion" name="clasificacion_informacion" required>
+                    {% for clave, etiqueta in clasificaciones.items() %}
+                    <option value="{{ clave }}" {% if enc.clasificacion_informacion == clave %}selected{% endif %}>{{ etiqueta }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="acta-field">
+                <label for="fecha_elaboracion">Fecha de elaboración</label>
+                <input id="fecha_elaboracion" name="fecha_elaboracion" type="date" required value="{{ enc.fecha_elaboracion }}">
+            </div>
+            <div class="acta-field">
+                <label for="modalidad_formacion">Modalidad de formación</label>
+                <select id="modalidad_formacion" name="modalidad_formacion" required>
+                    {% for mod in ['Presencial', 'Virtual', 'A distancia', 'Combinada'] %}
+                    <option value="{{ mod }}" {% if enc.modalidad_formacion == mod %}selected{% endif %}>{{ mod }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="acta-field">
+                <label for="tipo_formacion">Tipo de formación</label>
+                <select id="tipo_formacion" name="tipo_formacion" required>
+                    <option value="Titulada" {% if enc.tipo_formacion == 'Titulada' %}selected{% endif %}>Titulada</option>
+                    <option value="Complementaria" {% if enc.tipo_formacion == 'Complementaria' %}selected{% endif %}>Complementaria</option>
+                </select>
+            </div>
+            <div class="acta-field">
+                <label for="codigo_version_programa">Código y versión del programa</label>
+                <input id="codigo_version_programa" name="codigo_version_programa" type="text" maxlength="60" value="{{ enc.codigo_version_programa }}">
+                <input type="hidden" name="codigo_programa_base" value="{{ enc.codigo_programa_base }}">
+            </div>
+            <div class="acta-field">
+                <label for="regional_centro">Regional y Centro de formación</label>
+                <input id="regional_centro" name="regional_centro" type="text" maxlength="250" required value="{{ enc.regional_centro }}">
+            </div>
+
+            <div class="acta-field acta-field--full">
+                <label for="denominacion_programa">Denominación del Programa de Formación</label>
+                <input id="denominacion_programa" name="denominacion_programa" type="text" maxlength="250" required value="{{ enc.denominacion_programa }}">
+            </div>
+
+            <div class="acta-field acta-field--span2">
+                <label for="nombre_proyecto">Nombre del Proyecto Formativo (no aplica para complementaria)</label>
+                <input id="nombre_proyecto" name="nombre_proyecto" type="text" value="{{ enc.nombre_proyecto }}">
+            </div>
+            <div class="acta-field">
+                <label for="codigo_proyecto">Código del Proyecto (no aplica para complementaria)</label>
+                <input id="codigo_proyecto" name="codigo_proyecto" type="text" maxlength="60" value="{{ enc.codigo_proyecto }}">
+            </div>
+
+            <div class="acta-field">
+                <label for="porcentaje_directo">Proporción por defecto Trabajo Directo (%)</label>
+                <input id="porcentaje_directo" name="porcentaje_directo" type="number" min="0" max="100" value="{{ enc.porcentaje_directo or 80 }}">
+            </div>
+            <div class="acta-field plan-v05-check">
+                <label class="plan-v05-check-label" for="incluir_etapa_practica">
+                    <input id="incluir_etapa_practica" name="incluir_etapa_practica" type="checkbox" value="1" {% if enc.incluir_etapa_practica %}checked{% endif %}>
+                    <span>Incluir fila de Etapa Práctica al cierre</span>
+                </label>
+            </div>
+            <div class="acta-field plan-v05-regen">
+                <button type="submit"
+                        formaction="{{ url_for('formatos.regenerar_planeacion_v05', ficha_id=ficha.id) }}"
+                        formmethod="POST"
+                        class="btn btn-outline">
+                    <i data-lucide="refresh-cw" class="icon-sm" aria-hidden="true"></i>
+                    Regenerar desde PDF + Juicios
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <section class="acta-form-section" aria-labelledby="sec-equipo-v05">
+        <div class="formato-card-head">
+            <h2 id="sec-equipo-v05">2. Equipo de Gestión Curricular</h2>
+            <button type="button" id="btn-agregar-equipo" class="btn btn-sm btn-outline">+ Agregar integrante</button>
+        </div>
+        <div id="contenedor-equipo-v05" class="plan-v05-equipo"></div>
+    </section>
+
+    <section class="acta-form-section" aria-labelledby="sec-matriz-v05">
+        <div class="formato-card-head">
+            <div>
+                <h2 id="sec-matriz-v05">3. Planeación pedagógica por competencia y resultado de aprendizaje</h2>
+                <p class="text-muted" id="resumen-horas-v05"></p>
+            </div>
+            <div class="plan-v05-filtros">
+                <label for="filtro-fase-v05" class="sr-only">Filtrar por fase</label>
+                <select id="filtro-fase-v05">
+                    <option value="">Todas las fases</option>
+                    <option value="ANÁLISIS">ANÁLISIS</option>
+                    <option value="PLANEACIÓN">PLANEACIÓN</option>
+                    <option value="EJECUCIÓN">EJECUCIÓN</option>
+                    <option value="EVALUACIÓN">EVALUACIÓN</option>
+                    <option value="No aplica">No aplica</option>
+                </select>
+                <button type="button" id="btn-agregar-fila-v05" class="btn btn-sm btn-outline">+ Agregar fila</button>
+            </div>
+        </div>
+        <div id="contenedor-filas-v05" class="plan-v05-lista"></div>
+    </section>
+
+    <div class="plan-v05-barra-acciones">
+        <button type="submit" class="btn btn-outline" data-accion="guardar">
+            <i data-lucide="save" class="icon-sm" aria-hidden="true"></i>
+            Guardar borrador
+        </button>
+        {% if registro %}
+        <button type="submit" class="btn btn-outline" data-accion="nueva_version">
+            Crear nueva versión
+        </button>
+        {% endif %}
+        <button type="submit" class="btn btn-primary" data-accion="publicar">
+            <i data-lucide="check-circle-2" class="icon-sm" aria-hidden="true"></i>
+            Guardar y publicar en Planeación de la ficha
+        </button>
+        <a href="{{ url_for('formatos.descargar_planeacion_v05', ficha_id=ficha.id) }}" class="btn btn-secondary">
+            <i data-lucide="download" class="icon-sm" aria-hidden="true"></i>
+            Descargar .xlsx V05
+        </a>
+    </div>
+</form>
+
+<script type="application/json" id="planeacion-v05-equipo-inicial">{{ datos.equipo_curricular|tojson }}</script>
+<script type="application/json" id="planeacion-v05-filas-inicial">{{ datos.filas|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/planeacion_v05_editor.js') }}" defer></script>
+{% endblock %}

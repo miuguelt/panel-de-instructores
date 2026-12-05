@@ -55,7 +55,7 @@ def _fecha(valor):
     if isinstance(valor, date):
         return valor
     texto = _texto(valor)
-    for formato in ('%Y-%m-%d', '%d/%m/%Y', '%d-%m-%Y'):
+    for formato in ('%Y-%m-%d', '%d/%m/%Y', '%d-%m-%Y', '%Y-%m-%d %H:%M:%S'):
         try:
             return datetime.strptime(texto, formato).date()
         except ValueError:
@@ -64,6 +64,8 @@ def _fecha(valor):
 
 
 def _valor_combinado(hoja, mapa, fila, columna):
+    if columna < 1 or columna > len(hoja):
+        return ''
     return _texto(hoja[columna - 1])
 
 
@@ -89,12 +91,12 @@ def _mapa_combinadas(hoja):
 def _filas_combinadas(hoja, mapa):
     """Propaga únicamente los rangos activos durante la lectura secuencial."""
     activos = []
-    for numero, fila in enumerate(hoja.iter_rows(max_col=17, values_only=True), start=1):
+    for numero, fila in enumerate(hoja.iter_rows(max_col=18, values_only=True), start=1):
         valores = list(fila)
         activos = [rango for rango in activos if rango[2] >= numero]
         for min_col, max_col, max_row in mapa.pop(numero, []):
-            if min_col <= 17:
-                activos.append((min_col, min(max_col, 17), max_row, valores[min_col - 1]))
+            if min_col <= 18:
+                activos.append((min_col, min(max_col, 18), max_row, valores[min_col - 1]))
         for min_col, max_col, _, valor in activos:
             for columna in range(min_col - 1, max_col):
                 valores[columna] = valor
@@ -113,6 +115,12 @@ def _identificar_campo(clave: str) -> str | None:
         return 'fecha_elaboracion'
     if any(k in clave_limpia for k in ('codigo de la ficha', 'ficha de caracterizacion', 'numero de ficha', 'codigo ficha')):
         return 'codigo_ficha'
+    if any(k in clave_limpia for k in ('modalidad de formacion', 'modalidad')):
+        return 'modalidad_formacion'
+    if any(k in clave_limpia for k in ('nombre del proyecto', 'proyecto formativo')):
+        return 'nombre_proyecto'
+    if any(k in clave_limpia for k in ('codigo del proyecto',)):
+        return 'codigo_proyecto'
     return None
 
 
@@ -244,6 +252,8 @@ def parsear_planeacion(ruta):
             independientes = _numero(valores[9])
             if not rap or (not competencia and not actividad):
                 continue
+            if _clave(fase).startswith('total') or _clave(rap).startswith('total'):
+                continue
             if not (rap or directas or independientes):
                 continue
 
@@ -251,7 +261,14 @@ def parsear_planeacion(ruta):
             total_directas += directas
             total_independientes += independientes
             instructor = _valor_combinado(valores, mapa, fila, 15)
-            trimestre = _valor_combinado(valores, mapa, fila, 17)
+            trimestre_ext = _valor_combinado(valores, mapa, fila, 18)
+            trimestre_v4 = _valor_combinado(valores, mapa, fila, 17)
+            trimestre_bruto = trimestre_ext or trimestre_v4
+            m_trim = re.search(r'Trimestre\s+(\d+)(?:\s*[-–]\s*(\d+))?', trimestre_bruto, re.I)
+            if m_trim:
+                trimestre = f'Trimestre {m_trim.group(1)}'
+            else:
+                trimestre = '' if 'mes ' in trimestre_bruto.lower() else trimestre_bruto
             clave = (_clave(competencia), _clave(rap))
             unidad = unidades_por_clave.get(clave)
             if unidad is None:

@@ -17,6 +17,7 @@ from app.models.alertas import (
 from app.models.aprendiz import Aprendiz
 from app.models.ficha import Ficha
 from app.models.tarea import Tarea
+from app.routes.auth import _destino_interno
 from app.models.observador import TIPO_NEGATIVA, TIPO_POSITIVA, NotaObservador
 from app.services.alertas import (
     ContextoFicha,
@@ -277,6 +278,7 @@ def gestionar_planes(ficha_id):
         flash('Ficha no encontrada.', 'error')
         return redirect(url_for('instructor.fichas'))
     if request.method == 'POST':
+        destino_next = _destino_interno(request.form.get('next'))
         aprendiz_id = request.form.get('aprendiz_id', type=int)
         actividades = request.form.get('actividades', '').strip()
         fecha_limite_str = request.form.get('fecha_limite', '').strip()
@@ -284,30 +286,30 @@ def gestionar_planes(ficha_id):
         tarea_id = request.form.get('tarea_id', type=int)
         if not aprendiz_id or not actividades:
             flash('Debes seleccionar un aprendiz y describir las actividades.', 'error')
-            return redirect(url_for('seguimiento.gestionar_planes', ficha_id=ficha_id))
+            return redirect(destino_next or url_for('seguimiento.gestionar_planes', ficha_id=ficha_id))
         aprendiz = db.session.get(Aprendiz, aprendiz_id)
         if not aprendiz or aprendiz.ficha_id != ficha_id:
             flash('El aprendiz seleccionado no pertenece a esta ficha.', 'error')
-            return redirect(url_for('seguimiento.gestionar_planes', ficha_id=ficha_id))
+            return redirect(destino_next or url_for('seguimiento.gestionar_planes', ficha_id=ficha_id))
         if alerta_id:
             alerta = db.session.get(Alerta, alerta_id)
             if not alerta or alerta.ficha_id != ficha_id or (
                 alerta.aprendiz_id and alerta.aprendiz_id != aprendiz_id
             ):
                 flash('La alerta seleccionada no pertenece al aprendiz ni a la ficha.', 'error')
-                return redirect(url_for('seguimiento.gestionar_planes', ficha_id=ficha_id))
+                return redirect(destino_next or url_for('seguimiento.gestionar_planes', ficha_id=ficha_id))
         if tarea_id:
             tarea = db.session.get(Tarea, tarea_id)
             if not tarea or tarea.ficha_id != ficha_id:
                 flash('La tarea seleccionada no pertenece a esta ficha.', 'error')
-                return redirect(url_for('seguimiento.gestionar_planes', ficha_id=ficha_id))
+                return redirect(destino_next or url_for('seguimiento.gestionar_planes', ficha_id=ficha_id))
         fecha_limite = None
         if fecha_limite_str:
             try:
                 fecha_limite = datetime.strptime(fecha_limite_str, '%Y-%m-%d')
             except ValueError:
                 flash('Fecha límite no válida.', 'error')
-                return redirect(url_for('seguimiento.gestionar_planes', ficha_id=ficha_id))
+                return redirect(destino_next or url_for('seguimiento.gestionar_planes', ficha_id=ficha_id))
         try:
             plan = crear_plan_mejoramiento(
                 aprendiz_id, ficha_id, current_user.id, actividades, fecha_limite, alerta_id,
@@ -316,11 +318,11 @@ def gestionar_planes(ficha_id):
         except ValueError as error:
             db.session.rollback()
             flash(str(error), 'error')
-            return redirect(url_for('seguimiento.gestionar_planes', ficha_id=ficha_id))
+            return redirect(destino_next or url_for('seguimiento.gestionar_planes', ficha_id=ficha_id))
         for advertencia in getattr(plan, 'advertencias', []):
             flash(advertencia, 'warning')
         flash('Plan de mejoramiento creado. El aprendiz recibirá una notificación.', 'success')
-        return redirect(url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id))
+        return redirect(destino_next or url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id))
     planes = PlanMejoramiento.query.filter_by(ficha_id=ficha_id).order_by(
         PlanMejoramiento.fecha_creacion.desc()
     ).all()

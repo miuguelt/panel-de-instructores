@@ -61,6 +61,8 @@
 
     {% include 'aprendiz/panel/_evidencias.html' %}
 
+    {% include 'aprendiz/panel/_perfil.html' %}
+
     <script type="application/json" id="asistencia-calendario-data">{{ asistencia_calendario|tojson }}</script>
 
     <!-- ============================================================ -->
@@ -98,6 +100,10 @@
         <a href="#seccion-aseo" class="learner-bottom-link">
             <i data-lucide="sparkles" class="bottom-nav-icon" aria-hidden="true"></i>
             <span>Aseo</span>
+        </a>
+        <a href="#seccion-mi-perfil" class="learner-bottom-link">
+            <i data-lucide="user-circle" class="bottom-nav-icon" aria-hidden="true"></i>
+            <span>Perfil</span>
         </a>
     </nav>
 </div>

@@ -231,6 +231,36 @@
     {% endif %}
 </section>
 
+<section class="formato-card" id="planeacion-pedagogica-v05" aria-labelledby="planeacion-v05-title">
+    <div class="formato-card-head">
+        <h2 class="formato-card-title" id="planeacion-v05-title">
+            <i data-lucide="file-spreadsheet" class="icon-md" aria-hidden="true"></i>
+            Planeación Pedagógica (GFPI-F-134 V05)
+        </h2>
+        {% if planeacion_v05 %}
+            <span class="badge {{ 'badge-success' if planeacion_v05.esta_publicada else 'badge-warning' }}">
+                v{{ planeacion_v05.version }} · {{ planeacion_v05.estado_etiqueta }}
+            </span>
+        {% else %}
+            <span class="badge badge-info">Generación automática V05</span>
+        {% endif %}
+    </div>
+    <p class="formato-card-desc">
+        Genera, edita y publica el formato definitivo <strong>GFPI-F-134 Versión 05</strong> acorde a las necesidades
+        de cada competencia, usando el diseño curricular y el reporte de juicios evaluativos de la ficha.
+    </p>
+    <div class="formato-card-actions">
+        <a href="{{ url_for('formatos.editor_planeacion_v05', ficha_id=ficha.id) }}" class="btn btn-primary">
+            <i data-lucide="edit-3" class="icon-sm" aria-hidden="true"></i>
+            {{ 'Editar planeación V05' if planeacion_v05 else 'Generar y editar V05' }}
+        </a>
+        <a href="{{ url_for('formatos.descargar_planeacion_v05', ficha_id=ficha.id) }}" class="btn btn-outline">
+            <i data-lucide="download" class="icon-sm" aria-hidden="true"></i>
+            Descargar Excel V05 (.xlsx)
+        </a>
+    </div>
+</section>
+
 <dialog id="modal-datos-acta" class="acta-modal" aria-labelledby="modal-datos-acta-titulo">
     <form id="form-modal-datos-acta" method="POST" action="">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

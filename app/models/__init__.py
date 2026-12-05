@@ -57,6 +57,13 @@ from app.models.acta import (
     TIPO_ACTA_INICIO,
     TIPOS_ACTA,
 )
+from app.models.planeacion_pedagogica import (
+    CLASIFICACIONES_INFORMACION,
+    ESTADO_PLANEACION_BORRADOR,
+    ESTADO_PLANEACION_PUBLICADA,
+    ESTADOS_PLANEACION,
+    PlaneacionPedagogica,
+)
 from app.features.personalizacion_aprendiz.models import PersonalizacionAprendiz
 from app.features.experiencia_aprendiz.models import ExperienciaAprendiz
 
@@ -79,6 +86,9 @@ __all__ = [
     'TIPO_ACTA_INICIO', 'TIPO_ACTA_AVANCE', 'TIPO_ACTA_CIERRE',
     'TIPOS_ACTA', 'ORDEN_TIPOS_ACTA', 'ESTADO_ACTA_BORRADOR',
     'ESTADO_ACTA_APROBADA', 'ESTADOS_ACTA',
+    'PlaneacionPedagogica', 'ESTADO_PLANEACION_BORRADOR',
+    'ESTADO_PLANEACION_PUBLICADA', 'ESTADOS_PLANEACION',
+    'CLASIFICACIONES_INFORMACION',
     'PersonalizacionAprendiz',
     'ExperienciaAprendiz',
 ]

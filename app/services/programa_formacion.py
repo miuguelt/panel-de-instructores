@@ -14,6 +14,11 @@ from pathlib import Path
 from pypdf import PdfReader
 
 from app.services.importacion_ficha import clasificar_competencia
+from app.services.programa_formacion_detalle import (
+    extraer_dotacion_ambientes,
+    extraer_materiales_programa,
+    extraer_metadatos_extendidos,
+)
 
 
 MARCA_COMPETENCIA = re.compile(
@@ -27,8 +32,8 @@ _HORAS = re.compile(
     r'(?:APRENDIZAJE\s*\(Horas\)|\(HORAS\)|DURACI[ÓO]N\s*(?:M[ÁA]XIMA)?\s*(?:ESTIMADA)?\s*(?:DEL\s*APRENDIZAJE)?\s*\(?HORAS\)?:?)\s*([\d.,]+)\s*(?:horas)?',
     re.I,
 )
-# El documento numera los resultados de varias formas: ``01  Texto``, ``01- Texto``, ``01. Texto``.
-_RESULTADO = re.compile(r'^(\d{2})(?:\s{2,}|\s*[-–.]\s*)(.+)$', re.M)
+# El documento numera los resultados de varias formas: ``01  Texto``, ``01 Texto``, ``01- Texto``, ``01. Texto``.
+_RESULTADO = re.compile(r'^(\d{2})(?:\s+(?=[A-ZÁÉÍÓÚÑa-záéíóúñ])|\s*[-–.]\s*)(.+)$', re.M)
 _NOMBRE_PRODUCTIVA = re.compile(r'etapa\s+(practica|práctica|productiva)', re.I)
 
 
@@ -73,12 +78,14 @@ def _metadatos(texto):
         nombre = candidatos[-1] if candidatos else ''
     horas_lectiva = _numero(lectiva.group(1)) if lectiva else 0
     horas_total = _numero(total.group(1)) if total else 0
+    extendidos = extraer_metadatos_extendidos(texto)
     return {
         'nombre_programa': nombre,
         'codigo_programa': codigo.group(1) if codigo else '',
         'horas_lectiva': horas_lectiva,
         'horas_total': horas_total,
         'horas_productiva': max(horas_total - horas_lectiva, 0),
+        **extendidos,
     }
 
 
@@ -219,6 +226,8 @@ def parsear_programa(ruta):
     return {
         'metadata': _metadatos(texto),
         'competencias': competencias,
+        'ambientes': extraer_dotacion_ambientes(texto),
+        'materiales': extraer_materiales_programa(texto),
         'resumen': {
             'competencias': len(competencias),
             'competencias_lectivas': len(lectivas),

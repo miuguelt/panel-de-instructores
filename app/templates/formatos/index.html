@@ -69,6 +69,7 @@
                     <th>Cierre</th>
                     <th>Inventario</th>
                     <th>Hojas de control</th>
+                    <th>Planeación V05</th>
                     <th>Acción</th>
                 </tr>
             </thead>
@@ -126,6 +127,20 @@
                         <a href="{{ url_for('formatos.ficha_formatos', ficha_id=f.id) }}#hoja-control"
                            class="btn btn-sm btn-ghost">
                             Por aprendiz
+                        </a>
+                    </td>
+                    <td>
+                        {% set plan_v05 = resumen_planeaciones.get(f.id) %}
+                        {% if plan_v05 %}
+                            <span class="badge {{ 'badge-success' if plan_v05.esta_publicada else 'badge-warning' }}">
+                                v{{ plan_v05.version }} · {{ plan_v05.estado_etiqueta }}
+                            </span>
+                        {% else %}
+                            <span class="badge badge-secondary">Sin generar</span>
+                        {% endif %}
+                        <a href="{{ url_for('formatos.editor_planeacion_v05', ficha_id=f.id) }}"
+                           class="btn btn-sm btn-ghost">
+                            Abrir V05
                         </a>
                     </td>
                     <td>

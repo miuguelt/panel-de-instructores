@@ -1,3 +1,4 @@
+import re
 from flask import Blueprint, render_template, request, flash, redirect, url_for, current_app, abort, session, jsonify
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -1423,3 +1424,38 @@ def presentar_descargos(ficha_id, llamado_id):
     else:
         flash('Tus descargos quedaron registrados. Tu instructor y el comité podrán leerlos.', 'success')
     return redirect(url_for('aprendiz.panel', ficha_id=ficha_id) + '#seccion-llamados')
+
+
+_CORREO_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+
+
+@aprendiz_bp.route('/<int:ficha_id>/perfil/contacto', methods=['POST'])
+@limiter.limit("15 per minute")
+def actualizar_contacto(ficha_id):
+    """Permite al aprendiz actualizar su correo electrónico de contacto desde Mi perfil."""
+    aprendiz = aprendiz_de_sesion(ficha_id)
+    if not aprendiz:
+        flash('Sesión no válida o expirada. Por favor ingresa de nuevo.', 'error')
+        return redirect(url_for('aprendiz.vista_aprendiz', ficha_id=ficha_id))
+    if not aprendiz_puede_escribir(aprendiz):
+        flash('Tu perfil está en modo de solo consulta en esta ficha.', 'warning')
+        return redirect(url_for('aprendiz.panel', ficha_id=ficha_id) + '#tab-perfil')
+
+    correo = (request.form.get('correo') or '').strip()
+    if correo:
+        if len(correo) > 150 or not _CORREO_RE.match(correo):
+            flash('Ingresa un correo electrónico válido de máximo 150 caracteres.', 'error')
+            return redirect(url_for('aprendiz.panel', ficha_id=ficha_id) + '#tab-perfil')
+        aprendiz.correo = correo
+    else:
+        aprendiz.correo = None
+
+    try:
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        flash('No fue posible actualizar tu correo de contacto. Intenta de nuevo.', 'error')
+        return redirect(url_for('aprendiz.panel', ficha_id=ficha_id) + '#tab-perfil')
+
+    flash('Tu correo de contacto se actualizó correctamente.', 'success')
+    return redirect(url_for('aprendiz.panel', ficha_id=ficha_id) + '#tab-perfil')

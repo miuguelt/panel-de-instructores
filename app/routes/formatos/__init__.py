@@ -33,8 +33,10 @@ from app.models.acta import (
 from app.models.aprendiz import Aprendiz
 from app.models.corte import Corte
 from app.models.ficha import Ficha
+from app.models.planeacion_pedagogica import PlaneacionPedagogica
 from app.services.expediente_aprendiz import ordenar_aprendices
 from app.services.permisos import puede_gestionar_ficha
+from app.services.planeacion_publicacion import obtener_planeacion_vigente
 
 formatos_bp = Blueprint('formatos', __name__)
 
@@ -66,6 +68,15 @@ CATALOGO_FORMATOS = (
         'descripcion': (
             'Diligencia la hoja de control de cada expediente con la identificación del '
             'aprendiz; se descarga por persona o en un paquete ZIP con toda la ficha.'
+        ),
+        'estado': 'disponible',
+    },
+    {
+        'id': 'planeacion_pedagogica',
+        'titulo': 'Planeación pedagógica (GFPI-F-134 V05)',
+        'descripcion': (
+            'Genera, edita y publica el formato oficial GFPI-F-134 Versión 05 a partir '
+            'del diseño curricular y el reporte de juicios evaluativos.'
         ),
         'estado': 'disponible',
     },
@@ -151,6 +162,7 @@ def index():
                 info[acta.tipo] = acta
 
     resumen_aprendices = {}
+    resumen_planeaciones = {}
     if ficha_ids:
         conteos = (
             db.session.query(Aprendiz.ficha_id, db.func.count(Aprendiz.id))
@@ -159,12 +171,23 @@ def index():
             .all()
         )
         resumen_aprendices = dict(conteos)
+        planes = (
+            PlaneacionPedagogica.query
+            .filter(
+                PlaneacionPedagogica.ficha_id.in_(ficha_ids),
+                PlaneacionPedagogica.es_vigente.is_(True),
+            )
+            .all()
+        )
+        for plan in planes:
+            resumen_planeaciones[plan.ficha_id] = plan
 
     return render_template(
         'formatos/index.html',
         fichas=fichas,
         resumen_actas=resumen_actas,
         resumen_aprendices=resumen_aprendices,
+        resumen_planeaciones=resumen_planeaciones,
         catalogo_formatos=CATALOGO_FORMATOS,
     )
 
@@ -191,6 +214,7 @@ def ficha_formatos(ficha_id: int):
 
     cortes = Corte.query.filter_by(ficha_id=ficha.id).order_by(Corte.fecha_inicio.asc()).all()
     aprendices = ordenar_aprendices(Aprendiz.query.filter_by(ficha_id=ficha.id).all())
+    planeacion_v05 = obtener_planeacion_vigente(ficha.id)
     return render_template(
         'formatos/ficha.html',
         ficha=ficha,
@@ -200,8 +224,9 @@ def ficha_formatos(ficha_id: int):
         cortes=cortes,
         aprendices=aprendices,
         total_aprendices=len(aprendices),
+        planeacion_v05=planeacion_v05,
         catalogo_formatos=CATALOGO_FORMATOS,
     )
 
 
-from . import actas, documentales  # noqa: E402,F401  (registran sus rutas en el blueprint)
+from . import actas, documentales, planeacion_pedagogica  # noqa: E402,F401  (registran sus rutas en el blueprint)

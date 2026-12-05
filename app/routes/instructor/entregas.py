@@ -6,6 +6,7 @@ from app.models.aprendiz import Aprendiz, ESTADOS_EN_FORMACION
 from app.models.insignia import Insignia, InsigniaOtorgada
 from app.models.observador import NotaObservador, TIPO_NEGATIVA
 from app.models.tarea import Entrega, Tarea
+from app.routes.auth import _destino_interno
 from app.services.alertas import actualizar_alertas_ficha, notificar_calificacion
 from app.services.archivos import ArchivoService, nombre_original_desde_ruta, resolver_archivo_subido
 from app.services.permisos import puede_gestionar_ficha, puede_gestionar_tarea, puede_ver_tarea
@@ -82,6 +83,7 @@ def ver_entregas(tarea_id):
 
     prorrogas_map = obtener_prorrogas_tarea(tarea.id)
     planes_map = obtener_planes_de_tarea(tarea.id)
+    aprendiz_enfocado_id = request.args.get('aprendiz_id', type=int)
 
     return render_template('entregas.html', tarea=tarea, ficha=ficha,
                            aprendices=aprendices, entregas_map=entregas_map,
@@ -89,6 +91,7 @@ def ver_entregas(tarea_id):
                            insignias_map=insignias_map,
                            prorrogas_map=prorrogas_map,
                            planes_map=planes_map,
+                           aprendiz_enfocado_id=aprendiz_enfocado_id,
                            corte_actual=tarea.corte,
                            puede_editar_tarea=puede_gestionar_tarea(tarea))
 
@@ -226,7 +229,8 @@ def calificar_entrega(entrega_id):
     )
     if error_calificacion:
         flash(error_calificacion, 'error')
-        return redirect(url_for('instructor.ver_entregas', tarea_id=entrega.tarea_id))
+        destino_error = _destino_interno(request.form.get('next'))
+        return redirect(destino_error or url_for('instructor.ver_entregas', tarea_id=entrega.tarea_id))
     feedback = request.form.get('feedback', '').strip()
 
     entrega.calificacion = calificacion or None
@@ -248,7 +252,8 @@ def calificar_entrega(entrega_id):
             + ', '.join(errores_resumen) + '.',
             'warning',
         )
-    return redirect(url_for('instructor.ver_entregas', tarea_id=entrega.tarea_id))
+    destino = _destino_interno(request.form.get('next'))
+    return redirect(destino or url_for('instructor.ver_entregas', tarea_id=entrega.tarea_id))
 
 
 @instructor_bp.route('/tareas/<int:tarea_id>/entregas/evaluar-en-bloque', methods=['POST'])

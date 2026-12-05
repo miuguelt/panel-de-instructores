@@ -17,11 +17,15 @@
         <div class="pl-heading-actions">
             {% if analisis %}
             <div class="pl-heading-secondary">
+                <a href="{{ url_for('formatos.editor_planeacion_v05', ficha_id=ficha.id) }}" class="btn btn-outline" title="Generar planeación pedagógica GFPI-F-134 V05"><i data-lucide="file-spreadsheet" class="icon-sm" aria-hidden="true"></i> Generar formato de planeación</a>
                 <a href="#centro-carga" class="btn btn-outline"><i data-lucide="upload" class="icon-sm" aria-hidden="true"></i> Actualizar archivos</a>
                 <button type="button" class="btn btn-outline" onclick="window.print()" title="Imprimir o guardar la vista como PDF"><i data-lucide="printer" class="icon-sm" aria-hidden="true"></i> Imprimir informe</button>
             </div>
             {% else %}
-            <a href="#centro-carga" class="btn btn-primary"><i data-lucide="upload" class="icon-sm" aria-hidden="true"></i> Cargar archivos</a>
+            <div class="pl-heading-secondary">
+                <a href="{{ url_for('formatos.editor_planeacion_v05', ficha_id=ficha.id) }}" class="btn btn-outline" title="Generar planeación pedagógica GFPI-F-134 V05"><i data-lucide="file-spreadsheet" class="icon-sm" aria-hidden="true"></i> Generar formato de planeación</a>
+                <a href="#centro-carga" class="btn btn-primary"><i data-lucide="upload" class="icon-sm" aria-hidden="true"></i> Cargar archivos</a>
+            </div>
             {% endif %}
         </div>
     </div>

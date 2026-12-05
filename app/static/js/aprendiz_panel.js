@@ -5,7 +5,7 @@
    <script type="application/json">; este archivo no depende de Jinja. */
 'use strict';
 
-const PESTANAS = ['resumen', 'evidencias', 'grupo', 'juicios', 'rendimiento', 'convivencia'];
+const PESTANAS = ['resumen', 'evidencias', 'grupo', 'juicios', 'rendimiento', 'convivencia', 'perfil'];
 const PESTANA_POR_ANCLA = {
     '#tab-resumen': 'resumen', '#seccion-progreso': 'resumen',
     '#tab-evidencias': 'evidencias', '#seccion-tareas': 'evidencias',
@@ -13,6 +13,7 @@ const PESTANA_POR_ANCLA = {
     '#tab-juicios': 'juicios', '#seccion-juicios': 'juicios',
     '#tab-rendimiento': 'rendimiento', '#seccion-ranking': 'rendimiento',
     '#tab-convivencia': 'convivencia', '#seccion-aseo': 'convivencia',
+    '#tab-perfil': 'perfil', '#seccion-mi-perfil': 'perfil',
 };
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const DIAS = ['lu', 'ma', 'mi', 'ju', 'vi', 'sá', 'do'];

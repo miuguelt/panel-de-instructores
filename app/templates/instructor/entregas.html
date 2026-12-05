@@ -1,9 +1,25 @@
 {% extends "base.html" %}
-{% block title %}Entregas - {{ tarea.titulo }} - SENA Control{% endblock %}
+{% block title %}Entregas - {{ tarea.titulo }} - SENA Control<script>
+    (function () {
+        var focused = document.querySelector('.entrega-card.is-focused-learner');
+        if (focused && typeof focused.scrollIntoView === 'function') {
+            focused.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    })();
+</script>
+{% endblock %}
 
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/grupo_chat.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/entregas.css') }}">
+<script>
+    (function () {
+        var focused = document.querySelector('.entrega-card.is-focused-learner');
+        if (focused && typeof focused.scrollIntoView === 'function') {
+            focused.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    })();
+</script>
 {% endblock %}
 
 
@@ -14,6 +30,11 @@
         <a href="{{ url_for('instructor.tareas', ficha_id=ficha.id, corte_id=corte_actual.id if corte_actual else None) }}" class="btn-back" title="Volver a Tareas">&larr; Volver</a>
         <h1><i data-lucide="inbox" class="icon-lg" aria-hidden="true"></i> {% if tarea.es_actividad_clase %}Cumplimiento{% else %}Entregas{% endif %}: {{ tarea.titulo }}</h1>
     </div>
+    {% if aprendiz_enfocado_id %}
+    <div class="page-header-actions">
+        <a href="{{ url_for('instructor.historial_aprendiz', ficha_id=ficha.id, aprendiz_id=aprendiz_enfocado_id) }}" class="btn btn-sm btn-outline">&larr; Volver al historial del aprendiz</a>
+    </div>
+    {% endif %}
 </div>
 
 {% if tarea.es_grupal %}
@@ -54,7 +75,8 @@
     {% if entrega %}
         {% set status_class = 'status-entregado' if entrega.entregada_a_tiempo else 'status-retraso' %}
     {% endif %}
-    <article class="entrega-card {{ status_class }} group-delivery-card">
+    {% set contiene_enfocado = aprendiz_enfocado_id and (grupo.aprendices|selectattr('id', 'equalto', aprendiz_enfocado_id)|list|length > 0) %}
+    <article id="entrega-grupo-{{ grupo.id }}" class="entrega-card {{ status_class }} group-delivery-card{% if contiene_enfocado %} is-focused-learner{% endif %}">
         <div class="entrega-header">
             <div class="entrega-info">
                 <h3>{{ grupo.nombre }}</h3>
@@ -328,10 +350,10 @@
         {% set status_class = 'status-prorroga' %}
     {% endif %}
 
-    <div class="entrega-card {{ status_class }}" {% if entrega %}data-entrega-card="{{ entrega.id }}"{% endif %}>
+    <div id="entrega-aprendiz-{{ ap.id }}" class="entrega-card {{ status_class }}{% if aprendiz_enfocado_id == ap.id %} is-focused-learner{% endif %}" {% if entrega %}data-entrega-card="{{ entrega.id }}"{% endif %}>
         <div class="entrega-header">
             <div class="entrega-info">
-                <h3>{{ ap.nombre }} {{ ap.apellidos }}</h3>
+                <h3><a href="{{ url_for('instructor.historial_aprendiz', ficha_id=ficha.id, aprendiz_id=ap.id) }}" class="hover-link" style="color: inherit; text-decoration: none;">{{ ap.nombre }} {{ ap.apellidos }}</a></h3>
                 <small>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                     {{ ap.documento }}
@@ -581,4 +603,12 @@
     <p class="text-muted">Todavía no hay aprendices en esta ficha.</p>
 </div>
 {% endif %}
+<script>
+    (function () {
+        var focused = document.querySelector('.entrega-card.is-focused-learner');
+        if (focused && typeof focused.scrollIntoView === 'function') {
+            focused.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    })();
+</script>
 {% endblock %}

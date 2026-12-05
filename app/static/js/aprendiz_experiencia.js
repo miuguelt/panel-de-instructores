@@ -11,7 +11,7 @@ function initLearnerExperience(doc = document, win = window) {
         weeklyGoal: byId('experience-weekly-goal'), notificationMode: byId('experience-notification-mode'),
         rankingVisible: byId('experience-ranking-visible'), reducedMotion: byId('experience-reduced-motion'), density: byId('experience-density'),
     };
-    const tabs = { resumen: 'Resumen', evidencias: 'Mis evidencias', grupo: 'Mi grupo', juicios: 'Juicios de evaluación', rendimiento: 'Rendimiento', convivencia: 'Aseo y convivencia' };
+    const tabs = { resumen: 'Resumen', evidencias: 'Mis evidencias', grupo: 'Mi grupo', juicios: 'Juicios de evaluación', rendimiento: 'Rendimiento', convivencia: 'Aseo y convivencia', perfil: 'Mi perfil' };
     const saveButton = byId('experience-save');
     const retryButton = byId('experience-retry');
     const reloadButton = byId('experience-reload');

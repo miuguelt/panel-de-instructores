@@ -11,6 +11,7 @@ from app.models.observador import (
     TIPO_NEGATIVA,
     TIPO_NEUTRA,
 )
+from app.routes.auth import _destino_interno
 from app.services.alertas import registrar_notificacion
 from app.services.permisos import puede_gestionar_ficha
 from datetime import date, datetime
@@ -109,11 +110,12 @@ def observador(ficha_id):
     ).all()
 
     if request.method == 'POST':
+        destino_next = _destino_interno(request.form.get('next'))
         try:
             datos = _leer_datos_nota(request.form, _ids_aprendices_ficha(ficha_id))
         except _DatosNotaInvalidos as exc:
             flash(str(exc), 'error')
-            return redirect(url_for('instructor.observador', ficha_id=ficha_id))
+            return redirect(destino_next or url_for('instructor.observador', ficha_id=ficha_id))
 
         nota = NotaObservador(ficha_id=ficha_id, instructor_id=current_user.id, **datos)
         db.session.add(nota)
@@ -133,7 +135,7 @@ def observador(ficha_id):
             )
             db.session.commit()
         flash('Observación registrada.', 'success')
-        return redirect(url_for('instructor.observador', ficha_id=ficha_id))
+        return redirect(destino_next or url_for('instructor.observador', ficha_id=ficha_id))
 
     consulta = NotaObservador.query.filter_by(ficha_id=ficha_id)
 

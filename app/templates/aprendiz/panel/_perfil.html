@@ -1,0 +1,185 @@
+{#- Mi perfil: identidad formativa, contacto, portafolio y preferencias unificadas. Parcial de aprendiz/panel.html. -#}
+<section class="card learner-profile-section" id="seccion-mi-perfil" data-learner-tab="perfil" aria-labelledby="learner-profile-title">
+    <div class="section-title-row">
+        <div>
+            <span class="eyebrow">Identidad y configuración</span>
+            <h2 id="learner-profile-title" class="section-title">Mi perfil de aprendiz</h2>
+            <p class="text-muted">Consulta tu información institucional, actualiza tu correo de contacto, gestiona tu portafolio digital y ajusta la vista de tu panel.</p>
+        </div>
+        <a href="{{ url_for('aprendiz.descargar_reporte', ficha_id=ficha.id) }}" class="btn btn-sm btn-outline">
+            <i data-lucide="file-down" class="icon-sm" aria-hidden="true"></i> Descargar reporte PDF
+        </a>
+    </div>
+
+    <div class="learner-profile-grid">
+        {# ── Tarjeta 1: Identidad institucional y estado ── #}
+        <article class="learner-profile-card" aria-labelledby="profile-identity-heading">
+            <div class="learner-profile-card__head">
+                <div>
+                    <span class="eyebrow">Datos académicos</span>
+                    <h3 id="profile-identity-heading">{{ aprendiz.nombre_completo }}</h3>
+                </div>
+                {% if resumen_rapido %}
+                <span class="badge {{ resumen_rapido.estado_badge_class }}">{{ resumen_rapido.estado_academico }}</span>
+                {% endif %}
+            </div>
+            <dl class="learner-profile-dl">
+                <div>
+                    <dt>Programa de formación</dt>
+                    <dd>{{ ficha.nombre_programa }}</dd>
+                </div>
+                <div>
+                    <dt>Ficha</dt>
+                    <dd>{{ ficha.codigo }}</dd>
+                </div>
+                <div>
+                    <dt>Rol en la ficha</dt>
+                    <dd>{% if aprendiz.rol_administrativo %}Aprendiz delegado{% else %}Aprendiz en formación{% endif %}</dd>
+                </div>
+                <div>
+                    <dt>Equipo de trabajo</dt>
+                    <dd>
+                        {% if grupo_actual %}
+                        {{ grupo_actual.nombre }} ({{ grupo_actual.aprendices|length }} integrantes)
+                        {% else %}
+                        Sin grupo asignado
+                        {% endif %}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Insignias y aseo</dt>
+                    <dd>{{ otorgamientos|length }} insignias · {{ aseo.contador.veces_aseo if aseo.contador else 0 }} turnos cumplidos</dd>
+                </div>
+            </dl>
+            <div class="learner-profile-actions">
+                <button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('btn-open-customizer').click()">
+                    <i data-lucide="palette" class="icon-sm" aria-hidden="true"></i> Personalizar foto, avatar y tema
+                </button>
+                {% if grupo_actual %}
+                <button type="button" class="btn btn-sm btn-ghost" data-jump-tab="grupo" data-jump-target-id="seccion-grupo-trabajo">
+                    Ver mi grupo
+                </button>
+                {% endif %}
+            </div>
+        </article>
+
+        {# ── Tarjeta 2: Datos de contacto ── #}
+        <article class="learner-profile-card" aria-labelledby="profile-contact-heading">
+            <div class="learner-profile-card__head">
+                <div>
+                    <span class="eyebrow">Comunicación</span>
+                    <h3 id="profile-contact-heading">Correo de contacto</h3>
+                </div>
+                <span class="badge {{ 'badge-success' if aprendiz.correo else 'badge-secondary' }}">
+                    {{ 'Registrado' if aprendiz.correo else 'Pendiente' }}
+                </span>
+            </div>
+            <p class="text-muted">Mantén tu correo actualizado para recibir notificaciones y facilitar el contacto de tus instructores.</p>
+            <form method="POST" action="{{ url_for('aprendiz.actualizar_contacto', ficha_id=ficha.id) }}" class="learner-profile-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-group">
+                    <label for="perfil-correo-input">Correo electrónico</label>
+                    <input type="email" id="perfil-correo-input" name="correo" class="form-control" maxlength="150"
+                           value="{{ aprendiz.correo or '' }}" placeholder="tu.correo@soy.sena.edu.co"
+                           {% if solo_lectura %}disabled{% endif %}>
+                </div>
+                {% if not solo_lectura %}
+                <button type="submit" class="btn btn-sm btn-primary">Guardar correo</button>
+                {% else %}
+                <p class="text-muted">Tu perfil está en modo de solo consulta.</p>
+                {% endif %}
+            </form>
+        </article>
+
+        {# ── Tarjeta 3: Portafolio digital ── #}
+        <article class="learner-profile-card" aria-labelledby="profile-portfolio-heading">
+            <div class="learner-profile-card__head">
+                <div>
+                    <span class="eyebrow">Evidencias en la nube</span>
+                    <h3 id="profile-portfolio-heading">Portafolio digital</h3>
+                </div>
+                <span class="badge {{ 'badge-success' if aprendiz.tiene_enlaces_portafolio else 'badge-secondary' }}">
+                    {{ 'Conectado' if aprendiz.tiene_enlaces_portafolio else 'Sin enlaces' }}
+                </span>
+            </div>
+            <dl class="learner-profile-dl">
+                <div>
+                    <dt>GitHub</dt>
+                    <dd>
+                        {% if aprendiz.enlace_github %}
+                        <a href="{{ aprendiz.enlace_github }}" target="_blank" rel="noopener noreferrer">{{ aprendiz.enlace_github }}</a>
+                        {% else %}
+                        Sin registrar
+                        {% endif %}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Notion</dt>
+                    <dd>
+                        {% if aprendiz.enlace_notion %}
+                        <a href="{{ aprendiz.enlace_notion }}" target="_blank" rel="noopener noreferrer">{{ aprendiz.enlace_notion }}</a>
+                        {% else %}
+                        Sin registrar
+                        {% endif %}
+                    </dd>
+                </div>
+            </dl>
+            <div class="learner-profile-actions">
+                <button type="button" class="btn btn-sm btn-primary" onclick="document.getElementById('btn-open-portafolio-modal').click()">
+                    <i data-lucide="briefcase" class="icon-sm" aria-hidden="true"></i> Gestionar enlaces
+                </button>
+            </div>
+        </article>
+
+        {# ── Tarjeta 4: Experiencia y preferencias unificadas ── #}
+        <article class="learner-profile-card" aria-labelledby="profile-prefs-heading">
+            <div class="learner-profile-card__head">
+                <div>
+                    <span class="eyebrow">Comodidad y privacidad</span>
+                    <h3 id="profile-prefs-heading">Preferencias del panel</h3>
+                </div>
+            </div>
+            <dl class="learner-profile-dl">
+                <div>
+                    <dt>Meta semanal de entregas</dt>
+                    <dd>
+                        {% if experiencia_data and experiencia_data.preferences.weeklyGoal %}
+                        {{ experiencia_data.preferences.weeklyGoal }} entregas por semana
+                        {% else %}
+                        En pausa
+                        {% endif %}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Privacidad en el ranking</dt>
+                    <dd>
+                        {% if experiencia_data and experiencia_data.preferences.rankingVisible %}
+                        Posición visible en tu panel
+                        {% else %}
+                        Ranking oculto en tu vista
+                        {% endif %}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Lectura y avisos</dt>
+                    <dd>
+                        {% if experiencia_data %}
+                        Densidad {{ 'compacta' if experiencia_data.preferences.density == 'compact' else 'cómoda' }} ·
+                        Avisos {{ 'tranquilos' if experiencia_data.preferences.notificationMode == 'quiet' else ('importantes primero' if experiencia_data.preferences.notificationMode == 'important' else 'todos') }}
+                        {% else %}
+                        Predeterminado
+                        {% endif %}
+                    </dd>
+                </div>
+            </dl>
+            <div class="learner-profile-actions">
+                <button type="button" class="btn btn-sm btn-outline" data-jump-tab="resumen" data-jump-target-id="experience-settings">
+                    <i data-lucide="sliders-horizontal" class="icon-sm" aria-hidden="true"></i> Ajustar metas y avisos
+                </button>
+                <a href="{{ url_for('aprendiz.vista_aprendiz', ficha_id=ficha.id) }}" class="btn btn-sm btn-ghost">
+                    <i data-lucide="log-out" class="icon-sm" aria-hidden="true"></i> Cerrar sesión
+                </a>
+            </div>
+        </article>
+    </div>
+</section>
