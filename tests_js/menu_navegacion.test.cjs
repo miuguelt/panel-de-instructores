@@ -188,3 +188,87 @@ test('crearControlador sincroniza aria-expanded, ancla popovers y reacciona a re
     assert.equal(triggerAttrs.get('aria-expanded'), 'false');
     assert.equal(popAttrs.has('data-popover-anchored'), false);
 });
+
+test('beforetoggle posiciona popovers cerrados antes del primer pintado y usa scrollTo instantáneo', () => {
+    const popListeners = new Map();
+    const popAttrs = new Map();
+    const triggerAttrs = new Map();
+    const popStyles = new Map();
+    const scrollCalls = [];
+
+    const trigger = {
+        setAttribute(k, v) { triggerAttrs.set(k, v); },
+        getBoundingClientRect() { return { top: 20, bottom: 64, right: 370, width: 44 }; },
+    };
+    const popover = {
+        id: 'acciones-antes-pintar',
+        dataset: {},
+        classList: { contains: c => c === 'acciones-mas-popover' },
+        style: {
+            setProperty(k, v) { popStyles.set(k, v); },
+            removeProperty(k) { popStyles.delete(k); },
+            set top(v) { popStyles.set('top', v); },
+            set left(v) { popStyles.set('left', v); },
+            set display(v) { popStyles.set('display', v); },
+            get display() { return popStyles.get('display') || ''; },
+            set visibility(v) { popStyles.set('visibility', v); },
+            get visibility() { return popStyles.get('visibility') || ''; },
+            set position(v) { popStyles.set('position', v); },
+            get position() { return popStyles.get('position') || ''; },
+            set inset(v) { popStyles.set('inset', v); },
+            get inset() { return popStyles.get('inset') || ''; },
+            set margin(v) { popStyles.set('margin', v); },
+            get margin() { return popStyles.get('margin') || ''; },
+        },
+        matches() { return false; },
+        setAttribute(k, v) { popAttrs.set(k, v); },
+        removeAttribute(k) { popAttrs.delete(k); },
+        getBoundingClientRect() {
+            return popStyles.get('display') ? { width: 220, height: 140 } : { width: 0, height: 0 };
+        },
+        addEventListener(name, cb) { popListeners.set(name, cb); },
+    };
+    const fichaNav = {
+        dataset: {},
+        scrollLeft: 0,
+        scrollWidth: 800,
+        clientWidth: 360,
+        scrollTo(opts) { scrollCalls.push(opts); this.scrollLeft = opts.left; },
+        querySelector(sel) {
+            if (sel === 'a.is-active') return { getBoundingClientRect: () => ({ left: 450, width: 100 }) };
+            if (sel === '.ficha-nav-more') return { getBoundingClientRect: () => ({ width: 60 }) };
+            return null;
+        },
+        getBoundingClientRect() { return { left: 0 }; },
+        setAttribute() {},
+        addEventListener() {},
+    };
+    const doc = {
+        querySelectorAll(sel) { return sel === '[popover][id]' ? [popover] : []; },
+        querySelector(sel) {
+            if (sel === '[popovertarget="acciones-antes-pintar"]') return trigger;
+            if (sel === '.ficha-nav') return fichaNav;
+            return null;
+        },
+    };
+    const win = {
+        innerWidth: 390,
+        innerHeight: 800,
+        CSS: { supports: () => true },
+        addEventListener() {},
+    };
+
+    const ctrl = crearControlador(doc, win);
+    ctrl.sincronizar();
+
+    assert.equal(scrollCalls.length, 1);
+    assert.equal(scrollCalls[0].behavior, 'instant');
+
+    popListeners.get('beforetoggle')({ newState: 'open' });
+    assert.equal(triggerAttrs.get('aria-expanded'), 'true');
+    assert.equal(popAttrs.get('data-popover-anchored'), 'true');
+    assert.equal(popStyles.get('top'), '72px');
+    assert.equal(popStyles.get('left'), '150px');
+    assert.equal(popStyles.get('display'), '');
+    assert.equal(popStyles.get('visibility'), '');
+});

@@ -77,7 +77,34 @@
             && win.CSS.supports('anchor-name', '--ficha-nav-mas')
         );
 
-        function posicionarPopover(popover, trigger) {
+        function medirPopoverCerrado(popover) {
+            const rectActual = popover.getBoundingClientRect();
+            if (rectActual.width > 0 || rectActual.height > 0) {
+                return rectActual;
+            }
+            const estilo = popover.style;
+            const prevDisplay = estilo.display;
+            const prevVisibility = estilo.visibility;
+            const prevPosition = estilo.position;
+            const prevInset = estilo.inset;
+            const prevMargin = estilo.margin;
+            estilo.position = 'fixed';
+            estilo.inset = 'auto';
+            estilo.margin = '0';
+            estilo.visibility = 'hidden';
+            estilo.display = popover.classList && popover.classList.contains('ficha-nav-popover')
+                ? 'grid'
+                : 'flex';
+            const medido = popover.getBoundingClientRect();
+            estilo.display = prevDisplay;
+            estilo.visibility = prevVisibility;
+            estilo.position = prevPosition;
+            estilo.inset = prevInset;
+            estilo.margin = prevMargin;
+            return medido;
+        }
+
+        function posicionarPopover(popover, trigger, antesDeAbrir) {
             if (!popover || !trigger) return;
             if (!necesitaAnclajeJs(popover, soportaAnchor)) {
                 popover.removeAttribute('data-popover-anchored');
@@ -85,7 +112,7 @@
                 popover.style.removeProperty('left');
                 return;
             }
-            const popRect = popover.getBoundingClientRect();
+            const popRect = antesDeAbrir ? medirPopoverCerrado(popover) : popover.getBoundingClientRect();
             const pos = calcularPosicionPopover({
                 triggerRect: trigger.getBoundingClientRect(),
                 popWidth: popRect.width || 240,
@@ -116,7 +143,11 @@
                 stickyRightWidth: botonMas ? botonMas.getBoundingClientRect().width : 0,
             });
             if (destino !== null) {
-                nav.scrollLeft = destino;
+                if (typeof nav.scrollTo === 'function') {
+                    nav.scrollTo({ left: destino, behavior: 'instant' });
+                } else {
+                    nav.scrollLeft = destino;
+                }
             }
             actualizarIndicadoresDesplazamiento(nav);
         }
@@ -124,6 +155,14 @@
         function vincularPopover(popover) {
             if (!popover || popover.dataset.menuPopoverInit === 'true') return;
             popover.dataset.menuPopoverInit = 'true';
+            popover.addEventListener('beforetoggle', function (evento) {
+                if (evento.newState !== 'open') return;
+                const trigger = doc.querySelector('[popovertarget="' + popover.id + '"]');
+                if (trigger) {
+                    trigger.setAttribute('aria-expanded', 'true');
+                    posicionarPopover(popover, trigger, true);
+                }
+            });
             popover.addEventListener('toggle', function (evento) {
                 const trigger = doc.querySelector('[popovertarget="' + popover.id + '"]');
                 const abierto = evento.newState === 'open'
@@ -132,7 +171,7 @@
                     trigger.setAttribute('aria-expanded', abierto ? 'true' : 'false');
                 }
                 if (abierto && trigger) {
-                    posicionarPopover(popover, trigger);
+                    posicionarPopover(popover, trigger, false);
                 } else {
                     popover.removeAttribute('data-popover-anchored');
                     popover.style.removeProperty('top');
