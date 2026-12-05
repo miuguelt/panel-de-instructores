@@ -168,4 +168,62 @@
         </a>
     </div>
 </section>
+
+<section class="formato-card" id="hoja-control" aria-labelledby="hoja-control-title">
+    <div class="formato-card-head">
+        <h2 class="formato-card-title" id="hoja-control-title">
+            <i data-lucide="clipboard-list" class="icon-md" aria-hidden="true"></i>
+            Hoja de control por aprendiz (GD-F-003 V04)
+        </h2>
+        <span class="badge badge-info">
+            {{ total_aprendices }} {{ 'aprendiz' if total_aprendices == 1 else 'aprendices' }}
+        </span>
+    </div>
+    <p class="formato-card-desc">
+        Hoja de control de cada expediente con la identificación del aprendiz
+        (programa, ficha, nombre y documento). Descárgala en un solo paquete o
+        una por una según el expediente que estés archivando.
+    </p>
+    <div class="formato-card-actions">
+        <a href="{{ url_for('formatos.descargar_paquete_hojas_control', ficha_id=ficha.id) }}"
+           class="btn btn-primary">
+            <i data-lucide="package" class="icon-sm" aria-hidden="true"></i>
+            Descargar paquete (.zip)
+        </a>
+    </div>
+
+    {% if aprendices %}
+    <details class="hoja-control-detalle">
+        <summary>Descargar hoja de control por aprendiz</summary>
+        <div class="acta-dyn-table-wrap">
+            <table class="acta-dyn-table">
+                <thead>
+                    <tr>
+                        <th>Documento</th>
+                        <th>Aprendiz</th>
+                        <th>Hoja de control</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for aprendiz in aprendices %}
+                    <tr>
+                        <td>{{ aprendiz.documento }}</td>
+                        <td>{{ aprendiz.nombre }} {{ aprendiz.apellidos }}</td>
+                        <td>
+                            <a href="{{ url_for('formatos.descargar_hoja_control', ficha_id=ficha.id, aprendiz_id=aprendiz.id) }}"
+                               class="btn btn-sm btn-outline">
+                                <i data-lucide="download" class="icon-sm" aria-hidden="true"></i>
+                                GD-F-003 (.xlsx)
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </details>
+    {% else %}
+    <p class="text-muted">La ficha no tiene aprendices matriculados.</p>
+    {% endif %}
+</section>
 {% endblock %}

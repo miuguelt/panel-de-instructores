@@ -68,6 +68,7 @@
                     <th>Avance</th>
                     <th>Cierre</th>
                     <th>Inventario</th>
+                    <th>Hojas de control</th>
                     <th>Acción</th>
                 </tr>
             </thead>
@@ -113,6 +114,17 @@
                             GD-F-004 (.xlsx)
                         </a>
                         <span class="badge badge-info">{{ total }} {{ 'aprendiz' if total == 1 else 'aprendices' }}</span>
+                    </td>
+                    <td>
+                        <a href="{{ url_for('formatos.descargar_paquete_hojas_control', ficha_id=f.id) }}"
+                           class="btn btn-sm btn-outline">
+                            <i data-lucide="download" class="icon-sm" aria-hidden="true"></i>
+                            GD-F-003 (.zip)
+                        </a>
+                        <a href="{{ url_for('formatos.ficha_formatos', ficha_id=f.id) }}#hoja-control"
+                           class="btn btn-sm btn-ghost">
+                            Por aprendiz
+                        </a>
                     </td>
                     <td>
                         <a href="{{ url_for('formatos.ficha_formatos', ficha_id=f.id) }}" class="btn btn-sm btn-primary">

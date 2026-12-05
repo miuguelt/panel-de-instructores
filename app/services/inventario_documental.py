@@ -14,13 +14,14 @@ from __future__ import annotations
 import copy
 import io
 import re
-import unicodedata
 from datetime import date, datetime
 from pathlib import Path
 from typing import Iterable
 from zoneinfo import ZoneInfo
 
 import openpyxl
+
+from app.services.expediente_aprendiz import linea_expediente, ordenar_aprendices
 
 HOJA_FORMATO = 'Formato GD-F-004'
 FILA_INICIO = 11
@@ -43,7 +44,6 @@ MESES = (
     'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO',
     'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE',
 )
-ETIQUETAS_TIPO_DOCUMENTO = {'CC': 'C.C', 'TI': 'T.I', 'CE': 'C.E', 'PA': 'P.A'}
 ZONA_HORARIA = ZoneInfo('America/Bogota')
 
 ANCHO_MINIMO_ASUNTO = 43.0
@@ -61,53 +61,13 @@ def ruta_plantilla_gd_f_004() -> Path:
     return raiz / 'docs' / 'Formatos' / 'GD-F-004FormatoInventarioDocumental-.xlsx'
 
 
-def _sin_acentos(texto: str) -> str:
-    """Normaliza texto para ordenar nombres sin depender de tildes ni mayúsculas."""
-    descompuesto = unicodedata.normalize('NFKD', texto)
-    return ''.join(caracter for caracter in descompuesto if not unicodedata.combining(caracter)).casefold()
-
-
-def _clave_orden(valor) -> str:
-    return _sin_acentos(' '.join(str(valor or '').split()))
-
-
-def _normalizar_programa(nombre: str | None) -> str:
-    """Quita el punto final y los espacios sobrantes del nombre del programa."""
-    return ' '.join(str(nombre or '').split()).rstrip('.').strip()
-
-
-def _etiqueta_tipo_documento(tipo: str | None) -> str:
-    """Convierte el tipo técnico en la etiqueta del formato (CC -> C.C)."""
-    clave = str(tipo or '').strip().upper()
-    return ETIQUETAS_TIPO_DOCUMENTO.get(clave, clave or 'C.C')
-
-
-def linea_asunto(ficha, aprendiz) -> str:
-    """Texto que identifica la carpeta del aprendiz dentro de la serie documental."""
-    programa = _normalizar_programa(getattr(ficha, 'nombre_programa', None))
-    codigo_ficha = str(
-        getattr(ficha, 'codigo_ficha', None) or getattr(ficha, 'codigo', '') or ''
-    ).strip()
-    nombre = ' '.join(
-        f'{getattr(aprendiz, "nombre", None) or ""} {getattr(aprendiz, "apellidos", None) or ""}'.split()
-    )
-    tipo = _etiqueta_tipo_documento(getattr(aprendiz, 'tipo_documento', None))
-    documento = str(getattr(aprendiz, 'documento', '') or '').strip()
-    return f'{programa} / {codigo_ficha} - {nombre} - {tipo} - {documento}'
-
-
 def filas_inventario(ficha, aprendices: Iterable) -> list[tuple[str, str]]:
     """Devuelve la fila de la serie y una fila por aprendiz, ordenadas por apellidos."""
-    ordenados = sorted(
-        list(aprendices or []),
-        key=lambda aprendiz: (
-            _clave_orden(getattr(aprendiz, 'apellidos', None)),
-            _clave_orden(getattr(aprendiz, 'nombre', None)),
-            _clave_orden(getattr(aprendiz, 'documento', None)),
-        ),
-    )
     filas = [(CODIGO_TRD, SERIE_DOCUMENTAL)]
-    filas.extend((CODIGO_TRD, linea_asunto(ficha, aprendiz)) for aprendiz in ordenados)
+    filas.extend(
+        (CODIGO_TRD, linea_expediente(ficha, aprendiz))
+        for aprendiz in ordenar_aprendices(aprendices)
+    )
     return filas
 
 

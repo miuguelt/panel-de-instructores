@@ -1,0 +1,329 @@
+"""Pruebas de la hoja de control GD-F-003 por aprendiz y del paquete ZIP."""
+
+from __future__ import annotations
+
+import io
+import zipfile
+from datetime import date
+
+import openpyxl
+import pytest
+
+from app import create_app, db
+from app.models.aprendiz import Aprendiz
+from app.models.ficha import Ficha
+from app.models.instructor import Instructor
+from app.services.hoja_control import (
+    CELDA_EXPEDIENTE,
+    generar_hoja_control,
+    ruta_plantilla_gd_f_003,
+)
+
+MIMETYPE_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+MIMETYPE_ZIP = 'application/zip'
+
+
+@pytest.fixture
+def entorno_hoja_control(tmp_path):
+    app = create_app({
+        'TESTING': True,
+        'SQLALCHEMY_DATABASE_URI': 'sqlite:///:memory:',
+        'SQLALCHEMY_ENGINE_OPTIONS': {},
+        'WTF_CSRF_ENABLED': False,
+        'RATELIMIT_ENABLED': False,
+        'UPLOAD_FOLDER': str(tmp_path / 'uploads'),
+    })
+    with app.app_context():
+        db.create_all()
+
+        inst = Instructor(nombre='Miguel Tejedor', correo='miguel@sena.edu.co', rol='colaborador')
+        inst.set_password('ClaveSegura123!')
+        otro = Instructor(nombre='Otro Instructor', correo='otro@sena.edu.co', rol='colaborador')
+        otro.set_password('ClaveSegura123!')
+        db.session.add_all([inst, otro])
+        db.session.flush()
+
+        ficha = Ficha(
+            codigo='3235642',
+            codigo_ficha='3235642',
+            codigo_programa='228118',
+            nombre_programa='ANALISIS Y DESARROLLO DE SOFTWARE.',
+            instructor_id=inst.id,
+            fecha_inicio=date(2025, 7, 25),
+            fecha_fin=date(2027, 10, 24),
+            duracion_productiva_meses=6,
+        )
+        ficha_larga = Ficha(
+            codigo='3410511',
+            codigo_ficha='3410511',
+            codigo_programa='233100',
+            nombre_programa=(
+                'IMPLEMENTACION DE INFRAESTRUCTURA DE TECNOLOGIAS DE LA INFORMACION Y LAS '
+                'COMUNICACIONES EN AMBIENTES DE FORMACION PRESENCIAL Y VIRTUAL'
+            ),
+            instructor_id=inst.id,
+            duracion_productiva_meses=6,
+        )
+        ficha_vacia = Ficha(
+            codigo='3400999',
+            codigo_ficha='3400999',
+            codigo_programa='228118',
+            nombre_programa='ANALISIS Y DESARROLLO DE SOFTWARE.',
+            instructor_id=inst.id,
+            duracion_productiva_meses=6,
+        )
+        db.session.add_all([ficha, ficha_larga, ficha_vacia])
+        db.session.flush()
+
+        db.session.add_all([
+            Aprendiz(
+                ficha_id=ficha.id, documento='1005248950', tipo_documento='CC',
+                nombre='CRISTIAN YESID', apellidos='MUÑOZ QUIROGA', estado='EN_FORMACION',
+            ),
+            Aprendiz(
+                ficha_id=ficha.id, documento='1096906564', tipo_documento='TI',
+                nombre='ERICK MOISES', apellidos='BENAVIDES DIAZ', estado='EN_FORMACION',
+            ),
+            Aprendiz(
+                ficha_id=ficha.id, documento='74244824', tipo_documento='CC',
+                nombre='ROLAND SCHNEIDER', apellidos='BELTRAN SAAVEDRA', estado='CANCELADO',
+            ),
+        ])
+        db.session.add(Aprendiz(
+            ficha_id=ficha_larga.id, documento='1097990095', tipo_documento='CC',
+            nombre='KAREN LISETH APELLIDO COMPUESTO', apellidos='RUGELES GARCIA Y CASTILLO',
+            estado='EN_FORMACION',
+        ))
+
+        aprendiz_ids = [
+            aprendiz.id for aprendiz in Aprendiz.query.filter_by(ficha_id=ficha.id).all()
+        ]
+        db.session.commit()
+
+        datos = {
+            'app': app,
+            'ficha_id': ficha.id,
+            'ficha_larga_id': ficha_larga.id,
+            'ficha_vacia_id': ficha_vacia.id,
+            'aprendiz_ids': aprendiz_ids,
+            'inst_correo': inst.correo,
+            'otro_correo': otro.correo,
+        }
+    return datos
+
+
+def _iniciar_sesion(client, correo):
+    return client.post('/login', data={'correo': correo, 'password': 'ClaveSegura123!'}, follow_redirects=False)
+
+
+def _abrir_hoja(contenido: bytes):
+    libro = openpyxl.load_workbook(io.BytesIO(contenido))
+    return libro, libro['Formato GD-F-003']
+
+
+def test_plantilla_gd_f_003_sin_expediente_de_ejemplo():
+    libro = openpyxl.load_workbook(ruta_plantilla_gd_f_003())
+    hoja = libro['Formato GD-F-003']
+    assert hoja[CELDA_EXPEDIENTE].value is None
+    assert hoja['D6'].value.strip() == 'REGIONAL SANTANDER'
+    assert hoja['I9'].value == '68.9546.4-37'
+
+
+def test_generar_hoja_control_diligencia_solo_el_expediente(entorno_hoja_control):
+    with entorno_hoja_control['app'].app_context():
+        ficha = db.session.get(Ficha, entorno_hoja_control['ficha_id'])
+        aprendiz = db.session.get(Aprendiz, entorno_hoja_control['aprendiz_ids'][0])
+        esperado = (
+            'ANALISIS Y DESARROLLO DE SOFTWARE / 3235642 - '
+            f'{aprendiz.nombre} {aprendiz.apellidos} - C.C - {aprendiz.documento}'
+        )
+        contenido = generar_hoja_control(ficha, aprendiz)
+
+    libro, hoja = _abrir_hoja(contenido)
+    assert libro.sheetnames == ['Formato GD-F-003', 'Instrucciones']
+    assert hoja[CELDA_EXPEDIENTE].value == esperado
+    assert hoja[CELDA_EXPEDIENTE].alignment.wrap_text is True
+    assert hoja['D6'].value.strip() == 'REGIONAL SANTANDER'
+    assert hoja['D9'].value == 'HISTORIAS ACADÉMICAS'
+    assert hoja['I9'].value == '68.9546.4-37'
+    assert hoja['A1'].value is None
+    assert hoja['B33'].value.startswith('NOMBRES Y APELLIDOS DEL RESPONSABLE')
+    assert str(hoja.print_area).endswith('$B$2:$J$33')
+    assert len(hoja._images) == 1
+    assert hoja.sheet_properties.pageSetUpPr.fitToPage is True
+    assert hoja.page_setup.fitToWidth == 1
+    assert hoja.page_setup.fitToHeight == 1
+    # La fecha de ingreso y el detalle documental quedan para diligenciamiento manual.
+    assert hoja['B14'].value is None
+
+
+def test_hoja_control_amplia_la_fila_cuando_el_expediente_es_muy_largo(entorno_hoja_control):
+    with entorno_hoja_control['app'].app_context():
+        ficha = db.session.get(Ficha, entorno_hoja_control['ficha_larga_id'])
+        aprendiz = Aprendiz.query.filter_by(ficha_id=ficha.id).first()
+        from app.services.hoja_control import generar_hoja_control
+        contenido = generar_hoja_control(ficha, aprendiz)
+        texto = ficha.nombre_programa
+
+    _, hoja = _abrir_hoja(contenido)
+    assert texto in hoja[CELDA_EXPEDIENTE].value
+    assert hoja[CELDA_EXPEDIENTE].value.startswith('IMPLEMENTACION DE INFRAESTRUCTURA')
+    assert len(hoja[CELDA_EXPEDIENTE].value) > 210
+    assert hoja.row_dimensions[11].height > 32.25
+
+
+def test_nombre_de_descarga_sin_acentos_ni_espacios(entorno_hoja_control):
+    from app.services.hoja_control import nombre_descarga_hoja_control, nombre_descarga_paquete
+
+    with entorno_hoja_control['app'].app_context():
+        aprendiz = db.session.get(Aprendiz, entorno_hoja_control['aprendiz_ids'][0])
+        ficha = db.session.get(Ficha, entorno_hoja_control['ficha_id'])
+        nombre = nombre_descarga_hoja_control(aprendiz)
+        paquete = nombre_descarga_paquete(ficha)
+
+    assert nombre == 'GD-F-003_Hoja_Control_1005248950_CRISTIAN_YESID_MUNOZ_QUIROGA.xlsx'
+    assert ' ' not in nombre and 'Ñ' not in nombre
+    assert paquete == 'GD-F-003_Hojas_Control_Ficha_3235642.zip'
+
+
+def test_paquete_zip_trae_una_hoja_por_aprendiz(entorno_hoja_control):
+    from app.services.hoja_control import generar_paquete_hojas_control
+
+    with entorno_hoja_control['app'].app_context():
+        ficha = db.session.get(Ficha, entorno_hoja_control['ficha_id'])
+        aprendices = Aprendiz.query.filter_by(ficha_id=ficha.id).all()
+        contenido = generar_paquete_hojas_control(ficha, aprendices)
+        documentos = {aprendiz.documento for aprendiz in aprendices}
+
+    paquete = zipfile.ZipFile(io.BytesIO(contenido))
+    nombres = paquete.namelist()
+    assert len(nombres) == len(documentos) == 3
+    assert len(set(nombres)) == len(nombres)
+    assert all(nombre.endswith('.xlsx') for nombre in nombres)
+    for nombre in nombres:
+        _, hoja = _abrir_hoja(paquete.read(nombre))
+        assert any(documento in hoja[CELDA_EXPEDIENTE].value for documento in documentos)
+
+
+def test_descarga_hoja_control_individual(entorno_hoja_control):
+    app = entorno_hoja_control['app']
+    client = app.test_client()
+    _iniciar_sesion(client, entorno_hoja_control['inst_correo'])
+
+    aprendiz_id = entorno_hoja_control['aprendiz_ids'][0]
+    respuesta = client.get(
+        f"/instructor/fichas/{entorno_hoja_control['ficha_id']}/formatos/"
+        f"hoja-control/{aprendiz_id}/descargar"
+    )
+    assert respuesta.status_code == 200
+    assert respuesta.mimetype == MIMETYPE_XLSX
+    assert 'GD-F-003_Hoja_Control_' in respuesta.headers['Content-Disposition']
+
+    _, hoja = _abrir_hoja(respuesta.get_data())
+    assert 'MUÑOZ QUIROGA' in hoja[CELDA_EXPEDIENTE].value
+
+
+def test_descarga_hoja_control_de_otra_ficha_no_existe(entorno_hoja_control):
+    app = entorno_hoja_control['app']
+    client = app.test_client()
+    _iniciar_sesion(client, entorno_hoja_control['inst_correo'])
+    aprendiz_id = entorno_hoja_control['aprendiz_ids'][0]
+    respuesta = client.get(
+        f"/instructor/fichas/{entorno_hoja_control['ficha_larga_id']}/formatos/"
+        f"hoja-control/{aprendiz_id}/descargar"
+    )
+    assert respuesta.status_code == 404
+
+
+def test_descarga_paquete_de_la_ficha(entorno_hoja_control):
+    app = entorno_hoja_control['app']
+    client = app.test_client()
+    _iniciar_sesion(client, entorno_hoja_control['inst_correo'])
+    respuesta = client.get(
+        f"/instructor/fichas/{entorno_hoja_control['ficha_id']}/formatos/"
+        'hoja-control/paquete/descargar'
+    )
+    assert respuesta.status_code == 200
+    assert respuesta.mimetype == MIMETYPE_ZIP
+    assert respuesta.headers['Content-Disposition'].endswith('.zip')
+    assert len(zipfile.ZipFile(io.BytesIO(respuesta.get_data())).namelist()) == 3
+
+
+def test_paquete_de_ficha_sin_aprendices_redirige(entorno_hoja_control):
+    app = entorno_hoja_control['app']
+    client = app.test_client()
+    _iniciar_sesion(client, entorno_hoja_control['inst_correo'])
+    respuesta = client.get(
+        f"/instructor/fichas/{entorno_hoja_control['ficha_vacia_id']}/formatos/"
+        'hoja-control/paquete/descargar',
+        follow_redirects=False,
+    )
+    assert respuesta.status_code == 302
+    assert f"/instructor/fichas/{entorno_hoja_control['ficha_vacia_id']}/formatos" in respuesta.headers['Location']
+
+
+def test_formatos_documentales_sin_plantilla_avisan_y_redirigen(entorno_hoja_control, monkeypatch):
+    """Si falta la plantilla en disco, las tres descargas avisan en vez de fallar con 500."""
+    from pathlib import Path
+
+    from app.services import hoja_control, inventario_documental
+
+    app = entorno_hoja_control['app']
+    client = app.test_client()
+    _iniciar_sesion(client, entorno_hoja_control['inst_correo'])
+
+    faltante = Path(app.config['UPLOAD_FOLDER']) / 'plantilla-ausente.xlsx'
+    monkeypatch.setattr(hoja_control, 'ruta_plantilla_gd_f_003', lambda: faltante)
+    monkeypatch.setattr(inventario_documental, 'ruta_plantilla_gd_f_004', lambda: faltante)
+
+    ficha_id = entorno_hoja_control['ficha_id']
+    aprendiz_id = entorno_hoja_control['aprendiz_ids'][0]
+    destino = f'/instructor/fichas/{ficha_id}/formatos'
+    rutas = (
+        f'/instructor/fichas/{ficha_id}/formatos/hoja-control/{aprendiz_id}/descargar',
+        f'/instructor/fichas/{ficha_id}/formatos/hoja-control/paquete/descargar',
+        f'/instructor/fichas/{ficha_id}/formatos/inventario/descargar',
+    )
+    for ruta in rutas:
+        respuesta = client.get(ruta, follow_redirects=False)
+        assert respuesta.status_code == 302, ruta
+        assert destino in respuesta.headers['Location'], ruta
+
+
+def test_hoja_control_requiere_autorizacion(entorno_hoja_control):
+    app = entorno_hoja_control['app']
+    client = app.test_client()
+    aprendiz_id = entorno_hoja_control['aprendiz_ids'][0]
+    ruta_individual = (
+        f"/instructor/fichas/{entorno_hoja_control['ficha_id']}/formatos/"
+        f"hoja-control/{aprendiz_id}/descargar"
+    )
+    ruta_paquete = (
+        f"/instructor/fichas/{entorno_hoja_control['ficha_id']}/formatos/"
+        'hoja-control/paquete/descargar'
+    )
+
+    anonimo = client.get(ruta_individual)
+    assert anonimo.status_code == 302
+    assert '/login' in anonimo.headers['Location']
+
+    _iniciar_sesion(client, entorno_hoja_control['otro_correo'])
+    assert client.get(ruta_individual).status_code == 404
+    assert client.get(ruta_paquete).status_code == 404
+
+
+def test_paginas_de_formatos_ofrecen_la_hoja_de_control(entorno_hoja_control):
+    app = entorno_hoja_control['app']
+    client = app.test_client()
+    _iniciar_sesion(client, entorno_hoja_control['inst_correo'])
+
+    indice = client.get('/instructor/formatos').get_data(as_text=True)
+    assert 'GD-F-003 (.zip)' in indice
+    assert 'GD-F-003 V04' in indice
+
+    ficha = client.get(
+        f"/instructor/fichas/{entorno_hoja_control['ficha_id']}/formatos"
+    ).get_data(as_text=True)
+    assert 'Descargar paquete (.zip)' in ficha
+    assert 'Descargar hoja de control por aprendiz' in ficha
+    assert f"formatos/hoja-control/{entorno_hoja_control['aprendiz_ids'][0]}/descargar" in ficha
