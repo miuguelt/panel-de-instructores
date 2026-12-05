@@ -67,6 +67,7 @@
                     <th>Inicio</th>
                     <th>Avance</th>
                     <th>Cierre</th>
+                    <th>Inventario</th>
                     <th>Acción</th>
                 </tr>
             </thead>
@@ -103,6 +104,15 @@
                         {% else %}
                             <span class="badge badge-secondary">Sin generar</span>
                         {% endif %}
+                    </td>
+                    <td>
+                        {% set total = resumen_aprendices.get(f.id, 0) %}
+                        <a href="{{ url_for('formatos.descargar_inventario', ficha_id=f.id) }}"
+                           class="btn btn-sm btn-outline">
+                            <i data-lucide="download" class="icon-sm" aria-hidden="true"></i>
+                            GD-F-004 (.xlsx)
+                        </a>
+                        <span class="badge badge-info">{{ total }} {{ 'aprendiz' if total == 1 else 'aprendices' }}</span>
                     </td>
                     <td>
                         <a href="{{ url_for('formatos.ficha_formatos', ficha_id=f.id) }}" class="btn btn-sm btn-primary">

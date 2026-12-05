@@ -8,7 +8,7 @@
 {% block content %}
 <header class="page-header">
     <div class="page-title-cluster">
-        <span class="eyebrow">Ficha {{ ficha.codigo }} · Formato oficial GOR-F-084 V02</span>
+        <span class="eyebrow">Ficha {{ ficha.codigo }} · GOR-F-084 V02 · GD-F-004 V06</span>
         <h1><i data-lucide="file-text" class="icon-lg" aria-hidden="true"></i> Informes y formatos</h1>
         <p class="text-muted">{{ ficha.nombre_programa }}</p>
     </div>
@@ -144,5 +144,28 @@
         </div>
     </article>
     {% endfor %}
+</section>
+
+<section class="formato-card" aria-labelledby="inventario-documental-title">
+    <div class="formato-card-head">
+        <h2 class="formato-card-title" id="inventario-documental-title">
+            <i data-lucide="archive" class="icon-md" aria-hidden="true"></i>
+            Inventario documental (GD-F-004 V06)
+        </h2>
+        <span class="badge badge-info">
+            {{ total_aprendices }} {{ 'aprendiz' if total_aprendices == 1 else 'aprendices' }}
+        </span>
+    </div>
+    <p class="formato-card-desc">
+        Formato Único de Inventario Documental de la serie
+        <strong>Historias académicas-ejecución</strong> con el código 68.9546.4-37:
+        una fila por cada aprendiz de la ficha, diligenciada y lista para imprimir.
+    </p>
+    <div class="formato-card-actions">
+        <a href="{{ url_for('formatos.descargar_inventario', ficha_id=ficha.id) }}" class="btn btn-primary">
+            <i data-lucide="download" class="icon-sm" aria-hidden="true"></i>
+            Descargar inventario (.xlsx)
+        </a>
+    </div>
 </section>
 {% endblock %}

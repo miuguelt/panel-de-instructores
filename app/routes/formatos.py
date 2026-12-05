@@ -6,6 +6,7 @@ import io
 from flask import (
     Blueprint,
     abort,
+    current_app,
     flash,
     redirect,
     render_template,
@@ -24,6 +25,7 @@ from app.models.acta import (
     TIPO_ACTA_AVANCE,
     TIPOS_ACTA,
 )
+from app.models.aprendiz import Aprendiz
 from app.models.corte import Corte
 from app.models.ficha import Ficha
 from app.services.actas_ciclo import (
@@ -38,6 +40,10 @@ from app.services.actas_ciclo import (
 )
 from app.services.actas_docx import generar_docx_acta
 from app.services.archivos import ArchivoService, ErrorArchivo, resolver_archivo_subido
+from app.services.inventario_documental import (
+    generar_inventario_documental,
+    nombre_descarga_inventario,
+)
 from app.services.permisos import puede_gestionar_ficha
 
 formatos_bp = Blueprint('formatos', __name__)
@@ -49,6 +55,15 @@ CATALOGO_FORMATOS = (
         'descripcion': (
             'Genera, edita, aprueba y descarga por separado el acta de inicio, '
             'las actas de avance y el acta de cierre de cada ficha.'
+        ),
+        'estado': 'disponible',
+    },
+    {
+        'id': 'inventario_documental',
+        'titulo': 'Inventario documental (GD-F-004 V06)',
+        'descripcion': (
+            'Diligencia el Formato Único de Inventario Documental por ficha: la serie '
+            'Historias académicas-ejecución con una fila por cada aprendiz matriculado.'
         ),
         'estado': 'disponible',
     },
@@ -114,10 +129,21 @@ def index():
             else:
                 info[acta.tipo] = acta
 
+    resumen_aprendices = {}
+    if ficha_ids:
+        conteos = (
+            db.session.query(Aprendiz.ficha_id, db.func.count(Aprendiz.id))
+            .filter(Aprendiz.ficha_id.in_(ficha_ids))
+            .group_by(Aprendiz.ficha_id)
+            .all()
+        )
+        resumen_aprendices = dict(conteos)
+
     return render_template(
         'formatos/index.html',
         fichas=fichas,
         resumen_actas=resumen_actas,
+        resumen_aprendices=resumen_aprendices,
         catalogo_formatos=CATALOGO_FORMATOS,
     )
 
@@ -143,6 +169,7 @@ def ficha_formatos(ficha_id: int):
             por_tipo[acta.tipo].append(acta)
 
     cortes = Corte.query.filter_by(ficha_id=ficha.id).order_by(Corte.fecha_inicio.asc()).all()
+    total_aprendices = Aprendiz.query.filter_by(ficha_id=ficha.id).count()
     return render_template(
         'formatos/ficha.html',
         ficha=ficha,
@@ -150,7 +177,34 @@ def ficha_formatos(ficha_id: int):
         tipos_acta=TIPOS_ACTA,
         orden_tipos=ORDEN_TIPOS_ACTA,
         cortes=cortes,
+        total_aprendices=total_aprendices,
         catalogo_formatos=CATALOGO_FORMATOS,
+    )
+
+
+@formatos_bp.route('/fichas/<int:ficha_id>/formatos/inventario/descargar')
+@login_required
+def descargar_inventario(ficha_id: int):
+    """Descarga el inventario documental GD-F-004 diligenciado con la ficha."""
+    ficha = _cargar_ficha_autorizada(ficha_id)
+    if not ficha:
+        abort(404)
+
+    aprendices = Aprendiz.query.filter_by(ficha_id=ficha.id).all()
+    try:
+        contenido = generar_inventario_documental(ficha, aprendices)
+    except FileNotFoundError:
+        current_app.logger.exception(
+            'No se encontró la plantilla GD-F-004 al generar el inventario de la ficha %s.', ficha.id
+        )
+        flash('No se encontró la plantilla del formato GD-F-004. Contacta al administrador.', 'error')
+        return redirect(url_for('formatos.ficha_formatos', ficha_id=ficha.id))
+
+    return send_file(
+        io.BytesIO(contenido),
+        as_attachment=True,
+        download_name=nombre_descarga_inventario(ficha),
+        mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     )
 
 
