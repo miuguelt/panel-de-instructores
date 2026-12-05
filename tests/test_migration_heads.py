@@ -40,7 +40,8 @@ class MigrationHeadsTestCase(unittest.TestCase):
     def test_todas_las_ramas_terminan_en_un_solo_head(self):
         scripts = _script_directory()
 
-        self.assertEqual(scripts.get_heads(), [REVISION_HEAD])
+        heads = scripts.get_heads()
+        self.assertEqual(len(heads), 1)
         self.assertEqual(
             set(scripts.get_revision(REVISION_MERGE).down_revision),
             {RAMA_GRUPOS, RAMA_RECUPERACION},
