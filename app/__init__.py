@@ -1,7 +1,7 @@
 import logging
 import os
 
-from flask import Flask, g, has_request_context, make_response, redirect, render_template, request, session, url_for
+from flask import Flask, g, has_request_context, make_response, redirect, render_template, request, send_from_directory, session, url_for
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, current_user
 from flask_migrate import Migrate
@@ -226,11 +226,11 @@ def _registrar_cache_estaticos(app):
         # Los archivos estaticos versionados se pueden cachear por largo tiempo.
         # El resto de las respuestas puede contener datos personales o variar
         # por sesion, por eso se marca como privado y no almacenable.
-        if request.endpoint == 'static' and response.status_code < 400:
+        if request.endpoint in ('static', 'favicon') and response.status_code < 400:
             response.headers['Cache-Control'] = (
                 f'public, max-age={STATIC_MAX_AGE}, immutable'
             )
-        elif request.endpoint != 'static':
+        elif request.endpoint not in ('static', 'favicon'):
             # Las vistas pueden incluir datos de instructor, aprendiz o una
             # sesión temporal. Evita cachearlas sin disparar la carga de usuario.
             politica = response.headers.get('Cache-Control', '').lower()
@@ -394,7 +394,7 @@ def create_app(test_config=None):
             return None
         if current_user.is_authenticated and getattr(current_user, 'debe_cambiar_password', False):
             endpoint = request.endpoint or ''
-            rutas_permitidas = {'auth.cambiar_password_obligatorio', 'auth.logout', 'static', 'health'}
+            rutas_permitidas = {'auth.cambiar_password_obligatorio', 'auth.logout', 'static', 'health', 'favicon'}
             if (
                 endpoint not in rutas_permitidas
                 and not endpoint.startswith('static.')
@@ -412,7 +412,7 @@ def create_app(test_config=None):
         if not session.get('_user_id') and nombre_remember not in request.cookies:
             return None
         endpoint = request.endpoint or ''
-        if endpoint in ('static', 'health') or endpoint.startswith('static.') or request.path.startswith('/static/'):
+        if endpoint in ('static', 'health', 'favicon') or endpoint.startswith('static.') or request.path.startswith('/static/'):
             return None
         if not current_user.is_authenticated:
             return None
@@ -662,6 +662,15 @@ def create_app(test_config=None):
             estado['status'] = 'degraded'
         return jsonify(estado), 200
 
+    @app.route('/favicon.ico')
+    def favicon():
+        """Sirve el ícono institucional en la ruta estándar /favicon.ico."""
+        return send_from_directory(
+            app.static_folder,
+            'favicon.ico',
+            mimetype='image/x-icon',
+        )
+
     @app.route('/')
     def index():
         from flask import redirect, url_for
@@ -694,6 +703,15 @@ def create_app(test_config=None):
             from flask import jsonify
             return jsonify(ok=False, reload=True, message=
                 'La sesión del formulario expiró. Recarga la página, selecciona el archivo y vuelve a intentarlo.'), 400
+        es_peticion_json = (
+            request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+            or request.is_json
+            or request.accept_mimetypes.best == 'application/json'
+        )
+        if es_peticion_json:
+            from flask import jsonify
+            mensaje_csrf = 'Tu sesión expiró. Recarga la página e inténtalo de nuevo.'
+            return jsonify(ok=False, reload=True, error=mensaje_csrf, message=mensaje_csrf), 400
         log.info('CSRF rechazado en %s: %s', request.path, error.description)
         flash(
             'La sesión del formulario expiró. Vuelve a intentarlo.',

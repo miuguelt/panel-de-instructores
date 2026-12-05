@@ -397,3 +397,125 @@ def test_endpoint_preparar_paquete_usa_cache_y_valida_errores(entorno_hoja_contr
 
     _iniciar_sesion(client, entorno_hoja_control['otro_correo'])
     assert client.post(url_preparar).status_code == 404
+
+
+def test_preparar_y_descargar_usa_respaldo_si_instance_no_es_escribible(entorno_hoja_control, monkeypatch, tmp_path):
+    from pathlib import Path
+    from app.routes.formatos import documentales
+
+    app = entorno_hoja_control['app']
+    instance_bloqueada = tmp_path / 'instance_solo_lectura'
+    monkeypatch.setattr(app, 'instance_path', str(instance_bloqueada))
+
+    original_probe = documentales._es_directorio_escribible
+
+    def _probe_con_instance_bloqueada(ruta: Path) -> bool:
+        if ruta == instance_bloqueada / 'cache' / 'formatos':
+            return False
+        return original_probe(ruta)
+
+    monkeypatch.setattr(documentales, '_es_directorio_escribible', _probe_con_instance_bloqueada)
+
+    client = app.test_client()
+    _iniciar_sesion(client, entorno_hoja_control['inst_correo'])
+    ficha_id = entorno_hoja_control['ficha_id']
+
+    resp_prep = client.post(f'/instructor/fichas/{ficha_id}/formatos/hoja-control/paquete/preparar')
+    assert resp_prep.status_code == 200
+    datos = resp_prep.get_json()
+    assert datos['ok'] is True
+    assert datos['desde_cache'] is False
+
+    cache_respaldo = Path(app.config['UPLOAD_FOLDER']) / '.cache' / 'formatos'
+    zips = list(cache_respaldo.glob('gd_f_003_ficha_*.zip'))
+    assert len(zips) == 1
+
+    resp_desc = client.get(datos['url_descarga'])
+    assert resp_desc.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(resp_desc.data)) as zf:
+        assert len(zf.namelist()) == 3
+
+
+def test_preparar_paquete_devuelve_json_controlado_si_falla_generacion(entorno_hoja_control, monkeypatch):
+    from app.routes.formatos import documentales
+
+    app = entorno_hoja_control['app']
+
+    def _fallar(*_args, **_kwargs):
+        raise PermissionError('sin permiso en disco')
+
+    monkeypatch.setattr(documentales, 'obtener_o_generar_paquete_hojas_control', _fallar)
+    client = app.test_client()
+    _iniciar_sesion(client, entorno_hoja_control['inst_correo'])
+
+    ficha_id = entorno_hoja_control['ficha_id']
+    resp = client.post(f'/instructor/fichas/{ficha_id}/formatos/hoja-control/paquete/preparar')
+    assert resp.status_code == 500
+    datos = resp.get_json()
+    assert datos['ok'] is False
+    assert 'No fue posible generar el paquete ZIP' in datos['error']
+
+
+def test_preparar_paquete_con_csrf_expirado_responde_json(tmp_path):
+    app = create_app({
+        'TESTING': True,
+        'SQLALCHEMY_DATABASE_URI': 'sqlite:///:memory:',
+        'SQLALCHEMY_ENGINE_OPTIONS': {},
+        'WTF_CSRF_ENABLED': True,
+        'RATELIMIT_ENABLED': False,
+        'UPLOAD_FOLDER': str(tmp_path / 'uploads'),
+    })
+    with app.app_context():
+        db.create_all()
+        inst = Instructor(nombre='Instructor CSRF', correo='csrf@sena.edu.co', rol='colaborador')
+        inst.set_password('ClaveSegura123!')
+        db.session.add(inst)
+        db.session.flush()
+        ficha = Ficha(
+            codigo='3235999',
+            codigo_ficha='3235999',
+            codigo_programa='228118',
+            nombre_programa='ADSO',
+            instructor_id=inst.id,
+            duracion_productiva_meses=6,
+        )
+        db.session.add(ficha)
+        db.session.commit()
+        ficha_id = ficha.id
+        inst_id = inst.id
+
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess['_user_id'] = str(inst_id)
+        sess['_fresh'] = True
+
+    resp = client.post(
+        f'/instructor/fichas/{ficha_id}/formatos/hoja-control/paquete/preparar',
+        headers={'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'},
+    )
+    assert resp.status_code == 400
+    datos = resp.get_json()
+    assert datos['ok'] is False
+    assert datos['reload'] is True
+    assert datos['error']
+
+
+def test_hoja_control_sanitiza_caracteres_de_control_xml():
+    class _FichaStub:
+        nombre_programa = 'ANALISIS Y DESARROLLO DE SOFTWARE'
+        codigo_ficha = '3235642'
+        codigo = '3235642'
+
+    class _AprendizStub:
+        nombre = 'ANA\x00\x0b MARIA'
+        apellidos = 'LOPEZ\x1f & RUIZ'
+        tipo_documento = 'CC'
+        documento = '12345678'
+
+    contenido = generar_hoja_control(_FichaStub(), _AprendizStub())
+    libro = openpyxl.load_workbook(io.BytesIO(contenido))
+    valor = libro.active[CELDA_EXPEDIENTE].value
+    assert '\x00' not in valor
+    assert '\x0b' not in valor
+    assert '\x1f' not in valor
+    assert 'ANA MARIA LOPEZ & RUIZ' in valor

@@ -7,6 +7,7 @@ from flask import (
     redirect,
     render_template,
     request,
+    session,
     url_for,
 )
 from flask_login import current_user, login_required
@@ -187,17 +188,14 @@ def importar_reporte_ficha():
                 'warning',
             )
         _actualizar_indicadores_carga(ficha.id)
+        if resultado.get('resumen_modal'):
+            session['resumen_importacion_modal'] = resultado['resumen_modal']
 
-        accion = 'creada' if resultado['ficha_creada'] else 'vinculada'
+        accion = 'creada' if resultado['ficha_creada'] else 'actualizada'
         mensaje = (
             f"Ficha {ficha.codigo} {accion} automáticamente. "
             f"{_resumen_importacion(resultado)}"
         )
-        if resultado.get('solo_agregar'):
-            mensaje += (
-                ' La ficha ya pertenecía a otro instructor: quedaste como colaborador y solo '
-                'se agregaron aprendices y juicios nuevos, sin cambiar los datos existentes.'
-            )
         if resultado['errores']:
             flash(mensaje + f" {len(resultado['errores'])} filas no se pudieron importar.", 'warning')
             for error in resultado['errores'][:10]:

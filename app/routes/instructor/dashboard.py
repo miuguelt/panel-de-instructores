@@ -24,6 +24,7 @@ from app.services.estadisticas_fichas import calcular_estadisticas_fichas
 from app.services.fases_dashboard import obtener_seguimiento_fases_dashboard
 from app.services.prioridad_fichas import ordenar_por_urgencia, resumen_global
 from app.services.versiones_archivos import (
+    resumenes_ultima_carga_juicios,
     ultimas_versiones_por_fichas,
 )
 
@@ -46,6 +47,7 @@ def dashboard():
                                estadisticas_fichas={}, estadisticas_extra={},
                                fases_fichas={}, tyt_fichas={},
                                recomendaciones_fichas={}, resumen_hoy=None,
+                               ultimas_cargas_juicios={},
                                tiene_orden_personalizado=False)
 
 
@@ -126,6 +128,11 @@ def _dashboard_inner():
     except Exception:
         current_app.logger.exception('No se pudo precargar seguimiento TyT en dashboard.')
 
+    ultimas_cargas_juicios = resumenes_ultima_carga_juicios(
+        [f.id for f in fichas],
+        versiones_lote=versiones_lote,
+    )
+
     return render_template('dashboard.html', fichas=fichas, cronogramas=cronogramas,
                            estadisticas_fichas=estadisticas_fichas,
                            estadisticas_extra=estadisticas_extra,
@@ -133,6 +140,7 @@ def _dashboard_inner():
                            tyt_fichas=tyt_fichas,
                            recomendaciones_fichas=recomendaciones_fichas,
                            resumen_hoy=resumen_hoy,
+                           ultimas_cargas_juicios=ultimas_cargas_juicios,
                            tiene_orden_personalizado=bool(orden_personalizado))
 
 

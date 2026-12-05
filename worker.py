@@ -58,7 +58,10 @@ def _resultado_resumido(resultado):
             'nuevos', 'actualizados', 'juicios_nuevos',
             'juicios_actualizados', 'juicios_repetidos', 'sesiones_creadas',
         )
-    } | {'errores': len(resultado.get('errores', []))}
+    } | {
+        'errores': len(resultado.get('errores', [])),
+        'resumen_modal': resultado.get('resumen_modal'),
+    }
 
 
 def _encolar_precargas_diarias(hoy=None):

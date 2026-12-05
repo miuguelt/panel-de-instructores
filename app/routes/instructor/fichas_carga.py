@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 import openpyxl
-from flask import current_app, flash, jsonify, redirect, request, url_for
+from flask import current_app, flash, jsonify, redirect, request, session, url_for
 from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
@@ -128,6 +128,8 @@ def cargar_excel(ficha_id):
             db.session.commit()
             archivos_creados.clear()
             _actualizar_indicadores_carga(ficha.id)
+            if resultado.get('resumen_modal'):
+                session['resumen_importacion_modal'] = resultado['resumen_modal']
 
             msg = _resumen_importacion(resultado)
             if resultado['errores']:

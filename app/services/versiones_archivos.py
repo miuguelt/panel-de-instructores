@@ -19,6 +19,7 @@ from app.models.archivo_ficha import (
     TIPO_REPORTE_JUICIOS,
 )
 from app.services.archivos import ArchivoDuplicado, ArchivoService, nombre_original_desde_ruta
+from app.services.importacion_ficha import _formatear_fecha_colombia
 
 
 TIPOS_VERSIONADOS = {TIPO_PLANEACION, TIPO_REPORTE_JUICIOS, TIPO_PROGRAMA}
@@ -151,6 +152,51 @@ def ultimas_versiones_por_fichas(ficha_ids, tipos=None, solo_procesadas=True):
         if clave not in resultado:
             resultado[clave] = version
     return resultado
+
+
+def _serializar_ultima_carga(version):
+    if not version:
+        return None
+    inst = version.instructor
+    nombre_instructor = (
+        (inst.nombre or '').strip()
+        if inst else 'Instructor'
+    ) or 'Instructor'
+    return {
+        'fecha': version.creado_en,
+        'fecha_texto': _formatear_fecha_colombia(version.creado_en),
+        'instructor': nombre_instructor,
+        'nombre_archivo': version.nombre_archivo,
+        'version': version.version,
+    }
+
+
+def resumen_ultima_carga_juicios(ficha_id):
+    """Retorna fecha e instructor de la última carga procesada del reporte de juicios."""
+    version = ultima_version(
+        ficha_id,
+        TIPO_REPORTE_JUICIOS,
+        solo_procesadas=True,
+        recuperar_reporte=False,
+    )
+    return _serializar_ultima_carga(version)
+
+
+def resumenes_ultima_carga_juicios(ficha_ids, versiones_lote=None):
+    """Retorna {ficha_id: resumen_ultima_carga} reutilizando versiones ya consultadas si existen."""
+    if not ficha_ids:
+        return {}
+    if versiones_lote is None:
+        versiones_lote = ultimas_versiones_por_fichas(
+            ficha_ids,
+            tipos=[TIPO_REPORTE_JUICIOS],
+            solo_procesadas=True,
+        )
+    return {
+        fid: _serializar_ultima_carga(versiones_lote.get((fid, TIPO_REPORTE_JUICIOS)))
+        for fid in ficha_ids
+        if versiones_lote.get((fid, TIPO_REPORTE_JUICIOS)) is not None
+    }
 
 
 def ruta_version(version):

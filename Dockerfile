@@ -34,7 +34,8 @@ WORKDIR /app
 COPY --chown=adso:adso . .
 
 RUN chmod +x /app/docker-entrypoint.sh && \
-    mkdir -p /app/uploads && chown -R adso:adso /app/uploads
+    mkdir -p /app/uploads /app/instance/cache/formatos && \
+    chown -R adso:adso /app/uploads /app/instance
 
 # Defaults del runtime. Antes vivían en el `environment:` del compose; ahora que
 # ese bloque es pass-through puro, la imagen aporta los valores por omisión.

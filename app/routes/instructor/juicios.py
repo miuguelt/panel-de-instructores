@@ -7,6 +7,7 @@ from app.models.juicio import FichaCompetenciaSeleccionada, JuicioEvaluativo
 from app.services.cronograma import obtener_cronograma
 from app.services.permisos import puede_gestionar_ficha
 from app.services.emparejamiento_juicios import es_aprobado as juicio_aprobado
+from app.services.versiones_archivos import resumen_ultima_carga_juicios
 from flask import (
     flash,
     redirect,
@@ -209,5 +210,6 @@ def juicios(ficha_id):
                            rango_aprobacion=rango_aprobacion,
                            primera_evaluacion=primera_evaluacion,
                            ultima_evaluacion=ultima_evaluacion,
+                           ultima_carga_juicios=resumen_ultima_carga_juicios(ficha_id),
                            recomendaciones_juicios=recomendaciones_juicios,
                            auditoria_duracion=auditoria_duracion)

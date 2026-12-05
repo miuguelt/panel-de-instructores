@@ -100,7 +100,8 @@ class PersistenciaDespliegueTestCase(unittest.TestCase):
     def test_la_imagen_crea_la_carpeta_con_el_usuario_de_la_app(self):
         dockerfile = _leer(DOCKERFILE)
         self.assertIn(f'mkdir -p {PUNTO_DE_MONTAJE}', dockerfile)
-        self.assertIn(f'chown -R adso:adso {PUNTO_DE_MONTAJE}', dockerfile)
+        self.assertIn('/app/instance/cache/formatos', dockerfile)
+        self.assertIn(f'chown -R adso:adso {PUNTO_DE_MONTAJE} /app/instance', dockerfile)
 
     def test_solo_el_servicio_web_aplica_migraciones_antes_de_arrancar(self):
         entrypoint = _leer(os.path.join(RAIZ, 'docker-entrypoint.sh'))

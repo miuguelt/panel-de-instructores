@@ -125,6 +125,8 @@ def aprendices(ficha_id):
         'aprendiz.vista_aprendiz', ficha_id=ficha.id, _external=True
     )
 
+    from app.services.versiones_archivos import resumen_ultima_carga_juicios
+
     return render_template(
         'aprendices.html',
         ficha=ficha,
@@ -141,6 +143,7 @@ def aprendices(ficha_id):
         en_proceso_count=en_proceso_count,
         en_riesgo_count=en_riesgo_count,
         enlace_acceso_aprendices=enlace_acceso_aprendices,
+        ultima_carga_juicios=resumen_ultima_carga_juicios(ficha_id),
     )
 
 

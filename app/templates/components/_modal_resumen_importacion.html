@@ -1,0 +1,194 @@
+<dialog id="modal-resumen-importacion" class="app-modal-overlay" aria-modal="true" aria-labelledby="modal-resumen-importacion-titulo">
+    <div class="app-modal-content" style="max-width: 780px;">
+        <header class="app-modal-header">
+            <div class="app-modal-header-copy">
+                <span class="app-modal-eyebrow" id="mri-eyebrow">Reporte de juicios evaluativos</span>
+                <h2 id="modal-resumen-importacion-titulo">Resumen de la carga</h2>
+                <p id="mri-meta" class="text-muted" style="margin: 0.25rem 0 0; font-size: 0.875rem;"></p>
+            </div>
+            <button type="button" class="app-modal-close" data-mri-close aria-label="Cerrar">&times;</button>
+        </header>
+        <div class="app-modal-body" id="mri-body" style="max-height: 70vh; overflow-y: auto; display: grid; gap: 1rem;">
+            <section class="app-modal-section" aria-labelledby="mri-cambios-titulo">
+                <h3 id="mri-cambios-titulo" class="app-modal-section-title">¿Qué cambió en esta carga?</h3>
+                <div id="mri-contadores" style="display: flex; flex-wrap: wrap; gap: 0.5rem;"></div>
+                <div id="mri-cambios-estado" style="margin-top: 0.75rem;"></div>
+            </section>
+
+            <section class="app-modal-section" aria-labelledby="mri-raps-titulo">
+                <h3 id="mri-raps-titulo" class="app-modal-section-title">Resultados de aprendizaje (RAP) evaluados</h3>
+                <div id="mri-raps-lista"></div>
+            </section>
+
+            <section class="app-modal-section" aria-labelledby="mri-pendientes-titulo">
+                <h3 id="mri-pendientes-titulo" class="app-modal-section-title">Aprendices activos que faltan por evaluar</h3>
+                <div id="mri-pendientes-lista"></div>
+            </section>
+        </div>
+        <footer class="app-modal-footer">
+            <button type="button" class="btn btn-outline btn-sm" id="mri-btn-confirmar" data-mri-close>Cerrar</button>
+        </footer>
+    </div>
+</dialog>
+
+<script>
+(function () {
+    function crearElemento(tag, clase, texto) {
+        const el = document.createElement(tag);
+        if (clase) el.className = clase;
+        if (texto !== undefined && texto !== null) el.textContent = String(texto);
+        return el;
+    }
+
+    function renderizarContadores(contenedor, r) {
+        contenedor.innerHTML = '';
+        const items = [
+            { label: 'Aprendices nuevos', val: r.nuevos || 0, tone: 'info' },
+            { label: 'Aprendices actualizados', val: r.actualizados || 0, tone: 'info' },
+            { label: 'Juicios nuevos', val: r.juicios_nuevos || 0, tone: 'success' },
+            { label: 'Juicios actualizados', val: r.juicios_actualizados || 0, tone: 'success' },
+            { label: 'Sin cambios', val: r.juicios_repetidos || 0, tone: 'secondary' },
+            { label: 'Sesiones creadas', val: r.sesiones_creadas || 0, tone: 'info' },
+        ];
+        let hayAlgo = false;
+        for (const item of items) {
+            if (!item.val && item.label !== 'Sin cambios') continue;
+            hayAlgo = true;
+            const badge = crearElemento('span', 'badge badge-' + item.tone, `${item.label}: ${item.val}`);
+            contenedor.appendChild(badge);
+        }
+        if (!hayAlgo) {
+            contenedor.appendChild(crearElemento('p', 'text-muted', 'No se detectaron cambios en los registros.'));
+        }
+    }
+
+    function renderizarCambiosEstado(contenedor, cambios) {
+        contenedor.innerHTML = '';
+        if (!Array.isArray(cambios) || !cambios.length) return;
+        const titulo = crearElemento('p', '', 'Cambios de estado en aprendices:');
+        titulo.style.fontWeight = '600';
+        titulo.style.marginBottom = '0.35rem';
+        contenedor.appendChild(titulo);
+        const ul = document.createElement('ul');
+        ul.style.margin = '0';
+        ul.style.paddingLeft = '1.25rem';
+        for (const c of cambios) {
+            const li = crearElemento(
+                'li',
+                '',
+                `${c.nombre} (${c.documento}): ${c.estado_anterior} → ${c.estado_nuevo}`
+            );
+            ul.appendChild(li);
+        }
+        contenedor.appendChild(ul);
+    }
+
+    function renderizarRaps(contenedor, grupos) {
+        contenedor.innerHTML = '';
+        if (!Array.isArray(grupos) || !grupos.length) {
+            contenedor.appendChild(
+                crearElemento('p', 'text-muted', 'No se registraron nuevos resultados de aprendizaje evaluados en esta carga.')
+            );
+            return;
+        }
+        for (const grupo of grupos) {
+            const bloque = document.createElement('div');
+            bloque.style.marginBottom = '0.75rem';
+            const comp = crearElemento('strong', '', grupo.competencia);
+            comp.style.display = 'block';
+            comp.style.marginBottom = '0.25rem';
+            bloque.appendChild(comp);
+
+            const ul = document.createElement('ul');
+            ul.style.margin = '0';
+            ul.style.paddingLeft = '1.25rem';
+            for (const rap of (grupo.raps || [])) {
+                const detalleNotas = [];
+                if (rap.aprobados) detalleNotas.push(`${rap.aprobados} aprobados`);
+                if (rap.no_aprobados) detalleNotas.push(`${rap.no_aprobados} no aprobados`);
+                const sufijo = detalleNotas.length ? ` (${detalleNotas.join(', ')})` : '';
+                const texto = `${rap.rap} — Evaluado por: ${rap.evaluador} · ${rap.evaluados} aprendiz(ces)${sufijo}`;
+                ul.appendChild(crearElemento('li', '', texto));
+            }
+            bloque.appendChild(ul);
+            contenedor.appendChild(bloque);
+        }
+    }
+
+    function renderizarPendientes(contenedor, pendientes) {
+        contenedor.innerHTML = '';
+        if (!Array.isArray(pendientes) || !pendientes.length) {
+            contenedor.appendChild(
+                crearElemento('p', 'text-muted', 'Todos los aprendices activos tienen sus resultados de aprendizaje evaluados.')
+            );
+            return;
+        }
+        const resumen = crearElemento(
+            'p',
+            'text-muted',
+            `${pendientes.length} aprendiz(ces) activo(s) con resultados por evaluar:`
+        );
+        resumen.style.marginBottom = '0.4rem';
+        contenedor.appendChild(resumen);
+
+        const ul = document.createElement('ul');
+        ul.style.margin = '0';
+        ul.style.paddingLeft = '1.25rem';
+        for (const ap of pendientes) {
+            const li = crearElemento(
+                'li',
+                '',
+                `${ap.nombre} (${ap.documento} · ${ap.estado}) — ${ap.pendientes} RAP(s) por evaluar`
+            );
+            ul.appendChild(li);
+        }
+        contenedor.appendChild(ul);
+    }
+
+    window.mostrarResumenImportacion = function (resumen, onClose) {
+        const dialog = document.getElementById('modal-resumen-importacion');
+        if (!dialog || !resumen) return;
+
+        const eyebrow = document.getElementById('mri-eyebrow');
+        const titulo = document.getElementById('modal-resumen-importacion-titulo');
+        const meta = document.getElementById('mri-meta');
+        const btnConfirmar = document.getElementById('mri-btn-confirmar');
+
+        eyebrow.textContent = `Ficha ${resumen.ficha_codigo || ''} · ${resumen.nombre_programa || ''}`;
+        titulo.textContent = resumen.ficha_creada ? 'Ficha creada y reporte cargado' : 'Reporte de juicios actualizado';
+        meta.textContent = `Última carga: ${resumen.fecha_carga_texto || 'Ahora'} · Cargado por: ${resumen.instructor_carga || 'Instructor'}`;
+
+        renderizarContadores(document.getElementById('mri-contadores'), resumen);
+        renderizarCambiosEstado(document.getElementById('mri-cambios-estado'), resumen.cambios_estado_aprendices);
+        renderizarRaps(document.getElementById('mri-raps-lista'), resumen.raps_evaluados);
+        renderizarPendientes(document.getElementById('mri-pendientes-lista'), resumen.aprendices_pendientes);
+
+        btnConfirmar.textContent = typeof onClose === 'function' ? 'Cerrar y actualizar vista' : 'Cerrar';
+
+        function cerrar() {
+            if (dialog.open) dialog.close();
+            if (typeof onClose === 'function') onClose();
+        }
+
+        dialog.querySelectorAll('[data-mri-close]').forEach(function (btn) {
+            btn.onclick = cerrar;
+        });
+
+        if (typeof dialog.showModal === 'function') {
+            if (!dialog.open) dialog.showModal();
+        } else {
+            dialog.setAttribute('open', 'open');
+        }
+    };
+})();
+</script>
+
+{% if resumen_importacion_modal %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    if (typeof window.mostrarResumenImportacion === 'function') {
+        window.mostrarResumenImportacion({{ resumen_importacion_modal|tojson }});
+    }
+});
+</script>
+{% endif %}

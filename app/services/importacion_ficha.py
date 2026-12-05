@@ -1,6 +1,6 @@
 """Importación de plantillas de aprendices y reportes oficiales de juicios SENA."""
 
-from datetime import datetime, date, timedelta
+from datetime import datetime, date, timedelta, timezone
 from contextlib import closing
 from difflib import SequenceMatcher
 import hashlib
@@ -15,19 +15,21 @@ import uuid
 import unicodedata
 from itertools import chain, islice
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import openpyxl
 from flask import current_app, has_app_context
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 
 from app import db
-from app.helpers import utc_now
+from app.helpers import strip_document_id, utc_now
 from app.models.alertas import ConfiguracionAlertas
-from app.models.aprendiz import Aprendiz
+from app.models.aprendiz import Aprendiz, ESTADOS_LLAMADO_LISTA, ETIQUETAS_ESTADO
 from app.models.aseo import ConfiguracionAseo
 from app.models.asistencia import SesionAsistencia
 from app.models.ficha import Ficha
 from app.models.ficha_instructor import FichaInstructor
+from app.models.instructor import Instructor
 from app.models.juicio import JuicioEvaluativo, JuicioEvaluativoInstructor
 from app.models.ranking import ConfiguracionRanking
 
@@ -222,7 +224,6 @@ def _actualizar_datos_juicio(juicio, registro, nombre_archivo):
         'fecha_juicio': registro['fecha_juicio'],
         'fecha_fuente_texto': registro['fecha_fuente_texto'],
         'funcionario_registro': registro['funcionario_registro'],
-        'fuente_archivo': _texto(nombre_archivo)[:255],
     }
     cambios = False
     for campo, valor in valores.items():
@@ -230,8 +231,121 @@ def _actualizar_datos_juicio(juicio, registro, nombre_archivo):
             setattr(juicio, campo, valor)
             cambios = True
     if cambios:
+        juicio.fuente_archivo = _texto(nombre_archivo)[:255]
         juicio.importado_en = utc_now()
     return cambios
+
+
+def _formatear_fecha_colombia(dt):
+    """Formatea un datetime UTC naive en hora local de Colombia."""
+    if not dt:
+        return None
+    utc_dt = dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
+    try:
+        local_dt = utc_dt.astimezone(ZoneInfo('America/Bogota'))
+    except ZoneInfoNotFoundError:
+        local_dt = utc_dt.astimezone(timezone(timedelta(hours=-5)))
+    return local_dt.strftime('%d/%m/%Y %H:%M')
+
+
+def _acumular_rap_evaluado(acumulado, competencia, rap, funcionario, juicio_texto):
+    comp = _texto(competencia) or 'Sin competencia'
+    rap_txt = _texto(rap) or 'Resultado sin especificar'
+    evaluador = strip_document_id(_texto(funcionario)) or 'Sin evaluador registrado'
+    clave = (comp, rap_txt, evaluador)
+    entrada = acumulado.setdefault(clave, {
+        'competencia': comp,
+        'rap': rap_txt,
+        'evaluador': evaluador,
+        'evaluados': 0,
+        'aprobados': 0,
+        'no_aprobados': 0,
+    })
+    entrada['evaluados'] += 1
+    juicio_up = _texto(juicio_texto).upper()
+    if 'NO' in juicio_up and 'APROB' in juicio_up:
+        entrada['no_aprobados'] += 1
+    elif 'APROB' in juicio_up:
+        entrada['aprobados'] += 1
+
+
+def _aprendices_pendientes_evaluacion(ficha_id):
+    """Lista aprendices activos con juicios pendientes y su cantidad de RAPs por evaluar."""
+    cond_pendiente = or_(
+        JuicioEvaluativo.juicio.is_(None),
+        func.upper(func.trim(JuicioEvaluativo.juicio)).in_(_JUICIOS_PENDIENTES),
+    )
+    filas = (
+        db.session.query(
+            Aprendiz.documento,
+            Aprendiz.apellidos,
+            Aprendiz.nombre,
+            Aprendiz.estado,
+            func.count(JuicioEvaluativo.id).label('pendientes'),
+        )
+        .join(JuicioEvaluativo, JuicioEvaluativo.aprendiz_id == Aprendiz.id)
+        .filter(
+            Aprendiz.ficha_id == ficha_id,
+            Aprendiz.estado.in_(ESTADOS_LLAMADO_LISTA),
+            cond_pendiente,
+        )
+        .group_by(Aprendiz.id, Aprendiz.documento, Aprendiz.apellidos, Aprendiz.nombre, Aprendiz.estado)
+        .order_by(Aprendiz.apellidos, Aprendiz.nombre)
+        .all()
+    )
+    return [
+        {
+            'documento': doc,
+            'nombre': f'{apellidos} {nombre}'.strip(),
+            'estado': ETIQUETAS_ESTADO.get(estado, estado),
+            'pendientes': int(pendientes),
+        }
+        for doc, apellidos, nombre, estado, pendientes in filas
+    ]
+
+
+def _agrupar_raps_evaluados(raps_map):
+    por_comp = {}
+    for item in raps_map.values():
+        comp = item['competencia']
+        por_comp.setdefault(comp, []).append({
+            'rap': item['rap'],
+            'evaluador': item['evaluador'],
+            'evaluados': item['evaluados'],
+            'aprobados': item['aprobados'],
+            'no_aprobados': item['no_aprobados'],
+        })
+    resultado = []
+    for comp in sorted(por_comp):
+        raps = sorted(por_comp[comp], key=lambda x: (x['rap'], x['evaluador']))
+        resultado.append({'competencia': comp, 'raps': raps})
+    return resultado
+
+
+def _construir_resumen_modal(resultado, instructor_id, raps_map):
+    ficha = resultado['ficha']
+    instructor = db.session.get(Instructor, instructor_id) if instructor_id else None
+    nombre_instructor = (
+        (instructor.nombre or '').strip()
+        if instructor else 'Instructor'
+    ) or 'Instructor'
+    return {
+        'ficha_id': ficha.id,
+        'ficha_codigo': ficha.codigo,
+        'nombre_programa': ficha.nombre_programa,
+        'ficha_creada': bool(resultado.get('ficha_creada')),
+        'fecha_carga_texto': _formatear_fecha_colombia(utc_now()),
+        'instructor_carga': nombre_instructor,
+        'nuevos': resultado.get('nuevos', 0),
+        'actualizados': resultado.get('actualizados', 0),
+        'juicios_nuevos': resultado.get('juicios_nuevos', 0),
+        'juicios_actualizados': resultado.get('juicios_actualizados', 0),
+        'juicios_repetidos': resultado.get('juicios_repetidos', 0),
+        'sesiones_creadas': resultado.get('sesiones_creadas', 0),
+        'cambios_estado_aprendices': resultado.get('cambios_estado_aprendices', []),
+        'raps_evaluados': _agrupar_raps_evaluados(raps_map),
+        'aprendices_pendientes': _aprendices_pendientes_evaluacion(ficha.id),
+    }
 
 
 def _directorio_temporal():
@@ -555,14 +669,6 @@ def _resolver_ficha(ficha_actual, metadata, instructor_id, crear_ficha):
     if ficha:
         validar_reporte_ficha(ficha, metadata)
         _asegurar_configuraciones(ficha)
-        ya_vinculado = ficha.instructor_id == instructor_id or FichaInstructor.query.filter_by(
-            ficha_id=ficha.id, instructor_id=instructor_id
-        ).first() is not None
-        if not ya_vinculado:
-            # El reporte oficial basta para vincularse, pero la ficha es de otro
-            # instructor: solo se agregan aprendices y juicios nuevos, sin
-            # sobrescribir lo que ya registró su titular. Vale para todos los lotes.
-            metadata['_solo_agregar'] = True
         return ficha, False
 
     ficha = Ficha(
@@ -585,6 +691,7 @@ def importar_archivo(archivo, ficha_actual, instructor_id, crear_ficha=False):
     """Importa por lotes, en la transacción del llamador y sin commits parciales."""
     metadata, registros = _leer_archivo(archivo)
     resultado = None
+    raps_map = {}
     try:
         with tempfile.TemporaryDirectory(prefix='adso-importacion-', dir=_directorio_temporal()) as carpeta:
             with closing(sqlite3.connect(str(Path(carpeta) / 'juicios.sqlite'))) as vistos:
@@ -596,7 +703,7 @@ def importar_archivo(archivo, ficha_actual, instructor_id, crear_ficha=False):
                         break
                     parcial = _importar_lote(
                         archivo, ficha_actual, instructor_id, crear_ficha,
-                        metadata, lote, vistos,
+                        metadata, lote, vistos, raps_map,
                     )
                     if resultado is None:
                         resultado = parcial
@@ -608,18 +715,24 @@ def importar_archivo(archivo, ficha_actual, instructor_id, crear_ficha=False):
                         resultado['aprendices_juicios_modificados'].update(
                             parcial['aprendices_juicios_modificados']
                         )
+                        resultado['cambios_estado_aprendices'].extend(
+                            parcial['cambios_estado_aprendices']
+                        )
                     ficha_actual = resultado['ficha']
                     if not lote:
                         break
         from app.services.resultados_persistidos import invalidar_resultados_ficha
         invalidar_resultados_ficha(resultado['ficha'].id)
         resultado['importacion_id'] = uuid.uuid4().hex
+        resultado['resumen_modal'] = _construir_resumen_modal(
+            resultado, instructor_id, raps_map,
+        )
         return resultado
     finally:
         registros.close()
 
 
-def _importar_lote(archivo, ficha_actual, instructor_id, crear_ficha, metadata, registros, vistos):
+def _importar_lote(archivo, ficha_actual, instructor_id, crear_ficha, metadata, registros, vistos, raps_map=None):
     """Resuelve un lote acotado y conserva la identidad de juicios entre lotes."""
     ficha, ficha_creada = _resolver_ficha(
         ficha_actual, metadata, instructor_id, crear_ficha
@@ -645,7 +758,10 @@ def _importar_lote(archivo, ficha_actual, instructor_id, crear_ficha, metadata, 
     nuevos = actualizados = 0
     juicios_nuevos = juicios_actualizados = juicios_repetidos = 0
     aprendices_juicios_modificados = set()
+    cambios_estado_aprendices = []
     errores = []
+    if raps_map is None:
+        raps_map = {}
 
     # Precarga en memoria para que cada fila se resuelva con O(1) lookups.
     # La importación oficial suele traer miles de filas; no conviene hacer un
@@ -692,6 +808,7 @@ def _importar_lote(archivo, ficha_actual, instructor_id, crear_ficha, metadata, 
             nuevos += 1
         elif not solo_agregar:
             cambios = False
+            estado_anterior = aprendiz.estado
             for campo in ('nombre', 'apellidos', 'tipo_documento', 'estado'):
                 valor = registro[campo]
                 if valor and getattr(aprendiz, campo) != valor:
@@ -699,6 +816,13 @@ def _importar_lote(archivo, ficha_actual, instructor_id, crear_ficha, metadata, 
                     cambios = True
             if cambios:
                 actualizados += 1
+                if documento not in aprendices_pendientes and registro['estado'] and estado_anterior != aprendiz.estado:
+                    cambios_estado_aprendices.append({
+                        'documento': documento,
+                        'nombre': f'{aprendiz.apellidos} {aprendiz.nombre}'.strip(),
+                        'estado_anterior': ETIQUETAS_ESTADO.get(estado_anterior, estado_anterior),
+                        'estado_nuevo': ETIQUETAS_ESTADO.get(aprendiz.estado, aprendiz.estado),
+                    })
                 if documento in aprendices_pendientes:
                     for campo in ('nombre', 'apellidos', 'tipo_documento', 'estado'):
                         aprendices_pendientes[documento][campo] = getattr(aprendiz, campo)
@@ -825,9 +949,23 @@ def _importar_lote(archivo, ficha_actual, instructor_id, crear_ficha, metadata, 
         juicio = juicios_db[clave]
         if _juicio_evaluado(juicio.juicio):
             aprendices_juicios_modificados.add(juicio.aprendiz_id)
+            _acumular_rap_evaluado(
+                raps_map,
+                juicio.competencia,
+                juicio.resultado_aprendizaje,
+                juicio.funcionario_registro,
+                juicio.juicio,
+            )
     for datos in juicios_pendientes.values():
         if _juicio_evaluado(datos['juicio']):
             aprendices_juicios_modificados.add(datos['aprendiz_id'])
+            _acumular_rap_evaluado(
+                raps_map,
+                datos['competencia'],
+                datos['resultado_aprendizaje'],
+                datos['funcionario_registro'],
+                datos['juicio'],
+            )
 
     if juicios_pendientes:
         db.session.bulk_insert_mappings(
@@ -932,4 +1070,5 @@ def _importar_lote(archivo, ficha_actual, instructor_id, crear_ficha, metadata, 
         'sesiones_creadas': sesiones_creadas,
         'carga_inicial_juicios': carga_inicial_juicios,
         'aprendices_juicios_modificados': aprendices_juicios_modificados,
+        'cambios_estado_aprendices': cambios_estado_aprendices,
     }

@@ -52,7 +52,11 @@ function initImportStatus(doc = document, win = window) {
         const detalle = partes.length ? partes.join(', ') : 'Datos procesados correctamente';
         const advertencias = Array.isArray(resultado.advertencias) ? resultado.advertencias.filter(texto => typeof texto === 'string' && texto.trim()) : [];
         detenido = true;
-        if (advertencias.length) {
+        if (resultado.resumen_modal && typeof win.mostrarResumenImportacion === 'function') {
+            mostrar(`Importación completada: ${detalle}.`, advertencias.length ? 'warning' : 'success');
+            refresh.hidden = false;
+            win.mostrarResumenImportacion(resultado.resumen_modal, actualizarVista);
+        } else if (advertencias.length) {
             mostrar(`Importación completada: ${detalle}. Advertencias: ${advertencias.join(' ')} Puedes actualizar la vista cuando termines de leerlas.`, 'warning');
             refresh.hidden = false;
         } else {

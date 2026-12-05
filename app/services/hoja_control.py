@@ -43,6 +43,7 @@ LINEAS_RESERVADAS = 2
 CARACTERES_POR_LINEA = 105
 _MARCADOR_EXPEDIENTE = '__MARCA_EXPEDIENTE_GD_F_003__'
 _RUTA_HOJA_PRINCIPAL_XML = 'xl/worksheets/sheet1.xml'
+_RE_CONTROL_XML = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f]')
 
 
 @dataclass(frozen=True)
@@ -129,8 +130,9 @@ def _obtener_plantilla_base() -> _PlantillaBaseHojaControl:
 
 def _construir_xlsx_desde_base(base: _PlantillaBaseHojaControl, texto: str) -> bytes:
     """Genera un XLSX individual clonando la plantilla base sin reparsear openpyxl."""
-    sheet1_xml = base.sheet1_xml.replace(_MARCADOR_EXPEDIENTE, xml_escape(texto), 1)
-    lineas = max(1, math.ceil(len(texto) / CARACTERES_POR_LINEA))
+    texto_limpio = _RE_CONTROL_XML.sub('', texto or '')
+    sheet1_xml = base.sheet1_xml.replace(_MARCADOR_EXPEDIENTE, xml_escape(texto_limpio), 1)
+    lineas = max(1, math.ceil(len(texto_limpio) / CARACTERES_POR_LINEA))
     if lineas > LINEAS_RESERVADAS:
         alto = max(ALTO_MINIMO_EXPEDIENTE, ALTO_POR_LINEA * lineas)
         sheet1_xml = sheet1_xml.replace(

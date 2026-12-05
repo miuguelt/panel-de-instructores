@@ -2,6 +2,7 @@
     'use strict';
 
     const OVERLAY_ID = 'app-loading-overlay';
+    const TIMEOUT_PREPARACION_MS = 90000;
 
     function obtenerTokenCsrf() {
         const meta = document.querySelector('meta[name="csrf-token"]');
@@ -65,6 +66,16 @@
         }
     }
 
+    function limpiarAvisoEstado(enlace) {
+        const contenedor =
+            enlace.closest('.formato-card') ||
+            enlace.closest('td') ||
+            enlace.parentElement;
+        if (!contenedor) return;
+        const aviso = contenedor.querySelector('.formato-zip-aviso');
+        if (aviso) aviso.remove();
+    }
+
     function mostrarAvisoEstado(enlace, texto, esError) {
         const contenedor =
             enlace.closest('.formato-card') ||
@@ -121,11 +132,16 @@
             'Estamos preparando las hojas de control. Por favor espera un momento con paciencia; ' +
             'la descarga iniciará automáticamente.';
 
+        limpiarAvisoEstado(enlace);
         activarBotonCargando(enlace);
         const restaurarOverlay = mostrarTestigo(tituloTestigo, mensajeTestigo);
+        const controlador = typeof AbortController === 'function' ? new AbortController() : null;
+        const temporizador = controlador
+            ? setTimeout(function () { controlador.abort(); }, TIMEOUT_PREPARACION_MS)
+            : null;
 
         try {
-            const respuesta = await fetch(prepararUrl, {
+            const opciones = {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: {
@@ -133,7 +149,15 @@
                     'X-Requested-With': 'XMLHttpRequest',
                     'Accept': 'application/json',
                 },
-            });
+            };
+            if (controlador) opciones.signal = controlador.signal;
+
+            const respuesta = await fetch(prepararUrl, opciones);
+            const tipoContenido = (respuesta.headers.get('content-type') || '').toLowerCase();
+
+            if (respuesta.redirected || !tipoContenido.includes('application/json')) {
+                throw new Error('Tu sesión expiró o el servidor no respondió correctamente. Recarga la página e inténtalo de nuevo.');
+            }
 
             let datos = null;
             try {
@@ -143,8 +167,8 @@
             }
 
             if (!respuesta.ok || !datos || !datos.ok || !datos.url_descarga) {
-                const detalle = (datos && datos.error)
-                    ? datos.error
+                const detalle = (datos && (datos.error || datos.message))
+                    ? (datos.error || datos.message)
                     : 'No fue posible preparar el paquete ZIP. Intenta de nuevo.';
                 throw new Error(detalle);
             }
@@ -162,13 +186,14 @@
         } catch (error) {
             if (restaurarOverlay) restaurarOverlay();
             restaurarBoton(enlace);
-            mostrarAvisoEstado(
-                enlace,
-                error && error.message
+            const mensaje = error && error.name === 'AbortError'
+                ? 'La preparación del paquete ZIP tardó más de lo esperado. Intenta nuevamente.'
+                : (error && error.message
                     ? error.message
-                    : 'Ocurrió un error al generar el paquete ZIP.',
-                true
-            );
+                    : 'Ocurrió un error al generar el paquete ZIP.');
+            mostrarAvisoEstado(enlace, mensaje, true);
+        } finally {
+            if (temporizador !== null) clearTimeout(temporizador);
         }
     }
 

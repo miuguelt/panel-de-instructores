@@ -64,7 +64,16 @@
     {% set pct_tiempo = cronograma.porcentaje if cronograma and cronograma.configurado else none %}
     <section class="card curso-progreso-banner juicios-resumen" aria-labelledby="juicios-resumen-title">
         <div class="curso-progreso-header">
-            <h2 class="curso-progreso-title" id="juicios-resumen-title">Avance del curso</h2>
+            <div>
+                <h2 class="curso-progreso-title" id="juicios-resumen-title">Avance del curso</h2>
+                <p class="text-muted" style="margin: 0.2rem 0 0; font-size: 0.85rem;">
+                    {% if ultima_carga_juicios %}
+                    Última carga de juicios: <strong>{{ ultima_carga_juicios.fecha_texto }}</strong> · Por {{ ultima_carga_juicios.instructor }}
+                    {% else %}
+                    Aún no se ha cargado el reporte de juicios evaluativos.
+                    {% endif %}
+                </p>
+            </div>
             <span class="badge badge-fase">{{ cronograma.fase_label if cronograma and cronograma.configurado else 'Fechas pendientes' }}</span>
         </div>
         <div class="juicios-resumen-grid">

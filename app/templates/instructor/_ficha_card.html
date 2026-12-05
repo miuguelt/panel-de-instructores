@@ -33,7 +33,7 @@
                 {% if hito and not archivada %}{{ semaforo(hito.estado, hito.texto) }}{% endif %}
             </div>
             <h2 class="card-title">{{ ficha.nombre_programa|trim('.') }}</h2>
-            <p class="ficha-card-meta">{{ activos }} aprendices activos{% if ficha.codigo_programa %} · Programa {{ ficha.codigo_programa }}{% endif %}</p>
+            <p class="ficha-card-meta">{{ activos }} aprendices activos{% if ficha.codigo_programa %} · Programa {{ ficha.codigo_programa }}{% endif %}{% if ultima_carga %} · Última carga: {{ ultima_carga.fecha_texto }} ({{ ultima_carga.instructor }}){% endif %}</p>
         </div>
         <div class="ficha-header-actions">
             {% if not archivada %}

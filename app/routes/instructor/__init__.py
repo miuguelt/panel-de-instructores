@@ -1,6 +1,6 @@
 from zoneinfo import ZoneInfo
 
-from flask import Blueprint, current_app, flash
+from flask import Blueprint, current_app, flash, request, session
 from flask_login import current_user
 from sqlalchemy import or_
 
@@ -89,6 +89,17 @@ def _actualizar_indicadores_carga(ficha_id, corte_id=None):
         current_app.logger.exception('La carga quedó guardada, pero falló la actualización del ranking.')
     if fallo:
         flash('La carga quedó guardada, pero no fue posible actualizar todos los indicadores. Recargue la página más tarde.', 'warning')
+
+
+@instructor_bp.app_context_processor
+def inyectar_resumen_importacion():
+    """Entrega una única vez el resumen de la última carga síncrona para abrir el modal."""
+    if request.method != 'GET' or request.is_json:
+        return {}
+    if request.endpoint == 'static' or request.path.startswith('/api/'):
+        return {}
+    resumen = session.pop('resumen_importacion_modal', None)
+    return {'resumen_importacion_modal': resumen} if resumen else {}
 
 
 from . import (  # noqa: E402, F401

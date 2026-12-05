@@ -82,6 +82,7 @@
         {% with cronograma=cronogramas[ficha.id], extra=estadisticas_extra.get(ficha.id, {}),
                 stats=estadisticas_fichas.get(ficha.id), fases_data=fases_fichas.get(ficha.id, {}),
                 recs=(recomendaciones_fichas.get(ficha.id, []) if recomendaciones_fichas is defined else []),
+                ultima_carga=(ultimas_cargas_juicios.get(ficha.id) if ultimas_cargas_juicios is defined else none),
                 archivada=false %}
         {% include 'instructor/_ficha_card.html' %}
         {% endwith %}

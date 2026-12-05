@@ -74,6 +74,11 @@
                 <div>
                     <h3 id="tools-upload-title">Actualizar información del grupo</h3>
                     <p class="text-muted">Carga la plantilla o el reporte oficial de Juicios de Evaluación. Los datos existentes y el historial se conservan.</p>
+                    {% if ultima_carga_juicios %}
+                    <p class="text-muted" style="margin: 0.25rem 0 0; font-size: 0.85rem;">
+                        Última carga de juicios: <strong>{{ ultima_carga_juicios.fecha_texto }}</strong> · Por {{ ultima_carga_juicios.instructor }}
+                    </p>
+                    {% endif %}
                 </div>
             </div>
 

@@ -155,8 +155,8 @@ class ImportacionFichaTestCase(unittest.TestCase):
         salida.seek(0)
         return FileStorage(stream=salida, filename='Reporte de Juicios Evaluativos.xlsx')
 
-    def test_reporte_de_ficha_ajena_vincula_sin_sobrescribir(self):
-        # El reporte oficial basta para vincularse, pero no cambia lo que registró el titular.
+    def test_reporte_compartido_vincula_y_actualiza_ficha_para_todos(self):
+        # El primero crea la ficha; el segundo se vincula sin duplicarla y actualiza sus datos.
         importar_archivo(self._reporte_para_crear(), None, self.a.id, crear_ficha=True)
         db.session.commit()
         ficha = Ficha.query.filter_by(codigo='3336360').one()
@@ -167,18 +167,16 @@ class ImportacionFichaTestCase(unittest.TestCase):
 
         resultado = importar_archivo(self._reporte_para_crear(), None, self.b.id, crear_ficha=True)
         db.session.commit()
-        self.assertTrue(resultado['solo_agregar'])
-        self.assertEqual(resultado['actualizados'], 0)
+        self.assertFalse(resultado['ficha_creada'])
+        self.assertFalse(resultado['solo_agregar'])
+        self.assertEqual(Ficha.query.filter_by(codigo='3336360').count(), 1)
+        self.assertEqual(resultado['actualizados'], 1)
         db.session.refresh(ficha)
         db.session.refresh(aprendiz)
-        self.assertEqual(ficha.fecha_fin, date(2027, 3, 31))
-        self.assertEqual(aprendiz.estado, 'CONDICIONADO')
+        self.assertEqual(ficha.fecha_fin, date(2026, 12, 28))
+        self.assertEqual(aprendiz.estado, 'EN_FORMACION')
         self.assertIsNotNone(FichaInstructor.query.filter_by(
             ficha_id=ficha.id, instructor_id=self.b.id).first())
-
-        # El titular sí actualiza su propia ficha con el reporte.
-        propio = importar_archivo(self._reporte_para_crear(), None, self.a.id, crear_ficha=True)
-        self.assertFalse(propio['solo_agregar'])
 
     def test_reporte_consolida_aprendiz_y_juicio(self):
         resultado = importar_archivo(self._archivo(), self.ficha, self.a.id)
@@ -445,7 +443,7 @@ class ImportacionFichaTestCase(unittest.TestCase):
         self.assertEqual(metadata['codigo_ficha'], '3999999')
         self.assertEqual(len(registros), 35)
 
-    def test_ruta_cargar_excel_retorno_juicios(self):
+    def test_ruta_cargar_excel_retorno_juicios_muestra_modal_y_ultima_carga(self):
         cliente = self.app.test_client()
         cliente.post('/login', data={'correo': self.a.correo, 'password': 'x'})
         reporte = self._archivo()
@@ -458,6 +456,70 @@ class ImportacionFichaTestCase(unittest.TestCase):
         )
         self.assertEqual(respuesta.status_code, 302)
         self.assertIn(f'/instructor/fichas/{self.ficha.id}/juicios', respuesta.headers['Location'])
+
+        vista = cliente.get(respuesta.headers['Location'])
+        html = vista.get_data(as_text=True)
+        self.assertEqual(vista.status_code, 200)
+        self.assertIn('Última carga de juicios:', html)
+        self.assertIn('modal-resumen-importacion', html)
+        self.assertIn('window.mostrarResumenImportacion(', html)
+
+    def test_cambio_nombre_archivo_no_marca_juicios_como_actualizados(self):
+        primero = self._archivo_con_estado('POR EVALUAR')
+        primero.filename = 'Reporte (1).xlsx'
+        r1 = importar_archivo(primero, self.ficha, self.a.id)
+        db.session.commit()
+        self.assertEqual(r1['juicios_nuevos'], 1)
+
+        segundo = self._archivo_con_estado('POR EVALUAR')
+        segundo.filename = 'Reporte (2).xlsx'
+        r2 = importar_archivo(segundo, self.ficha, self.b.id)
+        db.session.commit()
+        self.assertEqual(r2['juicios_nuevos'], 0)
+        self.assertEqual(r2['juicios_actualizados'], 0)
+        self.assertEqual(r2['juicios_repetidos'], 1)
+
+    def test_resumen_modal_incluye_raps_evaluados_cambios_estado_y_pendientes_activos(self):
+        libro_inicial = openpyxl.Workbook()
+        hoja_ini = libro_inicial.active
+        hoja_ini.append(['Ficha de Caracterización:', self.ficha.codigo])
+        hoja_ini.append(['Código:', self.ficha.codigo_programa or '228118'])
+        hoja_ini.append(['Denominación:', self.ficha.nombre_programa])
+        hoja_ini.append(['Documento', 'Nombre', 'Apellidos', 'Estado', 'Competencia', 'Resultado de Aprendizaje', 'Juicio de Evaluación', 'Fecha y Hora del Juicio', 'Funcionario que registro el juicio evaluativo'])
+        hoja_ini.append(['101', 'Ana', 'Zapata', 'EN FORMACION', 'Comp 1', 'RAP 1', 'POR EVALUAR', '', ''])
+        hoja_ini.append(['102', 'Luis', 'Alvarez', 'EN FORMACION', 'Comp 1', 'RAP 1', 'POR EVALUAR', '', ''])
+        hoja_ini.append(['103', 'Pedro', 'Retirado', 'EN FORMACION', 'Comp 1', 'RAP 1', 'POR EVALUAR', '', ''])
+        s1 = BytesIO()
+        libro_inicial.save(s1)
+        s1.seek(0)
+        importar_archivo(FileStorage(stream=s1, filename='rep1.xlsx'), self.ficha, self.a.id)
+        db.session.commit()
+
+        libro_act = openpyxl.Workbook()
+        hoja_act = libro_act.active
+        hoja_act.append(['Ficha de Caracterización:', self.ficha.codigo])
+        hoja_act.append(['Código:', self.ficha.codigo_programa or '228118'])
+        hoja_act.append(['Denominación:', self.ficha.nombre_programa])
+        hoja_act.append(['Documento', 'Nombre', 'Apellidos', 'Estado', 'Competencia', 'Resultado de Aprendizaje', 'Juicio de Evaluación', 'Fecha y Hora del Juicio', 'Funcionario que registro el juicio evaluativo'])
+        hoja_act.append(['101', 'Ana', 'Zapata', 'EN FORMACION', 'Comp 1', 'RAP 1', 'APROBADO', '20/04/2026 10:00', 'CC 9988 - Laura Gómez'])
+        hoja_act.append(['102', 'Luis', 'Alvarez', 'CONDICIONADO', 'Comp 1', 'RAP 1', 'POR EVALUAR', '', ''])
+        hoja_act.append(['103', 'Pedro', 'Retirado', 'CANCELADO', 'Comp 1', 'RAP 1', 'POR EVALUAR', '', ''])
+        s2 = BytesIO()
+        libro_act.save(s2)
+        s2.seek(0)
+        r2 = importar_archivo(FileStorage(stream=s2, filename='rep2.xlsx'), self.ficha, self.b.id)
+        db.session.commit()
+
+        modal = r2['resumen_modal']
+        self.assertEqual(len(modal['cambios_estado_aprendices']), 2)
+        self.assertEqual(len(modal['raps_evaluados']), 1)
+        self.assertEqual(modal['raps_evaluados'][0]['competencia'], 'Comp 1')
+        self.assertEqual(modal['raps_evaluados'][0]['raps'][0]['evaluador'], 'Laura Gómez')
+        self.assertEqual(modal['raps_evaluados'][0]['raps'][0]['aprobados'], 1)
+        # Solo Luis Alvarez (CONDICIONADO) queda pendiente; Pedro (CANCELADO) se excluye y Ana ya aprobó.
+        self.assertEqual(len(modal['aprendices_pendientes']), 1)
+        self.assertEqual(modal['aprendices_pendientes'][0]['documento'], '102')
+        self.assertEqual(modal['aprendices_pendientes'][0]['pendientes'], 1)
 
 
 if __name__ == '__main__':

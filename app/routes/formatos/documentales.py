@@ -6,6 +6,7 @@ la hoja de control de un aprendiz o el paquete ZIP con todas las hojas.
 
 from __future__ import annotations
 
+import tempfile
 from pathlib import Path
 
 from flask import abort, current_app, flash, jsonify, redirect, send_file, url_for
@@ -74,9 +75,35 @@ def descargar_hoja_control(ficha_id: int, aprendiz_id: int):
     )
 
 
+def _es_directorio_escribible(ruta: Path) -> bool:
+    """Crea la ruta si no existe y verifica escritura real en disco."""
+    try:
+        ruta.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=str(ruta), prefix='.probe_', delete=True):
+            pass
+        return True
+    except OSError:
+        return False
+
+
 def _directorio_cache_formatos() -> Path:
-    """Directorio local donde se cachean los paquetes ZIP generados."""
-    return Path(current_app.instance_path) / 'cache' / 'formatos'
+    """Resuelve un directorio escribible para cachear los paquetes ZIP generados."""
+    candidatos: list[Path] = [Path(current_app.instance_path) / 'cache' / 'formatos']
+    upload_folder = current_app.config.get('UPLOAD_FOLDER')
+    if upload_folder:
+        candidatos.append(Path(upload_folder) / '.cache' / 'formatos')
+    candidatos.append(Path(tempfile.gettempdir()) / 'sena_control_cache' / 'formatos')
+
+    for indice, candidato in enumerate(candidatos):
+        if _es_directorio_escribible(candidato):
+            if indice > 0:
+                current_app.logger.warning(
+                    'Directorio primario de caché no disponible; usando respaldo: %s',
+                    candidato,
+                )
+            return candidato
+
+    return candidatos[0]
 
 
 @formatos_bp.route('/fichas/<int:ficha_id>/formatos/hoja-control/paquete/preparar', methods=['POST'])
@@ -106,6 +133,18 @@ def preparar_paquete_hojas_control(ficha_id: int):
             'ok': False,
             'error': 'No se encontró la plantilla del formato. Contacta al administrador.',
         }), 404
+    except Exception:
+        current_app.logger.exception(
+            'Error al generar el paquete ZIP de hojas de control para la ficha %s.',
+            ficha.id,
+        )
+        return jsonify({
+            'ok': False,
+            'error': (
+                'No fue posible generar el paquete ZIP en este momento. '
+                'Intenta de nuevo o descarga las hojas individuales.'
+            ),
+        }), 500
 
     return jsonify({
         'ok': True,
