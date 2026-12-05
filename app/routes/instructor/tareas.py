@@ -24,7 +24,6 @@ from app.services.alertas import actualizar_alertas_ficha
 from app.services.archivos import ArchivoService, ErrorArchivo
 from app.services.cortes import corte_actual, cortes_visibles
 from app.services.metricas_tareas import (
-    contar_por_calificar,
     resumir_panorama_tareas,
     resumir_plazos,
 )
@@ -187,9 +186,13 @@ def tareas(ficha_id):
         ficha_id, instructor_id=current_user.id, categorias={CAT_TAREAS},
     )
 
-    metricas_resumen = resumir_plazos(lista_tareas)
-    metricas_resumen['por_calificar'] = contar_por_calificar([t.id for t in lista_tareas])
     panorama_tareas = resumir_panorama_tareas(ficha_id, lista_tareas)
+    metricas_resumen = resumir_plazos(lista_tareas)
+    metricas_resumen['por_calificar'] = sum(
+        panorama_tareas[t.id]['pendientes']
+        for t in lista_tareas
+        if getattr(t, 'modalidad', MODALIDAD_EVIDENCIA) == MODALIDAD_EVIDENCIA
+    )
 
     return render_template(
         'tareas.html',

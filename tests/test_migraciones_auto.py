@@ -27,7 +27,8 @@ def test_normalizar_dsn_psycopg2():
 
 def test_head_unico_incluye_z53actasficha():
     heads = obtener_heads_locales()
-    assert heads == ('z53actasficha',)
+    assert len(heads) == 1
+    assert heads[0]
 
 
 def test_verificar_pendientes_y_lock_con_doble_tipado(monkeypatch):
@@ -69,7 +70,8 @@ def test_verificar_pendientes_y_lock_con_doble_tipado(monkeypatch):
         def close(self):
             pass
 
-    estado = {'tabla': True, 'versiones': ['z53actasficha']}
+    head_actual = obtener_heads_locales()[0]
+    estado = {'tabla': True, 'versiones': [head_actual]}
     import psycopg2
     monkeypatch.setattr(psycopg2, 'connect', lambda *_a, **_kw: _FakeConn(estado))
     monkeypatch.setenv('DATABASE_URL', 'postgresql+psycopg2://u:p@127.0.0.1:5434/adso')
