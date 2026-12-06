@@ -53,39 +53,37 @@ def _prellenar_inicio(ficha, periodo, aprendices, instructores, datos_reunion: d
     lines_desarrollo = [
         '1. Verificación del proceso de inducción y apertura formal del programa:',
         (
-            f'Se reunió el equipo ejecutor el {fecha_es(fecha_reunion)}, de {hora_inicio} a {hora_fin}, '
-            f'en {lugar_enlace} (modalidad {modalidad}), con el propósito de formalizar el inicio del programa '
-            f'de formación {ficha.nombre_programa}, ficha {ficha.codigo}. Conforme al registro en SENA SOFIA Plus, '
+            f'El equipo ejecutor se reunió el {fecha_es(fecha_reunion)}, de {hora_inicio} a {hora_fin}, '
+            f'en {lugar_enlace} (modalidad {modalidad}), para formalizar el inicio del programa de formación '
+            f'{ficha.nombre_programa} (ficha {ficha.codigo}). Según el registro oficial en SENA SOFIA Plus, '
             f'la ficha inicia el {fecha_es(ficha.fecha_inicio)} y finaliza el {fecha_es(ficha.fecha_fin)}, con etapa '
             f'lectiva del {fecha_es(periodo.get("inicio_lectiva"))} al {fecha_es(periodo.get("fin_lectiva"))} y '
             f'etapa productiva de {ficha.duracion_productiva_meses or 6} meses del '
             f'{fecha_es(periodo.get("inicio_productiva"))} al {fecha_es(periodo.get("fin_productiva"))}. '
-            'Durante la jornada se dio apertura al proceso de inducción para socializar el reglamento del aprendiz, '
+            'Durante la jornada se dio apertura al proceso de inducción, socializando el reglamento del aprendiz, '
             'la metodología de formación por proyectos y los canales institucionales.'
         ),
-        '',
         '2. Validación de criterios de inicio (equipo ejecutor, aprendices, ambientes y materiales):',
         (
             f'• Equipo ejecutor vinculado: {nombres_inst}, quienes cumplen con el perfil requerido '
-            'según el diseño curricular vigente del programa.'
+            'en el diseño curricular vigente del programa.'
         ),
         (
-            f'• Aprendices registrados en la ficha a la fecha: {matriculados} en total '
+            f'• Aprendices registrados a la fecha: {matriculados} en total '
             f'({en_formacion} en formación activa).'
         ),
         f'• Modalidad y condiciones locativas: modalidad {modalidad}. {ambientes_equipos}',
         (
-            f'• Materiales de formación{cod_txt}: queda consignada la revisión inicial de disponibilidad de materiales '
-            'para su verificación y gestión oportuna ante la coordinación.'
+            f'• Materiales de formación{cod_txt}: se registra la revisión inicial de disponibilidad '
+            'para su verificación y gestión oportuna ante la Coordinación Académica.'
         ),
-        '',
         '3. Alistamiento de actividades de aprendizaje, fases y competencias:',
     ]
     horas_total = resumen_horas.get('horas_total', 0) if isinstance(resumen_horas, dict) else 0
     if horas_total:
         lines_desarrollo.append(
             f'Se revisó la planeación pedagógica registrada, la cual contempla una carga total de {horas_total:g} horas '
-            '(el cronograma estimado por fases se presenta en la tabla adjunta).'
+            '(el cronograma estimado por fases y el resumen de alistamiento se presentan en las tablas adjuntas).'
         )
     if fases:
         lines_desarrollo.append('• Fases del proyecto formativo identificadas en planeación:')
@@ -99,9 +97,27 @@ def _prellenar_inicio(ficha, periodo, aprendices, instructores, datos_reunion: d
             lines_desarrollo.append(f'  {idx}. {c["nombre"]}{hrs}')
     if not fases and not competencias:
         lines_desarrollo.append(
-            '• No se registra aún planeación pedagógica ni diseño curricular cargado en el sistema; '
-            'el equipo ejecutor realizará el cargue correspondiente para el seguimiento académico.'
+            '• Planeación curricular pendiente: aún no se registra planeación pedagógica ni diseño curricular '
+            'cargado en el sistema; el equipo ejecutor realizará el cargue correspondiente para el seguimiento.'
         )
+
+    resumen_alistamiento = [
+        {'aspecto': 'Programa y ficha', 'detalle': f'{ficha.nombre_programa} (Ficha {ficha.codigo})'},
+        {'aspecto': 'Código proyecto SOFIA Plus', 'detalle': codigo_proyecto or 'Por definir'},
+        {
+            'aspecto': 'Vigencia de etapas',
+            'detalle': (
+                f'Lectiva: {fecha_es(periodo.get("inicio_lectiva"))} al {fecha_es(periodo.get("fin_lectiva"))} · '
+                f'Productiva ({ficha.duracion_productiva_meses or 6} meses): '
+                f'{fecha_es(periodo.get("inicio_productiva"))} al {fecha_es(periodo.get("fin_productiva"))}'
+            ),
+        },
+        {'aspecto': 'Modalidad y lugar', 'detalle': f'{modalidad} — {lugar_enlace}'},
+        {
+            'aspecto': 'Población y equipo ejecutor',
+            'detalle': f'{matriculados} aprendices ({en_formacion} activos) · Instructores: {nombres_inst}',
+        },
+    ]
 
     compromisos = [
         {
@@ -144,11 +160,11 @@ def _prellenar_inicio(ficha, periodo, aprendices, instructores, datos_reunion: d
         ),
         'desarrollo': '\n'.join(lines_desarrollo),
         'conclusiones': (
-            f'1. En cumplimiento del primer objetivo, se verificaron las fechas oficiales de la ficha {ficha.codigo} '
-            f'({ficha.nombre_programa}), el registro de {matriculados} aprendices ({en_formacion} en formación activa), '
-            f'la modalidad {modalidad} y la conformación del equipo ejecutor en {lugar_enlace}.\n'
-            '2. En cumplimiento del segundo objetivo, se socializó la estructura de fases y competencias disponibles en el sistema '
-            'y se establecieron los compromisos iniciales de inducción y alistamiento.\n'
+            f'1. Verificadas las condiciones académicas y locativas de la ficha {ficha.codigo} ({ficha.nombre_programa}), '
+            f'se confirma el inicio formal con {matriculados} aprendices registrados ({en_formacion} en formación activa), '
+            f'modalidad {modalidad} y equipo ejecutor asignado en {lugar_enlace}.\n'
+            '2. Socializada la estructura de fases y competencias en el sistema, el equipo ejecutor asume los compromisos '
+            'de inducción, cargue de planeación pedagógica y seguimiento inicial.\n'
             f'Siendo las {hora_fin} del {fecha_es(fecha_reunion)}, se da por terminada la reunión y se suscribe la presente acta.'
         ),
         'anexos_texto': 'Listado oficial de aprendices matriculados y planeación pedagógica de la ficha.',
@@ -160,6 +176,7 @@ def _prellenar_inicio(ficha, periodo, aprendices, instructores, datos_reunion: d
             'ambientes_equipos': ambientes_equipos,
             'perfil_instructores': perfil_instructores,
             'horas_planeacion': horas_total,
+            'resumen_alistamiento': resumen_alistamiento,
             'fases': fases,
             'tabla_fases': tabla_fases,
             'competencias': competencias,

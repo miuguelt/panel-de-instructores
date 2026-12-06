@@ -502,6 +502,9 @@ def test_modal_datos_reunion_trazabilidad_y_subgrupos_actas(entorno_actas):
         assert avance.datos_dict.get('plantilla_modelo_version') == 2
         assert len(avance.datos_dict.get('tabla_fases') or []) >= 2
         assert len(avance.datos_dict.get('tabla_competencias') or []) == 2
+        assert len(inicio.datos_dict.get('resumen_alistamiento') or []) >= 4
+        assert len(avance.datos_dict.get('resumen_indicadores') or []) >= 4
+        assert len(cierre.datos_dict.get('resumen_cierre') or []) == 4
         assert 'Siendo las 11:15 del 15/05/2026' in avance.conclusiones
 
         assert cierre is not None
@@ -513,12 +516,27 @@ def test_modal_datos_reunion_trazabilidad_y_subgrupos_actas(entorno_actas):
         assert 'Aprendices con novedad académica' in cierre.desarrollo
         assert 'Siendo las 10:45 del 20/11/2026' in cierre.conclusiones
 
-    # Verificar que el DOCX de inicio no duplica el bloque de condiciones verificadas
+    # Verificar que las vistas previas HTML muestran las micro-tablas y la nueva jerarquía visual
+    for aid, titulo_subtabla in (
+        (inicio.id, 'Resumen ejecutivo del alistamiento inicial:'),
+        (avance.id, 'Indicadores clave de seguimiento académico:'),
+        (cierre.id, 'Resumen cuantitativo del estado de aprendices:'),
+    ):
+        resp_prev = client.get(f'/instructor/fichas/{ficha_id}/formatos/actas/{aid}')
+        assert resp_prev.status_code == 200
+        html_prev = resp_prev.get_data(as_text=True)
+        assert titulo_subtabla in html_prev
+        assert 'gor-rich-block--lista' in html_prev
+        assert 'gor-rich-block--seccion' in html_prev
+
+    # Verificar que el DOCX de inicio no duplica el bloque de condiciones verificadas y sí trae resumen + fases
     resp_docx = client.get(f'/instructor/fichas/{ficha_id}/formatos/actas/{inicio.id}/descargar')
     assert resp_docx.status_code == 200
     doc_inicio = docx.Document(io.BytesIO(resp_docx.data))
-    texto_desarrollo = doc_inicio.tables[0].rows[7].cells[0].text
+    celda_des_inicio = doc_inicio.tables[0].rows[7].cells[0]
+    texto_desarrollo = celda_des_inicio.text
     assert 'Condiciones verificadas de alistamiento:' not in texto_desarrollo
+    assert len(celda_des_inicio.tables) == 2
 
 
 def test_actualizacion_automatica_borrador_antiguo_y_regeneracion(entorno_actas):
@@ -572,3 +590,28 @@ def test_actualizacion_automatica_borrador_antiguo_y_regeneracion(entorno_actas)
     )
     assert resp_regen.status_code == 200
     assert 'Borrador actualizado con el modelo predefinido' in resp_regen.get_data(as_text=True)
+
+
+def test_cierre_sin_juicios_y_grupos_vacios(entorno_actas):
+    """Verifica el prellenado de cierre cuando una ficha no tiene juicios ni aprendices activos."""
+    from app.services.actas_datos import construir_borrador_prellenado
+
+    app = entorno_actas['app']
+    inst = entorno_actas['inst']
+    with app.app_context():
+        ficha_vacia = Ficha(
+            codigo='9998881',
+            codigo_ficha='9998881',
+            codigo_programa='228118',
+            nombre_programa='PROGRAMA SIN JUICIOS',
+            instructor_id=inst.id,
+        )
+        db.session.add(ficha_vacia)
+        db.session.commit()
+
+        borrador = construir_borrador_prellenado(ficha_vacia, 'cierre', hoy=date(2026, 12, 5))
+        assert 'Sin competencias registradas' in borrador['desarrollo']
+        assert 'Ningún aprendiz cumple esta condición' in borrador['desarrollo']
+        assert 'Ningún aprendiz activo registra RAPs pendientes' in borrador['desarrollo']
+        assert 'No se registran aprendices con novedades' in borrador['desarrollo']
+        assert len(borrador['datos_especificos']['resumen_cierre']) == 4

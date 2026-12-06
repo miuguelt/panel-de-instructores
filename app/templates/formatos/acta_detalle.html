@@ -273,26 +273,95 @@
 </section>
 {% endif %}
 
-{% macro render_gor_texto(texto) -%}
-<div class="gor-rich-block">
+{% macro render_gor_texto(texto, modo='seccion') -%}
+<div class="gor-rich-block gor-rich-block--{{ modo }}">
     {%- for linea in (texto or '').splitlines() -%}
         {%- set limpia = linea.strip() -%}
         {%- if limpia -%}
-            {%- if linea.startswith('  - ') or linea.startswith('    -') -%}
-                <div class="gor-rich-subbullet">{{ limpia }}</div>
-            {%- elif limpia.startswith('• ') or limpia.startswith('- ') -%}
-                {%- set partes = limpia.split(':', 1) -%}
-                <div class="gor-rich-bullet">
-                    {%- if partes|length == 2 and partes[0]|length <= 55 -%}
-                        <strong>{{ partes[0] }}:</strong>{{ partes[1] }}
-                    {%- else -%}
-                        {{ limpia }}
-                    {%- endif -%}
-                </div>
-            {%- elif limpia[0].isdigit() and ('. ' in limpia[:6]) and limpia|length <= 130 -%}
-                <div class="gor-rich-heading">{{ limpia }}</div>
+            {%- set tiene_sangria = (linea|length > linea.lstrip(' \t')|length) -%}
+            {%- set prefijo_dot = limpia.split(' ', 1)[0] if ' ' in limpia else '' -%}
+            {%- set es_num = prefijo_dot.endswith('.') and prefijo_dot[:-1].isdigit() -%}
+            {%- set sub_partes = prefijo_dot[:-1].split('.') if prefijo_dot.endswith('.') else prefijo_dot.split('.') -%}
+            {%- set es_subnum_sec = (sub_partes|length == 2 and sub_partes[0].isdigit() and sub_partes[1].isdigit()) -%}
+
+            {%- if modo == 'lista' -%}
+                {%- if tiene_sangria and (limpia.startswith('- ') or limpia.startswith('• ') or limpia.startswith('◦ ')) -%}
+                    {%- set cuerpo = limpia[2:].strip() -%}
+                    <div class="gor-rich-subbullet">
+                        <span class="gor-marker" aria-hidden="true">◦</span>
+                        <span class="gor-item-text">{{ cuerpo }}</span>
+                    </div>
+                {%- elif limpia.startswith('• ') or limpia.startswith('- ') -%}
+                    {%- set cuerpo = limpia[2:].strip() -%}
+                    {%- set partes = cuerpo.split(':', 1) -%}
+                    <div class="gor-rich-bullet">
+                        <span class="gor-marker" aria-hidden="true">•</span>
+                        <span class="gor-item-text">
+                            {%- if partes|length == 2 and 2 < partes[0]|length <= 65 and '://' not in partes[0] -%}
+                                <strong>{{ partes[0] }}:</strong>{{ partes[1] }}
+                            {%- else -%}
+                                {{ cuerpo }}
+                            {%- endif -%}
+                        </span>
+                    </div>
+                {%- elif es_num -%}
+                    {%- set resto = limpia.split(' ', 1)[1] if ' ' in limpia else '' -%}
+                    <div class="gor-rich-num-item">
+                        <span class="gor-num-marker">{{ prefijo_dot }}</span>
+                        <span class="gor-item-text">{{ resto }}</span>
+                    </div>
+                {%- else -%}
+                    <p class="gor-rich-p {% if limpia.startswith('Siendo las ') %}is-cierre{% endif %}">{{ limpia }}</p>
+                {%- endif -%}
             {%- else -%}
-                <p class="gor-rich-p">{{ limpia }}</p>
+                {%- if not tiene_sangria -%}
+                    {%- if es_subnum_sec and limpia|length <= 160 -%}
+                        <div class="gor-rich-subheading">{{ limpia }}</div>
+                    {%- elif es_num and limpia|length <= 160 -%}
+                        <div class="gor-rich-heading">{{ limpia }}</div>
+                    {%- elif limpia.startswith('• ') or limpia.startswith('- ') -%}
+                        {%- set cuerpo = limpia[2:].strip() -%}
+                        {%- set partes = cuerpo.split(':', 1) -%}
+                        <div class="gor-rich-bullet">
+                            <span class="gor-marker" aria-hidden="true">•</span>
+                            <span class="gor-item-text">
+                                {%- if partes|length == 2 and 2 < partes[0]|length <= 65 and '://' not in partes[0] -%}
+                                    <strong>{{ partes[0] }}:</strong>{{ partes[1] }}
+                                {%- else -%}
+                                    {{ cuerpo }}
+                                {%- endif -%}
+                            </span>
+                        </div>
+                    {%- elif limpia.endswith(':') and limpia|length <= 90 -%}
+                        <div class="gor-rich-subheading">{{ limpia }}</div>
+                    {%- else -%}
+                        <p class="gor-rich-p {% if limpia.startswith('Siendo las ') %}is-cierre{% endif %}">{{ limpia }}</p>
+                    {%- endif -%}
+                {%- else -%}
+                    {%- if es_num -%}
+                        {%- set resto = limpia.split(' ', 1)[1] if ' ' in limpia else '' -%}
+                        <div class="gor-rich-subnum">
+                            <span class="gor-num-marker">{{ prefijo_dot }}</span>
+                            <span class="gor-item-text">{{ resto }}</span>
+                        </div>
+                    {%- else -%}
+                        {%- set cuerpo = limpia[2:].strip() if (limpia.startswith('- ') or limpia.startswith('• ') or limpia.startswith('◦ ')) else limpia -%}
+                        {%- set partes_nom = cuerpo.split(' — ', 1) -%}
+                        {%- set partes_dos = cuerpo.split(':', 1) -%}
+                        <div class="gor-rich-subbullet">
+                            <span class="gor-marker" aria-hidden="true">◦</span>
+                            <span class="gor-item-text">
+                                {%- if partes_nom|length == 2 and 2 <= partes_nom[0]|length <= 75 -%}
+                                    <strong>{{ partes_nom[0] }}</strong> — {{ partes_nom[1] }}
+                                {%- elif partes_dos|length == 2 and 2 < partes_dos[0]|length <= 55 and '://' not in partes_dos[0] -%}
+                                    <strong>{{ partes_dos[0] }}:</strong>{{ partes_dos[1] }}
+                                {%- else -%}
+                                    {{ cuerpo }}
+                                {%- endif -%}
+                            </span>
+                        </div>
+                    {%- endif -%}
+                {%- endif -%}
             {%- endif -%}
         {%- endif -%}
     {%- endfor -%}
@@ -334,13 +403,13 @@
                 <tr>
                     <td colspan="4">
                         <strong>AGENDA O PUNTOS PARA DESARROLLAR:</strong>
-                        {{ render_gor_texto(acta.agenda) }}
+                        {{ render_gor_texto(acta.agenda, 'lista') }}
                     </td>
                 </tr>
                 <tr>
                     <td colspan="4">
                         <strong>OBJETIVO(S) DE LA REUNIÓN:</strong>
-                        {{ render_gor_texto(acta.objetivos) }}
+                        {{ render_gor_texto(acta.objetivos, 'lista') }}
                     </td>
                 </tr>
                 <tr>
@@ -349,15 +418,85 @@
                 <tr>
                     <td colspan="4">
                         {% set d = acta.datos_dict %}
-                        {{ render_gor_texto(acta.desarrollo) }}
-                        {% if acta.tipo == 'inicio' and (d.get('codigo_proyecto') or d.get('modalidad') or d.get('ambientes_equipos')) %}
-                        <div class="gor-rich-block" style="margin-top: 0.6rem;">
-                            <div class="gor-rich-heading">Condiciones verificadas de alistamiento:</div>
-                            {% if d.get('codigo_proyecto') %}<div class="gor-rich-bullet"><strong>Código proyecto formativo SOFIA Plus:</strong> {{ d.get('codigo_proyecto') }}</div>{% endif %}
-                            {% if d.get('modalidad') %}<div class="gor-rich-bullet"><strong>Modalidad:</strong> {{ d.get('modalidad') }}</div>{% endif %}
-                            {% if d.get('ambientes_equipos') %}<div class="gor-rich-bullet"><strong>Ambientes y equipos:</strong> {{ d.get('ambientes_equipos') }}</div>{% endif %}
-                            {% if d.get('materiales_disponibles') %}<div class="gor-rich-bullet"><strong>Materiales disponibles:</strong> {{ d.get('materiales_disponibles') }}</div>{% endif %}
-                            {% if d.get('perfil_instructores') %}<div class="gor-rich-bullet"><strong>Perfil instructores:</strong> {{ d.get('perfil_instructores') }}</div>{% endif %}
+                        {{ render_gor_texto(acta.desarrollo, 'seccion') }}
+                        {% if acta.tipo == 'inicio' and '2. Validación de criterios de inicio' not in (acta.desarrollo or '') and (d.get('codigo_proyecto') or d.get('modalidad') or d.get('ambientes_equipos')) %}
+                        <div class="gor-rich-block gor-rich-block--seccion" style="margin-top: 0.6rem;">
+                            <div class="gor-rich-subheading">Condiciones verificadas de alistamiento:</div>
+                            {% if d.get('codigo_proyecto') %}<div class="gor-rich-bullet"><span class="gor-marker">•</span><span class="gor-item-text"><strong>Código proyecto formativo SOFIA Plus:</strong> {{ d.get('codigo_proyecto') }}</span></div>{% endif %}
+                            {% if d.get('modalidad') %}<div class="gor-rich-bullet"><span class="gor-marker">•</span><span class="gor-item-text"><strong>Modalidad:</strong> {{ d.get('modalidad') }}</span></div>{% endif %}
+                            {% if d.get('ambientes_equipos') %}<div class="gor-rich-bullet"><span class="gor-marker">•</span><span class="gor-item-text"><strong>Ambientes y equipos:</strong> {{ d.get('ambientes_equipos') }}</span></div>{% endif %}
+                            {% if d.get('materiales_disponibles') %}<div class="gor-rich-bullet"><span class="gor-marker">•</span><span class="gor-item-text"><strong>Materiales disponibles:</strong> {{ d.get('materiales_disponibles') }}</span></div>{% endif %}
+                            {% if d.get('perfil_instructores') %}<div class="gor-rich-bullet"><span class="gor-marker">•</span><span class="gor-item-text"><strong>Perfil instructores:</strong> {{ d.get('perfil_instructores') }}</span></div>{% endif %}
+                        </div>
+                        {% endif %}
+
+                        {% if d.get('resumen_alistamiento') %}
+                        <div class="gor-subtable-wrap">
+                            <div class="gor-rich-subheading">Resumen ejecutivo del alistamiento inicial:</div>
+                            <table class="gor-subtable">
+                                <thead>
+                                    <tr>
+                                        <th>Aspecto verificado</th>
+                                        <th>Detalle</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in d.get('resumen_alistamiento', []) %}
+                                    <tr>
+                                        <td><strong>{{ item.get('aspecto', '') }}</strong></td>
+                                        <td class="is-justify">{{ item.get('detalle', '') }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% endif %}
+
+                        {% if d.get('resumen_indicadores') %}
+                        <div class="gor-subtable-wrap">
+                            <div class="gor-rich-subheading">Indicadores clave de seguimiento académico:</div>
+                            <table class="gor-subtable">
+                                <thead>
+                                    <tr>
+                                        <th>Indicador</th>
+                                        <th class="is-center">Estado</th>
+                                        <th>Detalle</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in d.get('resumen_indicadores', []) %}
+                                    <tr>
+                                        <td><strong>{{ item.get('indicador', '') }}</strong></td>
+                                        <td class="is-center">{{ item.get('valor', '') }}</td>
+                                        <td class="is-justify">{{ item.get('detalle', '') }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% endif %}
+
+                        {% if d.get('resumen_cierre') %}
+                        <div class="gor-subtable-wrap">
+                            <div class="gor-rich-subheading">Resumen cuantitativo del estado de aprendices:</div>
+                            <table class="gor-subtable">
+                                <thead>
+                                    <tr>
+                                        <th>Grupo de aprendices</th>
+                                        <th class="is-center">Cantidad</th>
+                                        <th>Observación</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in d.get('resumen_cierre', []) %}
+                                    <tr>
+                                        <td><strong>{{ item.get('grupo', '') }}</strong></td>
+                                        <td class="is-center">{{ item.get('cantidad', '0') }}</td>
+                                        <td class="is-justify">{{ item.get('detalle', '') }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
                         </div>
                         {% endif %}
 
@@ -405,7 +544,7 @@
                                         <td>{{ c.get('numero', loop.index) }}. {{ c.get('competencia', '') }}</td>
                                         <td class="is-center">{{ c.get('evaluados', 0) }}</td>
                                         <td class="is-center">{{ c.get('por_evaluar', 0) }}</td>
-                                        <td>{{ c.get('observaciones', '') }}</td>
+                                        <td class="is-justify">{{ c.get('observaciones', '') }}</td>
                                     </tr>
                                     {% endfor %}
                                 </tbody>
@@ -418,7 +557,7 @@
                     <td colspan="4" class="gor-section-bar">CONCLUSIONES</td>
                 </tr>
                 <tr>
-                    <td colspan="4">{{ render_gor_texto(acta.conclusiones) }}</td>
+                    <td colspan="4">{{ render_gor_texto(acta.conclusiones, 'lista') }}</td>
                 </tr>
                 <tr>
                     <td colspan="4" class="gor-section-bar">ESTABLECIMIENTO Y ACEPTACIÓN DE COMPROMISOS</td>
@@ -431,8 +570,8 @@
                 </tr>
                 {% for comp in acta.compromisos %}
                 <tr>
-                    <td>{{ comp.get('actividad', '') }}</td>
-                    <td>{{ comp.get('fecha', '') }}</td>
+                    <td class="is-justify">{{ comp.get('actividad', '') }}</td>
+                    <td class="is-center">{{ comp.get('fecha', '') }}</td>
                     <td>{{ comp.get('responsable', '') }}</td>
                     <td>
                         {% if comp.get('firma_imagen_ruta') %}
@@ -460,7 +599,7 @@
                     <td>{{ asist.get('dependencia', '') }}</td>
                     <td>
                         <strong>{{ asist.get('aprueba', '') }}</strong>
-                        {% if asist.get('observacion') %}<br><small>{{ asist.get('observacion') }}</small>{% endif %}
+                        {% if asist.get('observacion') %}<br><small class="is-justify-inline">{{ asist.get('observacion') }}</small>{% endif %}
                     </td>
                     <td>
                         {% if asist.get('firma_imagen_ruta') %}
@@ -483,7 +622,7 @@
                 <tr>
                     <td colspan="4">
                         <strong>ANEXOS</strong>
-                        <p class="gor-preformatted">{{ acta.anexos_texto }}</p>
+                        {{ render_gor_texto(acta.anexos_texto, 'seccion') }}
                         {% if acta.anexos_imagenes %}
                         <div class="anexos-img-grid" style="margin-top: 0.75rem;">
                             {% for img in acta.anexos_imagenes %}

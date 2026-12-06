@@ -138,6 +138,11 @@
                         {% else %}
                             <span class="badge badge-secondary">Sin generar</span>
                         {% endif %}
+                        <a href="{{ url_for('formatos.descargar_planeacion_v05', ficha_id=f.id) }}"
+                           class="btn btn-sm btn-outline">
+                            <i data-lucide="download" class="icon-sm" aria-hidden="true"></i>
+                            GFPI-F-134 V05 (.xlsx)
+                        </a>
                         <a href="{{ url_for('formatos.editor_planeacion_v05', ficha_id=f.id) }}"
                            class="btn btn-sm btn-ghost">
                             Abrir V05

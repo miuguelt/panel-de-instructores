@@ -8,6 +8,12 @@ from pathlib import Path
 import openpyxl
 
 from app.services.planeacion import parsear_planeacion
+from app.services.planeacion_comparador import (
+    aplicar_datos_cargada_a_v05,
+    combinar_ediciones_en_regeneracion,
+    comparar_cargada_vs_v05,
+    detectar_version_formato_xlsx,
+)
 from app.services.planeacion_pedagogia_texto import (
     inferir_fase_competencia,
     sintetizar_actividad_aprendizaje,
@@ -299,3 +305,54 @@ class ProgramaDetalleYTextoTestCase(unittest.TestCase):
         # Sin fechas configuradas: calcula trimestre y mes relativos
         asignar_actividades_proyecto_y_tiempos(filas_sim, ficha=None, horas_lectivas_totales=448, tipo_formacion='Titulada')
         self.assertIn('Trimestre 1 · Mes', filas_sim[0]['trimestre_mes'])
+
+    def test_comparador_cargada_vs_v05_migracion_y_preservacion(self):
+        with tempfile.TemporaryDirectory() as carpeta:
+            ruta_v04 = Path(carpeta) / 'v04.xlsx'
+            wb = openpyxl.Workbook()
+            ws = wb.active
+            ws.title = 'PLANEACION'
+            ws['P1'] = 'Versión: 04'
+            ws['P2'] = 'Código: GFPI-F-134'
+            wb.save(ruta_v04)
+            self.assertEqual(detectar_version_formato_xlsx(ruta_v04), 'V04')
+
+        self.assertEqual(comparar_cargada_vs_v05(None, {'filas': []})['disponible'], False)
+        info_cargada = {
+            'version_archivo': type('Ver', (), {'nombre_archivo': 'plan_v04.xlsx'})(),
+            'version_formato': 'V04',
+            'es_generada_panel': False,
+            'contenido': {
+                'metadata': {'nombre_proyecto': 'Proyecto CGAO Vélez', 'codigo_proyecto': 'PRY-01', 'modalidad_formacion': 'Presencial'},
+                'resumen': {'horas_total': 48, 'horas_directas': 48, 'horas_independientes': 0},
+                'unidades': [{'rap': '01 - Caracterizar los procesos', 'instructores': ['Instructor Técnico'], 'trimestre': ''}],
+            },
+        }
+        datos_v05 = {
+            'encabezado': {'nombre_proyecto': '', 'codigo_proyecto': ''},
+            'filas': [
+                {'competencia': 'Requisitos', 'resultado_aprendizaje': '01 - Caracterizar los procesos', 'horas_directas': 58, 'horas_independientes': 14},
+                {'competencia': 'Requisitos', 'resultado_aprendizaje': '02 - Recolectar información', 'horas_directas': 58, 'horas_independientes': 14},
+            ],
+        }
+        comp = comparar_cargada_vs_v05(info_cargada, datos_v05)
+        self.assertTrue(comp['disponible'])
+        self.assertEqual(comp['faltantes_count'], 1)
+        self.assertGreaterEqual(len(comp['recomendaciones']), 4)
+
+        migrado, total_rap = aplicar_datos_cargada_a_v05(info_cargada, datos_v05)
+        self.assertEqual(total_rap, 1)
+        self.assertEqual(migrado['encabezado']['nombre_proyecto'], 'Proyecto CGAO Vélez')
+        self.assertEqual(migrado['filas'][0]['instructores_responsables'], 'Instructor Técnico')
+
+        nuevas = [
+            {'resultado_aprendizaje': '01 - Caracterizar los procesos', 'observaciones': '', 'horas_directas': 40},
+            {'resultado_aprendizaje': '02 - Recolectar información', 'observaciones': '', 'horas_directas': 40},
+        ]
+        previas = [
+            {'resultado_aprendizaje': '01 - Caracterizar los procesos', 'observaciones': 'Editada manual', 'horas_directas': 60},
+        ]
+        comb = combinar_ediciones_en_regeneracion(nuevas, previas)
+        self.assertEqual(comb[0]['observaciones'], 'Editada manual')
+        self.assertEqual(comb[0]['horas_directas'], 60)
+        self.assertEqual(comb[1]['horas_directas'], 40)

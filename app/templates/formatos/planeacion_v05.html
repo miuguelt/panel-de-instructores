@@ -62,6 +62,40 @@
     </p>
 </section>
 
+{% if comparacion and comparacion.disponible %}
+<section class="formato-card plan-v05-comparador" aria-labelledby="comparador-v05-title">
+    <div class="formato-card-head">
+        <div>
+            <h2 class="formato-card-title" id="comparador-v05-title">
+                <i data-lucide="git-compare" class="icon-md" aria-hidden="true"></i>
+                Comparación: Planeación cargada vs. GFPI-F-134 V05 y recomendaciones
+            </h2>
+            <p class="formato-card-desc">
+                Archivo cargado vigente: <strong>{{ comparacion.nombre_archivo }}</strong>
+                (formato detectado: <span class="badge {{ 'badge-success' if comparacion.version_formato == 'V05' else 'badge-warning' }}">{{ comparacion.version_formato }}</span>) ·
+                Cargada: <strong>{{ comparacion.raps_cargada }}</strong> RAPs / <strong>{{ comparacion.horas_cargada }} h</strong> vs.
+                Propuesta V05: <strong>{{ comparacion.raps_v05 }}</strong> RAPs / <strong>{{ comparacion.horas_v05 }} h</strong>.
+            </p>
+        </div>
+        <form method="POST" action="{{ url_for('formatos.migrar_cargada_planeacion_v05', ficha_id=ficha.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline">
+                <i data-lucide="arrow-right-left" class="icon-sm" aria-hidden="true"></i>
+                Migrar proyecto y datos de la cargada a V05
+            </button>
+        </form>
+    </div>
+    <ul class="plan-v05-recs">
+        {% for rec in comparacion.recomendaciones %}
+        <li class="plan-v05-rec plan-v05-rec--{{ rec.tono }}">
+            <strong>{{ rec.titulo }}</strong>
+            <span>{{ rec.detalle }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+
 <form id="form-planeacion-v05" method="POST" action="{{ url_for('formatos.guardar_planeacion_v05', ficha_id=ficha.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="equipo_curricular_json" id="equipo_curricular_json" value="[]">
@@ -131,6 +165,12 @@
                 <label class="plan-v05-check-label" for="incluir_etapa_practica">
                     <input id="incluir_etapa_practica" name="incluir_etapa_practica" type="checkbox" value="1" {% if enc.incluir_etapa_practica %}checked{% endif %}>
                     <span>Incluir fila de Etapa Práctica al cierre</span>
+                </label>
+            </div>
+            <div class="acta-field plan-v05-check">
+                <label class="plan-v05-check-label" for="conservar_ediciones">
+                    <input id="conservar_ediciones" name="conservar_ediciones" type="checkbox" value="1" {% if registro %}checked{% endif %}>
+                    <span>Conservar textos y horas editadas al regenerar</span>
                 </label>
             </div>
             <div class="acta-field plan-v05-regen">

@@ -211,3 +211,178 @@ def test_generar_docx_avance_con_subtablas_y_formato_enriquecido():
     assert celda_desarrollo.paragraphs[0].runs[0].bold is True
     p_viñeta = next(p for p in celda_desarrollo.paragraphs if 'Modalidad de formación:' in p.text)
     assert p_viñeta.runs[0].bold is True
+
+
+def test_justificacion_jerarquia_tres_niveles_y_continuidad_sin_huecos():
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.oxml.ns import qn
+
+    acta = SimpleNamespace(
+        tipo='inicio',
+        numero_acta='08',
+        titulo_reunion='ALISTAMIENTO FICHA 2931558',
+        ciudad='Vélez, Santander',
+        fecha_reunion=date(2026, 12, 5),
+        hora_inicio='08:00',
+        hora_fin='10:00',
+        lugar_enlace='Sede Vélez',
+        direccion_regional_centro='Regional Santander / CGAO',
+        agenda=(
+            '1. Punto corto de agenda.\n'
+            '2. Punto suficientemente extenso de agenda que supera los ciento treinta caracteres '
+            'para validar que no pierda su estilo ni su formato numerado uniforme.'
+        ),
+        objetivos='1. Objetivo general de verificación inicial.',
+        desarrollo=(
+            '1. Verificación inicial del programa:\n'
+            'Párrafo narrativo completo del primer bloque para validar justificación e indentación.\n'
+            '\n'
+            '1.1 Equipo ejecutor:\n'
+            '  - Miguel Tejedor — Instructor responsable\n'
+            '2. Alistamiento de competencias:\n'
+            '• Competencias del programa registradas (2):\n'
+            '  1. 220501092 - Especificación de requisitos (144 h)\n'
+            '  2. 220501096 - Construcción del software (288 h)\n'
+            '• Fases del proyecto:\n'
+            '  - ANÁLISIS — Especificar requisitos'
+        ),
+        conclusiones=(
+            '1. Conclusión principal de verificación.\n'
+            'Siendo las 10:00 del 05/12/2026, se da por terminada la reunión y se suscribe la presente acta.'
+        ),
+        anexos_texto='Listado oficial de aprendices matriculados.',
+        datos_dict={
+            'resumen_alistamiento': [
+                {'aspecto': 'Programa y ficha', 'detalle': 'ADSO (Ficha 2931558)'},
+                {'aspecto': 'Modalidad y lugar', 'detalle': 'Presencial — Sede Vélez'},
+            ],
+            'tabla_fases': [
+                {'fase': 'Inducción', 'fecha_inicio': '01/02/2025', 'fecha_fin': '05/02/2025', 'duracion': '48 horas'},
+            ],
+        },
+        compromisos=[
+            {'actividad': 'Cargar planeación pedagógica.', 'fecha': '05/12/2026', 'responsable': 'Equipo', 'firma_texto': 'OK', 'firma_imagen_ruta': ''},
+        ],
+        asistentes=[
+            {'nombre': 'Miguel Tejedor', 'dependencia': 'SENA', 'aprueba': 'SI', 'observacion': 'Conforme con el acta.', 'firma_texto': 'Virtual', 'firma_imagen_ruta': ''},
+        ],
+        anexos_imagenes=[],
+    )
+
+    contenido, _ = generar_docx_acta(acta)
+    doc = docx.Document(io.BytesIO(contenido))
+    # No quedan párrafos vacíos fuera de la tabla principal
+    assert len(doc.paragraphs) == 0
+
+    tabla = doc.tables[0]
+    # Agenda: ambos ítems deben mantener prefijo en negrita y cuerpo justificado sin importar longitud
+    agenda_ps = [p for p in tabla.rows[4].cells[0].paragraphs if p.text.strip()]
+    assert len(agenda_ps) == 3
+    for item_p in agenda_ps[1:]:
+        assert item_p.alignment == WD_ALIGN_PARAGRAPH.JUSTIFY
+        assert item_p.runs[0].bold is True
+        assert item_p.runs[1].bold is False
+
+    celda_des = tabla.rows[7].cells[0]
+    # 2 subtablas: resumen_alistamiento + tabla_fases
+    assert len(celda_des.tables) == 2
+    p_titulo = next(p for p in celda_des.paragraphs if p.text.startswith('1. Verificación'))
+    assert p_titulo.alignment == WD_ALIGN_PARAGRAPH.LEFT
+    assert p_titulo.runs[0].bold is True
+    assert p_titulo.paragraph_format.keep_with_next is True
+
+    p_narr = next(p for p in celda_des.paragraphs if p.text.startswith('Párrafo narrativo'))
+    assert p_narr.alignment == WD_ALIGN_PARAGRAPH.JUSTIFY
+    assert p_narr.paragraph_format.left_indent > 0
+
+    # '  1. 220501092...' debe ser sublista indentada y justificada, NO título principal en negrita completa
+    p_comp1 = next(p for p in celda_des.paragraphs if '220501092' in p.text)
+    assert p_comp1.alignment == WD_ALIGN_PARAGRAPH.JUSTIFY
+    assert p_comp1.paragraph_format.left_indent > p_narr.paragraph_format.left_indent
+    assert p_comp1.runs[0].bold is True
+    assert p_comp1.runs[1].bold is False
+
+    # Subviñeta de aprendiz/instructor resalta el nombre antes de ' — '
+    p_inst = next(p for p in celda_des.paragraphs if 'Miguel Tejedor' in p.text)
+    assert p_inst.text.startswith('◦ ')
+    assert p_inst.alignment == WD_ALIGN_PARAGRAPH.JUSTIFY
+    assert p_inst.runs[1].bold is True
+
+    # Párrafo obligatorio tras la última subtabla es compacto (1 pt, sin texto) para evitar saltos en blanco
+    ultimo_p = celda_des.paragraphs[-1]
+    assert ultimo_p.text == ''
+    assert ultimo_p.paragraph_format.space_after == 0
+
+    # Compromisos y asistentes tienen cantSplit y alineación diferenciada
+    fila_comp = tabla.rows[12]
+    assert fila_comp._tr.xpath('.//w:cantSplit') != []
+    assert fila_comp.cells[0].paragraphs[0].alignment == WD_ALIGN_PARAGRAPH.JUSTIFY
+    assert fila_comp.cells[2].paragraphs[0].alignment == WD_ALIGN_PARAGRAPH.CENTER
+
+    fila_asist = tabla.rows[18]
+    assert fila_asist._tr.xpath('.//w:cantSplit') != []
+    assert fila_asist.cells[4].paragraphs[0].alignment == WD_ALIGN_PARAGRAPH.CENTER
+    assert fila_asist.cells[6].paragraphs[0].alignment == WD_ALIGN_PARAGRAPH.JUSTIFY
+
+    # Barras de sección tienen keep_with_next para evitar títulos huérfanos
+    assert tabla.rows[6].cells[0].paragraphs[0].paragraph_format.keep_with_next is True
+    assert tabla.rows[8].cells[0].paragraphs[0].paragraph_format.keep_with_next is True
+    assert tabla.rows[10].cells[0].paragraphs[0].paragraph_format.keep_with_next is True
+    assert tabla.rows[16].cells[0].paragraphs[0].paragraph_format.keep_with_next is True
+    # Desarrollo NO tiene cantSplit directo para que fluya continuo entre páginas
+    assert tabla.rows[7]._tr.xpath('./w:trPr/w:cantSplit') == []
+    # Sin atributos de salto de página manual en párrafos
+    assert all(not p._p.xpath('.//w:br[@w:type="page"]') for p in celda_des.paragraphs)
+    assert qn('w:tc') is not None
+
+
+def test_microtablas_avance_cierre_y_subincisos_lista():
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+
+    acta = SimpleNamespace(
+        tipo='cierre',
+        numero_acta='09',
+        titulo_reunion='CIERRE FICHA 2931558',
+        ciudad='Vélez, Santander',
+        fecha_reunion=date(2026, 12, 5),
+        hora_inicio='08:00',
+        hora_fin='10:00',
+        lugar_enlace='Sede Vélez',
+        direccion_regional_centro='Regional Santander / CGAO',
+        agenda='• Verificación general\n  - Subdetalle en lista',
+        objetivos='1. Evaluar cierre lectivo.',
+        desarrollo=(
+            'Encabezado sin número:\n'
+            'a) Subinciso sin sangría inicial.\n'
+            '  b) Subinciso con sangría inicial.\n'
+            '  Continuación indentada sin marcador.'
+        ),
+        conclusiones='1. Cierre validado.',
+        anexos_texto='Reporte de juicios.',
+        datos_dict={
+            'resumen_indicadores': [
+                {'indicador': 'Avance tiempo', 'valor': '100%', 'detalle': 'Etapa lectiva finalizada.'},
+            ],
+            'resumen_cierre': [
+                {'grupo': 'Sin RAPs pendientes', 'cantidad': '10', 'detalle': 'Listos para etapa productiva.'},
+            ],
+        },
+        compromisos=[],
+        asistentes=[],
+        anexos_imagenes=[],
+    )
+
+    contenido, _ = generar_docx_acta(acta)
+    doc = docx.Document(io.BytesIO(contenido))
+    tabla = doc.tables[0]
+    celda_des = tabla.rows[7].cells[0]
+    assert len(celda_des.tables) == 2
+    assert 'Indicadores clave de seguimiento' in celda_des.text
+    assert 'Resumen cuantitativo del estado de aprendices' in celda_des.text
+    p_sub_a = next(p for p in celda_des.paragraphs if p.text.startswith('a) '))
+    assert p_sub_a.alignment == WD_ALIGN_PARAGRAPH.JUSTIFY
+    assert p_sub_a.runs[0].bold is True
+    p_sub_b = next(p for p in celda_des.paragraphs if p.text.startswith('b) '))
+    assert p_sub_b.alignment == WD_ALIGN_PARAGRAPH.JUSTIFY
+    agenda_ps = [p for p in tabla.rows[4].cells[0].paragraphs if p.text.strip()]
+    assert any(p.text.startswith('◦ ') for p in agenda_ps)

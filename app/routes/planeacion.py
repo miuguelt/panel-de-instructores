@@ -23,6 +23,7 @@ from app.services.importacion_jobs import encolar_recalculo_resumen
 from app.services.estado_ficha import fecha_local
 from app.services.panorama_planeacion import construir_panorama
 from app.services.planeacion import comparar_fuentes, parsear_planeacion
+from app.services.planeacion_publicacion import obtener_planeacion_vigente
 from app.services.programa_formacion import parsear_programa
 from app.services.resultados_persistidos import (
     fecha_corte_bogota,
@@ -119,6 +120,7 @@ def analisis(ficha_id):
         carga_planeacion=ultima_version(ficha_id, TIPO_PLANEACION),
         carga_reporte=ultima_version(ficha_id, TIPO_REPORTE_JUICIOS),
         carga_programa=ultima_version(ficha_id, TIPO_PROGRAMA),
+        planeacion_v05=obtener_planeacion_vigente(ficha_id),
         versiones=versiones_ficha(ficha_id),
         etiquetas_tipo=ETIQUETAS_TIPO,
         error_planeacion=error_planeacion,

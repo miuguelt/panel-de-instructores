@@ -188,7 +188,30 @@ class PlaneacionV05RutasTestCase(unittest.TestCase):
         self.assertEqual(resp_nueva.status_code, 200)
         self.assertEqual(self.client.get('/instructor/formatos').status_code, 200)
         self.assertEqual(self.client.get(f'/instructor/fichas/{self.ficha.id}/formatos').status_code, 200)
-        self.assertEqual(self.client.get(f'/instructor/fichas/{self.ficha.id}/planeacion').status_code, 200)
+        resp_plan = self.client.get(f'/instructor/fichas/{self.ficha.id}/planeacion')
+        self.assertEqual(resp_plan.status_code, 200)
+        html_plan = resp_plan.get_data(as_text=True)
+        self.assertIn('Descargar V05 (.xlsx)', html_plan)
+        self.assertIn('Generada GFPI-F-134 V05', html_plan)
+
+        # Regenerar conservando ediciones previas y migrar desde la planeación cargada
+        resp_cons = self.client.post(
+            f'/instructor/fichas/{self.ficha.id}/formatos/planeacion-v05/regenerar',
+            data={
+                'porcentaje_directo': '80',
+                'incluir_etapa_practica': '1',
+                'conservar_ediciones': '1',
+                'nombre_proyecto': 'Software control de acceso CGAO Vélez',
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(resp_cons.status_code, 200)
+        resp_mig = self.client.post(
+            f'/instructor/fichas/{self.ficha.id}/formatos/planeacion-v05/migrar-cargada',
+            follow_redirects=True,
+        )
+        self.assertEqual(resp_mig.status_code, 200)
+        self.assertIn('Comparación: Planeación cargada vs. GFPI-F-134 V05', resp_mig.get_data(as_text=True))
 
     def test_reconstruccion_sin_pdf_desde_juicios_y_reutilizacion_hermana(self):
         ficha2 = Ficha(

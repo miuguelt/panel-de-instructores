@@ -78,39 +78,37 @@ def prellenar_cierre(
             f'Reunido el equipo ejecutor el {fecha_es(fecha_reunion)}, de {hora_inicio} a {hora_fin}, '
             f'en {lugar_enlace} (modalidad {modalidad}), se descargó y verificó el reporte oficial de juicios '
             f'evaluativos desde SENA SOFIA Plus para la ficha {ficha.codigo} ({ficha.nombre_programa}). '
-            f'El periodo lectivo comprende del {fecha_es(periodo.get("inicio_lectiva"))} al '
+            f'El periodo lectivo abarca del {fecha_es(periodo.get("inicio_lectiva"))} al '
             f'{fecha_es(periodo.get("fin_lectiva"))}, con fecha de finalización total de la ficha el '
             f'{fecha_es(ficha.fecha_fin)}, registrando una aprobación global de juicios del '
-            f'{stats.get("pct_global", 0)}% en aprendices en formación.'
+            f'{stats.get("pct_global", 0)}% en los aprendices en formación.'
         ),
-        '',
         '2. Consolidado de competencias desarrolladas:',
     ]
 
     comps = stats.get('competencias_stats', [])
     if comps:
         lines.append(
-            f'Se verificaron las {len(comps)} competencias registradas en el reporte de juicios evaluativos '
-            '(detalle completo de aprendices evaluados, por evaluar y RAPs en la tabla adjunta):'
+            f'Se revisaron las {len(comps)} competencias del reporte de juicios evaluativos '
+            '(el detalle de aprendices evaluados, por evaluar y RAPs se presenta en la tabla adjunta):'
         )
         for comp in comps:
             lines.append(
                 f'• {comp["nombre"]}: {comp["aprobados"]}/{comp["total"]} juicios aprobados ({comp["pct"]}%).'
             )
     else:
-        lines.append('• No se encontraron competencias con juicios cargados en el sistema a la fecha del cierre.')
+        lines.append('• Sin competencias registradas: no se encontraron juicios cargados en el sistema a la fecha del cierre.')
 
     resumen_estados = ', '.join(f'{k}: {v}' for k, v in sorted(estados.items())) if estados else 'Sin registros'
-    lines.append('')
     lines.append('3. Estado final de aprendices, novedades académicas y etapa productiva:')
     lines.append(
         f'De los {len(aprendices)} aprendices registrados en la ficha ({resumen_estados}), '
-        'se consolida el estado en tres grupos:'
+        'se consolida el cierre académico en los siguientes tres grupos:'
     )
     lines.append(f'• Aprendices en formación sin RAPs pendientes ({len(sin_pendientes)}):')
     if sin_pendientes:
         for a in sin_pendientes:
-            lines.append(f'  - {a.nombre_completo} — CC/TI {a.documento} ({etiqueta_estado(a.estado)}) [Sin RAPs pendientes]')
+            lines.append(f'  - {a.nombre_completo} — CC/TI {a.documento} · {etiqueta_estado(a.estado)}')
     else:
         lines.append('  - Ningún aprendiz cumple esta condición a la fecha de corte.')
 
@@ -118,21 +116,47 @@ def prellenar_cierre(
     if con_pendientes:
         for a in con_pendientes:
             pend = pendientes_por_ap.get(a.id, 0)
-            lines.append(f'  - {a.nombre_completo} — CC/TI {a.documento} ({etiqueta_estado(a.estado)}) [Pendientes: {pend} RAP(s)]')
+            lines.append(
+                f'  - {a.nombre_completo} — CC/TI {a.documento} · {etiqueta_estado(a.estado)} '
+                f'({pend} RAP(s) pendiente(s))'
+            )
     else:
         lines.append('  - Ningún aprendiz activo registra RAPs pendientes.')
 
     lines.append(f'• Aprendices con novedad académica, retiro, cancelación o traslado ({len(con_novedad)}):')
     if con_novedad:
         for a in con_novedad:
-            lines.append(f'  - {a.nombre_completo} — CC/TI {a.documento} ({etiqueta_estado(a.estado)})')
+            lines.append(f'  - {a.nombre_completo} — CC/TI {a.documento} · {etiqueta_estado(a.estado)}')
     else:
         lines.append('  - No se registran aprendices con novedades de retiro, cancelación o traslado.')
 
     if productiva_rem:
         lines.append(f'• Observaciones y remisiones de etapa productiva detectadas ({len(productiva_rem)}):')
         for r in productiva_rem[:15]:
-            lines.append(f'  - {r["nombre"]} ({r["documento"]}): {r["motivo"]}')
+            lines.append(f'  - {r["nombre"]} — {r["documento"]}: {r["motivo"]}')
+
+    resumen_cierre = [
+        {
+            'grupo': 'En formación sin RAPs pendientes',
+            'cantidad': str(len(sin_pendientes)),
+            'detalle': 'Habilitados para continuidad o etapa productiva sin pendientes lectivos.',
+        },
+        {
+            'grupo': 'En formación con RAPs pendientes',
+            'cantidad': str(len(con_pendientes)),
+            'detalle': 'Requieren registro o evaluación de resultados de aprendizaje pendientes.',
+        },
+        {
+            'grupo': 'Con novedad, retiro o traslado',
+            'cantidad': str(len(con_novedad)),
+            'detalle': 'Estados no activos verificados en el listado oficial de la ficha.',
+        },
+        {
+            'grupo': 'Total aprendices / Aprobación global',
+            'cantidad': str(len(aprendices)),
+            'detalle': f'Aprobación global de juicios en activos: {stats.get("pct_global", 0)}%.',
+        },
+    ]
 
     compromisos = [
         {
@@ -153,18 +177,18 @@ def prellenar_cierre(
 
     conclusiones = [
         (
-            f'1. En cumplimiento del primer objetivo, se verificó el desarrollo del periodo lectivo de la ficha '
-            f'{ficha.codigo} y el estado de los juicios evaluativos en SENA SOFIA Plus, con una aprobación global '
-            f'del {stats.get("pct_global", 0)}%.'
+            f'1. Verificado el cierre del periodo lectivo de la ficha {ficha.codigo} según el reporte oficial '
+            f'de SENA SOFIA Plus, se registra una aprobación global de juicios evaluativos del '
+            f'{stats.get("pct_global", 0)}%.'
         ),
         (
-            f'2. En cumplimiento del segundo objetivo, se validó el estado de los {len(aprendices)} aprendices '
-            f'registrados: {len(sin_pendientes)} sin RAPs pendientes, {len(con_pendientes)} con resultados '
-            f'pendientes por evaluar y {len(con_novedad)} con novedades de retiro, cancelación o traslado.'
+            f'2. De los {len(aprendices)} aprendices registrados, {len(sin_pendientes)} culminan sin RAPs pendientes, '
+            f'{len(con_pendientes)} mantienen resultados pendientes por evaluar y {len(con_novedad)} registran '
+            'novedad académica de retiro, cancelación o traslado.'
         ),
         (
-            '3. En cumplimiento del tercer objetivo, se acuerda remitir el presente consolidado y sus soportes a '
-            'Coordinación Académica para el seguimiento de novedades y etapa productiva.'
+            '3. Se acuerda remitir el consolidado de competencias, novedades y observaciones de etapa productiva '
+            'a Coordinación Académica para el trámite institucional correspondiente.'
         ),
         f'Siendo las {hora_fin} del {fecha_es(fecha_reunion)}, se da por terminada la reunión y se suscribe la presente acta.',
     ]
@@ -192,6 +216,7 @@ def prellenar_cierre(
             'aprendices_activos': len(activos),
             'aprendices_sin_pendientes': len(sin_pendientes),
             'aprendices_con_pendientes': len(con_pendientes),
+            'resumen_cierre': resumen_cierre,
             'tabla_competencias': tabla_competencias,
             'compromisos': compromisos,
             'asistentes': asistentes_base(instructores),

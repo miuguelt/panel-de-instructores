@@ -100,7 +100,7 @@ def prellenar_avance(
             f'en {lugar_enlace} (modalidad {modalidad}), se realizó el seguimiento académico y operativo '
             f'correspondiente a {etiqueta_corte} de la ficha {ficha.codigo} ({ficha.nombre_programa}). '
             f'El periodo lectivo abarca del {fecha_es(periodo.get("inicio_lectiva"))} al '
-            f'{fecha_es(periodo.get("fin_lectiva"))}, encontrándose actualmente en la fase '
+            f'{fecha_es(periodo.get("fin_lectiva"))}, encontrándose en la fase '
             f'«{periodo.get("fase_label", "Por definir")}» con un avance en tiempo del {pct_tiempo}% '
             f'y {periodo.get("dias_restantes_lectiva", "N/A")} días restantes de etapa lectiva.'
         ),
@@ -113,21 +113,26 @@ def prellenar_avance(
             f'puntos porcentuales), con {res_p["resultados_completos"]} de {res_p["resultados_planeados"]} '
             'resultados de aprendizaje completados.'
         )
+        detalle_plan = (
+            f'Esperado: {res_p["avance_esperado"]}% · Brecha: {res_p["brecha_vs_esperado"]:+d} pp · '
+            f'{res_p["resultados_completos"]}/{res_p["resultados_planeados"]} RAPs'
+        )
+        valor_plan = f'{res_p["avance_global"]}%'
     else:
         lines.append(
-            '• Comparativo con planeación pedagógica: no se registra una planeación pedagógica activa en el sistema '
+            '• Comparativo con planeación pedagógica: aún no se registra una planeación pedagógica activa en el sistema '
             'para calcular la brecha por horas.'
         )
+        valor_plan = 'Sin planeación'
+        detalle_plan = 'No hay planeación pedagógica activa para calcular brecha por horas.'
 
-    lines.append('')
     lines.append('1.1 Grupo de instructores vinculado al programa:')
     if instructores:
         for inst in instructores:
-            lines.append(f'• {inst["nombre"]} — {inst["rol"]}')
+            lines.append(f'  - {inst["nombre"]} — {inst["rol"]}')
     else:
-        lines.append('• Equipo ejecutor pendiente por asignar en el sistema.')
+        lines.append('  - Equipo ejecutor pendiente por asignar en el sistema.')
 
-    lines.append('')
     lines.append('2. Aprendices matriculados a la fecha y seguimiento de novedades:')
     lines.append(
         f'• Población total registrada: {len(aprendices)} aprendices, de los cuales {en_formacion} permanecen '
@@ -142,29 +147,54 @@ def prellenar_avance(
         f'{planes_pendientes} plan(es) de mejoramiento pendiente(s) y {aplazamientos} aplazamiento(s) vigente(s).'
     )
 
-    lines.append('')
     lines.append('3. Disponibilidad de ambientes, equipos, modalidad y materiales de formación:')
     lines.append(f'• Modalidad de formación: {modalidad}, desarrollada en {lugar_enlace}.')
     lines.append(f'• Ambientes y equipos disponibles: {ambientes_equipos}')
     cod_txt = codigo_proyecto or 'Por definir'
     lines.append(
         f'• Materiales de formación (código proyecto SENA SOFIA Plus: {cod_txt}): '
-        f'Disponibilidad reportada — {materiales_disponibles}.'
+        f'disponibilidad reportada — {materiales_disponibles}.'
     )
 
-    lines.append('')
     lines.append('4. Análisis de juicios evaluativos y detalle de competencias:')
+    total_con_juicios = stats['resumen'].get('total_aprendices_con_juicios', 0)
     lines.append(
         f'• Aprobación global de juicios evaluativos: {pct_raps}% sobre '
-        f'{stats["resumen"].get("total_aprendices_con_juicios", 0)} aprendiz(ces) con juicios registrados.'
+        f'{total_con_juicios} aprendiz(ces) con juicios registrados.'
     )
     comps_eval = sum(1 for c in tabla_competencias if int(c.get('evaluados') or 0) > 0)
     comps_pend = len(tabla_competencias) - comps_eval
     lines.append(
         f'• Consolidado por competencia: {len(tabla_competencias)} competencia(s) analizada(s) '
         f'({comps_eval} con evaluación registrada y {comps_pend} pendiente(s) por iniciar o evaluar). '
-        'El detalle por fases del proyecto formativo y por competencia/RAP se presenta en las tablas adjuntas.'
+        'Los indicadores ejecutivos, el cronograma por fases y el detalle por competencia/RAP se presentan en las tablas adjuntas.'
     )
+
+    resumen_indicadores = [
+        {
+            'indicador': 'Avance en tiempo lectivo',
+            'valor': f'{pct_tiempo}%',
+            'detalle': (
+                f'Fase «{periodo.get("fase_label", "Por definir")}» · '
+                f'{periodo.get("dias_restantes_lectiva", "N/A")} días restantes'
+            ),
+        },
+        {
+            'indicador': 'Juicios evaluativos aprobados',
+            'valor': f'{pct_raps}%',
+            'detalle': f'{total_con_juicios} aprendiz(ces) con juicios · {comps_eval}/{len(tabla_competencias)} competencias evaluadas',
+        },
+        {
+            'indicador': 'Planeación pedagógica',
+            'valor': valor_plan,
+            'detalle': detalle_plan,
+        },
+        {
+            'indicador': 'Población y alertas',
+            'valor': f'{en_formacion}/{len(aprendices)} activos',
+            'detalle': f'{alertas_activas} alerta(s) activa(s) · {planes_pendientes} plan(es) · {alertas_comite} en comité',
+        },
+    ]
 
     compromisos = [
         {
@@ -208,13 +238,12 @@ def prellenar_avance(
         ),
         'desarrollo': '\n'.join(lines),
         'conclusiones': (
-            f'1. En cumplimiento del primer objetivo, al corte del {fecha_es(fecha_reunion)}, la ficha {ficha.codigo} '
-            f'presenta un {pct_raps}% de juicios evaluativos aprobados frente a un {pct_tiempo}% de tiempo lectivo '
-            f'transcurrido, con {en_formacion} aprendices en formación activa de {len(aprendices)} matriculados.\n\n'
-            f'2. En cumplimiento del segundo objetivo, se verificaron las condiciones de modalidad ({modalidad}), '
-            f'materiales ({materiales_disponibles}) y ambientes de formación, priorizando el registro oportuno de '
-            f'juicios en SENA SOFIA Plus y el acompañamiento a los {planes_pendientes} plan(es) de mejoramiento '
-            f'pendiente(s) y {alertas_activas} alerta(s) activa(s).\n\n'
+            f'1. Al corte del {fecha_es(fecha_reunion)}, la ficha {ficha.codigo} alcanza un {pct_raps}% de juicios '
+            f'evaluativos aprobados frente a un {pct_tiempo}% de tiempo lectivo transcurrido, manteniendo '
+            f'{en_formacion} aprendices en formación activa de {len(aprendices)} matriculados.\n'
+            f'2. Verificadas las condiciones de modalidad ({modalidad}), materiales ({materiales_disponibles}) y '
+            f'ambientes de formación, se prioriza el registro oportuno de juicios en SENA SOFIA Plus y el '
+            f'acompañamiento a {planes_pendientes} plan(es) de mejoramiento pendiente(s) y {alertas_activas} alerta(s) activa(s).\n'
             f'Siendo las {hora_fin} del {fecha_es(fecha_reunion)}, se da por terminada la reunión y se suscribe la presente acta.'
         ),
         'anexos_texto': 'Reporte oficial de juicios evaluativos, consolidado de seguimiento de aprendices y planeación pedagógica vigente.',
@@ -230,6 +259,7 @@ def prellenar_avance(
             'alertas_activas': alertas_activas,
             'alertas_comite': alertas_comite,
             'planes_pendientes': planes_pendientes,
+            'resumen_indicadores': resumen_indicadores,
             'tabla_fases': tabla_fases,
             'tabla_competencias': tabla_competencias,
             'compromisos': compromisos,

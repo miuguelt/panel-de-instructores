@@ -1,10 +1,9 @@
-"""Primitivas XML, tipográficas, de subtablas e imágenes para actas Word (.docx)."""
+"""Primitivas XML de tablas, subtablas, imágenes y plantilla para actas Word (.docx)."""
 
 from __future__ import annotations
 
 import copy
 import io
-import re
 from pathlib import Path
 
 import docx
@@ -12,145 +11,21 @@ from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
-from docx.shared import Inches, Pt, RGBColor
+from docx.shared import Inches, Pt
 from PIL import Image
 
-_RE_TITULO_NUM = re.compile(r'^\d+(?:\.\d+)?\.\s+.+')
-_RE_SUBINCISO = re.compile(r'^[a-z]\)\s+.+')
-
-
-def _set_cell_lines(
-    cell,
-    lineas: list[tuple[str, bool]],
-    *,
-    font_size_pt: float = 9.5,
-) -> None:
-    """Reemplaza los párrafos de una celda preservando el estilo base."""
-    primer_p = cell.paragraphs[0]
-    for p in list(cell.paragraphs[1:]):
-        el = p._element
-        el.getparent().remove(el)
-
-    primer_p.clear()
-    if not lineas:
-        return
-
-    for idx, (texto, negrita) in enumerate(lineas):
-        p = primer_p if idx == 0 else cell.add_paragraph()
-        p.paragraph_format.space_before = Pt(2)
-        p.paragraph_format.space_after = Pt(2.5)
-        p.paragraph_format.line_spacing = 1.15
-        run = p.add_run(texto)
-        run.bold = negrita
-        run.font.name = 'Arial'
-        run.font.size = Pt(font_size_pt)
-
-
-def _limpiar_celda(cell):
-    primer_p = cell.paragraphs[0]
-    for p in list(cell.paragraphs[1:]):
-        el = p._element
-        el.getparent().remove(el)
-    primer_p.clear()
-    return primer_p
-
-
-def _escribir_run(
-    p,
-    texto: str,
-    *,
-    negrita: bool = False,
-    font_size_pt: float = 9.5,
-    color: RGBColor | None = None,
-):
-    run = p.add_run(texto)
-    run.bold = negrita
-    run.font.name = 'Arial'
-    run.font.size = Pt(font_size_pt)
-    if color is not None:
-        run.font.color.rgb = color
-    return run
-
-
-def _set_cell_rich_lines(
-    cell,
-    texto: str,
-    *,
-    font_size_pt: float = 9.5,
-    encabezado: str | None = None,
-    extras: list[tuple[str, bool]] | None = None,
-) -> None:
-    """Renderiza texto estructurado con títulos en negrita, viñetas con sangría e interlineado legible."""
-    primer_p = _limpiar_celda(cell)
-    primero_usado = False
-
-    def _nuevo_p():
-        nonlocal primero_usado
-        if not primero_usado:
-            primero_usado = True
-            return primer_p
-        return cell.add_paragraph()
-
-    if encabezado:
-        p = _nuevo_p()
-        p.paragraph_format.space_before = Pt(2)
-        p.paragraph_format.space_after = Pt(4)
-        p.paragraph_format.line_spacing = 1.15
-        p.paragraph_format.keep_with_next = True
-        _escribir_run(p, encabezado, negrita=True, font_size_pt=font_size_pt, color=RGBColor(0x11, 0x18, 0x27))
-
-    lineas = [ln.rstrip() for ln in (texto or '').splitlines()]
-    if not any(lineas) and not encabezado and not extras:
-        return
-
-    for raw in lineas:
-        limpia = raw.strip()
-        if not limpia:
-            continue
-
-        p = _nuevo_p()
-        p.paragraph_format.line_spacing = 1.15
-
-        if _RE_TITULO_NUM.match(limpia) and len(limpia) <= 130:
-            p.paragraph_format.space_before = Pt(7 if primero_usado else 2)
-            p.paragraph_format.space_after = Pt(3)
-            p.paragraph_format.keep_with_next = True
-            _escribir_run(p, limpia, negrita=True, font_size_pt=font_size_pt, color=RGBColor(0x11, 0x18, 0x27))
-        elif raw.startswith('  - ') or raw.startswith('    -') or _RE_SUBINCISO.match(limpia):
-            p.paragraph_format.left_indent = Inches(0.36)
-            p.paragraph_format.first_line_indent = Inches(-0.14)
-            p.paragraph_format.space_before = Pt(1)
-            p.paragraph_format.space_after = Pt(2.5)
-            _escribir_run(p, limpia, negrita=False, font_size_pt=font_size_pt)
-        elif limpia.startswith('• ') or limpia.startswith('- '):
-            p.paragraph_format.left_indent = Inches(0.22)
-            p.paragraph_format.first_line_indent = Inches(-0.14)
-            p.paragraph_format.space_before = Pt(1.5)
-            p.paragraph_format.space_after = Pt(2.5)
-            idx_sep = limpia.find(':')
-            if 2 < idx_sep <= 55:
-                _escribir_run(p, limpia[: idx_sep + 1], negrita=True, font_size_pt=font_size_pt)
-                _escribir_run(p, limpia[idx_sep + 1 :], negrita=False, font_size_pt=font_size_pt)
-            else:
-                _escribir_run(p, limpia, negrita=False, font_size_pt=font_size_pt)
-        else:
-            p.paragraph_format.space_before = Pt(1.5)
-            p.paragraph_format.space_after = Pt(4)
-            _escribir_run(p, limpia, negrita=False, font_size_pt=font_size_pt)
-
-    if extras:
-        for txt_extra, negrita in extras:
-            p = _nuevo_p()
-            p.paragraph_format.line_spacing = 1.15
-            p.paragraph_format.space_before = Pt(6 if negrita else 1.5)
-            p.paragraph_format.space_after = Pt(2.5)
-            if negrita:
-                p.paragraph_format.keep_with_next = True
-            _escribir_run(p, txt_extra, negrita=negrita, font_size_pt=font_size_pt)
+from app.services.actas_docx_texto import (
+    COLOR_TITULO_OSCURO,
+    COLOR_VERDE_SENA,
+    _escribir_run,
+)
 
 
 def _aplicar_sombreado_celda(cell, hex_color: str) -> None:
+    """Aplica color de fondo OOXML a una celda."""
     tc_pr = cell._tc.get_or_add_tcPr()
+    for prev in tc_pr.findall(qn('w:shd')):
+        tc_pr.remove(prev)
     shd = OxmlElement('w:shd')
     shd.set(qn('w:val'), 'clear')
     shd.set(qn('w:color'), 'auto')
@@ -159,7 +34,10 @@ def _aplicar_sombreado_celda(cell, hex_color: str) -> None:
 
 
 def _aplicar_margenes_celda(cell, *, top: int = 65, bottom: int = 65, left: int = 100, right: int = 100) -> None:
+    """Define márgenes internos en dxa para una celda Word."""
     tc_pr = cell._tc.get_or_add_tcPr()
+    for prev in tc_pr.findall(qn('w:tcMar')):
+        tc_pr.remove(prev)
     mar = OxmlElement('w:tcMar')
     for lado, val in (('top', top), ('bottom', bottom), ('left', left), ('right', right)):
         el = OxmlElement(f'w:{lado}')
@@ -170,7 +48,10 @@ def _aplicar_margenes_celda(cell, *, top: int = 65, bottom: int = 65, left: int 
 
 
 def _aplicar_bordes_subtabla(subtabla) -> None:
+    """Dibuja bordes sutiles uniformes en una subtabla embebida."""
     tbl_pr = subtabla._tbl.tblPr
+    for prev in tbl_pr.findall(qn('w:tblBorders')):
+        tbl_pr.remove(prev)
     borders = OxmlElement('w:tblBorders')
     for lado in ('top', 'left', 'bottom', 'right', 'insideH', 'insideV'):
         el = OxmlElement(f'w:{lado}')
@@ -183,10 +64,45 @@ def _aplicar_bordes_subtabla(subtabla) -> None:
 
 
 def _marcar_fila_subtabla(row, *, es_encabezado: bool = False) -> None:
+    """Impide partir filas de subtabla y repite el encabezado si cambia de página."""
     tr_pr = row._tr.get_or_add_trPr()
-    tr_pr.append(OxmlElement('w:cantSplit'))
-    if es_encabezado:
+    if not tr_pr.findall(qn('w:cantSplit')):
+        tr_pr.append(OxmlElement('w:cantSplit'))
+    if es_encabezado and not tr_pr.findall(qn('w:tblHeader')):
         tr_pr.append(OxmlElement('w:tblHeader'))
+
+
+def _marcar_fila_sin_corte(row) -> None:
+    """Evita que una fila de tabla principal se divida entre dos páginas."""
+    tr_pr = row._tr.get_or_add_trPr()
+    if not tr_pr.findall(qn('w:cantSplit')):
+        tr_pr.append(OxmlElement('w:cantSplit'))
+
+
+def _mantener_fila_con_siguiente(row) -> None:
+    """Mantiene los párrafos de una fila de título/encabezado unidos a la fila siguiente."""
+    for cell in row.cells:
+        for p in cell.paragraphs:
+            p.paragraph_format.keep_with_next = True
+
+
+def _limpiar_ultimo_parrafo_vacio_si_existe(cell) -> None:
+    """Elimina un párrafo espaciador mínimo previo cuando se encadena otra subtabla."""
+    children = list(cell._tc)
+    if len(children) >= 2 and children[-1].tag.endswith('}p') and children[-2].tag.endswith('}tbl'):
+        p_el = children[-1]
+        if not ''.join(p_el.itertext()).strip():
+            cell._tc.remove(p_el)
+
+
+def _agregar_parrafo_cierre_minimo(cell) -> None:
+    """Añade el <w:p> obligatorio tras una tabla embebida sin generar espacio visual en blanco."""
+    p_fin = cell.add_paragraph()
+    p_fin.paragraph_format.space_before = Pt(0)
+    p_fin.paragraph_format.space_after = Pt(0)
+    p_fin.paragraph_format.line_spacing = 1.0
+    run = p_fin.add_run('')
+    run.font.size = Pt(1)
 
 
 def _agregar_tabla_embebida(
@@ -197,16 +113,23 @@ def _agregar_tabla_embebida(
     col_widths_in: list[float],
     *,
     center_cols: tuple[int, ...] = (),
+    justify_cols: tuple[int, ...] = (),
+    bold_cols: tuple[int, ...] = (),
+    indent_titulo_in: float = 0.0,
 ) -> None:
     """Inserta una subtabla formateada con encabezado SENA y filas legibles dentro de una celda."""
     if not filas:
         return
 
+    _limpiar_ultimo_parrafo_vacio_si_existe(cell)
+
     p_tit = cell.add_paragraph()
-    p_tit.paragraph_format.space_before = Pt(8)
+    p_tit.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p_tit.paragraph_format.left_indent = Inches(indent_titulo_in)
+    p_tit.paragraph_format.space_before = Pt(7)
     p_tit.paragraph_format.space_after = Pt(3)
     p_tit.paragraph_format.keep_with_next = True
-    _escribir_run(p_tit, titulo, negrita=True, font_size_pt=9.5, color=RGBColor(0x11, 0x18, 0x27))
+    _escribir_run(p_tit, titulo, negrita=True, font_size_pt=9.5, color=COLOR_TITULO_OSCURO)
 
     sub = cell.add_table(rows=1 + len(filas), cols=len(encabezados))
     sub.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -219,14 +142,14 @@ def _agregar_tabla_embebida(
         c = hdr_row.cells[col_idx]
         c.width = Inches(col_widths_in[col_idx])
         _aplicar_sombreado_celda(c, 'E8F3EA')
-        _aplicar_margenes_celda(c, top=75, bottom=75, left=90, right=90)
+        _aplicar_margenes_celda(c, top=70, bottom=70, left=85, right=85)
         p = c.paragraphs[0]
         p.paragraph_format.space_before = Pt(1)
         p.paragraph_format.space_after = Pt(1)
         p.paragraph_format.line_spacing = 1.1
         if col_idx in center_cols:
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        _escribir_run(p, texto_hdr, negrita=True, font_size_pt=8.5, color=RGBColor(0x14, 0x53, 0x2D))
+        _escribir_run(p, texto_hdr, negrita=True, font_size_pt=8.5, color=COLOR_VERDE_SENA)
 
     for row_idx, valores in enumerate(filas):
         row = sub.rows[row_idx + 1]
@@ -236,28 +159,19 @@ def _agregar_tabla_embebida(
             c = row.cells[col_idx]
             c.width = Inches(col_widths_in[col_idx])
             _aplicar_sombreado_celda(c, fondo)
-            _aplicar_margenes_celda(c, top=60, bottom=60, left=90, right=90)
+            _aplicar_margenes_celda(c, top=55, bottom=55, left=85, right=85)
             p = c.paragraphs[0]
             p.paragraph_format.space_before = Pt(1)
             p.paragraph_format.space_after = Pt(1)
             p.paragraph_format.line_spacing = 1.15
             if col_idx in center_cols:
                 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            _escribir_run(p, str(val or ''), negrita=False, font_size_pt=8.5)
+            elif col_idx in justify_cols:
+                p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+            _escribir_run(p, str(val or ''), negrita=(col_idx in bold_cols), font_size_pt=8.5)
 
-    p_fin = cell.add_paragraph()
-    p_fin.paragraph_format.space_before = Pt(2)
-    p_fin.paragraph_format.space_after = Pt(2)
-
-
-def _agregar_texto(cell, texto: str, *, negrita: bool = False, font_size_pt: float = 9.5) -> None:
-    p = cell.add_paragraph()
-    p.paragraph_format.space_before = Pt(1)
-    p.paragraph_format.space_after = Pt(2)
-    run = p.add_run(texto)
-    run.bold = negrita
-    run.font.name = 'Arial'
-    run.font.size = Pt(font_size_pt)
+    # OOXML exige que una celda termine con <w:p>; lo dejamos compacto para evitar saltos vacíos.
+    _agregar_parrafo_cierre_minimo(cell)
 
 
 def _insertar_imagen_en_celda(
@@ -289,6 +203,7 @@ def _insertar_imagen_en_celda(
             ancho_in = max(0.35, max_height_in / ratio)
 
     p = cell.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.space_before = Pt(2)
     p.paragraph_format.space_after = Pt(2)
     p.add_run().add_picture(buffer, width=Inches(ancho_in))
@@ -296,17 +211,17 @@ def _insertar_imagen_en_celda(
 
 
 def _eliminar_instrucciones(doc: docx.Document) -> None:
-    """Elimina los párrafos y la tabla final de instrucciones del formato GOR-F-084."""
+    """Elimina las instrucciones finales y párrafos vacíos innecesarios del formato GOR-F-084."""
     if len(doc.tables) > 1:
         tbl_instr = doc.tables[1]._element
         tbl_instr.getparent().remove(tbl_instr)
 
     eliminar = False
-    for idx, p in enumerate(list(doc.paragraphs)):
+    for p in list(doc.paragraphs):
         txt = (p.text or '').strip()
         if txt.startswith('Instrucciones'):
             eliminar = True
-        if eliminar or (not txt and idx >= 2):
+        if eliminar or not txt:
             el = p._element
             parent = el.getparent()
             if parent is not None:

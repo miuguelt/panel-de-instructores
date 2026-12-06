@@ -76,10 +76,24 @@
                         </small>
                     </div>
                     <a class="btn btn-xs btn-primary pl-btn-download" href="{{ url_for('planeacion.descargar_version', ficha_id=ficha.id, version_id=doc_planeacion.id) }}" download="{{ doc_planeacion.nombre_archivo }}" title="Descargar archivo de planeación (v{{ doc_planeacion.version }})">
-                        ⬇️ Descargar
+                        ⬇️ Descargar cargada
                     </a>
                 </div>
+                <p class="pl-note" style="margin-top:0.35rem;">
+                    Origen:
+                    <span class="pl-chip {{ 'pl-tone-success' if (doc_planeacion.detalle and 'gfpi-f-134' in doc_planeacion.detalle.lower()) else 'pl-tone-info' }} is-tone">
+                        {{ 'Generada GFPI-F-134 V05' if (doc_planeacion.detalle and 'gfpi-f-134' in doc_planeacion.detalle.lower()) else 'Cargada manualmente' }}
+                    </span>
+                </p>
                 {% endif %}
+                <div style="display:flex; flex-wrap:wrap; gap:0.4rem; margin:0.5rem 0;">
+                    <a class="btn btn-xs btn-outline" href="{{ url_for('formatos.editor_planeacion_v05', ficha_id=ficha.id) }}" title="Abrir asistente, comparador y editor GFPI-F-134 V05">
+                        📝 {{ 'Editar / comparar V05' if planeacion_v05 else 'Generar V05 (PDF + Juicios)' }}
+                    </a>
+                    <a class="btn btn-xs btn-primary" href="{{ url_for('formatos.descargar_planeacion_v05', ficha_id=ficha.id) }}" title="Descargar el formato oficial GFPI-F-134 Versión 05 generado por el panel">
+                        ⬇️ Descargar V05 (.xlsx)
+                    </a>
+                </div>
                 <div class="pl-dropzone" data-input-target="input-planeacion">
                     <span class="pl-dropzone-icon">📁</span>
                     <span class="pl-dropzone-text">{{ 'Arrastre aquí una nueva planeación o haga clic para actualizar' if version_planeacion else 'Arrastre el archivo .xlsx o haga clic' }}</span>
