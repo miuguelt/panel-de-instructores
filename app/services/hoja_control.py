@@ -158,6 +158,8 @@ def generar_hoja_control(ficha, aprendiz) -> bytes:
 def _nombre_archivo(aprendiz) -> str:
     """Nombre de archivo legible y sin caracteres problemáticos para el aprendiz."""
     documento = re.sub(r'[^A-Za-z0-9]+', '', str(getattr(aprendiz, 'documento', '') or ''))
+    tipo_raw = str(getattr(aprendiz, 'tipo_documento', None) or '').strip()
+    tipo_documento = re.sub(r'[^A-Za-z0-9]+', '', sin_acentos(tipo_raw)).upper() or 'CC'
     nombre_completo = (
         f"{getattr(aprendiz, 'nombre', None) or ''} {getattr(aprendiz, 'apellidos', None) or ''}"
     )
@@ -165,7 +167,10 @@ def _nombre_archivo(aprendiz) -> str:
     nombre_limpio = re.sub(
         r'[^A-Za-z0-9]+', '_', sin_acentos(nombre)
     ).strip('_').upper()
-    return f'GD-F-003_Hoja_Control_{documento or "sin_documento"}_{nombre_limpio or "APRENDIZ"}.xlsx'
+    return (
+        f'GD-F-003_Hoja_Control_{nombre_limpio or "APRENDIZ"}'
+        f'_{tipo_documento}_{documento or "sin_documento"}.xlsx'
+    )
 
 
 def nombre_descarga_hoja_control(aprendiz) -> str:
@@ -214,6 +219,7 @@ def huella_paquete_hojas_control(ficha, aprendices: Iterable) -> str:
     stat = ruta_plantilla_gd_f_003().stat()
     hasher = hashlib.sha256()
     partes_ficha = (
+        'v2_nombre_tipo_doc',
         str(getattr(ficha, 'id', '') or ''),
         str(getattr(ficha, 'codigo', '') or ''),
         str(getattr(ficha, 'codigo_programa', '') or ''),

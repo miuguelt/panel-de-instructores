@@ -181,7 +181,7 @@ def test_nombre_de_descarga_sin_acentos_ni_espacios(entorno_hoja_control):
         nombre = nombre_descarga_hoja_control(aprendiz)
         paquete = nombre_descarga_paquete(ficha)
 
-    assert nombre == 'GD-F-003_Hoja_Control_1005248950_CRISTIAN_YESID_MUNOZ_QUIROGA.xlsx'
+    assert nombre == 'GD-F-003_Hoja_Control_CRISTIAN_YESID_MUNOZ_QUIROGA_CC_1005248950.xlsx'
     assert ' ' not in nombre and 'Ñ' not in nombre
     assert paquete == 'GD-F-003_Hojas_Control_Ficha_3235642.zip'
 
