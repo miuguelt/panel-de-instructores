@@ -1,19 +1,19 @@
 <script id="aprendiz-experiencia-data" type="application/json">{{ experiencia_data|tojson }}</script>
 <section class="learner-experience" id="aprendiz-experiencia" aria-labelledby="experience-title">
     <div class="experience-heading">
-        <div><span class="eyebrow">Tu recorrido de aprendizaje</span><h2 id="experience-title">Un paso a la vez</h2></div>
+        <div><h2 id="experience-title">Un paso a la vez</h2><p class="learner-progress-note">Tu recorrido de aprendizaje en la ficha</p></div>
         <button type="button" id="experience-resume" class="btn btn-outline" hidden>Continuar donde ibas</button>
     </div>
     <div class="experience-focus-grid">
         <article class="experience-card experience-next-card" aria-labelledby="experience-next-title">
-            <span class="experience-kicker">Tu siguiente paso</span>
             <h3 id="experience-next-title">{{ experiencia_data.next_action.title }}</h3>
+            <p class="learner-progress-note">Tu siguiente paso</p>
             <p>{{ experiencia_data.next_action.reason }}</p>
             <button type="button" id="experience-next-action" class="btn btn-primary">{{ experiencia_data.next_action.button }}</button>
         </article>
         <article class="experience-card" aria-labelledby="experience-weekly-title">
-            <span class="experience-kicker">Una meta a tu ritmo</span>
             <h3 id="experience-weekly-title">Tus entregas de esta semana</h3>
+            <p class="learner-progress-note">Una meta a tu ritmo</p>
             <p class="experience-weekly-score"><strong id="experience-weekly-count">{{ experiencia_data.weekly.count }}</strong> evidencias entregadas</p>
             <p>Objetivo confirmado: <strong id="experience-weekly-target">{{ experiencia_data.preferences.weeklyGoal }}</strong> entregas.</p>
             <div id="experience-weekly-progress" class="experience-progress" role="progressbar" aria-label="Avance de tu meta semanal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ experiencia_data.weekly.percent }}" style="--experience-percent: {{ experiencia_data.weekly.percent }}%;"><span aria-hidden="true"></span></div>

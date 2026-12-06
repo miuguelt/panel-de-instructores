@@ -83,22 +83,22 @@
     --navbar-control-border-hover: rgba(255, 255, 255, 0.55);
     --navbar-text-muted: rgba(255, 255, 255, 0.94);
 
-    /* Rellenos semánticos sólidos: mismo color accesible en los tres temas */
-    --status-success-solid: #2d8500;
+    /* Rellenos semánticos sólidos: mismo color accesible en todos los temas */
+    --status-success-solid: #23533A;
     --status-success-solid-on: #ffffff;
-    --status-info-solid: #1d4ed8;
+    --status-info-solid: #1E4D6B;
     --status-info-solid-on: #ffffff;
-    --status-warning-solid: #ff6a00;
-    --status-warning-solid-on: #0f172a;
-    --status-danger-solid: #dc2626;
+    --status-warning-solid: #D97706;
+    --status-warning-solid-on: #1A1A1D;
+    --status-danger-solid: #B21E18;
     --status-danger-solid-on: #ffffff;
-    --status-danger-solid-hover: #b91c1c;
-    --status-success-solid-hover: #1e5900;
-    --status-info-solid-hover: #1e40af;
-    --status-warning-glow: rgba(245, 158, 11, 0.35);
-    --status-danger-glow: rgba(220, 38, 38, 0.35);
-    --status-success-glow: rgba(16, 185, 129, 0.35);
-    --status-info-glow: rgba(29, 78, 216, 0.32);
+    --status-danger-solid-hover: #8F1612;
+    --status-success-solid-hover: #183B28;
+    --status-info-solid-hover: #163950;
+    --status-warning-glow: rgba(217, 119, 6, 0.25);
+    --status-danger-glow: rgba(178, 30, 24, 0.25);
+    --status-success-glow: rgba(35, 83, 58, 0.25);
+    --status-info-glow: rgba(30, 77, 107, 0.25);
 
     /* Sistema de elevación y profundidad tridimensional */
     --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
@@ -142,18 +142,18 @@
     --modal-backdrop: color-mix(in srgb, var(--text-strong) 72%, transparent);
 
     /* Tokens semánticos institucionales accesibles (WCAG 2.1 AA) */
-    --status-success-text: #166534;
-    --status-success-bg: rgba(22, 101, 52, 0.12);
-    --status-success-border: rgba(22, 101, 52, 0.28);
-    --status-info-text: #1d4ed8;
-    --status-info-bg: rgba(29, 78, 216, 0.12);
-    --status-info-border: rgba(29, 78, 216, 0.28);
-    --status-warning-text: #7c2d12;
-    --status-warning-bg: rgba(245, 158, 11, 0.14);
-    --status-warning-border: rgba(245, 158, 11, 0.32);
-    --status-danger-text: #991b1b;
-    --status-danger-bg: rgba(239, 68, 68, 0.12);
-    --status-danger-border: rgba(239, 68, 68, 0.28);
+    --status-success-text: #1B4D2E;
+    --status-success-bg: rgba(35, 83, 58, 0.10);
+    --status-success-border: rgba(35, 83, 58, 0.28);
+    --status-info-text: #1E4D6B;
+    --status-info-bg: rgba(30, 77, 107, 0.10);
+    --status-info-border: rgba(30, 77, 107, 0.28);
+    --status-warning-text: #7C2D12;
+    --status-warning-bg: rgba(217, 119, 6, 0.13);
+    --status-warning-border: rgba(217, 119, 6, 0.32);
+    --status-danger-text: #991B1B;
+    --status-danger-bg: rgba(178, 30, 24, 0.10);
+    --status-danger-border: rgba(178, 30, 24, 0.28);
 
     /* Alias de conveniencia semántica */
     --color-success-accessible: var(--status-success-text);
@@ -197,41 +197,41 @@
 }
 
 /* =========================================
-   TEMA 1: ELEGANT (Refinado, profesional)
-   Indigo + grises cálidos + sombras suaves
+   TEMA 1: MARFIL EDITORIAL / ELEGANT
+   Papel marfil claro + filetes sepia + tinta fruto
 ========================================= */
 :root, [data-theme="light"], [data-theme="elegant"] {
     color-scheme: light;
-    --bg-base: #f8f9fc;
-    --bg-surface: #f0f2f7;
-    --bg-card: #ffffff;
+    --bg-base: #FAF8F3;
+    --bg-surface: #F2EFE6;
+    --bg-card: #FFFFFF;
 
-    --text-strong: #1a1a2e;
-    --text-main: #4a4a68;
-    --text-muted: #595975;
+    --text-strong: #1A1A1D;
+    --text-main: #333336;
+    --text-muted: #59554B;
 
-    --border-divider: #e8e8f0;
-    --border-subtle: #d4d4e0;
+    --border-divider: #DED7C8;
+    --border-subtle: #C9C0AE;
 
-    --accent-primary: #4f46e5;
-    --accent-hover: #4338ca;
-    --accent-glow: rgba(99, 102, 241, 0.15);
+    --accent-primary: #1E4D33;
+    --accent-hover: #153825;
+    --accent-glow: rgba(30, 77, 51, 0.14);
 
-    /* Capas de vidrio calibradas: el texto conserva AA sobre el compuesto */
-    --surface-glass-subtle: rgba(255, 255, 255, 0.58);
-    --surface-glass: rgba(255, 255, 255, 0.80);
-    --surface-glass-strong: rgba(255, 255, 255, 0.90);
-    --surface-glass-overlay: rgba(248, 249, 252, 0.88);
-    --surface-data: #ffffff;
-    --surface-control: rgba(255, 255, 255, 0.72);
-    --surface-hover: rgba(79, 70, 229, 0.07);
-    --surface-selected: rgba(79, 70, 229, 0.12);
-    --surface-header: rgba(255, 255, 255, 0.86);
-    --border-glass: rgba(79, 70, 229, 0.20);
-    --border-glass-strong: rgba(79, 70, 229, 0.42);
-    --border-control: #8b8ba6;
-    --border-data: #e2e8f0;
-    --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    /* Capas calibradas: el texto conserva AA sobre el compuesto */
+    --surface-glass-subtle: rgba(255, 255, 255, 0.65);
+    --surface-glass: rgba(255, 255, 255, 0.86);
+    --surface-glass-strong: rgba(255, 255, 255, 0.96);
+    --surface-glass-overlay: rgba(250, 248, 243, 0.94);
+    --surface-data: #FFFFFF;
+    --surface-control: #FFFFFF;
+    --surface-hover: rgba(30, 77, 51, 0.06);
+    --surface-selected: rgba(30, 77, 51, 0.11);
+    --surface-header: #F5F2EA;
+    --border-glass: rgba(120, 108, 86, 0.28);
+    --border-glass-strong: rgba(30, 77, 51, 0.42);
+    --border-control: #756C59;
+    --border-data: #DED7C8;
+    --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.70);
 
     --bg-glass: var(--surface-glass);
     --bg-glass-hover: var(--surface-glass-strong);
@@ -240,239 +240,236 @@
     --sticky-bar-bg: var(--surface-glass-strong);
     --sticky-bar-border: var(--border-glass);
 
-    --shadow: 0 2px 5px rgba(30, 27, 75, 0.04), 0 8px 20px rgba(30, 27, 75, 0.06);
-    --shadow-lg: 0 8px 24px rgba(30, 27, 75, 0.08), 0 3px 8px rgba(30, 27, 75, 0.04);
-    --shadow-xl: 0 16px 36px rgba(30, 27, 75, 0.12), 0 4px 12px rgba(30, 27, 75, 0.06);
+    --shadow: 0 1px 3px rgba(26, 26, 29, 0.05), 0 4px 12px rgba(26, 26, 29, 0.04);
+    --shadow-lg: 0 6px 18px rgba(26, 26, 29, 0.08), 0 2px 6px rgba(26, 26, 29, 0.04);
+    --shadow-xl: 0 14px 30px rgba(26, 26, 29, 0.12), 0 4px 10px rgba(26, 26, 29, 0.05);
 
     --input-bg: var(--surface-data);
-    --input-bg-focus: #ffffff;
+    --input-bg-focus: #FFFFFF;
 
-    --sena-green-light: #eef7ee;
-    --sena-red-light: #fef2f2;
-    --sena-yellow-light: #fffbeb;
-    --sena-orange-light: #fff7ed;
+    --sena-green-light: #EEF5F0;
+    --sena-red-light: #FDF2F2;
+    --sena-yellow-light: #FFFBEB;
+    --sena-orange-light: #FFF7ED;
 
-    --status-success-text: #166534;
-    --status-success-bg: rgba(22, 101, 52, 0.10);
-    --status-success-border: rgba(22, 101, 52, 0.25);
-    --status-info-text: #1d4ed8;
-    --status-info-bg: rgba(29, 78, 216, 0.10);
-    --status-info-border: rgba(29, 78, 216, 0.25);
-    --status-warning-text: #7c2d12;
-    --status-warning-bg: rgba(245, 158, 11, 0.12);
-    --status-warning-border: rgba(245, 158, 11, 0.30);
-    --status-danger-text: #991b1b;
-    --status-danger-bg: rgba(239, 68, 68, 0.10);
-    --status-danger-border: rgba(239, 68, 68, 0.25);
+    --status-success-text: #1B4D2E;
+    --status-success-bg: rgba(35, 83, 58, 0.10);
+    --status-success-border: rgba(35, 83, 58, 0.28);
+    --status-info-text: #1E4D6B;
+    --status-info-bg: rgba(30, 77, 107, 0.10);
+    --status-info-border: rgba(30, 77, 107, 0.28);
+    --status-warning-text: #7C2D12;
+    --status-warning-bg: rgba(217, 119, 6, 0.12);
+    --status-warning-border: rgba(217, 119, 6, 0.30);
+    --status-danger-text: #991B1B;
+    --status-danger-bg: rgba(178, 30, 24, 0.10);
+    --status-danger-border: rgba(178, 30, 24, 0.26);
 
-    --focus-ring: 0 0 0 3px rgba(99, 102, 241, 0.3);
+    --focus-ring: 0 0 0 3px rgba(30, 77, 51, 0.28);
 
-    --navbar-bg-solid: #1e1b4b;
-    --navbar-bg: linear-gradient(135deg, rgba(30, 27, 75, 0.90), rgba(49, 46, 129, 0.88));
-    --navbar-text: #ffffff;
-    --nav-link-active-icon: #a5b4fc;
+    --navbar-bg-solid: #16261E;
+    --navbar-bg: linear-gradient(180deg, rgba(22, 38, 30, 0.98), rgba(18, 31, 25, 0.98));
+    --navbar-text: #F9F7F1;
+    --nav-link-active-icon: #A7D7B8;
     --nav-active-text: var(--accent-hover);
     --nav-alert-text: var(--status-danger-text);
-    --nav-badge-bg: rgba(79, 70, 229, 0.28);
-    --nav-badge-border: rgba(165, 180, 252, 0.45);
-    --nav-badge-text: #e0e7ff;
-    --modal-backdrop: rgba(15, 23, 42, 0.62);
-    --body-deco-1: radial-gradient(circle at 12% 0%, rgba(79, 70, 229, 0.10), transparent 42%);
-    --body-deco-2: radial-gradient(circle at 88% 100%, rgba(14, 165, 233, 0.06), transparent 42%);
+    --nav-badge-bg: rgba(255, 255, 255, 0.14);
+    --nav-badge-border: rgba(217, 205, 181, 0.40);
+    --nav-badge-text: #FAF8F3;
+    --modal-backdrop: rgba(26, 26, 29, 0.56);
+    --body-deco-1: none;
+    --body-deco-2: none;
 }
 
 /* =========================================
-   TEMA 2: SENA (Identidad institucional)
-   Verde SENA + blanco + naranja corporativo
-   Las superficies usan blanco sólido (no glass translúcido)
-   para evitar grises sucios sobre el fondo verde claro.
+   TEMA 2: FOLIO BOTÁNICO / SENA (Por defecto)
+   Crema cálida #F6F1E6 + filete sepia + verde hoja
 ========================================= */
 [data-theme="sena"] {
     color-scheme: light;
-    --bg-base: #f0f7ec;
-    --bg-surface: #e6f0de;
-    --bg-card: #ffffff;
+    --bg-base: #F6F1E6;
+    --bg-surface: #EFE8D8;
+    --bg-card: #FCFBF7;
 
-    --text-strong: #0f1f0f;
-    --text-main: #2a452a;
-    --text-muted: #466146;
+    --text-strong: #1A1A1D;
+    --text-main: #2F312F;
+    --text-muted: #575349;
 
-    --border-divider: #d0e2c4;
-    --border-subtle: #b8d0aa;
+    --border-divider: #D9CDB5;
+    --border-subtle: #C8B99B;
 
-    --accent-primary: #2d8500;
-    --accent-hover: #1e5900;
-    --accent-glow: rgba(57, 169, 0, 0.18);
+    --accent-primary: #23533A;
+    --accent-hover: #183B28;
+    --accent-glow: rgba(35, 83, 58, 0.16);
 
-    /* Vidrio institucional calibrado: conserva el tinte verde y la legibilidad */
-    --surface-glass-subtle: rgba(255, 255, 255, 0.55);
-    --surface-glass: rgba(255, 255, 255, 0.82);
-    --surface-glass-strong: rgba(255, 255, 255, 0.91);
-    --surface-glass-overlay: rgba(240, 247, 236, 0.90);
-    --surface-data: #ffffff;
-    --surface-control: rgba(255, 255, 255, 0.76);
-    --surface-hover: rgba(45, 133, 0, 0.08);
-    --surface-selected: rgba(45, 133, 0, 0.14);
-    --surface-header: rgba(255, 255, 255, 0.88);
-    --border-glass: rgba(45, 133, 0, 0.26);
-    --border-glass-strong: rgba(45, 133, 0, 0.48);
-    --border-control: #6f8f5f;
-    --border-data: #d0e2c4;
-    --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    --surface-glass-subtle: rgba(252, 251, 247, 0.68);
+    --surface-glass: rgba(252, 251, 247, 0.85);
+    --surface-glass-strong: rgba(255, 255, 255, 0.96);
+    --surface-glass-overlay: rgba(246, 241, 230, 0.94);
+    --surface-data: #FFFFFF;
+    --surface-control: #FFFFFF;
+    --surface-hover: rgba(35, 83, 58, 0.06);
+    --surface-selected: rgba(35, 83, 58, 0.12);
+    --surface-header: #EFE8D8;
+    --border-glass: rgba(140, 125, 96, 0.30);
+    --border-glass-strong: rgba(35, 83, 58, 0.45);
+    --border-control: #736954;
+    --border-data: #D9CDB5;
+    --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.72);
 
     --bg-glass: var(--surface-glass);
     --bg-glass-hover: var(--surface-glass-strong);
     --border-glass-card: var(--border-glass);
     --ficha-toolbar-bg: var(--surface-glass-strong);
 
-    --shadow: 0 2px 5px rgba(30, 89, 0, 0.04), 0 8px 20px rgba(30, 89, 0, 0.06);
-    --shadow-lg: 0 8px 24px rgba(30, 89, 0, 0.09), 0 3px 8px rgba(30, 89, 0, 0.05);
-    --shadow-xl: 0 16px 36px rgba(30, 89, 0, 0.14), 0 4px 12px rgba(30, 89, 0, 0.06);
+    --shadow: 0 1px 3px rgba(26, 26, 29, 0.05), 0 4px 12px rgba(26, 26, 29, 0.04);
+    --shadow-lg: 0 6px 18px rgba(26, 26, 29, 0.08), 0 2px 6px rgba(26, 26, 29, 0.04);
+    --shadow-xl: 0 14px 30px rgba(26, 26, 29, 0.12), 0 4px 10px rgba(26, 26, 29, 0.05);
 
     --input-bg: var(--surface-data);
-    --input-bg-focus: #ffffff;
+    --input-bg-focus: #FFFFFF;
 
-    --sena-green-light: #e6f5e6;
-    --sena-red-light: #fef2f2;
-    --sena-yellow-light: #fffbeb;
-    --sena-orange-light: #fff7ed;
+    --sena-green-light: #EEF5F0;
+    --sena-red-light: #FDF2F2;
+    --sena-yellow-light: #FFFBEB;
+    --sena-orange-light: #FFF7ED;
 
-    --status-success-text: #1e5900;
-    --status-success-bg: rgba(30, 89, 0, 0.10);
-    --status-success-border: rgba(30, 89, 0, 0.28);
-    --status-info-text: #1d4ed8;
-    --status-info-bg: rgba(29, 78, 216, 0.10);
-    --status-info-border: rgba(29, 78, 216, 0.28);
-    --status-warning-text: #7c2d12;
-    --status-warning-bg: rgba(255, 106, 0, 0.12);
-    --status-warning-border: rgba(255, 106, 0, 0.32);
-    --status-danger-text: #991b1b;
-    --status-danger-bg: rgba(239, 68, 68, 0.10);
-    --status-danger-border: rgba(239, 68, 68, 0.28);
+    --status-success-text: #1B4D2E;
+    --status-success-bg: rgba(35, 83, 58, 0.10);
+    --status-success-border: rgba(35, 83, 58, 0.28);
+    --status-info-text: #1E4D6B;
+    --status-info-bg: rgba(30, 77, 107, 0.10);
+    --status-info-border: rgba(30, 77, 107, 0.28);
+    --status-warning-text: #7C2D12;
+    --status-warning-bg: rgba(217, 119, 6, 0.13);
+    --status-warning-border: rgba(217, 119, 6, 0.32);
+    --status-danger-text: #991B1B;
+    --status-danger-bg: rgba(178, 30, 24, 0.10);
+    --status-danger-border: rgba(178, 30, 24, 0.28);
 
-    --badge-tech-bg: #2d8500;
-    --badge-tech-text: #ffffff;
-    --badge-transversal-bg: #047857;
-    --badge-transversal-text: #ffffff;
-    --badge-ingles-bg: #0369a1;
-    --badge-ingles-text: #ffffff;
-    --comp-selected-own-border: #39A900;
-    --comp-selected-own-bg: linear-gradient(135deg, rgba(57, 169, 0, 0.09) 0%, var(--bg-card) 100%);
-    --comp-selected-other-border: #ff6a00;
-    --comp-selected-other-bg: linear-gradient(135deg, rgba(255, 106, 0, 0.09) 0%, var(--bg-card) 100%);
+    --badge-tech-bg: #23533A;
+    --badge-tech-text: #FFFFFF;
+    --badge-transversal-bg: #1E4D6B;
+    --badge-transversal-text: #FFFFFF;
+    --badge-ingles-bg: #5B7E62;
+    --badge-ingles-text: #FFFFFF;
+    --comp-selected-own-border: #23533A;
+    --comp-selected-own-bg: linear-gradient(135deg, rgba(35, 83, 58, 0.08) 0%, var(--bg-card) 100%);
+    --comp-selected-other-border: #B45309;
+    --comp-selected-other-bg: linear-gradient(135deg, rgba(217, 119, 6, 0.08) 0%, var(--bg-card) 100%);
     --sticky-bar-bg: var(--surface-glass-strong);
     --sticky-bar-border: var(--border-glass);
 
-    --focus-ring: 0 0 0 3px rgba(45, 133, 0, 0.45);
+    --focus-ring: 0 0 0 3px rgba(35, 83, 58, 0.35);
 
-    --navbar-bg-solid: #133c00;
-    --navbar-bg: linear-gradient(135deg, rgba(20, 60, 0, 0.94), rgba(38, 115, 0, 0.96));
-    --navbar-text: #ffffff;
-    --nav-link-active-icon: #86efac;
+    --navbar-bg-solid: #1B432E;
+    --navbar-bg: linear-gradient(180deg, rgba(27, 67, 46, 0.98), rgba(22, 56, 38, 0.98));
+    --navbar-text: #F9F7F1;
+    --nav-link-active-icon: #B7E4C7;
     --nav-active-text: var(--accent-hover);
     --nav-alert-text: var(--status-danger-text);
-    --nav-badge-bg: rgba(57, 169, 0, 0.24);
-    --nav-badge-border: rgba(134, 239, 172, 0.45);
-    --nav-badge-text: #dcfce7;
-    --modal-backdrop: rgba(10, 30, 5, 0.64);
-    --body-deco-1: radial-gradient(circle at 10% 0%, rgba(57, 169, 0, 0.12), transparent 42%);
-    --body-deco-2: radial-gradient(circle at 90% 100%, rgba(255, 106, 0, 0.06), transparent 42%);
+    --nav-badge-bg: rgba(255, 255, 255, 0.14);
+    --nav-badge-border: rgba(217, 205, 181, 0.42);
+    --nav-badge-text: #F6F1E6;
+    --modal-backdrop: rgba(26, 26, 29, 0.56);
+    --body-deco-1: none;
+    --body-deco-2: none;
 }
 
 /* =========================================
-   TEMA 3: OCEAN / MAR (Profundidad marina)
-   Navy + teal/cyan + espuma de mar
+   TEMA 3: NOCTURNO BOTÁNICO (Dark / Ocean)
+   Grafito botánico + papel oscuro + salvia
 ========================================= */
 [data-theme="ocean"], [data-theme="dark"] {
     color-scheme: dark;
-    --bg-base: #0e1a2e;
-    --bg-surface: #152a45;
-    --bg-card: rgba(20, 48, 78, 0.96);
+    --bg-base: #111512;
+    --bg-surface: #181E1A;
+    --bg-card: #1D241F;
 
-    --text-strong: #eaf5ff;
-    --text-main: #c0ddf0;
-    --text-muted: #80aac8;
+    --text-strong: #F4F1E8;
+    --text-main: #D7D2C5;
+    --text-muted: #A4A093;
 
-    --border-divider: rgba(6, 182, 212, 0.14);
-    --border-subtle: rgba(6, 182, 212, 0.24);
+    --border-divider: #2F3931;
+    --border-subtle: #435045;
 
-    --accent-primary: #0072e6;
-    --accent-hover: #005bb5;
-    --accent-glow: rgba(0, 114, 230, 0.30);
+    --accent-primary: #236B43;
+    --accent-hover: #2E8555;
+    --accent-glow: rgba(46, 133, 85, 0.25);
     --button-on-accent: var(--color-white);
 
-    --surface-glass-subtle: rgba(18, 42, 68, 0.58);
-    --surface-glass: rgba(20, 48, 78, 0.74);
-    --surface-glass-strong: rgba(22, 52, 82, 0.86);
-    --surface-glass-overlay: rgba(14, 26, 46, 0.90);
-    --surface-data: rgba(20, 48, 78, 0.96);
-    --surface-control: rgba(26, 58, 90, 0.72);
-    --surface-hover: rgba(56, 189, 248, 0.10);
-    --surface-selected: rgba(56, 189, 248, 0.18);
-    --surface-header: rgba(18, 42, 68, 0.86);
-    --border-glass: rgba(56, 189, 248, 0.26);
-    --border-glass-strong: rgba(56, 189, 248, 0.48);
-    --border-control: #5d8cad;
-    --border-data: rgba(6, 182, 212, 0.18);
-    --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    --surface-glass-subtle: rgba(24, 30, 26, 0.65);
+    --surface-glass: rgba(29, 36, 31, 0.82);
+    --surface-glass-strong: rgba(29, 36, 31, 0.94);
+    --surface-glass-overlay: rgba(17, 21, 18, 0.94);
+    --surface-data: #1E2620;
+    --surface-control: #232C25;
+    --surface-hover: rgba(74, 222, 128, 0.08);
+    --surface-selected: rgba(74, 222, 128, 0.16);
+    --surface-header: #181E1A;
+    --border-glass: rgba(164, 160, 147, 0.22);
+    --border-glass-strong: rgba(74, 222, 128, 0.40);
+    --border-control: #7A8678;
+    --border-data: #2F3931;
+    --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 
     --bg-glass: var(--surface-glass);
     --bg-glass-hover: var(--surface-glass-strong);
     --border-glass-card: var(--border-glass);
     --ficha-toolbar-bg: var(--surface-glass-strong);
 
-    --shadow: 0 4px 14px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.20);
-    --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.45), 0 4px 10px rgba(0, 0, 0, 0.20);
-    --shadow-xl: 0 20px 48px rgba(0, 0, 0, 0.55), 0 6px 16px rgba(0, 0, 0, 0.25);
+    --shadow: 0 2px 8px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.20);
+    --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.45), 0 3px 8px rgba(0, 0, 0, 0.22);
+    --shadow-xl: 0 16px 36px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.26);
 
-    --input-bg: rgba(20, 48, 78, 0.92);
-    --input-bg-focus: rgba(25, 55, 88, 0.96);
+    --input-bg: #181E1A;
+    --input-bg-focus: #1F2822;
 
-    --sena-green-light: rgba(6, 182, 212, 0.1);
-    --sena-red-light: rgba(239, 68, 68, 0.1);
-    --sena-yellow-light: rgba(245, 158, 11, 0.1);
-    --sena-orange-light: rgba(255, 106, 0, 0.1);
+    --sena-green-light: rgba(74, 222, 128, 0.10);
+    --sena-red-light: rgba(248, 113, 113, 0.10);
+    --sena-yellow-light: rgba(251, 191, 36, 0.10);
+    --sena-orange-light: rgba(251, 146, 60, 0.10);
 
-    --status-success-text: #4ade80;
-    --status-success-bg: rgba(34, 197, 94, 0.16);
+    --status-success-text: #4ADE80;
+    --status-success-bg: rgba(74, 222, 128, 0.14);
     --status-success-border: rgba(74, 222, 128, 0.32);
-    --status-info-text: #38bdf8;
-    --status-info-bg: rgba(56, 189, 248, 0.16);
-    --status-info-border: rgba(56, 189, 248, 0.32);
-    --status-warning-text: #fbbf24;
-    --status-warning-bg: rgba(251, 191, 36, 0.16);
+    --status-info-text: #7DD3FC;
+    --status-info-bg: rgba(125, 211, 252, 0.14);
+    --status-info-border: rgba(125, 211, 252, 0.32);
+    --status-warning-text: #FBBF24;
+    --status-warning-bg: rgba(251, 191, 36, 0.14);
     --status-warning-border: rgba(251, 191, 36, 0.32);
-    --status-danger-text: #f87171;
-    --status-danger-bg: rgba(239, 68, 68, 0.12);
-    --status-danger-border: rgba(248, 113, 113, 0.32);
+    --status-danger-text: #FCA5A5;
+    --status-danger-bg: rgba(252, 165, 165, 0.12);
+    --status-danger-border: rgba(252, 165, 165, 0.32);
 
-    --badge-tech-bg: #4f46e5;
-    --badge-tech-text: #ffffff;
-    --badge-transversal-bg: #047857;
-    --badge-transversal-text: #ffffff;
-    --badge-ingles-bg: #38bdf8;
-    --badge-ingles-text: #082f49;
-    --comp-selected-own-border: #22d3ee;
-    --comp-selected-own-bg: linear-gradient(135deg, rgba(34, 211, 238, 0.14) 0%, var(--bg-card) 100%);
-    --comp-selected-other-border: #a855f7;
-    --comp-selected-other-bg: linear-gradient(135deg, rgba(168, 85, 247, 0.14) 0%, var(--bg-card) 100%);
+    --badge-tech-bg: #236B43;
+    --badge-tech-text: #FFFFFF;
+    --badge-transversal-bg: #1E4D6B;
+    --badge-transversal-text: #FFFFFF;
+    --badge-ingles-bg: #7DD3FC;
+    --badge-ingles-text: #0F172A;
+    --comp-selected-own-border: #4ADE80;
+    --comp-selected-own-bg: linear-gradient(135deg, rgba(74, 222, 128, 0.12) 0%, var(--bg-card) 100%);
+    --comp-selected-other-border: #FBBF24;
+    --comp-selected-other-bg: linear-gradient(135deg, rgba(251, 191, 36, 0.12) 0%, var(--bg-card) 100%);
     --sticky-bar-bg: var(--surface-glass-strong);
     --sticky-bar-border: var(--border-glass);
 
-    --focus-ring: 0 0 0 3px rgba(6, 182, 212, 0.35);
+    --focus-ring: 0 0 0 3px rgba(74, 222, 128, 0.35);
 
-    --navbar-bg-solid: #0a1628;
-    --navbar-bg: linear-gradient(135deg, rgba(10, 22, 40, 0.94), rgba(19, 78, 111, 0.92));
-    --navbar-text: #e8f4ff;
-    --nav-link-active-icon: #38bdf8;
-    --nav-active-text: #38bdf8;
+    --navbar-bg-solid: #0C100D;
+    --navbar-bg: linear-gradient(180deg, rgba(12, 16, 13, 0.98), rgba(16, 21, 18, 0.98));
+    --navbar-text: #F4F1E8;
+    --nav-link-active-icon: #4ADE80;
+    --nav-active-text: #4ADE80;
     --nav-alert-text: var(--status-danger-text);
-    --nav-badge-bg: rgba(56, 189, 248, 0.20);
-    --nav-badge-border: rgba(56, 189, 248, 0.45);
-    --nav-badge-text: #bae6fd;
-    --modal-backdrop: rgba(2, 8, 18, 0.72);
-    --body-deco-1: radial-gradient(circle at 20% 0%, rgba(6, 182, 212, 0.12), transparent 45%);
-    --body-deco-2: radial-gradient(circle at 80% 100%, rgba(168, 85, 247, 0.07), transparent 45%);
+    --nav-badge-bg: rgba(74, 222, 128, 0.16);
+    --nav-badge-border: rgba(74, 222, 128, 0.38);
+    --nav-badge-text: #D1FAE5;
+    --modal-backdrop: rgba(8, 10, 9, 0.76);
+    --body-deco-1: none;
+    --body-deco-2: none;
 }
 
 /* =========================================

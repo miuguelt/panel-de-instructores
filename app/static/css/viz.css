@@ -59,10 +59,14 @@
     padding: 0.875rem 1rem;
     background: var(--surface-data);
     border: 1px solid var(--border-divider);
-    border-inline-start: 4px solid var(--viz-tone);
     border-radius: var(--radius-md);
     color: var(--text-main);
     text-decoration: none;
+}
+
+.viz-kpi-label i[data-lucide],
+.viz-kpi-label svg {
+    color: var(--viz-tone);
 }
 
 a.viz-kpi {

@@ -38,10 +38,9 @@
                     <span class="badge badge-warning">Fechas pendientes</span>
                     {% endif %}
                     {% if hito %}{{ semaforo(hito.estado, hito.texto) }}{% endif %}
-                    <span class="badge badge-secondary" title="Aprendices en formación">{{ resumen.total_aprendices }} activos</span>
-                    {% if ficha.codigo_programa %}<span class="badge badge-secondary" title="Código del programa">Programa {{ ficha.codigo_programa }}</span>{% endif %}
                 </div>
                 <h1 class="vision-title">{{ ficha.nombre_programa|trim('.') }}</h1>
+                <p class="vision-meta-line">{{ resumen.total_aprendices }} activos{% if ficha.codigo_programa %} · Programa {{ ficha.codigo_programa }}{% endif %}</p>
             </div>
         </div>
 
@@ -270,7 +269,7 @@
                 <div class="ficha-phase-summary-action">
                     <span class="ficha-phase-action-text is-closed">Ver fases</span>
                     <span class="ficha-phase-action-text is-opened">Ocultar fases</span>
-                    <span class="ficha-phase-action-icon" aria-hidden="true">＋</span>
+                    <span class="ficha-phase-action-icon" aria-hidden="true"><i data-lucide="chevron-down" class="icon-sm"></i></span>
                 </div>
             </summary>
             <div class="ficha-phase-details-content">

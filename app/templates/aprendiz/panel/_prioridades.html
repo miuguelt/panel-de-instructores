@@ -12,7 +12,6 @@
     <section class="learner-priority-dashboard" aria-labelledby="priority-dashboard-title">
         <div class="priority-dashboard-heading">
             <div>
-                <span class="eyebrow">Lectura rápida de tu ficha</span>
                 <h2 id="priority-dashboard-title">Lo más importante para hoy</h2>
                 <p class="text-muted">Primero las novedades que requieren tu atención; luego tu turno de aseo.</p>
             </div>
@@ -48,15 +47,15 @@
                     <div class="priority-date">{% if aseo.turno_propio.fecha == aseo.hoy %}Hoy{% else %}{{ aseo.turno_propio.fecha.strftime('%d/%m/%Y') }}{% endif %}</div>
                     <p class="priority-card-copy">Con <strong>{{ aseo.turno_propio.aprendiz_2.nombre_completo if aseo.turno_propio.aprendiz_1_id == aprendiz.id else aseo.turno_propio.aprendiz_1.nombre_completo }}</strong></p>
                     <p class="priority-card-meta">Estado: <strong>{{ 'Intercambiado' if aseo.turno_propio.estado == 'intercambiado' else 'Programado' }}</strong>. Revisa la fecha antes de iniciar la jornada.</p>
-                    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem;">
+                    <div class="priority-actions-row">
                         <button type="button" class="btn btn-sm btn-primary priority-action action-jump-btn" data-jump-tab="convivencia">Ver detalle del turno</button>
-                        <a href="{{ url_for('aseo_aprendiz.gestionar', ficha_id=ficha.id) }}" class="btn btn-sm btn-outline priority-action" title="{% if aprendiz.rol_administrativo %}Programar y organizar los turnos de aseo de la ficha{% else %}Consultar el calendario de turnos de aseo{% endif %}">🧹 {{ 'Programar aseo' if aprendiz.rol_administrativo else 'Ver turnos de aseo' }}</a>
+                        <a href="{{ url_for('aseo_aprendiz.gestionar', ficha_id=ficha.id) }}" class="btn btn-sm btn-outline priority-action" title="{% if aprendiz.rol_administrativo %}Programar y organizar los turnos de aseo de la ficha{% else %}Consultar el calendario de turnos de aseo{% endif %}"><i data-lucide="sparkles" class="icon-sm" aria-hidden="true"></i> {{ 'Programar aseo' if aprendiz.rol_administrativo else 'Ver turnos de aseo' }}</a>
                         {% if aseo.turno_propio.fecha <= aseo.hoy and aseo.turno_propio.estado != 'cumplido' %}
                         {% if aprendiz.rol_administrativo %}
-                        <form method="POST" action="{{ url_for('aseo_aprendiz.cumplir_como_aprendiz', ficha_id=ficha.id, turno_id=aseo.turno_propio.id) }}" style="margin: 0; display: inline;">
+                        <form method="POST" action="{{ url_for('aseo_aprendiz.cumplir_como_aprendiz', ficha_id=ficha.id, turno_id=aseo.turno_propio.id) }}" class="priority-inline-form">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="origen" value="panel">
-                            <button type="submit" class="btn btn-sm btn-success" title="Marcar tu turno de aseo como cumplido">✓ Marcar cumplido</button>
+                            <button type="submit" class="btn btn-sm btn-success" title="Marcar tu turno de aseo como cumplido">Marcar cumplido</button>
                         </form>
                         {% endif %}
                         {% endif %}
@@ -67,25 +66,25 @@
                     {% if aseo.siguientes %}
                     <div class="priority-mini-list" aria-label="Próximos turnos del grupo">
                         {% for turno in aseo.siguientes[:2] %}
-                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                        <div class="priority-turn-item">
                             <div>
                                 <time datetime="{{ turno.fecha.isoformat() }}">{{ turno.fecha.strftime('%d/%m') }}</time>
                                 <span>{{ turno.aprendiz_1.nombre }} y {{ turno.aprendiz_2.nombre }}</span>
                             </div>
                             {% if aprendiz.rol_administrativo and turno.fecha <= aseo.hoy and turno.estado != 'cumplido' %}
-                            <form method="POST" action="{{ url_for('aseo_aprendiz.cumplir_como_aprendiz', ficha_id=ficha.id, turno_id=turno.id) }}" style="margin: 0; display: inline;">
+                            <form method="POST" action="{{ url_for('aseo_aprendiz.cumplir_como_aprendiz', ficha_id=ficha.id, turno_id=turno.id) }}" class="priority-inline-form">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <input type="hidden" name="origen" value="panel">
-                                <button type="submit" class="btn btn-xs btn-outline-success" style="font-size: 0.72rem; padding: 2px 6px;" title="Marcar turno del {{ turno.fecha.strftime('%d/%m/%Y') }} como cumplido">✓ Marcar hecho</button>
+                                <button type="submit" class="btn btn-xs btn-outline-success" title="Marcar turno del {{ turno.fecha.strftime('%d/%m/%Y') }} como cumplido">Marcar hecho</button>
                             </form>
                             {% endif %}
                         </div>
                         {% endfor %}
                     </div>
                     {% endif %}
-                    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem;">
+                    <div class="priority-actions-row">
                         <a href="{{ url_for('aseo_aprendiz.transparencia', ficha_id=ficha.id) }}" class="btn btn-sm btn-outline priority-action">Ver calendario de turnos</a>
-                        <a href="{{ url_for('aseo_aprendiz.gestionar', ficha_id=ficha.id) }}" class="btn btn-sm btn-primary priority-action" title="{% if aprendiz.rol_administrativo %}Programar y generar turnos con cola justa{% else %}Consultar el calendario de turnos de aseo{% endif %}">🧹 {{ 'Programar aseo' if aprendiz.rol_administrativo else 'Ver turnos de aseo' }}</a>
+                        <a href="{{ url_for('aseo_aprendiz.gestionar', ficha_id=ficha.id) }}" class="btn btn-sm btn-primary priority-action" title="{% if aprendiz.rol_administrativo %}Programar y generar turnos con cola justa{% else %}Consultar el calendario de turnos de aseo{% endif %}"><i data-lucide="sparkles" class="icon-sm" aria-hidden="true"></i> {{ 'Programar aseo' if aprendiz.rol_administrativo else 'Ver turnos de aseo' }}</a>
                     </div>
                 {% endif %}
             </article>
@@ -94,9 +93,9 @@
     </section>
 
     <!-- FILA DE ATENCION -->
-    <div class="card mb-4" style="background-color: var(--card-bg);" id="seccion-turno-atencion">
+    <div class="card learner-turn-card mb-4" id="seccion-turno-atencion">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <h3 class="card-title m-0">🙋‍♂️ Pedir turno con el instructor</h3>
+            <h3 class="card-title m-0"><i data-lucide="hand" class="icon-sm" aria-hidden="true"></i> Pedir turno con el instructor</h3>
         </div>
         <div class="card-body">
             {% if turno_actual %}
@@ -104,7 +103,7 @@
                     <div>
                         <div class="d-flex align-items-center gap-2 mb-1">
                             <span class="badge {% if turno_actual.estado == 'esperando' %}bg-warning text-dark{% else %}bg-success{% endif %}">
-                                {% if turno_actual.estado == 'esperando' %}⏳ En espera{% else %}📢 ¡Llamado ahora!{% endif %}
+                                {% if turno_actual.estado == 'esperando' %}<i data-lucide="clock" class="icon-sm" aria-hidden="true"></i> En espera{% else %}<i data-lucide="megaphone" class="icon-sm" aria-hidden="true"></i> ¡Llamado ahora!{% endif %}
                             </span>
                             <strong>
                                 {% if turno_actual.estado == 'esperando' %}
@@ -118,8 +117,8 @@
                     </div>
                     {% if turno_actual.estado == 'esperando' %}
                     <div class="d-flex align-items-center gap-2">
-                        <small class="text-muted" title="Comprobando cada 10s">🔄 Actualizando...</small>
-                        <form action="{{ url_for('aprendiz.cancelar_turno', ficha_id=ficha.id) }}" method="POST" style="margin:0;">
+                        <small class="text-muted" title="Comprobando cada 10s"><i data-lucide="refresh-cw" class="icon-sm" aria-hidden="true"></i> Actualizando...</small>
+                        <form action="{{ url_for('aprendiz.cancelar_turno', ficha_id=ficha.id) }}" method="POST" class="priority-inline-form">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="btn btn-sm btn-outline-danger">Cancelar turno</button>
                         </form>
@@ -166,9 +165,9 @@
                     {% endif %}
                 </div>
             {% else %}
-                <form action="{{ url_for('aprendiz.pedir_turno', ficha_id=ficha.id) }}" method="POST" class="d-flex align-items-center flex-wrap" style="gap: 1rem;">
+                <form action="{{ url_for('aprendiz.pedir_turno', ficha_id=ficha.id) }}" method="POST" class="d-flex align-items-center flex-wrap learner-turn-form">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <input type="text" name="motivo" class="form-control" placeholder="¿Sobre qué necesitas ayuda? (Opcional)" maxlength="200" style="flex: 1 1 14rem; min-width: 0;">
+                    <input type="text" name="motivo" class="form-control learner-turn-input" placeholder="¿Sobre qué necesitas ayuda? (Opcional)" maxlength="200">
                     <button type="submit" class="btn btn-primary">Pedir Turno</button>
                 </form>
             {% endif %}

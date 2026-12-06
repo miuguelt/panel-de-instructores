@@ -1,0 +1,84 @@
+/* =====================================================================
+   FOLIO BOTANICO SECUENCIAL — Tokens tipograficos y superficies nativas
+   ===================================================================== */
+
+:root {
+    --folio-font-display: "Bitter", Georgia, serif;
+    --folio-font-sans: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --folio-font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+    --folio-measure: 70ch;
+    --folio-step-xs: 0.8125rem;
+    --folio-step-sm: 0.875rem;
+    --folio-step-md: 1rem;
+    --folio-step-lg: 1.1875rem;
+    --folio-step-xl: 1.5rem;
+    --folio-rule-thin: 1px solid var(--border-divider);
+    --folio-rule-strong: 1px solid var(--border-subtle);
+}
+
+html {
+    scrollbar-gutter: stable;
+    scrollbar-color: var(--border-control) var(--bg-base);
+    scrollbar-width: thin;
+}
+
+body {
+    font-family: var(--folio-font-sans);
+    background-color: var(--bg-base);
+    background-image: none;
+    color: var(--text-main);
+    caret-color: var(--accent-primary);
+}
+
+h1,
+.dashboard-hero h1,
+.vision-title,
+.auth-header h1,
+.panel-title,
+.learner-avatar-symbol {
+    font-family: var(--folio-font-display);
+}
+
+::selection {
+    background: var(--accent-primary);
+    color: var(--button-on-accent);
+}
+
+a {
+    text-underline-offset: 0.18em;
+    text-decoration-thickness: 1px;
+}
+
+.tabular-nums,
+.viz-kpi-value,
+.viz-bar-value,
+.viz-donut-value,
+.card-badge,
+.ficha-dates dd {
+    font-variant-numeric: tabular-nums;
+}
+
+p,
+.alert,
+.dashboard-hero p,
+.ficha-card-meta,
+.urgent-desc {
+    max-inline-size: var(--folio-measure);
+    overflow-wrap: break-word;
+}
+
+/* Muestras del selector de temas alineadas al Folio Botanico */
+.nav-theme-swatch--sena {
+    background: var(--accent-primary);
+    border-color: var(--border-control);
+}
+
+.nav-theme-swatch--elegant {
+    background: var(--bg-base);
+    border-color: var(--border-control);
+}
+
+.nav-theme-swatch--ocean {
+    background: var(--text-strong);
+    border-color: var(--border-control);
+}

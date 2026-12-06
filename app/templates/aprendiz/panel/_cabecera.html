@@ -6,13 +6,14 @@
         <div class="learner-hero-content">
             <!-- Avatar interactivo con indicador de rol -->
             <div class="learner-avatar-container">
+                {% set iniciales_aprendiz = ((aprendiz.nombre[:1] ~ (aprendiz.apellidos[:1] if aprendiz.apellidos else ''))|upper) if aprendiz.nombre else 'A' %}
                 <div class="learner-avatar-disc" id="learner-avatar-disc" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="personalizacion-modal" title="Haz clic para personalizar tu avatar">
                     <img id="learner-photo-display" alt="Tu foto de perfil" hidden>
-                    <span class="learner-avatar-symbol" id="learner-avatar-display">💻</span>
-                    <span class="learner-avatar-edit-badge" aria-hidden="true">✏️</span>
+                    <span class="learner-avatar-symbol" id="learner-avatar-display" data-default-initials="{{ iniciales_aprendiz }}">{{ iniciales_aprendiz }}</span>
+                    <span class="learner-avatar-edit-badge" aria-hidden="true"><i data-lucide="pencil" class="icon-sm"></i></span>
                 </div>
                 {% if aprendiz.rol_administrativo %}
-                <span class="badge badge-success learner-role-tag" title="Tienes rol administrativo delegado por el instructor">⭐ Delegado</span>
+                <span class="badge badge-success learner-role-tag" title="Tienes rol administrativo delegado por el instructor"><i data-lucide="award" class="icon-sm" aria-hidden="true"></i> Delegado</span>
                 {% else %}
                 <span class="badge badge-secondary learner-role-tag">Aprendiz</span>
                 {% endif %}
@@ -20,15 +21,15 @@
 
             <!-- Identidad, saludo y subtítulo -->
             <div class="learner-identity-block">
+                <h1 class="panel-title learner-title">
+                    <span id="learner-greeting-prefix">Hola, </span><span id="learner-display-name">{{ aprendiz.nombre }}</span>
+                </h1>
                 <div class="learner-greeting-line">
-                    <span class="eyebrow" id="learner-greeting-label">{{ resumen_rapido.saludo if resumen_rapido and resumen_rapido.saludo else 'Bienvenido' }}, este es tu espacio</span>
+                    <span class="learner-greeting-text" id="learner-greeting-label">{{ resumen_rapido.saludo if resumen_rapido and resumen_rapido.saludo else 'Bienvenido' }}, este es tu espacio</span>
                     {% if resumen_rapido %}
                     <span class="badge {{ resumen_rapido.estado_badge_class }} learner-status-pill">{{ resumen_rapido.estado_academico }}</span>
                     {% endif %}
                 </div>
-                <h1 class="panel-title learner-title">
-                    <span id="learner-greeting-prefix">Hola, </span><span id="learner-display-name">{{ aprendiz.nombre }}</span>
-                </h1>
                 <p class="text-muted panel-subtitle">
                     <span class="ficha-code-badge">{{ ficha.codigo }}</span> · {{ ficha.nombre_programa }}
                 </p>
@@ -36,9 +37,9 @@
 
                 <!-- Lema o frase personal editable -->
                 <div class="learner-motto-wrapper" id="learner-motto-wrapper" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="personalizacion-modal" title="Haz clic para cambiar tu lema">
-                    <span class="motto-icon" aria-hidden="true">🎯</span>
+                    <span class="motto-icon" aria-hidden="true"><i data-lucide="target" class="icon-sm"></i></span>
                     <span class="motto-text" id="learner-motto-text">¡Constancia y enfoque para alcanzar tus metas de formación!</span>
-                    <span class="motto-edit-icon" aria-hidden="true">✎</span>
+                    <span class="motto-edit-icon" aria-hidden="true"><i data-lucide="edit-3" class="icon-sm"></i></span>
                 </div>
             </div>
 
@@ -62,6 +63,9 @@
                     </button>
                     <button type="button" class="app-popover-item btn-open-portafolio-modal" id="btn-open-portafolio-modal" title="Gestionar enlaces de GitHub y Notion">
                         <i data-lucide="briefcase" class="icon-sm" aria-hidden="true"></i> <span>Mi portafolio digital</span>{% if aprendiz.tiene_enlaces_portafolio %} <span class="badge-dot-success" title="Enlaces configurados">●</span>{% endif %}
+                    </button>
+                    <button type="button" onclick="toggleTheme()" class="app-popover-item theme-toggle-btn" title="Cambiar tema de interfaz" aria-label="Cambiar tema de interfaz">
+                        <i data-lucide="palette" class="icon-sm" aria-hidden="true"></i> <span>Cambiar tema</span>
                     </button>
                     <a href="{{ url_for('aprendiz.vista_aprendiz', ficha_id=ficha.id) }}" class="app-popover-item" title="Cambiar usuario o salir">
                         <i data-lucide="log-out" class="icon-sm" aria-hidden="true"></i> <span>Cerrar sesión</span>

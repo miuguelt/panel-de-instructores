@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "app/templates/aprendiz/panel/_cabecera.html"
+        ],
+        "createdAt": "2026-12-06T15:32:56.187Z",
+        "reason": "preexisting hidden avatar img populated dynamically by aprendiz_personalizacion.js when photo exists"
+      }
+    ]
+  }
+}

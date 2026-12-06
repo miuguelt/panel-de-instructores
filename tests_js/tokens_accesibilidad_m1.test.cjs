@@ -45,60 +45,60 @@ function getContrastRatio(hex1, hex2) {
 }
 
 test('tokens semánticos institucionales estandarizados en :root', () => {
-    assert.match(stylesCss, /--status-success-text:\s*#166534/);
-    assert.match(stylesCss, /--status-success-bg:\s*rgba\(22,\s*101,\s*52,\s*0\.12\)/);
-    assert.match(stylesCss, /--status-info-text:\s*#1d4ed8/);
-    assert.match(stylesCss, /--status-info-bg:\s*rgba\(29,\s*78,\s*216,\s*0\.12\)/);
-    assert.match(stylesCss, /--status-warning-text:\s*#7c2d12/);
-    assert.match(stylesCss, /--status-warning-bg:\s*rgba\(245,\s*158,\s*11,\s*0\.14\)/);
-    assert.match(stylesCss, /--status-danger-text:\s*#991b1b/);
-    assert.match(stylesCss, /--status-danger-bg:\s*rgba\(239,\s*68,\s*68,\s*0\.12\)/);
+    assert.match(stylesCss, /--status-success-text:\s*#1B4D2E/i);
+    assert.match(stylesCss, /--status-success-bg:\s*rgba\(35,\s*83,\s*58,\s*0\.10\)/);
+    assert.match(stylesCss, /--status-info-text:\s*#1E4D6B/i);
+    assert.match(stylesCss, /--status-info-bg:\s*rgba\(30,\s*77,\s*107,\s*0\.10\)/);
+    assert.match(stylesCss, /--status-warning-text:\s*#7C2D12/i);
+    assert.match(stylesCss, /--status-warning-bg:\s*rgba\(217,\s*119,\s*6,\s*0\.13\)/);
+    assert.match(stylesCss, /--status-danger-text:\s*#991B1B/i);
+    assert.match(stylesCss, /--status-danger-bg:\s*rgba\(178,\s*30,\s*24,\s*0\.10\)/);
 });
 
 test('tokens semánticos accesibles definidos en los tres temas de la aplicación', () => {
-    // Tema 1: Elegant
-    assert.match(stylesCss, /\[data-theme="elegant"\][\s\S]*?--status-success-text:\s*#166534/);
-    assert.match(stylesCss, /\[data-theme="elegant"\][\s\S]*?--status-info-text:\s*#1d4ed8/);
+    // Tema 1: Marfil editorial / Elegant
+    assert.match(stylesCss, /\[data-theme="elegant"\][\s\S]*?--status-success-text:\s*#1B4D2E/i);
+    assert.match(stylesCss, /\[data-theme="elegant"\][\s\S]*?--status-info-text:\s*#1E4D6B/i);
 
-    // Tema 2: Sena
-    assert.match(stylesCss, /\[data-theme="sena"\][\s\S]*?--status-success-text:\s*#1e5900/);
-    assert.match(stylesCss, /\[data-theme="sena"\][\s\S]*?--status-info-text:\s*#1d4ed8/);
-    assert.match(stylesCss, /\[data-theme="sena"\][\s\S]*?--text-muted:\s*#466146/);
+    // Tema 2: Folio Botánico / Sena
+    assert.match(stylesCss, /\[data-theme="sena"\][\s\S]*?--status-success-text:\s*#1B4D2E/i);
+    assert.match(stylesCss, /\[data-theme="sena"\][\s\S]*?--status-info-text:\s*#1E4D6B/i);
+    assert.match(stylesCss, /\[data-theme="sena"\][\s\S]*?--text-muted:\s*#575349/i);
 
-    // Tema 3: Ocean / Dark
-    assert.match(stylesCss, /\[data-theme="ocean"\][\s\S]*?--status-success-text:\s*#4ade80/);
-    assert.match(stylesCss, /\[data-theme="ocean"\][\s\S]*?--status-info-text:\s*#38bdf8/);
-    assert.match(stylesCss, /\[data-theme="ocean"\][\s\S]*?--status-warning-text:\s*#fbbf24/);
-    assert.match(stylesCss, /\[data-theme="ocean"\][\s\S]*?--status-danger-text:\s*#f87171/);
+    // Tema 3: Nocturno Botánico / Ocean / Dark
+    assert.match(stylesCss, /\[data-theme="ocean"\][\s\S]*?--status-success-text:\s*#4ADE80/i);
+    assert.match(stylesCss, /\[data-theme="ocean"\][\s\S]*?--status-info-text:\s*#7DD3FC/i);
+    assert.match(stylesCss, /\[data-theme="ocean"\][\s\S]*?--status-warning-text:\s*#FBBF24/i);
+    assert.match(stylesCss, /\[data-theme="ocean"\][\s\S]*?--status-danger-text:\s*#FCA5A5/i);
 });
 
 test('subsanación de contrastes WCAG AA (>= 4.5:1 para texto normal)', () => {
-    // 1. Texto verde sobre fondo blanco en tema elegante/claro
-    const contrastVerdeClaro = getContrastRatio('#166534', '#ffffff');
+    // 1. Texto verde sobre fondo blanco en tema marfil/claro
+    const contrastVerdeClaro = getContrastRatio('#1B4D2E', '#ffffff');
     assert.ok(contrastVerdeClaro >= 4.5, `Ratio verde claro: ${contrastVerdeClaro} debe ser >= 4.5`);
 
-    // 2. Texto verde sobre fondo de tema sena (#f0f7ec)
-    const contrastVerdeSena = getContrastRatio('#1e5900', '#f0f7ec');
+    // 2. Texto verde sobre fondo de tema sena (#F6F1E6)
+    const contrastVerdeSena = getContrastRatio('#1B4D2E', '#F6F1E6');
     assert.ok(contrastVerdeSena >= 4.5, `Ratio verde sena: ${contrastVerdeSena} debe ser >= 4.5`);
 
-    // 3. Texto azul de información (#1d4ed8) sobre blanco
-    const contrastAzulClaro = getContrastRatio('#1d4ed8', '#ffffff');
+    // 3. Texto azul pizarra de información (#1E4D6B) sobre blanco
+    const contrastAzulClaro = getContrastRatio('#1E4D6B', '#ffffff');
     assert.ok(contrastAzulClaro >= 4.5, `Ratio azul info: ${contrastAzulClaro} debe ser >= 4.5`);
 
-    // 4. Texto oscuro (#0f172a) sobre botón warning (#ff6a00 y #d97706)
-    const contrastBtnWarning1 = getContrastRatio('#0f172a', '#ff6a00');
+    // 4. Texto oscuro (#1A1A1D) sobre botón warning (#D97706) y texto warning (#7C2D12) sobre blanco
+    const contrastBtnWarning1 = getContrastRatio('#1A1A1D', '#D97706');
     assert.ok(contrastBtnWarning1 >= 4.5, `Ratio btn-warning 1: ${contrastBtnWarning1} debe ser >= 4.5`);
-    const contrastBtnWarning2 = getContrastRatio('#0f172a', '#d97706');
+    const contrastBtnWarning2 = getContrastRatio('#7C2D12', '#ffffff');
     assert.ok(contrastBtnWarning2 >= 4.5, `Ratio btn-warning 2: ${contrastBtnWarning2} debe ser >= 4.5`);
 
-    // 5. --text-muted ajustado en tema sena (#466146) sobre fondo base (#f0f7ec)
-    const contrastMutedSena = getContrastRatio('#466146', '#f0f7ec');
+    // 5. --text-muted ajustado en tema sena (#575349) sobre fondo base (#F6F1E6)
+    const contrastMutedSena = getContrastRatio('#575349', '#F6F1E6');
     assert.ok(contrastMutedSena >= 4.5, `Ratio muted sena: ${contrastMutedSena} debe ser >= 4.5`);
 
-    // 6. Texto sobre fondo oscuro en tema ocean/dark (#0e1a2e)
-    const contrastVerdeOscuro = getContrastRatio('#4ade80', '#0e1a2e');
+    // 6. Texto sobre fondo oscuro en tema nocturno botánico (#111512)
+    const contrastVerdeOscuro = getContrastRatio('#4ADE80', '#111512');
     assert.ok(contrastVerdeOscuro >= 4.5, `Ratio verde oscuro: ${contrastVerdeOscuro} debe ser >= 4.5`);
-    const contrastAzulOscuro = getContrastRatio('#38bdf8', '#0e1a2e');
+    const contrastAzulOscuro = getContrastRatio('#7DD3FC', '#111512');
     assert.ok(contrastAzulOscuro >= 4.5, `Ratio azul oscuro: ${contrastAzulOscuro} debe ser >= 4.5`);
 });
 

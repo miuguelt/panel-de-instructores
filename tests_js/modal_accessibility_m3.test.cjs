@@ -34,8 +34,10 @@ test('F10: sistema de modales garantiza controles táctiles de 44px preservando 
 });
 
 test('F13: botones interactivos huérfanos disponen de nombres accesibles (aria-label)', () => {
-    // Botón flotante de cambio de tema
-    assert.match(baseHtml, /class="theme-float-single-btn"[\s\S]*?aria-label="Cambiar tema de interfaz"/);
+    // Botón de cambio de tema integrado (sin flotante superpuesto)
+    const loginHtml = fs.readFileSync(path.join(__dirname, '..', 'app', 'templates', 'auth', 'login.html'), 'utf8');
+    assert.match(loginHtml, /class="[^"]*auth-theme-btn[^"]*"[\s\S]*?aria-label="Cambiar tema de interfaz"/);
+    assert.match(baseHtml, /class="[^"]*theme-toggle-btn[^"]*"[\s\S]*?aria-label="Cambiar tema de interfaz"/);
     // Botón de notificaciones en navbar
     assert.match(baseHtml, /class="nav-icon-button"[\s\S]*?aria-label="Notificaciones/);
 });

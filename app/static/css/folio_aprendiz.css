@@ -1,0 +1,148 @@
+/* =====================================================================
+   FOLIO BOTANICO SECUENCIAL — Panel del Aprendiz
+   ===================================================================== */
+
+.panel-aprendiz .panel-header-card {
+    background: var(--surface-data);
+    border: var(--folio-rule-thin);
+    box-shadow: none;
+}
+
+.learner-greeting-text {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.learner-quick-ribbon.learner-indicadores {
+    border-top: var(--folio-rule-thin);
+    padding-top: 0.875rem;
+    margin-top: 0.75rem;
+}
+
+.learner-indicadores .viz-kpi {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 0.25rem 0;
+}
+
+.personalizacion-global-status:empty {
+    display: none;
+}
+
+.learner-notification-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    border-top: var(--folio-rule-thin);
+    padding-top: 0.625rem;
+    margin-top: 0.625rem;
+}
+
+.learner-notification-controls .notification-muted {
+    margin: 0;
+    font-size: 0.8125rem;
+}
+
+.learner-avatar-symbol {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--accent-hover);
+}
+
+.learner-priority-dashboard {
+    background: var(--surface-data);
+    border: var(--folio-rule-thin);
+    border-radius: var(--radius-lg);
+    padding: 1.125rem clamp(1rem, 2.5vw, 1.5rem);
+}
+
+.priority-card {
+    background: var(--bg-card);
+    border: var(--folio-rule-thin);
+    box-shadow: none;
+}
+
+.priority-actions-row {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-top: 0.625rem;
+}
+
+.priority-inline-form {
+    margin: 0;
+    display: inline;
+}
+
+.priority-turn-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.learner-turn-card {
+    background: var(--surface-data);
+    border: var(--folio-rule-thin);
+    box-shadow: none;
+}
+
+.learner-progress-note {
+    color: var(--text-muted);
+    font-size: 0.875rem;
+    margin: 0;
+}
+
+.progress-card,
+.experience-card,
+.experience-feedback,
+.experience-insights,
+.experience-settings {
+    background: var(--surface-data);
+    border: var(--folio-rule-thin);
+    box-shadow: none;
+}
+
+.experience-next-card {
+    border-top: var(--folio-rule-thin);
+}
+
+#panel-aprendiz-root .learner-avatar-disc {
+    border-color: var(--accent-primary);
+    box-shadow: none;
+}
+
+#panel-aprendiz-root .learner-avatar-edit-badge {
+    background: var(--accent-primary);
+    color: var(--button-on-accent);
+    border-color: var(--surface-data);
+}
+
+#aprendiz-experiencia .btn-primary,
+#panel-aprendiz-root .priority-card .btn-primary {
+    background: var(--accent-primary);
+    color: var(--button-on-accent);
+    border-color: var(--accent-primary);
+}
+
+#aprendiz-experiencia .experience-progress > span {
+    background: var(--accent-primary);
+}
+
+#panel-aprendiz-root .priority-card-cleaning {
+    border-top-color: var(--border-divider);
+}
+
+.learner-turn-form {
+    gap: 1rem;
+}
+
+.learner-turn-input {
+    flex: 1 1 14rem;
+    min-width: 0;
+}

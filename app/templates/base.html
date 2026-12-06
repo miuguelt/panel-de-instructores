@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#39A900">
+    <meta name="theme-color" content="#1B432E">
     <meta name="description" content="Control académico de fichas, asistencia, tareas y seguimiento SENA.">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{% block title %}SENA Control Académico{% endblock %}</title>
@@ -11,6 +11,9 @@
     <link rel="alternate icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
     <noscript></noscript>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/folio_fonts.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/folio_tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/folio_shell.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/utilidades.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/viz.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tyt.css') }}">
@@ -22,6 +25,8 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/modal-system.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/loading-indicator.css') }}">
     {% block page_css %}{% endblock %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/folio_phase1.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/folio_aprendiz.css') }}">
     <script>
         (function() {
             try {
@@ -209,14 +214,7 @@
     {% endblock %}
 
     {% if not current_user.is_authenticated %}
-    {# Sin sesión de instructor (login, panel del aprendiz) no hay menú de usuario:
-       el tema se cambia con este botón flotante. #}
-    <div class="theme-float">
-        <button type="button" onclick="toggleTheme()" class="theme-float-single-btn" title="Cambiar tema de interfaz. Tema actual: SENA" aria-label="Cambiar tema de interfaz">
-            <svg viewBox="0 0 24 24" width="22" height="22"><path d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-        </button>
-        <span id="theme-float-status" class="sr-only" aria-live="polite"></span>
-    </div>
+    <span id="theme-float-status" class="sr-only" aria-live="polite"></span>
     {% endif %}
 
     <main id="contenido-principal" class="container" tabindex="-1">

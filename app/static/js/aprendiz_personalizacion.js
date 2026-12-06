@@ -186,8 +186,10 @@ function initLearnerPersonalization(doc = document, win = window, config) {
         page.dataset.learnerBackground = preferences.background;
         byId('learner-display-name').textContent = preferences.alias || config.displayName;
         byId('learner-motto-text').textContent = preferences.motto || '¡Constancia y enfoque para alcanzar tus metas de formación!';
-        byId('learner-avatar-display').textContent = preferences.avatar;
-        byId('learner-avatar-display').hidden = Boolean(result.photoUrl);
+        const avatarDisplay = byId('learner-avatar-display');
+        const defaultInitials = avatarDisplay.dataset?.defaultInitials;
+        avatarDisplay.textContent = (preferences.avatar === defaults.avatar && defaultInitials) ? defaultInitials : preferences.avatar;
+        avatarDisplay.hidden = Boolean(result.photoUrl);
         const image = byId('learner-photo-display');
         image.hidden = !result.photoUrl;
         if (result.photoUrl) image.setAttribute('src', result.photoUrl);
