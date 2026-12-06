@@ -1,0 +1,19 @@
+# Activos públicos institucionales SENA y fixtures sintéticos de prueba
+# autorizados explícitamente en el repositorio (DevBrain Repo Hygiene).
+
+# Reglamento oficial público del aprendiz SENA (Acuerdo 009 de 2024)
+app/normativa/acuerdo_009_2024_reglamento_aprendiz.pdf
+
+# Plantillas oficiales SENA vacías usadas por la generación de formatos
+docs/Formatos/GD-F-003_HojaControl.xlsx
+docs/Formatos/GD-F-004FormatoInventarioDocumental-.xlsx
+docs/Formatos/GOR-F-084FormatodeActaV02.docx
+
+# Fixture sintético para pruebas automatizadas de importación .xls
+tests/fixtures/rendimiento_metadatos.xls
+
+# Marcadores vacíos para conservar la estructura de carpetas en despliegue
+uploads/entregas/.gitkeep
+uploads/justificaciones/.gitkeep
+uploads/materiales/.gitkeep
+uploads/materiales_ficha/.gitkeep

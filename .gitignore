@@ -224,6 +224,7 @@ tmp/
 .devbrain/*
 !.devbrain/invariants.json
 !.devbrain/modularity-baseline.json
+!.devbrain/public-assets.allowlist
 .playwright-mcp/
 .agents/
 
@@ -272,3 +273,25 @@ docs/Formatos/*
 !docs/Formatos/GOR-F-084FormatodeActaV02.docx
 !docs/Formatos/GD-F-004FormatoInventarioDocumental-.xlsx
 !docs/Formatos/GD-F-003_HojaControl.xlsx
+
+# Archivos operativos cargados por usuarios/aprendices (no versionar datos reales)
+uploads/*
+!uploads/**/.gitkeep
+!uploads/entregas/
+!uploads/justificaciones/
+!uploads/materiales/
+!uploads/materiales_ficha/
+uploads/entregas/*
+!uploads/entregas/.gitkeep
+uploads/justificaciones/*
+!uploads/justificaciones/.gitkeep
+uploads/materiales/*
+!uploads/materiales/.gitkeep
+uploads/materiales_ficha/*
+!uploads/materiales_ficha/.gitkeep
+
+# Reportes y documentos operativos sueltos en la raiz
+/1. GPFI-F-134PlaneacionPedagogicaProyectoFormativo.xlsx
+/Programa de Formación.pdf
+/Reporte de Juicios Evaluativos (28).xls
+/Reporte de Juicios Evaluativos.xls
