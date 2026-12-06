@@ -570,7 +570,7 @@ def leer_metadata_archivo(archivo):
 
 
 def validar_reporte_ficha(ficha, metadata):
-    """Evita mezclar un reporte con otra ficha o programa de formación."""
+    """Evita mezclar un reporte con otra ficha y exige metadatos oficiales del Excel."""
     motivos = []
     codigo_reporte = _texto(metadata.get('codigo_ficha'))
     codigos_ficha = {
@@ -587,37 +587,35 @@ def validar_reporte_ficha(ficha, metadata):
         )
 
     codigo_reporte_programa = _codigo_programa(metadata.get('codigo_programa'))
-    codigo_ficha_programa = _codigo_programa(ficha.codigo_programa)
     if not codigo_reporte_programa:
         motivos.append('El reporte no contiene el código del programa.')
-    if not codigo_ficha_programa:
-        motivos.append(
-            'La ficha no tiene registrado el código del programa; completa ese dato antes de cargar el reporte.'
-        )
-    if codigo_reporte_programa and codigo_ficha_programa and (
-        codigo_reporte_programa != codigo_ficha_programa
-    ):
-        motivos.append(
-            'El código del programa no coincide: '
-            f'reporte {codigo_reporte_programa} y ficha {codigo_ficha_programa}.'
-        )
 
     if not metadata.get('nombre_programa'):
         motivos.append('El reporte no contiene la denominación del programa.')
-    elif not _nombres_programa_compatibles(
-        metadata.get('nombre_programa'), ficha.nombre_programa
-    ):
-        motivos.append('La denominación del programa no coincide con la ficha.')
 
     if motivos:
         raise ErrorImportacion(
             'Carga bloqueada para proteger los datos. '
-            'Debes subir el Reporte de Juicios Evaluativos y la planeación '
-            'de la misma ficha y programa. '
+            'Debes subir el Reporte de Juicios Evaluativos oficial '
+            'correspondiente a la misma ficha. '
             + ' '.join(motivos)
         )
 
     return metadata
+
+
+def aplicar_metadata_excel_a_ficha(ficha, metadata):
+    """Aplica los metadatos del Excel oficial como fuente de verdad de la ficha."""
+    if not ficha or not metadata or metadata.get('_solo_agregar'):
+        return
+    if metadata.get('codigo_ficha'):
+        ficha.codigo = metadata['codigo_ficha']
+        ficha.codigo_ficha = metadata['codigo_ficha']
+    if metadata.get('codigo_programa'):
+        ficha.codigo_programa = metadata['codigo_programa']
+    for campo in ('nombre_programa', 'fecha_inicio', 'fecha_fin'):
+        if metadata.get(campo):
+            setattr(ficha, campo, metadata[campo])
 
 
 def es_reporte_oficial(metadata):
@@ -755,14 +753,7 @@ def _importar_lote(archivo, ficha_actual, instructor_id, crear_ficha, metadata, 
     carga_inicial_juicios = not JuicioEvaluativo.query.filter_by(ficha_id=ficha.id).first()
     solo_agregar = bool(metadata.get('_solo_agregar'))
 
-    if metadata.get('codigo_ficha') and not solo_agregar:
-        ficha.codigo = metadata['codigo_ficha']
-        ficha.codigo_ficha = metadata['codigo_ficha']
-    if metadata.get('codigo_programa') and not solo_agregar:
-        ficha.codigo_programa = metadata['codigo_programa']
-    for campo in ('nombre_programa', 'fecha_inicio', 'fecha_fin'):
-        if metadata.get(campo) and not solo_agregar:
-            setattr(ficha, campo, metadata[campo])
+    aplicar_metadata_excel_a_ficha(ficha, metadata)
 
     asociacion = FichaInstructor.query.filter_by(
         ficha_id=ficha.id, instructor_id=instructor_id

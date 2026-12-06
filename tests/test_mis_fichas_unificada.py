@@ -1,9 +1,10 @@
 """«Mis fichas» es la única lista de fichas.
 
 «Inicio» y «Fichas» eran dos listas de lo mismo. Ahora la barra superior tiene
-una sola entrada, «Mis fichas», y crear o importar una ficha se hace desde un
-diálogo en esa misma página. La dirección antigua `/instructor/fichas` responde
-302 hacia «Mis fichas» para no romper marcadores; el POST de crear se conserva.
+una sola entrada, «Mis fichas», y la importación de fichas se hace únicamente
+desde el reporte Excel oficial en un diálogo de esa misma página. La dirección
+antigua `/instructor/fichas` responde 302 hacia «Mis fichas» para no romper
+marcadores y ya no permite creación manual por POST.
 """
 
 import re
@@ -41,19 +42,19 @@ class MisFichasUnificadaTest(unittest.TestCase):
         self.assertEqual(respuesta.status_code, 302)
         self.assertTrue(respuesta.headers['Location'].endswith('/instructor/'))
 
-    def test_crear_ficha_manual_vuelve_a_mis_fichas(self):
+    def test_no_permite_crear_ficha_manualmente_por_post(self):
         respuesta = self.cliente.post('/instructor/fichas', data={'codigo': '4040', 'nombre_programa': 'ADSO'})
-        self.assertEqual(respuesta.status_code, 302)
-        self.assertTrue(respuesta.headers['Location'].endswith('/instructor/'))
-        self.assertIsNotNone(Ficha.query.filter_by(codigo='4040').first())
+        self.assertEqual(respuesta.status_code, 405)
+        self.assertIsNone(Ficha.query.filter_by(codigo='4040').first())
 
-    def test_crear_e_importar_viven_en_un_dialogo_de_mis_fichas(self):
+    def test_importar_vive_en_un_dialogo_de_mis_fichas_sin_opcion_manual(self):
         html = self.cliente.get('/instructor/').get_data(as_text=True)
         dialogo = re.search(r'<dialog id="nueva-ficha"[\s\S]*?</dialog>', html)
         self.assertIsNotNone(dialogo)
         self.assertIn('action="/instructor/fichas/importar-reporte"', dialogo.group(0))
         self.assertIn('name="archivo"', dialogo.group(0))
-        self.assertIn('action="/instructor/fichas"', dialogo.group(0))
+        self.assertNotIn('action="/instructor/fichas"', dialogo.group(0))
+        self.assertNotIn('Crear la ficha manualmente', dialogo.group(0))
         self.assertIn('data-abrir-modal="nueva-ficha"', html)
 
     def test_sin_fichas_hay_una_sola_accion(self):

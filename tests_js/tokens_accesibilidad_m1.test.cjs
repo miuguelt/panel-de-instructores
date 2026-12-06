@@ -4,9 +4,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const stylesPath = path.join(__dirname, '..', 'app', 'static', 'css', 'styles.css');
+const temasPath = path.join(__dirname, '..', 'app', 'static', 'css', 'folio_temas.css');
 const modalStylesPath = path.join(__dirname, '..', 'app', 'static', 'css', 'modal-system.css');
 
 const stylesCss = fs.readFileSync(stylesPath, 'utf8');
+const temasCss = fs.readFileSync(temasPath, 'utf8');
 const modalCss = fs.readFileSync(modalStylesPath, 'utf8');
 
 // Función estándar W3C para luminancia relativa y ratio de contraste
@@ -60,10 +62,10 @@ test('tokens semánticos accesibles definidos en los tres temas de la aplicació
     assert.match(stylesCss, /\[data-theme="elegant"\][\s\S]*?--status-success-text:\s*#1B4D2E/i);
     assert.match(stylesCss, /\[data-theme="elegant"\][\s\S]*?--status-info-text:\s*#1E4D6B/i);
 
-    // Tema 2: Folio Botánico / Sena
+    // Tema 2: Esmeralda Botánico / Sena
     assert.match(stylesCss, /\[data-theme="sena"\][\s\S]*?--status-success-text:\s*#1B4D2E/i);
     assert.match(stylesCss, /\[data-theme="sena"\][\s\S]*?--status-info-text:\s*#1E4D6B/i);
-    assert.match(stylesCss, /\[data-theme="sena"\][\s\S]*?--text-muted:\s*#575349/i);
+    assert.match(stylesCss, /\[data-theme="sena"\][\s\S]*?--text-muted:\s*#485E50/i);
 
     // Tema 3: Nocturno Botánico / Ocean / Dark
     assert.match(stylesCss, /\[data-theme="ocean"\][\s\S]*?--status-success-text:\s*#4ADE80/i);
@@ -77,8 +79,8 @@ test('subsanación de contrastes WCAG AA (>= 4.5:1 para texto normal)', () => {
     const contrastVerdeClaro = getContrastRatio('#1B4D2E', '#ffffff');
     assert.ok(contrastVerdeClaro >= 4.5, `Ratio verde claro: ${contrastVerdeClaro} debe ser >= 4.5`);
 
-    // 2. Texto verde sobre fondo de tema sena (#F6F1E6)
-    const contrastVerdeSena = getContrastRatio('#1B4D2E', '#F6F1E6');
+    // 2. Texto verde sobre fondo de tema sena (#F3F7F2)
+    const contrastVerdeSena = getContrastRatio('#1B4D2E', '#F3F7F2');
     assert.ok(contrastVerdeSena >= 4.5, `Ratio verde sena: ${contrastVerdeSena} debe ser >= 4.5`);
 
     // 3. Texto azul pizarra de información (#1E4D6B) sobre blanco
@@ -91,14 +93,14 @@ test('subsanación de contrastes WCAG AA (>= 4.5:1 para texto normal)', () => {
     const contrastBtnWarning2 = getContrastRatio('#7C2D12', '#ffffff');
     assert.ok(contrastBtnWarning2 >= 4.5, `Ratio btn-warning 2: ${contrastBtnWarning2} debe ser >= 4.5`);
 
-    // 5. --text-muted ajustado en tema sena (#575349) sobre fondo base (#F6F1E6)
-    const contrastMutedSena = getContrastRatio('#575349', '#F6F1E6');
+    // 5. --text-muted ajustado en tema sena (#485E50) sobre fondo base (#F3F7F2)
+    const contrastMutedSena = getContrastRatio('#485E50', '#F3F7F2');
     assert.ok(contrastMutedSena >= 4.5, `Ratio muted sena: ${contrastMutedSena} debe ser >= 4.5`);
 
-    // 6. Texto sobre fondo oscuro en tema nocturno botánico (#111512)
-    const contrastVerdeOscuro = getContrastRatio('#4ADE80', '#111512');
+    // 6. Texto sobre fondo oscuro en tema océano (#0C1926)
+    const contrastVerdeOscuro = getContrastRatio('#4ADE80', '#0C1926');
     assert.ok(contrastVerdeOscuro >= 4.5, `Ratio verde oscuro: ${contrastVerdeOscuro} debe ser >= 4.5`);
-    const contrastAzulOscuro = getContrastRatio('#7DD3FC', '#111512');
+    const contrastAzulOscuro = getContrastRatio('#7DD3FC', '#0C1926');
     assert.ok(contrastAzulOscuro >= 4.5, `Ratio azul oscuro: ${contrastAzulOscuro} debe ser >= 4.5`);
 });
 
@@ -152,7 +154,7 @@ function declaraciones(bloques) {
     return mapa;
 }
 
-const BLOQUES_CSS = bloquesCss(stylesCss);
+const BLOQUES_CSS = bloquesCss(stylesCss + '\n' + temasCss);
 const PRIMITIVOS = declaraciones(BLOQUES_CSS.filter(bloque => bloque.cabecera === ':root'));
 
 function declaracionesTema(selectores) {
@@ -167,7 +169,10 @@ function declaracionesTema(selectores) {
 const TEMAS = {
     elegante: declaracionesTema(['[data-theme="elegant"]', '[data-theme="light"]']),
     sena: declaracionesTema(['[data-theme="sena"]']),
+    terracota: declaracionesTema(['[data-theme="terracota"]']),
+    lavanda: declaracionesTema(['[data-theme="lavanda"]']),
     ocean: declaracionesTema(['[data-theme="ocean"]', '[data-theme="dark"]']),
+    noche: declaracionesTema(['[data-theme="noche"]']),
 };
 
 // Resuelve una referencia var(...) hasta dos pasadas, como hace el navegador.

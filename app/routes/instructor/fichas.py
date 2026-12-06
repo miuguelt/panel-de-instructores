@@ -1,6 +1,4 @@
 """Gestión de fichas, importación del reporte y visión general."""
-from datetime import datetime
-
 from flask import (
     current_app,
     flash,
@@ -11,21 +9,15 @@ from flask import (
     url_for,
 )
 from flask_login import current_user, login_required
-from sqlalchemy import or_
 
 import app.routes.instructor as _pkg
 from app import db
-from app.models.alertas import ConfiguracionAlertas
 from app.models.archivo_ficha import (
     TIPO_REPORTE_JUICIOS,
 )
-from app.models.aseo import ConfiguracionAseo
 from app.models.ficha import Ficha
-from app.models.ficha_instructor import FichaInstructor
-from app.models.ranking import ConfiguracionRanking
 from app.services.archivos import ArchivoDuplicado, ArchivoService
 from app.services.cortes import corte_actual, corte_visible, cortes_visibles
-from app.services.cronograma import obtener_cronograma
 from app.services.importacion_ficha import (
     ErrorImportacion,
 )
@@ -35,84 +27,15 @@ from app.services.versiones_archivos import (
     actualizar_estado,
 )
 
-from . import _actualizar_indicadores_carga, instructor_bp, obtener_fichas
+from . import _actualizar_indicadores_carga, instructor_bp
 
 
-@instructor_bp.route('/fichas', methods=['GET', 'POST'])
+@instructor_bp.route('/fichas', methods=['GET'])
 @login_required
 def fichas():
-    if request.method == 'POST':
-        codigo = request.form.get('codigo', '').strip()
-        nombre_programa = request.form.get('nombre_programa', '').strip()
-        fecha_inicio_str = request.form.get('fecha_inicio', '')
-        fecha_fin_str = request.form.get('fecha_fin', '')
-        duracion_productiva_str = request.form.get('duracion_productiva_meses', '6')
-
-        if not codigo or not nombre_programa:
-            flash('El código y el nombre del programa son obligatorios.', 'error')
-            return redirect(url_for('instructor.dashboard'))
-
-        try:
-            fecha_inicio = datetime.strptime(fecha_inicio_str, '%Y-%m-%d').date() if fecha_inicio_str else None
-            fecha_fin = datetime.strptime(fecha_fin_str, '%Y-%m-%d').date() if fecha_fin_str else None
-        except ValueError:
-            flash('Las fechas de la ficha no tienen un formato válido.', 'error')
-            return redirect(url_for('instructor.dashboard'))
-        if fecha_inicio and fecha_fin and fecha_fin < fecha_inicio:
-            flash('La fecha de finalización debe ser posterior a la fecha de inicio.', 'error')
-            return redirect(url_for('instructor.dashboard'))
-        try:
-            duracion_productiva = min(max(int(duracion_productiva_str), 1), 24)
-        except ValueError:
-            duracion_productiva = 6
-
-        ficha = Ficha.query.filter(
-            or_(Ficha.codigo == codigo, Ficha.codigo_ficha == codigo)
-        ).order_by(Ficha.id).first()
-        if ficha:
-            if not puede_gestionar_ficha(ficha):
-                flash(
-                    f'La ficha {ficha.codigo} ya existe. Solicita al administrador o al instructor responsable que te vincule.',
-                    'warning',
-                )
-                return redirect(url_for('instructor.dashboard'))
-            # Actualizar datos de la ficha existente
-            ficha.nombre_programa = nombre_programa
-            ficha.fecha_inicio = fecha_inicio
-            ficha.fecha_fin = fecha_fin
-            ficha.duracion_productiva_meses = duracion_productiva
-            ficha.codigo_ficha = codigo
-            if not FichaInstructor.query.filter_by(ficha_id=ficha.id, instructor_id=current_user.id).first():
-                db.session.add(FichaInstructor(ficha_id=ficha.id, instructor_id=current_user.id))
-            db.session.commit()
-            flash(f'La ficha {ficha.codigo} fue actualizada correctamente.', 'success')
-            return redirect(url_for('instructor.dashboard'))
-
-        ficha = Ficha(
-            codigo=codigo,
-            codigo_ficha=codigo,
-            nombre_programa=nombre_programa,
-            instructor_id=current_user.id,
-            fecha_inicio=fecha_inicio,
-            fecha_fin=fecha_fin,
-            duracion_productiva_meses=duracion_productiva,
-        )
-        db.session.add(ficha)
-        db.session.flush()
-        db.session.add(FichaInstructor(ficha_id=ficha.id, instructor_id=current_user.id))
-
-        config = ConfiguracionAlertas(ficha_id=ficha.id)
-        db.session.add(config)
-        db.session.add(ConfiguracionRanking(ficha_id=ficha.id))
-        db.session.add(ConfiguracionAseo(ficha_id=ficha.id))
-        db.session.commit()
-
-        flash(f'Ficha {codigo} creada correctamente.', 'success')
-        return redirect(url_for('instructor.dashboard'))
-
-    # «Fichas» y «Mis fichas» eran dos listas de lo mismo. Crear e importar viven
-    # ahora en el diálogo de «Mis fichas»; la dirección antigua lleva allí (302,
-    # no 301, para poder revertirlo sin que el navegador lo recuerde).
+    # «Fichas» y «Mis fichas» eran dos listas de lo mismo. Las fichas se importan
+    # únicamente desde el reporte Excel oficial en «Mis fichas»; la dirección
+    # antigua lleva allí (302, no 301, para no romper marcadores).
     return redirect(url_for('instructor.dashboard'))
 
 

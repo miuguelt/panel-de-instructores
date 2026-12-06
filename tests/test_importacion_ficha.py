@@ -327,7 +327,8 @@ class ImportacionFichaTestCase(unittest.TestCase):
         cliente = self.app.test_client()
         cliente.post('/login', data={'correo': self.a.correo, 'password': 'x'})
         pagina = cliente.get('/instructor/fichas', follow_redirects=True)
-        self.assertIn('Crear o importar ficha'.encode(), pagina.data)
+        self.assertIn('Importar ficha'.encode(), pagina.data)
+        self.assertNotIn('Crear la ficha manualmente'.encode(), pagina.data)
         self.assertIn(b'name="archivo"', pagina.data)
         reporte = self._reporte_para_crear()
 
@@ -362,21 +363,64 @@ class ImportacionFichaTestCase(unittest.TestCase):
             )
         self.assertEqual(Ficha.query.count(), 1)
 
-    def test_bloquea_reporte_de_la_misma_ficha_con_otro_programa(self):
+    def test_excel_es_fuente_de_verdad_en_ficha_creada_previamente_sin_codigo_programa(self):
+        ficha_previa = Ficha(
+            codigo='3336360',
+            codigo_ficha='3336360',
+            codigo_programa=None,
+            nombre_programa='Nombre manual incompleto',
+            instructor_id=self.a.id,
+        )
+        db.session.add(ficha_previa)
+        db.session.commit()
+
+        resultado = importar_archivo(
+            self._reporte_para_crear(),
+            ficha_actual=None,
+            instructor_id=self.a.id,
+            crear_ficha=True,
+        )
+        db.session.commit()
+
+        db.session.refresh(ficha_previa)
+        self.assertFalse(resultado['ficha_creada'])
+        self.assertEqual(resultado['ficha'].id, ficha_previa.id)
+        self.assertEqual(ficha_previa.codigo_programa, '133100')
+        self.assertEqual(
+            ficha_previa.nombre_programa,
+            'CONTABILIZACIÓN DE OPERACIONES COMERCIALES Y FINANCIERAS.',
+        )
+        self.assertEqual(ficha_previa.fecha_inicio, date(2025, 9, 29))
+        self.assertEqual(ficha_previa.fecha_fin, date(2026, 12, 28))
+        self.assertEqual(Aprendiz.query.filter_by(ficha_id=ficha_previa.id).count(), 1)
+
+    def test_excel_actualiza_programa_cuando_coincide_la_misma_ficha(self):
         ficha = Ficha(
             codigo='2672089',
             codigo_ficha='2672089',
             codigo_programa='228118',
-            nombre_programa='Programa',
+            nombre_programa='Nombre anterior',
             instructor_id=self.a.id,
         )
 
-        with self.assertRaisesRegex(ErrorImportacion, 'misma ficha y programa'):
+        metadata = validar_reporte_ficha(
+            ficha,
+            {
+                'codigo_ficha': '2672089',
+                'codigo_programa': '133100',
+                'nombre_programa': 'Programa Oficial Excel',
+            },
+        )
+        self.assertEqual(metadata['codigo_programa'], '133100')
+        self.assertEqual(metadata['nombre_programa'], 'Programa Oficial Excel')
+
+    def test_bloquea_reporte_de_otra_ficha(self):
+        with self.assertRaisesRegex(ErrorImportacion, 'corresponde a la ficha 9999999'):
             validar_reporte_ficha(
-                ficha,
+                self.ficha,
                 {
-                    'codigo_ficha': '2672089',
-                    'codigo_programa': '133100',
+                    'codigo_ficha': '9999999',
+                    'codigo_programa': '228117',
                     'nombre_programa': 'Programa',
                 },
             )

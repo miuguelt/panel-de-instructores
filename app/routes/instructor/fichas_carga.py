@@ -17,6 +17,7 @@ from app.services.alertas import notificar_juicios_importados
 from app.services.archivos import ArchivoService, ErrorArchivo
 from app.services.importacion_ficha import (
     ErrorImportacion,
+    aplicar_metadata_excel_a_ficha,
     es_reporte_oficial,
     leer_metadata_archivo,
     validar_reporte_ficha,
@@ -58,6 +59,7 @@ def cargar_excel(ficha_id):
         metadata_reporte = leer_metadata_archivo(archivo)
         if es_reporte_oficial(metadata_reporte):
             validar_reporte_ficha(ficha, metadata_reporte)
+            aplicar_metadata_excel_a_ficha(ficha, metadata_reporte)
         version = _pkg.crear_version(
             archivo,
             ficha.id,

@@ -38,8 +38,19 @@ instance/
 
 # Datos sensibles y artefactos de prueba en la raiz
 *.xls
+*.xlsx
 test_*.html
 tests/
+tests_js/
+tests_browser/
+.impeccable/
+pip-build-tracker-*
+pip-install-*
+pip-ephem-wheel-cache-*
+tmp_pytest*/
+_tmp_pytest/
+PRODUCT.md
+DESIGN.md
 
 # Scripts de arranque nativo Windows
 *.ps1

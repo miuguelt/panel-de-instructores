@@ -16,7 +16,7 @@
             <p>Primero lo que pide tu atención hoy; entra a cada ficha desde su tarjeta.</p>
         </div>
         <button type="button" class="btn {{ 'btn-outline' if fichas else 'btn-primary' }}" data-abrir-modal="nueva-ficha" aria-haspopup="dialog">
-            <i data-lucide="folder-plus" class="icon-sm" aria-hidden="true"></i> Crear o importar ficha
+            <i data-lucide="folder-plus" class="icon-sm" aria-hidden="true"></i> Importar ficha
         </button>
     </section>
 
@@ -189,19 +189,19 @@
     {% endif %}
 </div>
 
-{#- Crear o importar una ficha: antes vivía en una página aparte («Fichas»). -#}
+{#- Importar o actualizar una ficha desde el reporte oficial de SOFIA Plus. -#}
 <dialog id="nueva-ficha" class="app-modal-overlay" aria-modal="true" aria-labelledby="nueva-ficha-titulo">
     <div class="app-modal-content app-modal-content--wide">
         <header class="app-modal-header">
             <div class="app-modal-header-copy">
-                <h2 id="nueva-ficha-titulo">Crear o importar ficha</h2>
+                <h2 id="nueva-ficha-titulo">Importar ficha</h2>
             </div>
             <button type="button" class="app-modal-close" onclick="cerrarModal('nueva-ficha')" aria-label="Cerrar">&times;</button>
         </header>
         <div class="app-modal-body">
             <section class="app-modal-section">
-                <h3 class="app-modal-section-title">Desde el reporte de juicios (recomendado)</h3>
-                <p id="report-help" class="text-muted">Sube el reporte de juicios evaluativos de SOFIA Plus. Se leen la ficha, el programa, las fechas, los aprendices y sus juicios.</p>
+                <h3 class="app-modal-section-title">Desde el reporte de juicios de SOFIA Plus</h3>
+                <p id="report-help" class="text-muted">Sube el reporte de juicios evaluativos de SOFIA Plus. El Excel es la fuente de verdad: crea o actualiza la ficha, el programa, las fechas, los aprendices y sus juicios.</p>
                 <form id="import-report-form" method="POST" action="{{ url_for('instructor.importar_reporte_ficha') }}" enctype="multipart/form-data">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="form-group">
@@ -210,41 +210,9 @@
                                accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                                aria-describedby="report-help" required>
                     </div>
-                    <button type="submit" class="btn btn-primary btn-full">Crear ficha e importar reporte</button>
+                    <button type="submit" class="btn btn-primary btn-full">Importar ficha y reporte</button>
                 </form>
             </section>
-            <details class="app-modal-section">
-                <summary>Crear la ficha manualmente</summary>
-                <p class="text-muted">Úsalo si todavía no tienes el reporte. Si el código ya existe, se actualizan sus datos y quedas vinculado como instructor.</p>
-                <form method="POST" action="{{ url_for('instructor.fichas') }}">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="codigo">Código de ficha</label>
-                            <input type="text" id="codigo" name="codigo" placeholder="Ej: 2890123" required>
-                        </div>
-                        <div class="form-group flex-grow">
-                            <label for="nombre_programa">Programa de formación</label>
-                            <input type="text" id="nombre_programa" name="nombre_programa" placeholder="Ej: Análisis y Desarrollo de Software" required>
-                        </div>
-                    </div>
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="fecha_inicio">Fecha de inicio</label>
-                            <input type="date" id="fecha_inicio" name="fecha_inicio">
-                        </div>
-                        <div class="form-group">
-                            <label for="fecha_fin">Fecha de fin</label>
-                            <input type="date" id="fecha_fin" name="fecha_fin">
-                        </div>
-                        <div class="form-group">
-                            <label for="duracion_productiva_meses">Etapa productiva (meses)</label>
-                            <input type="number" id="duracion_productiva_meses" name="duracion_productiva_meses" value="6" min="1" max="24">
-                        </div>
-                    </div>
-                    <button type="submit" class="btn btn-outline">Crear ficha manualmente</button>
-                </form>
-            </details>
         </div>
     </div>
 </dialog>
@@ -254,7 +222,7 @@
 <script src="{{ url_for('static', filename='js/dashboard_orden.js') }}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // «Crear o importar ficha» abre el diálogo; el enlace #nueva-ficha también lo abre.
+    // «Importar ficha» abre el diálogo; el enlace #nueva-ficha también lo abre.
     document.querySelectorAll('[data-abrir-modal="nueva-ficha"]').forEach(function(boton) {
         boton.addEventListener('click', function() { window.abrirModal('nueva-ficha'); });
     });

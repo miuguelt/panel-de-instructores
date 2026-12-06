@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#1B432E">
+    <meta name="theme-color" content="#134A27">
     <meta name="description" content="Control académico de fichas, asistencia, tareas y seguimiento SENA.">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{% block title %}SENA Control Académico{% endblock %}</title>
@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/folio_fonts.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/folio_tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/folio_temas.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/folio_shell.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/utilidades.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/viz.css') }}">
@@ -27,6 +28,8 @@
     {% block page_css %}{% endblock %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/folio_phase1.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/folio_aprendiz.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/folio_phase2.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/folio_dinamismo.css') }}">
     <script>
         (function() {
             try {
@@ -141,11 +144,23 @@
                                 </button>
                                 <button type="button" class="nav-theme-option" data-theme-option="elegant" onclick="setTheme('elegant')" aria-pressed="false">
                                     <span class="nav-theme-swatch nav-theme-swatch--elegant" aria-hidden="true"></span>
-                                    <span>Elegante</span>
+                                    <span>Zafiro</span>
+                                </button>
+                                <button type="button" class="nav-theme-option" data-theme-option="terracota" onclick="setTheme('terracota')" aria-pressed="false">
+                                    <span class="nav-theme-swatch nav-theme-swatch--terracota" aria-hidden="true"></span>
+                                    <span>Terracota</span>
+                                </button>
+                                <button type="button" class="nav-theme-option" data-theme-option="lavanda" onclick="setTheme('lavanda')" aria-pressed="false">
+                                    <span class="nav-theme-swatch nav-theme-swatch--lavanda" aria-hidden="true"></span>
+                                    <span>Lavanda</span>
                                 </button>
                                 <button type="button" class="nav-theme-option" data-theme-option="ocean" onclick="setTheme('ocean')" aria-pressed="false">
                                     <span class="nav-theme-swatch nav-theme-swatch--ocean" aria-hidden="true"></span>
                                     <span>Océano</span>
+                                </button>
+                                <button type="button" class="nav-theme-option" data-theme-option="noche" onclick="setTheme('noche')" aria-pressed="false">
+                                    <span class="nav-theme-swatch nav-theme-swatch--noche" aria-hidden="true"></span>
+                                    <span>Aurora</span>
                                 </button>
                             </div>
                         </div>
@@ -325,9 +340,26 @@
 
     </script>
     <script>
-        var ADSO_THEME_NAMES = { sena: 'SENA', elegant: 'Elegante', ocean: 'Océano' };
+        var ADSO_THEME_NAMES = {
+            sena: 'SENA',
+            elegant: 'Zafiro',
+            terracota: 'Terracota',
+            lavanda: 'Lavanda',
+            ocean: 'Océano',
+            noche: 'Aurora'
+        };
+        var ADSO_THEME_COLORS = {
+            sena: '#134A27',
+            elegant: '#153168',
+            terracota: '#6B250F',
+            lavanda: '#351C69',
+            ocean: '#07111C',
+            noche: '#0C0A1A'
+        };
         function actualizarEtiquetaTema(themeName) {
             var nombre = ADSO_THEME_NAMES[themeName] || 'SENA';
+            var metaTheme = document.querySelector('meta[name="theme-color"]');
+            if (metaTheme) metaTheme.setAttribute('content', ADSO_THEME_COLORS[themeName] || '#134A27');
             var boton = document.querySelector('.theme-toggle-btn, .theme-float-single-btn');
             if (boton) {
                 boton.setAttribute('title', 'Cambiar tema de interfaz. Tema actual: ' + nombre);
@@ -352,7 +384,7 @@
             actualizarEtiquetaTema(themeName);
         }
         function toggleTheme() {
-            var themes = ['sena', 'elegant', 'ocean'];
+            var themes = ['sena', 'elegant', 'terracota', 'lavanda', 'ocean', 'noche'];
             var current = document.documentElement.getAttribute('data-theme') || 'sena';
             var nextIdx = (themes.indexOf(current) + 1) % themes.length;
             setTheme(themes[nextIdx]);

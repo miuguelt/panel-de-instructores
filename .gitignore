@@ -256,8 +256,16 @@ memory-bank/
 
 # Artefactos temporales de ejecuciones locales de pruebas
 /tmp_pytest*/
+/_tmp_pytest/
+/pip-build-tracker-*
+/pip-install-*
+/pip-ephem-wheel-cache-*
 /temp_*.html
 /test_*.html
+
+# Capturas efimeras de revision visual (Impeccable)
+.impeccable/review/
+.impeccable/reference/
 
 # Ejemplos reales con datos personales en docs/Formatos (solo se sube la plantilla oficial)
 docs/Formatos/*

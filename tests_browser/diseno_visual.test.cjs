@@ -380,7 +380,7 @@ test('el cambio de tema actualiza superficies y colores sin romper el contraste'
   assert.notEqual(elegante.superficie, sena.superficie, 'Cada tema calibra su --surface-glass');
   assert.notEqual(sena.superficie, ocean.superficie, 'Cada tema calibra su --surface-glass');
   assert.notEqual(elegante.acento, sena.acento, 'El acento SENA es verde institucional');
-  assert.equal(sena.acento.toLowerCase(), '#23533a');
+  assert.equal(sena.acento.toLowerCase(), '#1c743b');
   assert.notEqual(elegante.texto, ocean.texto, 'El tema oscuro cambia el color de texto');
 
   // En modo oscuro la superficie de la tarjeta sigue siendo legible (no transparente).

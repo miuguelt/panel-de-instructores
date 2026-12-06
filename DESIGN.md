@@ -3,24 +3,29 @@ name: "SENA Control — Panel de Instructores"
 description: "Sistema académico y operativo SENA en modo offline bajo la estética Folio Botánico Secuencial."
 world: "editorial-sequence-montage-botanical-folio-season"
 colors:
-  leaf-primary: "#23533A"
-  leaf-deep: "#183B28"
-  canopy-bar: "#1B432E"
-  cream-folio: "#F6F1E6"
-  warm-linen: "#EFE8D8"
-  ivory-card: "#FCFBF7"
+  leaf-primary: "#1C743B"
+  leaf-deep: "#14592C"
+  canopy-bar: "#134A27"
+  sapphire-primary: "#2458BF"
+  terracotta-primary: "#BE481C"
+  lavender-primary: "#6B3EC2"
+  ocean-primary: "#0D7A94"
+  aurora-primary: "#6D44DB"
+  mint-folio: "#F3F7F2"
+  warm-linen: "#E5EFE4"
+  ivory-card: "#FCFDFB"
   data-paper: "#FFFFFF"
-  fruit-ink: "#1A1A1D"
-  graphite-body: "#2F312F"
-  warm-stone-muted: "#575349"
-  sepia-divider: "#D9CDB5"
-  sepia-subtle: "#C8B99B"
-  sepia-control: "#736954"
+  fruit-ink: "#122419"
+  graphite-body: "#22382A"
+  warm-stone-muted: "#485E50"
+  sepia-divider: "#CDE0CF"
+  sepia-subtle: "#A9C7AD"
+  sepia-control: "#56725E"
   carmine-risk: "#B21E18"
   amber-watch: "#D97706"
   slate-info: "#1E4D6B"
-  night-moss-bg: "#111512"
-  night-fern-card: "#1D241F"
+  night-ocean-bg: "#0C1926"
+  night-aurora-bg: "#131126"
 typography:
   display:
     fontFamily: "\"Bitter\", Georgia, serif"
@@ -114,19 +119,19 @@ Cada vista funciona de manera 100 % offline desde servidor local o aula sin CDNs
 - **Filetes sepia continuos:** división interna mediante líneas de `1 px` que reemplazan cajas dentro de cajas y barras laterales decorativas.
 - **Tipografía auto-alojada:** `Bitter` para encabezados editoriales y `Public Sans` con cifras tabulares para métricas, fechas y controles.
 - **Lectura inmediata sin ruido:** eliminación de etiquetas `eyebrow` superfluas, emojis decorativos y tarjetas competitivas por peso visual.
-- **Accesibilidad verificable (WCAG 2.1 AA):** contraste alto en tres temas (`sena`, `elegant` e inmersivo oscuro `ocean`), foco visible y controles táctiles mínimos de `42–44 px`.
+- **Accesibilidad verificable (WCAG 2.1 AA):** contraste alto en seis paletas coloridas (`SENA`, `Zafiro`, `Terracota`, `Lavanda`, `Océano` y `Aurora`), foco visible y controles táctiles mínimos de `42–44 px`.
 
 ## Colors
 
-La paleta combina un único acento botánico profundo con neutros cálidos inspirados en folios impresos y estados semánticos sobrios adaptados al seguimiento SENA.
+La paleta ofrece seis mundos cromáticos luminosos y descansados a la vista —cuatro claros (`SENA`, `Zafiro`, `Terracota`, `Lavanda`) y dos oscuros (`Océano`, `Aurora`)— definidos en `app/static/css/styles.css` y `app/static/css/folio_temas.css`, todos con contraste AA en textos y AAA en barra de navegación.
 
 ### Primary
-- **Verde Hoja Primario (`leaf-primary`):** impulsa acciones principales, selección de texto, indicadores de progreso y enlaces críticos en superficies claras.
-- **Verde Bosque Profundo (`leaf-deep`):** marca estados `:hover`, texto activo en píldoras seleccionadas y encabezados de avatar del aprendiz.
-- **Verde Dosel Superior (`canopy-bar`):** define la barra fija global (`.navbar`) y el color del tema del navegador para anclar la orientación entre vistas.
+- **Verde Esmeralda SENA (`leaf-primary` / `leaf-deep` / `canopy-bar`):** paleta por defecto (`sena`), fresca y luminosa sobre lienzo menta suave (`mint-folio`).
+- **Zafiro (`sapphire-primary`), Terracota (`terracotta-primary`) y Lavanda (`lavender-primary`):** alternativas claras y coloridas (`elegant`, `terracota`, `lavanda`) con cabeceras de tarjeta suavemente teñidas (`--surface-header`) y muestras reales en el selector.
+- **Océano (`ocean-primary`) y Aurora (`aurora-primary`):** modos oscuros profundos sobre azul abisal (`night-ocean-bg`) e índigo nocturno (`night-aurora-bg`) sin negros planos fatigantes.
 
 ### Neutral
-- **Folio Crema (`cream-folio`) y Lino Cálido (`warm-linen`):** establecen el fondo general de la aplicación y el tono de apoyo en insignias y avisos neutros (tema predeterminado `sena`; el tema `elegant` aclara la base a marfil editorial y el tema `ocean` invierte a grafito botánico `night-moss-bg` y `night-fern-card`).
+- **Folio Menta (`mint-folio`) y Lino Suave (`warm-linen`):** establecen el fondo general y las áreas secundarias en el tema predeterminado, adaptándose armónicamente a cada uno de los seis temas.
 - **Marfil Tarjeta (`ivory-card`) y Papel de Datos (`data-paper`):** alojan encabezados de tarjeta, paneles continuos, campos de formulario y celdas operativas de alto contraste.
 - **Tinta Fruto (`fruit-ink`), Grafito Cuerpo (`graphite-body`) y Piedra Cálida (`warm-stone-muted`):** jerarquizan títulos, lectura corriente y metadatos secundarios superando 4.5:1 sobre papel claro.
 - **Filete Sepia (`sepia-divider`, `sepia-subtle`, `sepia-control`):** trazan separadores de `1 px`, contornos de contenedores y bordes accesibles de controles (`>= 3:1`).
@@ -162,14 +167,15 @@ La arquitectura espacial parte de una sola columna legible desde `320 px` sin de
 
 ## Elevation & Depth
 
-El sistema adopta una filosofía plana por defecto (`Flat-By-Default`): la separación espacial nace del contraste tonal entre el fondo del folio y el papel de datos junto con filetes de `1 px`, eliminando el `backdrop-filter` decorativo y los halos de luz.
+El sistema utiliza una **escalera táctil de 4 niveles** implementada en `app/static/css/folio_dinamismo.css`, que aporta volumen, luz superior y respuesta física sin recurrir a desenfoque `backdrop-filter` ni ruido visual:
 
 ### Shadow Vocabulary
-- **Reposo plano (`box-shadow: none`):** la barra superior, las tarjetas de ficha, los paneles continuos y las vistas de acceso reposan al ras sobre el fondo sin sombra en estado inicial.
-- **Elevación de interacción (`var(--shadow)` — `0 1px 3px rgba(26, 26, 29, 0.05), 0 4px 12px rgba(26, 26, 29, 0.04)`):** aparece al pasar el puntero sobre una tarjeta interactiva o dentro de tarjetas flotantes como `.auth-card`.
-- **Elevación de superposición (`var(--shadow-lg)` — `0 6px 18px rgba(26, 26, 29, 0.08), 0 2px 6px rgba(26, 26, 29, 0.04)`):** reservada para modales nativos y menús desplegables sobre el plano de trabajo.
+- **Nivel 0 — Atmósfera de lienzo (`body`):** degradado radial muy suave teñido con `var(--accent-glow)` en la franja superior para dar vida al fondo sin afectar la legibilidad.
+- **Nivel 1 — Relieve de superficie (`var(--folio-elev-1)`):** sombra de contacto suave + borde luminoso superior (`inset 0 1px 0 var(--folio-rim-light)`) sobre tarjetas de ficha, paneles agregados y tarjetas de acceso.
+- **Nivel 2 — Elevación interactiva (`var(--folio-elev-2)` + `translateY(-2px)`):** activada en `:hover` y `:focus-within` sobre tarjetas accionables, acompañada de realce de borde hacia `var(--accent-primary)` con curva `cubic-bezier(0.22, 1, 0.36, 1)`.
+- **Nivel 3 — Respuesta táctil en controles (`var(--folio-elev-btn)`):** botones primarios con luz superior sutil, sombra teñida por tema y sensación física de pulsación (`translateY(1px) scale(0.99)` en `:active`), respetando estrictamente `@media (prefers-reduced-motion: reduce)`.
 
-**The Flat-By-Default Rule.** Ninguna superficie operativa usa sombra ni desenfoque en reposo; la jerarquía se logra mediante tonalidad de papel y filetes de `1 px`.
+**The Tactile Depth Rule.** Toda elevación combina sombra de contacto calibrada con un realce superior de `1 px` y se desactiva limpiamente bajo `prefers-reduced-motion: reduce`.
 
 ## Shapes
 

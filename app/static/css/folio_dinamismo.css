@@ -1,0 +1,195 @@
+/* =====================================================================
+   FOLIO DINÁMICO — Profundidad multicapa, relieve táctil y micro-interacciones
+   4 niveles de elevación teñida por tema + respeto total a reduced-motion
+   ===================================================================== */
+
+:root {
+    --folio-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --folio-rim-light: rgba(255, 255, 255, 0.85);
+    --folio-elev-1: 0 1px 2px rgba(15, 23, 42, 0.06), 0 6px 18px -6px rgba(15, 23, 42, 0.10), inset 0 1px 0 var(--folio-rim-light);
+    --folio-elev-2: 0 4px 10px -2px rgba(15, 23, 42, 0.09), 0 14px 28px -8px rgba(15, 23, 42, 0.15), inset 0 1px 0 var(--folio-rim-light);
+    --folio-elev-btn: 0 2px 6px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    --folio-elev-btn-hover: 0 6px 14px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+[data-theme="ocean"],
+[data-theme="dark"],
+[data-theme="noche"] {
+    --folio-rim-light: rgba(255, 255, 255, 0.09);
+    --folio-elev-1: 0 2px 6px rgba(2, 6, 14, 0.36), 0 10px 24px -8px rgba(2, 6, 14, 0.50), inset 0 1px 0 var(--folio-rim-light);
+    --folio-elev-2: 0 6px 16px rgba(2, 6, 14, 0.48), 0 18px 34px -10px rgba(2, 6, 14, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* ---------- Nivel 0: Lienzo con atmósfera cromática sutil ---------- */
+body {
+    background-image:
+        radial-gradient(920px 360px at 14% -4%, var(--accent-glow), transparent 68%),
+        radial-gradient(680px 300px at 88% 0%, var(--surface-hover), transparent 66%);
+    background-repeat: no-repeat;
+}
+
+/* ---------- Barra superior con profundidad y borde luminoso ---------- */
+.app-header {
+    box-shadow: 0 2px 12px rgba(15, 23, 42, 0.16);
+}
+
+.navbar a,
+.ficha-nav a,
+.ficha-nav-more {
+    transition: background-color 180ms var(--folio-ease),
+                color 180ms var(--folio-ease),
+                border-color 180ms var(--folio-ease),
+                transform 180ms var(--folio-ease);
+}
+
+.navbar a:hover svg.lucide,
+.ficha-nav a:hover svg.lucide {
+    transform: scale(1.08);
+}
+
+.navbar svg.lucide,
+.ficha-nav svg.lucide {
+    transition: transform 180ms var(--folio-ease);
+}
+
+/* ---------- Nivel 1: Superficies principales con relieve real ---------- */
+.card,
+.auth-card,
+.dashboard-today,
+.dashboard-cards .card-ficha,
+.fichas-archivadas-list .card-ficha,
+.ficha-card-v2,
+.vision-header,
+.urgent-panel,
+.ficha-time-hero.vision-health,
+.vision-detail-card,
+.vision-recommendations-center,
+.panel-aprendiz .panel-header-card,
+.learner-priority-dashboard,
+.learner-turn-card,
+.progress-card,
+.experience-card,
+.experience-feedback,
+.experience-insights,
+.experience-settings {
+    box-shadow: var(--folio-elev-1);
+    transition: transform 220ms var(--folio-ease),
+                box-shadow 220ms var(--folio-ease),
+                border-color 220ms var(--folio-ease),
+                background-color 220ms var(--folio-ease);
+}
+
+/* ---------- Nivel 2: Elevación interactiva al pasar cursor o enfocar ---------- */
+.dashboard-cards .card-ficha:hover,
+.dashboard-cards .card-ficha:focus-within,
+.fichas-archivadas-list .card-ficha:hover,
+.ficha-card-v2:hover,
+.ficha-card-v2:focus-within,
+.priority-card:hover,
+.learner-turn-card:hover,
+.progress-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--folio-elev-2);
+    border-color: var(--accent-primary);
+}
+
+/* Cabecera de ficha con degradado suave de superficie */
+.ficha-card-v2 .ficha-card-header {
+    background: linear-gradient(180deg, var(--surface-header) 0%, var(--bg-card) 100%);
+}
+
+/* Columnas KPI y urgencias con respuesta viva al recorrer */
+.dashboard-today .viz-kpi,
+.urgent-panel .urgent-card {
+    border-radius: var(--radius-sm);
+    transition: background-color 180ms var(--folio-ease);
+}
+
+.dashboard-today .viz-kpi:hover,
+.urgent-panel .urgent-card:hover {
+    background: var(--surface-hover);
+}
+
+/* ---------- Nivel 3: Controles táctiles con respuesta física ---------- */
+.btn,
+.nav-theme-option {
+    transition: transform 160ms var(--folio-ease),
+                box-shadow 180ms var(--folio-ease),
+                background-color 180ms var(--folio-ease),
+                border-color 180ms var(--folio-ease),
+                color 180ms var(--folio-ease);
+}
+
+.btn-primary {
+    box-shadow: var(--folio-elev-btn);
+}
+
+.btn-primary:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: var(--folio-elev-btn-hover);
+}
+
+.btn-primary:active:not(:disabled) {
+    transform: translateY(1px) scale(0.99);
+    box-shadow: 0 1px 2px var(--accent-glow);
+}
+
+.btn-outline:hover:not(:disabled),
+.nav-theme-option:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.btn-outline:active:not(:disabled),
+.nav-theme-option:active {
+    transform: translateY(0);
+}
+
+/* Insignias y campos con foco elevado */
+.card-badge {
+    box-shadow: inset 0 1px 0 var(--folio-rim-light);
+}
+
+.form-control {
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+    transition: border-color 160ms var(--folio-ease),
+                box-shadow 160ms var(--folio-ease),
+                background-color 160ms var(--folio-ease);
+}
+
+.form-control:focus {
+    box-shadow: var(--focus-ring), 0 2px 8px var(--accent-glow);
+}
+
+/* Barras de progreso animadas con suavidad */
+.viz-bar-fill,
+.experience-progress > span {
+    transition: width 420ms var(--folio-ease);
+}
+
+/* ---------- Respeto estricto a preferencia de movimiento reducido ---------- */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
+
+    .dashboard-cards .card-ficha:hover,
+    .dashboard-cards .card-ficha:focus-within,
+    .fichas-archivadas-list .card-ficha:hover,
+    .ficha-card-v2:hover,
+    .ficha-card-v2:focus-within,
+    .priority-card:hover,
+    .learner-turn-card:hover,
+    .progress-card:hover,
+    .btn-primary:hover:not(:disabled),
+    .btn-primary:active:not(:disabled),
+    .btn-outline:hover:not(:disabled),
+    .nav-theme-option:hover,
+    .navbar a:hover svg.lucide,
+    .ficha-nav a:hover svg.lucide {
+        transform: none;
+    }
+}

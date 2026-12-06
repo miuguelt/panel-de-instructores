@@ -23,6 +23,7 @@ from app.services.alertas import actualizar_alertas_ficha
 from app.services.archivos import ArchivoService, ErrorArchivo
 from app.services.importacion_ficha import (
     ErrorImportacion,
+    aplicar_metadata_excel_a_ficha,
     es_reporte_oficial,
     importar_archivo,
     leer_metadata_archivo,
@@ -73,6 +74,17 @@ def procesar_carga_unificada(ficha, instructor_id, archivos):
     reporte_en_worker = False
 
     try:
+        # 0. Si viene el Reporte de Juicios oficial, sus metadatos son la fuente
+        # de verdad de la ficha y se aplican antes de validar los demás documentos.
+        meta_rep = None
+        if tiene_juicios:
+            if not archivo_juicios.filename.lower().endswith(('.xls', '.xlsx')):
+                raise ValueError('El Reporte de Juicios debe estar en formato .xls o .xlsx.')
+            meta_rep = leer_metadata_archivo(archivo_juicios)
+            if es_reporte_oficial(meta_rep):
+                validar_reporte_ficha(ficha, meta_rep)
+                aplicar_metadata_excel_a_ficha(ficha, meta_rep)
+
         # 1. Planeación Pedagógica
         if tiene_planeacion:
             if not archivo_planeacion.filename.lower().endswith('.xlsx'):
@@ -108,11 +120,6 @@ def procesar_carga_unificada(ficha, instructor_id, archivos):
 
         # 3. Reporte de Juicios Evaluativos
         if tiene_juicios:
-            if not archivo_juicios.filename.lower().endswith(('.xls', '.xlsx')):
-                raise ValueError('El Reporte de Juicios debe estar en formato .xls o .xlsx.')
-            meta_rep = leer_metadata_archivo(archivo_juicios)
-            if es_reporte_oficial(meta_rep):
-                validar_reporte_ficha(ficha, meta_rep)
             ver_rep = crear_version(archivo_juicios, ficha.id, instructor_id, TIPO_REPORTE_JUICIOS, metadata=meta_rep, permitir_existente=True, archivos_creados=archivos_creados)
 
             if current_app.config.get('IMPORTACIONES_ASINCRONAS') and not getattr(g, 'carga_trabajo', False):

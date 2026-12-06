@@ -10,9 +10,39 @@
     "colorMeta": {
       "leaf-primary": {
         "role": "primary",
-        "displayName": "Verde Hoja Primario",
-        "canonical": "#23533A",
-        "tonalRamp": ["#0B1D14", "#122B1E", "#183B28", "#23533A", "#357252", "#599876", "#9FCBB2", "#E4F1EA"]
+        "displayName": "Esmeralda SENA",
+        "canonical": "#1C743B",
+        "tonalRamp": ["#092413", "#0E391D", "#14592C", "#1C743B", "#2F9653", "#57B677", "#9CD8AF", "#E6F5EA"]
+      },
+      "sapphire-primary": {
+        "role": "primary",
+        "displayName": "Zafiro Editorial",
+        "canonical": "#2458BF",
+        "tonalRamp": ["#0B1B3B", "#122B5E", "#194194", "#2458BF", "#4377DC", "#749EE8", "#B2CBF5", "#EBF2FD"]
+      },
+      "terracotta-primary": {
+        "role": "primary",
+        "displayName": "Terracota Solar",
+        "canonical": "#BE481C",
+        "tonalRamp": ["#3B1508", "#61230E", "#963612", "#BE481C", "#DC6B3F", "#EB9572", "#F6C4AF", "#FDF0EA"]
+      },
+      "lavender-primary": {
+        "role": "primary",
+        "displayName": "Lavanda Amatista",
+        "canonical": "#6B3EC2",
+        "tonalRamp": ["#20123D", "#351C69", "#512A9C", "#6B3EC2", "#8A60DB", "#AE8EE8", "#D3C2F5", "#F3EEFD"]
+      },
+      "ocean-primary": {
+        "role": "primary",
+        "displayName": "Océano Turquesa",
+        "canonical": "#0D7A94",
+        "tonalRamp": ["#05252E", "#084252", "#0A6278", "#0D7A94", "#1B9BB8", "#4BBAD3", "#98DCEB", "#E6F7FB"]
+      },
+      "aurora-primary": {
+        "role": "primary",
+        "displayName": "Aurora Índigo",
+        "canonical": "#6D44DB",
+        "tonalRamp": ["#1F1242", "#341E70", "#5832BF", "#6D44DB", "#8D68EC", "#B196F5", "#D6C8FA", "#F4F0FE"]
       },
       "leaf-deep": {
         "role": "primary",

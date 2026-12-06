@@ -67,18 +67,4 @@ p,
     overflow-wrap: break-word;
 }
 
-/* Muestras del selector de temas alineadas al Folio Botanico */
-.nav-theme-swatch--sena {
-    background: var(--accent-primary);
-    border-color: var(--border-control);
-}
 
-.nav-theme-swatch--elegant {
-    background: var(--bg-base);
-    border-color: var(--border-control);
-}
-
-.nav-theme-swatch--ocean {
-    background: var(--text-strong);
-    border-color: var(--border-control);
-}
