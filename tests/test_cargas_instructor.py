@@ -309,3 +309,47 @@ def test_resumen_sin_trabajo_nuevo_no_se_reporta_como_falla(contexto):
     assert respuesta.status_code == 200 and respuesta.json['ok'] is True
     assert 'indicadores' not in respuesta.json['message']
     assert ArchivoFichaVersion.query.one().estado == 'procesado'
+
+
+def test_carga_unificada_excel_completa_codigo_programa_antes_de_validar_planeacion(contexto):
+    import openpyxl
+
+    contexto.ficha.codigo = '2672089'
+    contexto.ficha.codigo_ficha = '2672089'
+    contexto.ficha.codigo_programa = None
+    contexto.ficha.nombre_programa = 'Nombre manual incompleto'
+    db.session.commit()
+
+    libro = openpyxl.Workbook()
+    hoja = libro.active
+    hoja.append(['Ficha de Caracterización:', '', '2672089'])
+    hoja.append(['Código:', '', '228118'])
+    hoja.append(['Denominación:', '', 'Tecnólogo en Analisis y Desarrollo de Software'])
+    for _ in range(10):
+        hoja.append([])
+    hoja.append([
+        'Tipo de Documento', 'Número de Documento', 'Nombre', 'Apellidos', 'Estado',
+        'Competencia', 'Resultado de Aprendizaje', 'Juicio de Evaluación',
+        'Fecha y Hora del Juicio Evaluativo', 'Funcionario que registro el juicio evaluativo',
+    ])
+    hoja.append([
+        'CC', '1001', 'Ana', 'Pérez', 'EN_FORMACION', 'Competencia 1', 'Resultado 1',
+        'APROBADO', '14/03/2023', 'Instructor anterior',
+    ])
+    salida_rep = BytesIO()
+    libro.save(salida_rep)
+    salida_rep.seek(0)
+
+    contenido_plan = crear_planeacion_xlsx(contexto.uploads.name).read_bytes()
+    ok, mensaje, estado = procesar_carga_unificada(
+        contexto.ficha,
+        contexto.instructor.id,
+        MultiDict({
+            'archivo_planeacion': FileStorage(BytesIO(contenido_plan), filename='plan.xlsx'),
+            'archivo_juicios': FileStorage(salida_rep, filename='reporte.xlsx'),
+        }),
+    )
+    assert ok is True and estado == 200, mensaje
+    db.session.refresh(contexto.ficha)
+    assert contexto.ficha.codigo_programa == '228118'
+    assert contexto.ficha.nombre_programa == 'Tecnólogo en Analisis y Desarrollo de Software'
