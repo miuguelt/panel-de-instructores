@@ -1,0 +1,12 @@
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+<div class="flash-messages" aria-live="polite">
+    {% for category, message in messages %}
+    <div class="alert alert-{{ category }}" role="status">
+        <span class="alert-content">{{ message }}</span>
+        <button type="button" class="alert-close-btn" aria-label="Cerrar mensaje" onclick="this.closest('.alert').classList.add('is-closing'); setTimeout(() => this.closest('.alert').remove(), 300);">&times;</button>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endwith %}

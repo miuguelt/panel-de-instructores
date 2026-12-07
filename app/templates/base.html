@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#134A27">
+    <meta name="theme-color" content="#10522B">
     <meta name="description" content="Control académico de fichas, asistencia, tareas y seguimiento SENA.">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{% block title %}SENA Control Académico{% endblock %}</title>
@@ -33,7 +33,11 @@
     <script>
         (function() {
             try {
-                var theme = localStorage.getItem('app-theme') || 'sena';
+                var raw = localStorage.getItem('app-theme') || 'sena';
+                var theme = (raw === 'light' || raw === 'elegant')
+                    ? 'elegant'
+                    : ((raw === 'dark' || raw === 'ocean' || raw === 'noche') ? 'ocean' : 'sena');
+                if (theme !== raw) localStorage.setItem('app-theme', theme);
                 document.documentElement.setAttribute('data-theme', theme);
             } catch (e) {}
         })();
@@ -132,37 +136,12 @@
                         </div>
                         <div class="nav-theme-section" role="group" aria-label="Tema de interfaz">
                             <button type="button" onclick="toggleTheme()" class="app-popover-item theme-toggle-btn"
-                                    title="Cambiar tema de interfaz. Tema actual: SENA" aria-label="Cambiar tema de interfaz">
+                                    title="Cambiar tema de interfaz. Tema actual: Esmeralda" aria-label="Cambiar tema de interfaz">
                                 <i data-lucide="palette" class="icon-sm" aria-hidden="true"></i>
-                                <span>Cambiar tema</span>
-                                <span id="nav-theme-active-badge" class="badge badge-subtle badge-sm">SENA</span>
+                                <span>Estilo visual</span>
+                                <span id="nav-theme-active-badge" class="badge badge-subtle badge-sm">Esmeralda</span>
                             </button>
-                            <div class="nav-theme-grid">
-                                <button type="button" class="nav-theme-option" data-theme-option="sena" onclick="setTheme('sena')" aria-pressed="false">
-                                    <span class="nav-theme-swatch nav-theme-swatch--sena" aria-hidden="true"></span>
-                                    <span>SENA</span>
-                                </button>
-                                <button type="button" class="nav-theme-option" data-theme-option="elegant" onclick="setTheme('elegant')" aria-pressed="false">
-                                    <span class="nav-theme-swatch nav-theme-swatch--elegant" aria-hidden="true"></span>
-                                    <span>Zafiro</span>
-                                </button>
-                                <button type="button" class="nav-theme-option" data-theme-option="terracota" onclick="setTheme('terracota')" aria-pressed="false">
-                                    <span class="nav-theme-swatch nav-theme-swatch--terracota" aria-hidden="true"></span>
-                                    <span>Terracota</span>
-                                </button>
-                                <button type="button" class="nav-theme-option" data-theme-option="lavanda" onclick="setTheme('lavanda')" aria-pressed="false">
-                                    <span class="nav-theme-swatch nav-theme-swatch--lavanda" aria-hidden="true"></span>
-                                    <span>Lavanda</span>
-                                </button>
-                                <button type="button" class="nav-theme-option" data-theme-option="ocean" onclick="setTheme('ocean')" aria-pressed="false">
-                                    <span class="nav-theme-swatch nav-theme-swatch--ocean" aria-hidden="true"></span>
-                                    <span>Océano</span>
-                                </button>
-                                <button type="button" class="nav-theme-option" data-theme-option="noche" onclick="setTheme('noche')" aria-pressed="false">
-                                    <span class="nav-theme-swatch nav-theme-swatch--noche" aria-hidden="true"></span>
-                                    <span>Aurora</span>
-                                </button>
-                            </div>
+                            {% include 'components/_nav_theme_grid.html' %}
                         </div>
                         <span id="theme-float-status" class="sr-only" aria-live="polite"></span>
                         <form method="POST" action="{{ url_for('auth.logout') }}" class="logout-form" hx-boost="false">
@@ -206,22 +185,7 @@
                         <i data-lucide="chevron-down" class="nav-icon ficha-nav-more-chevron" aria-hidden="true"></i>
                     </button>
                 </nav>
-                <div id="ficha-nav-mas" popover class="ficha-nav-popover app-popover" aria-label="Más módulos de la ficha {{ ficha.codigo }}">
-                    {% for grupo in menu.grupos %}
-                    <div class="ficha-nav-group" role="group" aria-labelledby="ficha-nav-grupo-{{ loop.index }}">
-                        <p class="ficha-nav-group-title" id="ficha-nav-grupo-{{ loop.index }}">{{ grupo.titulo }}</p>
-                        {% for m in grupo.modulos %}
-                        <a href="{{ m.url }}" class="ficha-nav-item{% if m.activo %} is-active{% endif %}" title="{{ m.title }}"{% if m.activo %} aria-current="page"{% endif %}>
-                            <i data-lucide="{{ m.icon }}" class="nav-icon" aria-hidden="true"></i>
-                            <span class="ficha-nav-item-copy">
-                                <span class="ficha-nav-item-title"><span class="ficha-nav-label">{{ m.label }}</span></span>
-                                {% if m.title %}<small class="ficha-nav-item-desc">{{ m.title }}</small>{% endif %}
-                            </span>
-                        </a>
-                        {% endfor %}
-                    </div>
-                    {% endfor %}
-                </div>
+                {% include 'components/_ficha_nav_popover.html' %}
             </div>
         </div>
         {% endif %}
@@ -233,18 +197,7 @@
     {% endif %}
 
     <main id="contenido-principal" class="container" tabindex="-1">
-        {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-        <div class="flash-messages" aria-live="polite">
-            {% for category, message in messages %}
-            <div class="alert alert-{{ category }}" role="status">
-                <span class="alert-content">{{ message }}</span>
-                <button type="button" class="alert-close-btn" aria-label="Cerrar mensaje" onclick="this.closest('.alert').classList.add('is-closing'); setTimeout(() => this.closest('.alert').remove(), 300);">&times;</button>
-            </div>
-            {% endfor %}
-        </div>
-        {% endif %}
-        {% endwith %}
+        {% include 'components/_flash_messages.html' %}
 
         {% block content %}{% endblock %}
     </main>
@@ -256,154 +209,9 @@
     <script>window.ADSO_RESUMABLE_UPLOAD = {{ resumable_upload | tojson }};</script>
     <script src="{{ url_for('static', filename='js/uploads_reanudables.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/uploads.js') }}" defer></script>
-    <script>
-        // 1. Inicialización de componentes comunes (funciona en carga inicial y navegación HTMX)
-        function inicializarUIBase() {
-            const toasts = document.querySelectorAll('.flash-messages .alert:not([data-toast-init])');
-            toasts.forEach((toast, index) => {
-                toast.setAttribute('data-toast-init', 'true');
-                setTimeout(() => {
-                    if (document.body.contains(toast)) {
-                        toast.classList.add('is-closing');
-                        setTimeout(() => toast.remove(), 300);
-                    }
-                }, 4000 + (index * 500));
-            });
-
-            // Los avisos temporales se cierran solos tras 4 segundos.
-        }
-        document.addEventListener('DOMContentLoaded', inicializarUIBase);
-        document.addEventListener('htmx:load', inicializarUIBase);
-
-        // 2. Barra de progreso superior reactiva para feedback instantáneo (<16ms)
-        (function() {
-            const bar = document.getElementById('app-progress-bar');
-            if (!bar) return;
-
-            function iniciarProgreso() {
-                bar.classList.remove('is-finishing');
-                bar.classList.add('is-loading');
-            }
-
-            function terminarProgreso() {
-                bar.classList.remove('is-loading');
-                bar.classList.add('is-finishing');
-                setTimeout(() => {
-                    bar.classList.remove('is-finishing');
-                }, 200);
-            }
-
-            function debeIniciarProgresoHtmx(e) {
-                const el = e.detail?.elt || e.target;
-                if (!el || typeof el.getAttribute !== 'function') return true;
-                if (el.hasAttribute('data-no-loading') || el.hasAttribute('hx-indicator')) return false;
-                const trigger = el.getAttribute('hx-trigger') || '';
-                if (/\bevery\b/i.test(trigger)) return false;
-                if (typeof el.closest === 'function') {
-                    if (el.closest('[data-no-loading], [hx-indicator], [hx-trigger*="every"]')) return false;
-                }
-                return true;
-            }
-
-            document.addEventListener('htmx:beforeRequest', function(e) {
-                if (debeIniciarProgresoHtmx(e)) iniciarProgreso();
-            });
-            document.addEventListener('htmx:afterOnLoad', terminarProgreso);
-            document.addEventListener('htmx:requestError', function() {
-                bar.classList.remove('is-loading', 'is-finishing');
-            });
-
-            document.addEventListener('htmx:configRequest', function(e) {
-                if (document.hidden) {
-                    const el = e.detail?.elt;
-                    const trigger = el?.getAttribute?.('hx-trigger') || '';
-                    if (/\bevery\b/i.test(trigger)) {
-                        e.preventDefault();
-                    }
-                }
-            });
-
-            document.addEventListener('click', function(e) {
-                const a = e.target.closest('a');
-                if (!a || !a.href) return;
-                if (a.origin !== window.location.origin || a.hasAttribute('download') || a.target === '_blank') return;
-                const rawHref = a.getAttribute('href') || '';
-                if (rawHref.startsWith('#') || /^(?:javascript|data|vbscript):/i.test(rawHref)) return;
-                if (a.href.includes('/descargar') || a.href.includes('/logout') || a.href.includes('/exportar') || a.href.includes('/plantilla')) return;
-                iniciarProgreso();
-            }, { passive: true });
-
-            window.addEventListener('beforeunload', function() {
-                iniciarProgreso();
-            });
-        })();
-
-    </script>
-    <script>
-        var ADSO_THEME_NAMES = {
-            sena: 'SENA',
-            elegant: 'Zafiro',
-            terracota: 'Terracota',
-            lavanda: 'Lavanda',
-            ocean: 'Océano',
-            noche: 'Aurora'
-        };
-        var ADSO_THEME_COLORS = {
-            sena: '#134A27',
-            elegant: '#153168',
-            terracota: '#6B250F',
-            lavanda: '#351C69',
-            ocean: '#07111C',
-            noche: '#0C0A1A'
-        };
-        function actualizarEtiquetaTema(themeName) {
-            var nombre = ADSO_THEME_NAMES[themeName] || 'SENA';
-            var metaTheme = document.querySelector('meta[name="theme-color"]');
-            if (metaTheme) metaTheme.setAttribute('content', ADSO_THEME_COLORS[themeName] || '#134A27');
-            var boton = document.querySelector('.theme-toggle-btn, .theme-float-single-btn');
-            if (boton) {
-                boton.setAttribute('title', 'Cambiar tema de interfaz. Tema actual: ' + nombre);
-                boton.setAttribute('aria-label', 'Cambiar tema de interfaz');
-            }
-            var insignia = document.getElementById('nav-theme-active-badge');
-            if (insignia) insignia.textContent = nombre;
-            document.querySelectorAll('[data-theme-option]').forEach(function(el) {
-                var activo = el.getAttribute('data-theme-option') === themeName;
-                el.classList.toggle('is-active', activo);
-                el.setAttribute('aria-pressed', activo ? 'true' : 'false');
-            });
-            var estado = document.getElementById('theme-float-status');
-            if (estado) estado.textContent = 'Tema ' + nombre + ' activo.';
-        }
-        function setTheme(themeName) {
-            document.documentElement.setAttribute('data-theme', themeName);
-            try { localStorage.setItem('app-theme', themeName); } catch (_) { /* El tema sigue activo aunque el navegador no permita guardarlo. */ }
-            document.querySelectorAll('.theme-float-dot, .theme-dot').forEach(function(el) {
-                el.classList.toggle('is-active', el.dataset.themeBtn === themeName);
-            });
-            actualizarEtiquetaTema(themeName);
-        }
-        function toggleTheme() {
-            var themes = ['sena', 'elegant', 'terracota', 'lavanda', 'ocean', 'noche'];
-            var current = document.documentElement.getAttribute('data-theme') || 'sena';
-            var nextIdx = (themes.indexOf(current) + 1) % themes.length;
-            setTheme(themes[nextIdx]);
-        }
-        (function() {
-            var t = document.documentElement.getAttribute('data-theme') || 'sena';
-            try { t = localStorage.getItem('app-theme') || t; } catch (_) { /* El navegador puede bloquear el almacenamiento local. */ }
-            if (document.documentElement.getAttribute('data-theme') !== t) {
-                document.documentElement.setAttribute('data-theme', t);
-            }
-            document.querySelectorAll('.theme-float-dot, .theme-dot').forEach(function(el) {
-                if (el.dataset.themeBtn === t) el.classList.add('is-active');
-            });
-            actualizarEtiquetaTema(t);
-        })();
-        
-    </script>
     <script src="{{ url_for('static', filename='js/modal-system.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/portapapeles.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/base-runtime.js') }}" defer></script>
 
     <dialog id="modal-confirmacion" class="app-modal-overlay app-confirm-modal" aria-modal="true" aria-labelledby="modal-confirmacion-titulo" aria-describedby="modal-confirmacion-mensaje" data-confirm-dialog>
         <section class="app-modal-content app-modal-content--compact app-confirm-shell">

@@ -1,0 +1,16 @@
+<div id="ficha-nav-mas" popover class="ficha-nav-popover app-popover" aria-label="Más módulos de la ficha {{ ficha.codigo }}">
+    {% for grupo in menu.grupos %}
+    <div class="ficha-nav-group" role="group" aria-labelledby="ficha-nav-grupo-{{ loop.index }}">
+        <p class="ficha-nav-group-title" id="ficha-nav-grupo-{{ loop.index }}">{{ grupo.titulo }}</p>
+        {% for m in grupo.modulos %}
+        <a href="{{ m.url }}" class="ficha-nav-item{% if m.activo %} is-active{% endif %}" title="{{ m.title }}"{% if m.activo %} aria-current="page"{% endif %}>
+            <i data-lucide="{{ m.icon }}" class="nav-icon" aria-hidden="true"></i>
+            <span class="ficha-nav-item-copy">
+                <span class="ficha-nav-item-title"><span class="ficha-nav-label">{{ m.label }}</span></span>
+                {% if m.title %}<small class="ficha-nav-item-desc">{{ m.title }}</small>{% endif %}
+            </span>
+        </a>
+        {% endfor %}
+    </div>
+    {% endfor %}
+</div>

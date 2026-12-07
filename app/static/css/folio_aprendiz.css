@@ -3,9 +3,11 @@
    ===================================================================== */
 
 .panel-aprendiz .panel-header-card {
-    background: var(--surface-data);
-    border: var(--folio-rule-thin);
-    box-shadow: none;
+    background: var(--surface-glass);
+    backdrop-filter: var(--blur-glass-subtle);
+    -webkit-backdrop-filter: var(--blur-glass-subtle);
+    border: 1px solid var(--border-glass);
+    box-shadow: var(--folio-elev-1);
 }
 
 .learner-greeting-text {
@@ -55,16 +57,19 @@
 }
 
 .learner-priority-dashboard {
-    background: var(--surface-data);
-    border: var(--folio-rule-thin);
+    background: var(--surface-glass);
+    backdrop-filter: var(--blur-glass-subtle);
+    -webkit-backdrop-filter: var(--blur-glass-subtle);
+    border: 1px solid var(--border-glass);
     border-radius: var(--radius-lg);
+    box-shadow: var(--folio-elev-1);
     padding: 1.125rem clamp(1rem, 2.5vw, 1.5rem);
 }
 
 .priority-card {
-    background: var(--bg-card);
-    border: var(--folio-rule-thin);
-    box-shadow: none;
+    background: var(--surface-glass-strong);
+    border: 1px solid var(--border-glass);
+    box-shadow: var(--shadow-sm);
 }
 
 .priority-actions-row {
@@ -87,9 +92,11 @@
 }
 
 .learner-turn-card {
-    background: var(--surface-data);
-    border: var(--folio-rule-thin);
-    box-shadow: none;
+    background: var(--surface-glass);
+    backdrop-filter: var(--blur-glass-subtle);
+    -webkit-backdrop-filter: var(--blur-glass-subtle);
+    border: 1px solid var(--border-glass);
+    box-shadow: var(--folio-elev-1);
 }
 
 .learner-progress-note {
@@ -103,9 +110,11 @@
 .experience-feedback,
 .experience-insights,
 .experience-settings {
-    background: var(--surface-data);
-    border: var(--folio-rule-thin);
-    box-shadow: none;
+    background: var(--surface-glass);
+    backdrop-filter: var(--blur-glass-subtle);
+    -webkit-backdrop-filter: var(--blur-glass-subtle);
+    border: 1px solid var(--border-glass);
+    box-shadow: var(--folio-elev-1);
 }
 
 .experience-next-card {

@@ -5,27 +5,27 @@
 
 :root {
     --folio-ease: cubic-bezier(0.22, 1, 0.36, 1);
-    --folio-rim-light: rgba(255, 255, 255, 0.85);
-    --folio-elev-1: 0 1px 2px rgba(15, 23, 42, 0.06), 0 6px 18px -6px rgba(15, 23, 42, 0.10), inset 0 1px 0 var(--folio-rim-light);
-    --folio-elev-2: 0 4px 10px -2px rgba(15, 23, 42, 0.09), 0 14px 28px -8px rgba(15, 23, 42, 0.15), inset 0 1px 0 var(--folio-rim-light);
-    --folio-elev-btn: 0 2px 6px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.24);
-    --folio-elev-btn-hover: 0 6px 14px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    --folio-rim-light: rgba(255, 255, 255, 0.92);
+    --folio-elev-1: 0 1px 3px rgba(15, 23, 42, 0.06), 0 10px 26px -8px var(--accent-glow), 0 4px 12px -4px rgba(15, 23, 42, 0.06), inset 0 1px 0 var(--folio-rim-light);
+    --folio-elev-2: 0 6px 16px -4px rgba(15, 23, 42, 0.10), 0 18px 36px -10px var(--accent-glow), inset 0 1px 0 var(--folio-rim-light);
+    --folio-elev-btn: 0 2px 6px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    --folio-elev-btn-hover: 0 6px 14px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.34);
 }
 
 [data-theme="ocean"],
-[data-theme="dark"],
-[data-theme="noche"] {
-    --folio-rim-light: rgba(255, 255, 255, 0.09);
-    --folio-elev-1: 0 2px 6px rgba(2, 6, 14, 0.36), 0 10px 24px -8px rgba(2, 6, 14, 0.50), inset 0 1px 0 var(--folio-rim-light);
-    --folio-elev-2: 0 6px 16px rgba(2, 6, 14, 0.48), 0 18px 34px -10px rgba(2, 6, 14, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+[data-theme="dark"] {
+    --folio-rim-light: rgba(186, 230, 253, 0.16);
+    --folio-elev-1: 0 4px 12px rgba(2, 8, 16, 0.42), 0 14px 28px -8px rgba(14, 165, 233, 0.16), inset 0 1px 0 var(--folio-rim-light);
+    --folio-elev-2: 0 10px 26px rgba(2, 8, 16, 0.56), 0 20px 38px -10px rgba(14, 165, 233, 0.24), inset 0 1px 0 rgba(186, 230, 253, 0.24);
 }
 
-/* ---------- Nivel 0: Lienzo con atmósfera cromática sutil ---------- */
+/* ---------- Nivel 0: Lienzo con atmósfera cromática suave ---------- */
 body {
     background-image:
-        radial-gradient(920px 360px at 14% -4%, var(--accent-glow), transparent 68%),
-        radial-gradient(680px 300px at 88% 0%, var(--surface-hover), transparent 66%);
+        radial-gradient(960px 420px at 12% -6%, var(--bg-halo-1), transparent 68%),
+        radial-gradient(760px 380px at 88% 2%, var(--bg-halo-2), transparent 66%);
     background-repeat: no-repeat;
+    background-attachment: fixed;
 }
 
 /* ---------- Barra superior con profundidad y borde luminoso ---------- */
@@ -55,6 +55,8 @@ body {
 /* ---------- Nivel 1: Superficies principales con relieve real ---------- */
 .card,
 .auth-card,
+.viz-panel,
+.curso-progreso-banner,
 .dashboard-today,
 .dashboard-cards .card-ficha,
 .fichas-archivadas-list .card-ficha,
@@ -95,7 +97,7 @@ body {
 
 /* Cabecera de ficha con degradado suave de superficie */
 .ficha-card-v2 .ficha-card-header {
-    background: linear-gradient(180deg, var(--surface-header) 0%, var(--bg-card) 100%);
+    background: linear-gradient(180deg, var(--surface-header) 0%, transparent 100%);
 }
 
 /* Columnas KPI y urgencias con respuesta viva al recorrer */
@@ -165,6 +167,85 @@ body {
 .viz-bar-fill,
 .experience-progress > span {
     transition: width 420ms var(--folio-ease);
+}
+
+/* ---------- Respaldo cuando no hay backdrop-filter o se reduce transparencia ---------- */
+@supports not (backdrop-filter: blur(1px)) {
+    .card,
+    .auth-card,
+    .viz-panel,
+    .curso-progreso-banner,
+    .dashboard-today,
+    .ficha-card-v2,
+    .vision-header,
+    .urgent-panel,
+    .ficha-time-hero.vision-health,
+    .vision-detail-card,
+    .vision-recommendations-center,
+    .table-responsive,
+    .table-container,
+    .tools-accordion,
+    .attendance-save-bar,
+    .aprendiz-entregas-card,
+    .material-card,
+    .tarea-card,
+    .planeacion-card,
+    .gantt-card,
+    .panel-aprendiz .panel-header-card,
+    .learner-priority-dashboard,
+    .learner-turn-card,
+    .progress-card,
+    .experience-card,
+    .experience-feedback,
+    .experience-insights,
+    .experience-settings,
+    .app-modal-content {
+        background: var(--surface-data);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    .navbar,
+    .ficha-toolbar,
+    .card,
+    .auth-card,
+    .viz-panel,
+    .curso-progreso-banner,
+    .dashboard-today,
+    .ficha-card-v2,
+    .vision-header,
+    .urgent-panel,
+    .ficha-time-hero.vision-health,
+    .vision-detail-card,
+    .vision-recommendations-center,
+    .table-responsive,
+    .table-container,
+    .tools-accordion,
+    .attendance-save-bar,
+    .aprendiz-entregas-card,
+    .material-card,
+    .tarea-card,
+    .planeacion-card,
+    .gantt-card,
+    .panel-aprendiz .panel-header-card,
+    .learner-priority-dashboard,
+    .learner-turn-card,
+    .progress-card,
+    .experience-card,
+    .experience-feedback,
+    .experience-insights,
+    .experience-settings,
+    .app-modal-content {
+        background: var(--surface-data);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+
+    .navbar {
+        background: var(--navbar-bg-solid);
+    }
 }
 
 /* ---------- Respeto estricto a preferencia de movimiento reducido ---------- */

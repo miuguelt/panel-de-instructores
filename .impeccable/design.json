@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-06T15:58:00Z",
+  "generatedAt": "2026-12-06T23:59:00Z",
   "title": "Design System: SENA Control — Panel de Instructores",
   "seededFrom": {
     "world": "editorial-sequence-montage-botanical-folio-season",
@@ -11,68 +11,50 @@
       "leaf-primary": {
         "role": "primary",
         "displayName": "Esmeralda SENA",
-        "canonical": "#1C743B",
-        "tonalRamp": ["#092413", "#0E391D", "#14592C", "#1C743B", "#2F9653", "#57B677", "#9CD8AF", "#E6F5EA"]
-      },
-      "sapphire-primary": {
-        "role": "primary",
-        "displayName": "Zafiro Editorial",
-        "canonical": "#2458BF",
-        "tonalRamp": ["#0B1B3B", "#122B5E", "#194194", "#2458BF", "#4377DC", "#749EE8", "#B2CBF5", "#EBF2FD"]
-      },
-      "terracotta-primary": {
-        "role": "primary",
-        "displayName": "Terracota Solar",
-        "canonical": "#BE481C",
-        "tonalRamp": ["#3B1508", "#61230E", "#963612", "#BE481C", "#DC6B3F", "#EB9572", "#F6C4AF", "#FDF0EA"]
-      },
-      "lavender-primary": {
-        "role": "primary",
-        "displayName": "Lavanda Amatista",
-        "canonical": "#6B3EC2",
-        "tonalRamp": ["#20123D", "#351C69", "#512A9C", "#6B3EC2", "#8A60DB", "#AE8EE8", "#D3C2F5", "#F3EEFD"]
-      },
-      "ocean-primary": {
-        "role": "primary",
-        "displayName": "Océano Turquesa",
-        "canonical": "#0D7A94",
-        "tonalRamp": ["#05252E", "#084252", "#0A6278", "#0D7A94", "#1B9BB8", "#4BBAD3", "#98DCEB", "#E6F7FB"]
-      },
-      "aurora-primary": {
-        "role": "primary",
-        "displayName": "Aurora Índigo",
-        "canonical": "#6D44DB",
-        "tonalRamp": ["#1F1242", "#341E70", "#5832BF", "#6D44DB", "#8D68EC", "#B196F5", "#D6C8FA", "#F4F0FE"]
+        "canonical": "#15803D",
+        "tonalRamp": ["#062B14", "#0B4621", "#0F6632", "#15803D", "#22A052", "#4DC178", "#9AE0B3", "#EAF4EC"]
       },
       "leaf-deep": {
         "role": "primary",
         "displayName": "Verde Bosque Profundo",
-        "canonical": "#183B28",
-        "tonalRamp": ["#08150E", "#0F2418", "#183B28", "#23533A", "#357252", "#599876", "#9FCBB2", "#E4F1EA"]
+        "canonical": "#0F6632",
+        "tonalRamp": ["#052210", "#0A3A1C", "#0F6632", "#15803D", "#249B54", "#51BE7D", "#9BDEB6", "#E4F4EA"]
       },
       "canopy-bar": {
         "role": "primary",
         "displayName": "Verde Dosel Superior",
-        "canonical": "#1B432E",
-        "tonalRamp": ["#091810", "#11281B", "#1B432E", "#26593E", "#3B7757", "#629C7D", "#A5CEB7", "#E6F2EB"]
+        "canonical": "#10522B",
+        "tonalRamp": ["#061E10", "#0A331B", "#10522B", "#17703C", "#2B8E54", "#56B27D", "#9CD4B4", "#E6F3EC"]
       },
-      "cream-folio": {
+      "sapphire-primary": {
+        "role": "primary",
+        "displayName": "Zafiro Ejecutivo",
+        "canonical": "#2563EB",
+        "tonalRamp": ["#0D1E47", "#142E6D", "#1D4ED8", "#2563EB", "#4B82F2", "#7AA6F6", "#B6CEFA", "#EAF0FC"]
+      },
+      "ocean-primary": {
+        "role": "primary",
+        "displayName": "Océano Nocturno",
+        "canonical": "#0369A1",
+        "tonalRamp": ["#042133", "#063754", "#075985", "#0369A1", "#0EA5E9", "#38BDF8", "#7DD3FC", "#E0F2FE"]
+      },
+      "mint-folio": {
         "role": "neutral",
-        "displayName": "Folio Crema",
-        "canonical": "#F6F1E6",
-        "tonalRamp": ["#2A261E", "#464034", "#665E4E", "#8A806E", "#AFA490", "#CFC5B2", "#E8DFCE", "#F6F1E6"]
+        "displayName": "Folio Menta",
+        "canonical": "#EAF4EC",
+        "tonalRamp": ["#1C2B20", "#334A38", "#4D6C54", "#6B8E73", "#8FAE96", "#B3CAB8", "#D3E3D6", "#EAF4EC"]
       },
       "warm-linen": {
         "role": "neutral",
-        "displayName": "Lino Cálido",
-        "canonical": "#EFE8D8",
-        "tonalRamp": ["#28231B", "#443D30", "#645B4A", "#867C68", "#ABA08A", "#CCC2AC", "#E3DAC7", "#EFE8D8"]
+        "displayName": "Lino Suave",
+        "canonical": "#DAEBE0",
+        "tonalRamp": ["#1B2920", "#304738", "#496854", "#668972", "#88A994", "#ACC5B5", "#C7DAD0", "#DAEBE0"]
       },
-      "ivory-card": {
+      "surface-header": {
         "role": "neutral",
-        "displayName": "Marfil Tarjeta",
-        "canonical": "#FCFBF7",
-        "tonalRamp": ["#2D2B24", "#4B483E", "#6C685B", "#8F8A7C", "#B4AFA0", "#D3CEC1", "#ECE9E0", "#FCFBF7"]
+        "displayName": "Cabecera Menta",
+        "canonical": "#DFF2E5",
+        "tonalRamp": ["#1A2B20", "#2F4A38", "#486B53", "#658C72", "#88AC94", "#ACC8B5", "#CAE0D1", "#DFF2E5"]
       },
       "data-paper": {
         "role": "neutral",
@@ -83,68 +65,62 @@
       "fruit-ink": {
         "role": "neutral",
         "displayName": "Tinta Fruto",
-        "canonical": "#1A1A1D",
-        "tonalRamp": ["#111114", "#1A1A1D", "#333339", "#505058", "#72727B", "#9A9AA3", "#C9C9D0", "#F1F1F4"]
+        "canonical": "#0D2216",
+        "tonalRamp": ["#06110B", "#0D2216", "#1E3A2A", "#355543", "#547562", "#7E9D8B", "#B3C9BC", "#EBF3EE"]
       },
       "graphite-body": {
         "role": "neutral",
         "displayName": "Grafito Cuerpo",
-        "canonical": "#2F312F",
-        "tonalRamp": ["#171817", "#2F312F", "#474A47", "#646864", "#868A86", "#ACB0AC", "#D2D5D2", "#F2F4F2"]
+        "canonical": "#1E3A2A",
+        "tonalRamp": ["#0E1D15", "#1E3A2A", "#335340", "#4D705B", "#6D907B", "#95B3A1", "#C2D6CA", "#EDF4F0"]
       },
       "warm-stone-muted": {
         "role": "neutral",
-        "displayName": "Piedra Cálida",
-        "canonical": "#575349",
-        "tonalRamp": ["#1F1D19", "#38352E", "#575349", "#746F63", "#948F82", "#B5B0A5", "#D7D3CA", "#F3F1ED"]
+        "displayName": "Piedra Muted",
+        "canonical": "#456252",
+        "tonalRamp": ["#1A2620", "#2E4237", "#456252", "#61806F", "#829F8F", "#A8BFB2", "#CCDCD3", "#EEF4F0"]
       },
       "sepia-divider": {
         "role": "neutral",
-        "displayName": "Filete Sepia",
-        "canonical": "#D9CDB5",
-        "tonalRamp": ["#2B251B", "#473E2F", "#675B47", "#8A7B63", "#AD9E84", "#C7BA9F", "#D9CDB5", "#F3ECE0"]
+        "displayName": "Filete Menta",
+        "canonical": "#C4DEC9",
+        "tonalRamp": ["#1B2A1E", "#314836", "#4B6951", "#68896F", "#88A88F", "#A9C5AF", "#C4DEC9", "#EAF4EC"]
       },
       "sepia-subtle": {
         "role": "neutral",
-        "displayName": "Borde Sepia Sutil",
-        "canonical": "#C8B99B",
-        "tonalRamp": ["#282217", "#433928", "#62543D", "#837256", "#A49274", "#C8B99B", "#DFD4BD", "#F5EFE4"]
+        "displayName": "Borde Sutil",
+        "canonical": "#9EC8A8",
+        "tonalRamp": ["#18291C", "#2B4632", "#42674C", "#5E8969", "#7EA989", "#9EC8A8", "#C2DEC9", "#EAF4EC"]
       },
       "sepia-control": {
         "role": "neutral",
-        "displayName": "Borde Control Sepia",
-        "canonical": "#736954",
-        "tonalRamp": ["#242019", "#3C362B", "#564E3E", "#736954", "#928770", "#B2A893", "#D2CBBA", "#F1EDE4"]
+        "displayName": "Borde Control",
+        "canonical": "#4E7259",
+        "tonalRamp": ["#18251C", "#2C4133", "#3D5946", "#4E7259", "#6F937A", "#95B49F", "#BED2C4", "#ECF3EE"]
       },
       "carmine-risk": {
         "role": "secondary",
-        "displayName": "Carmín Riesgo",
-        "canonical": "#B21E18",
-        "tonalRamp": ["#3B0806", "#640F0B", "#8D1611", "#B21E18", "#CE443E", "#E17671", "#F0B0AD", "#FCE8E7"]
+        "displayName": "Rojo Riesgo",
+        "canonical": "#DC2626",
+        "tonalRamp": ["#450A0A", "#7F1D1D", "#B91C1C", "#DC2626", "#EF4444", "#F87171", "#FCA5A5", "#FEF2F2"]
       },
       "amber-watch": {
         "role": "secondary",
         "displayName": "Ámbar Seguimiento",
         "canonical": "#D97706",
-        "tonalRamp": ["#3D1F02", "#693603", "#9D5304", "#D97706", "#ED962B", "#F5B762", "#FAD7A1", "#FEF3E2"]
+        "tonalRamp": ["#451A03", "#78350F", "#B45309", "#D97706", "#F59E0B", "#FBBF24", "#FDE68A", "#FFFBEB"]
       },
       "slate-info": {
         "role": "secondary",
-        "displayName": "Azul Pizarra Informativo",
-        "canonical": "#1E4D6B",
-        "tonalRamp": ["#0A1B26", "#123044", "#1E4D6B", "#2D6A90", "#4A8CB3", "#79B2D1", "#B2D6EA", "#E8F3FA"]
+        "displayName": "Azul Informativo",
+        "canonical": "#0284C7",
+        "tonalRamp": ["#082F49", "#0C4A6E", "#0369A1", "#0284C7", "#0EA5E9", "#38BDF8", "#7DD3FC", "#F0F9FF"]
       },
-      "night-moss-bg": {
+      "night-ocean-bg": {
         "role": "neutral",
-        "displayName": "Musgo Nocturno",
-        "canonical": "#111512",
-        "tonalRamp": ["#090B09", "#111512", "#1D241F", "#2F3931", "#4C5A4E", "#708072", "#A4B2A5", "#E4EAE4"]
-      },
-      "night-fern-card": {
-        "role": "neutral",
-        "displayName": "Helecho Nocturno",
-        "canonical": "#1D241F",
-        "tonalRamp": ["#0B0E0C", "#161C17", "#1D241F", "#2D3830", "#47564B", "#6A7B6E", "#9EAD9F", "#E1E9E2"]
+        "displayName": "Abisal Nocturno",
+        "canonical": "#091522",
+        "tonalRamp": ["#050C14", "#091522", "#102234", "#162E46", "#234361", "#356087", "#6C97BD", "#D4E7F7"]
       }
     },
     "typographyMeta": {
@@ -155,9 +131,9 @@
       "label": { "displayName": "Label — Public Sans", "purpose": "Etiquetas de control, insignias tabulares y filtros de vista." }
     },
     "shadows": [
-      { "name": "flat-rest", "value": "none", "purpose": "Estado inicial plano para tarjetas, barra superior y paneles continuos." },
-      { "name": "folio-hover", "value": "0 1px 3px rgba(26, 26, 29, 0.05), 0 4px 12px rgba(26, 26, 29, 0.04)", "purpose": "Elevación sutil al pasar el cursor sobre tarjetas interactivas o login." },
-      { "name": "folio-overlay", "value": "0 6px 18px rgba(26, 26, 29, 0.08), 0 2px 6px rgba(26, 26, 29, 0.04)", "purpose": "Diálogos modales y menús desplegables." }
+      { "name": "folio-elev-1", "value": "0 1px 3px rgba(15, 23, 42, 0.06), 0 10px 26px -8px var(--accent-glow), inset 0 1px 0 var(--folio-rim-light)", "purpose": "Relieve base con cristal sutil y realce superior luminoso." },
+      { "name": "folio-elev-2", "value": "0 6px 16px -4px rgba(15, 23, 42, 0.10), 0 18px 36px -10px var(--accent-glow), inset 0 1px 0 var(--folio-rim-light)", "purpose": "Elevación interactiva en tarjetas al enfocar o pasar el cursor." },
+      { "name": "folio-elev-btn", "value": "0 2px 6px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.28)", "purpose": "Respuesta táctil y profundidad en botones primarios." }
     ],
     "motion": [
       { "name": "ease-folio", "value": "cubic-bezier(0.22, 1, 0.36, 1)", "purpose": "Transiciones suaves en botones, enlaces y hover de tarjetas sin desplazamiento excesivo." }
@@ -178,23 +154,23 @@
       "refersTo": "button-primary",
       "description": "Acción principal por vista o formulario de SENA Control.",
       "html": "<button type=\"button\" class=\"ds-btn-primary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg><span>Abrir ficha</span></button>",
-      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 10px 18px; border-radius: var(--radius-md, 12px); border: 1px solid var(--accent-primary, #23533A); background: var(--accent-primary, #23533A); color: var(--button-on-accent, #FFFFFF); font-family: var(--folio-font-sans, \"Public Sans\", sans-serif); font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: background-color 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn-primary:hover { background: var(--accent-hover, #183B28); border-color: var(--accent-hover, #183B28); } .ds-btn-primary:focus-visible { outline: 3px solid var(--accent-primary, #23533A); outline-offset: 2px; }"
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 10px 18px; border-radius: var(--radius-md, 12px); border: 1px solid var(--accent-primary, #15803D); background: var(--accent-primary, #15803D); color: var(--button-on-accent, #FFFFFF); font-family: var(--folio-font-sans, \"Public Sans\", sans-serif); font-size: 0.875rem; font-weight: 600; cursor: pointer; box-shadow: var(--folio-elev-btn); }"
     },
     {
       "name": "Outline Button",
       "kind": "button",
       "refersTo": "button-outline",
-      "description": "Acción secundaria, selector de vista o cambio de tema sobre papel claro.",
+      "description": "Acción secundaria, selector de vista o cambio de estilo visual.",
       "html": "<button type=\"button\" class=\"ds-btn-outline\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\"/></svg><span>Tarjetas</span></button>",
-      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 10px 18px; border-radius: var(--radius-md, 12px); border: 1px solid var(--border-control, #736954); background: var(--bg-card, #FCFBF7); color: var(--text-strong, #1A1A1D); font-family: var(--folio-font-sans, \"Public Sans\", sans-serif); font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: background-color 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn-outline:hover { background: var(--bg-surface, #EFE8D8); border-color: var(--accent-primary, #23533A); } .ds-btn-outline:focus-visible { outline: 3px solid var(--accent-primary, #23533A); outline-offset: 2px; }"
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 10px 18px; border-radius: var(--radius-md, 12px); border: 1px solid var(--border-control, #4E7259); background: var(--surface-control, #FFFFFF); color: var(--text-strong, #0D2216); font-family: var(--folio-font-sans, \"Public Sans\", sans-serif); font-size: 0.875rem; font-weight: 600; cursor: pointer; }"
     },
     {
       "name": "Ficha Sequence Card",
       "kind": "card",
       "refersTo": "card-ficha",
-      "description": "Tarjeta folio sin cajas anidadas con cabecera separada por filete de 1 px.",
+      "description": "Tarjeta folio con cristal sutil calibrado, cabecera teñida y relieve teñido por estilo.",
       "html": "<article class=\"ds-card-ficha\"><header class=\"ds-card-ficha-head\"><span class=\"ds-badge\">Ficha 2902081</span><h3>Análisis y Desarrollo de Software</h3></header><div class=\"ds-card-ficha-body\"><p class=\"ds-card-meta\">Asistencia reciente: 94 % · 3 evidencias por revisar</p></div></article>",
-      "css": ".ds-card-ficha { background: var(--surface-data, #FFFFFF); color: var(--text-main, #2F312F); border: 1px solid var(--border-divider, #D9CDB5); border-radius: var(--radius-lg, 16px); overflow: hidden; box-shadow: none; font-family: var(--folio-font-sans, \"Public Sans\", sans-serif); transition: border-color 0.18s ease, box-shadow 0.18s ease; } .ds-card-ficha:hover { border-color: var(--border-control, #736954); box-shadow: 0 1px 3px rgba(26, 26, 29, 0.05), 0 4px 12px rgba(26, 26, 29, 0.04); } .ds-card-ficha-head { padding: 18px 24px 14px; background: var(--bg-card, #FCFBF7); border-bottom: 1px solid var(--border-divider, #D9CDB5); } .ds-card-ficha-head h3 { margin: 8px 0 0; font-family: var(--folio-font-display, \"Bitter\", serif); font-size: 1.125rem; color: var(--text-strong, #1A1A1D); } .ds-card-ficha-body { padding: 16px 24px 18px; } .ds-card-meta { margin: 0; font-size: 0.875rem; color: var(--text-muted, #575349); font-variant-numeric: tabular-nums; } .ds-badge { display: inline-block; padding: 4px 10px; border-radius: var(--radius-sm, 10px); background: var(--bg-surface, #EFE8D8); border: 1px solid var(--border-subtle, #C8B99B); color: var(--text-strong, #1A1A1D); font-size: 0.8125rem; font-weight: 700; font-variant-numeric: tabular-nums; }"
+      "css": ".ds-card-ficha { background: var(--surface-glass); backdrop-filter: var(--blur-glass-subtle); color: var(--text-main); border: 1px solid var(--border-glass); border-radius: var(--radius-lg, 16px); overflow: hidden; box-shadow: var(--folio-elev-1); }"
     },
     {
       "name": "Form Control Input",
@@ -202,71 +178,63 @@
       "refersTo": "input-control",
       "description": "Campo de texto y filtro con borde visible >= 3:1 y foco accesible.",
       "html": "<label class=\"ds-field-label\" for=\"ds-q\">Buscar ficha o programa</label><input id=\"ds-q\" type=\"search\" class=\"ds-input\" placeholder=\"Ej. 2902081 o Software\" />",
-      "css": ".ds-field-label { display: block; margin-bottom: 6px; font-family: var(--folio-font-sans, \"Public Sans\", sans-serif); font-size: 0.8125rem; font-weight: 600; color: var(--text-strong, #1A1A1D); } .ds-input { width: 100%; min-height: 42px; padding: 9px 12px; border: 1px solid var(--border-control, #736954); border-radius: var(--radius-md, 12px); background: var(--surface-data, #FFFFFF); color: var(--text-strong, #1A1A1D); font-family: var(--folio-font-sans, \"Public Sans\", sans-serif); font-size: 0.9375rem; } .ds-input::placeholder { color: var(--text-muted, #575349); } .ds-input:focus-visible { outline: 3px solid var(--accent-primary, #23533A); outline-offset: 2px; border-color: var(--accent-primary, #23533A); }"
+      "css": ".ds-input { width: 100%; min-height: 42px; padding: 9px 12px; border: 1px solid var(--border-control, #4E7259); border-radius: var(--radius-md, 12px); background: var(--surface-data, #FFFFFF); color: var(--text-strong, #0D2216); }"
     },
     {
       "name": "Status Chip",
       "kind": "chip",
       "refersTo": "badge-status",
       "description": "Insignia tabular para identificar ficha, etapa formativa y días de cierre.",
-      "html": "<span class=\"ds-status-chip\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M8 2v4\"/><path d=\"M16 2v4\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M3 10h18\"/></svg><span>Etapa lectiva</span></span>",
-      "css": ".ds-status-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--radius-sm, 10px); background: var(--bg-surface, #EFE8D8); border: 1px solid var(--border-subtle, #C8B99B); color: var(--text-strong, #1A1A1D); font-family: var(--folio-font-sans, \"Public Sans\", sans-serif); font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }"
+      "html": "<span class=\"ds-status-chip\"><span>Etapa lectiva</span></span>",
+      "css": ".ds-status-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--radius-sm, 10px); background: var(--surface-selected); border: 1px solid var(--border-subtle); color: var(--text-strong); font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }"
     },
     {
       "name": "Top Navigation Bar",
       "kind": "nav",
       "refersTo": "top-navbar",
-      "description": "Barra fija superior en verde dosel sólido con enlaces nítidos sin blur.",
+      "description": "Barra fija superior con cristal sutil calibrado, degradado del tema y contraste AAA.",
       "html": "<header class=\"ds-navbar\"><span class=\"ds-brand\">SENA Control</span><nav class=\"ds-nav-links\" aria-label=\"Principal\"><a href=\"#\" class=\"is-active\">Mis fichas</a><a href=\"#\">Programación</a></nav></header>",
-      "css": ".ds-navbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 18px; background: var(--navbar-bg-solid, #1B432E); color: #FFFFFF; border-bottom: 1px solid rgba(255, 255, 255, 0.28); font-family: var(--folio-font-sans, \"Public Sans\", sans-serif); } .ds-brand { font-family: var(--folio-font-display, \"Bitter\", serif); font-weight: 700; font-size: 1rem; color: #FFFFFF; } .ds-nav-links { display: flex; gap: 8px; } .ds-nav-links a { min-height: 42px; display: inline-flex; align-items: center; padding: 7px 11px; border-radius: 10px; color: rgba(255, 255, 255, 0.88); text-decoration: none; font-size: 0.8125rem; font-weight: 600; } .ds-nav-links a.is-active, .ds-nav-links a:hover { background: rgba(255, 255, 255, 0.14); color: #FFFFFF; } .ds-nav-links a:focus-visible { outline: 3px solid #FFFFFF; outline-offset: 2px; }"
-    },
-    {
-      "name": "Today Continuous Band",
-      "kind": "custom",
-      "refersTo": "card-ficha",
-      "description": "Banda de resumen diario en una sola superficie separada por filetes verticales de 1 px.",
-      "html": "<section class=\"ds-today-band\"><div class=\"ds-today-col\"><strong>12</strong><span>Por revisar</span></div><div class=\"ds-today-col\"><strong>3</strong><span>Alertas hoy</span></div><div class=\"ds-today-col\"><strong>91 %</strong><span>Asistencia</span></div></section>",
-      "css": ".ds-today-band { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--surface-data, #FFFFFF); border: 1px solid var(--border-divider, #D9CDB5); border-radius: var(--radius-lg, 16px); padding: 16px 20px; font-family: var(--folio-font-sans, \"Public Sans\", sans-serif); } .ds-today-col { display: grid; gap: 2px; padding-inline-end: 16px; } .ds-today-col + .ds-today-col { border-inline-start: 1px solid var(--border-divider, #D9CDB5); padding-inline-start: 20px; } .ds-today-col strong { font-size: 1.375rem; font-weight: 700; color: var(--text-strong, #1A1A1D); font-variant-numeric: tabular-nums; } .ds-today-col span { font-size: 0.8125rem; color: var(--text-muted, #575349); }"
+      "css": ".ds-navbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 18px; background: var(--navbar-bg); backdrop-filter: var(--blur-glass-subtle); color: var(--navbar-text); border-bottom: 1px solid var(--navbar-control-border); }"
     }
   ],
   "narrative": {
     "northStar": "Folio Botánico Secuencial",
-    "overview": "SENA Control sustituye las superficies translúcidas con desenfoque (`backdrop-filter`) y el anidamiento denso de tarjetas por un tablero operativo de papel sereno y lectura secuencial. El sistema organiza la jornada del instructor y del aprendiz siguiendo una pirámide invertida estricta: primero lo que exige decisión hoy (inasistencias, evidencias por evaluar, alertas tempranas y siguiente paso), luego los indicadores agrupados de salud y, por último, el detalle curricular bajo demanda.\n\nCada vista funciona de manera 100 % offline desde servidor local o aula sin CDNs externos ni iconografía improvisada. El verde institucional se concentra en la barra de navegación superior, la acción primaria y las marcas activas de foco, mientras los planos cálidos de papel y los filetes sepia de `1 px` absorben el resto de la densidad visual en jornadas largas de escritorio y celular.",
+    "overview": "SENA Control combina una lectura secuencial serena con cristal sutil calibrado (88–92 % de opacidad y desenfoque suave de 10 px), bordes luminosos dobles y sombras multicapa teñidas por cada estilo visual. Ofrece tres estilos oficiales bien diferenciados: Esmeralda SENA, Zafiro Ejecutivo y Océano Nocturno.",
     "keyCharacteristics": [
-      "Superficies sólidas de papel: alternancia tonal entre lienzo crema, lino cálido, marfil y blanco de lectura para datos.",
-      "Filetes sepia continuos: división interna mediante líneas de `1 px` que reemplazan cajas dentro de cajas y barras laterales decorativas.",
-      "Tipografía auto-alojada: `Bitter` para encabezados editoriales y `Public Sans` con cifras tabulares para métricas, fechas y controles.",
-      "Lectura inmediata sin ruido: eliminación de etiquetas `eyebrow` superfluas, emojis decorativos y tarjetas competitivas por peso visual.",
-      "Accesibilidad verificable (WCAG 2.1 AA): contraste alto en tres temas (`sena`, `elegant` e inmersivo oscuro `ocean`), foco visible y controles táctiles mínimos de `42–44 px`."
+      "Cristal sutil sobre lienzo atmosférico con halos radiales suaves y respaldo sólido automático bajo prefers-reduced-transparency.",
+      "Relieve con sombra teñida, borde doble luminoso y realce superior inset 0 1px 0.",
+      "Tipografía auto-alojada Bitter y Public Sans con cifras tabulares.",
+      "Color semántico vivo y accesible (esmeralda, azul cielo, ámbar cálido y rojo coral) en barras, donas y KPIs.",
+      "Accesibilidad verificable (WCAG 2.1 AA) en los tres estilos oficiales."
     ],
     "rules": [
       {
         "name": "The Quiet Paper Rule",
-        "body": "Las superficies ocupan el papel neutro y reservan el verde primario únicamente para la acción principal, la barra superior y el estado activo, manteniendo un contraste legible en los tres temas disponibles.",
+        "body": "Las superficies equilibran cristal sutil legible con acentos vivos reservados para la acción principal, métricas y estado activo en los tres estilos disponibles.",
         "section": "colors"
       },
       {
         "name": "The Tabular Integrity Rule",
-        "body": "Toda cifra de asistencia, porcentaje de RAPs, conteo de entregas, insignia de ficha y fecha utiliza `font-variant-numeric: tabular-nums` para evitar saltos horizontales al filtrar o actualizar mediante HTMX.",
+        "body": "Toda cifra de asistencia, porcentaje de RAPs, conteo de entregas, insignia de ficha y fecha utiliza font-variant-numeric: tabular-nums.",
         "section": "typography"
       },
       {
-        "name": "The Flat-By-Default Rule",
-        "body": "Ninguna superficie operativa usa sombra ni desenfoque en reposo; la jerarquía se logra mediante tonalidad de papel y filetes de `1 px`.",
+        "name": "The Tactile Depth Rule",
+        "body": "Toda elevación combina sombra de contacto teñida con realce superior de 1 px y se desactiva limpiamente bajo prefers-reduced-motion: reduce.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "Do mantener superficies sólidas de papel (`#FCFBF7`, `#FFFFFF`) separadas por filetes sepia de `1 px` (`#D9CDB5`) y jerarquía clara desde `320 px` hasta `2560 px`.",
-      "Do usar exclusivamente tipografías locales (`Bitter` y `Public Sans`) e íconos SVG consistentes (`lucide.min.js`), funcionando 100 % offline sin CDNs.",
-      "Do emplear la terminología institucional vigente del SENA (por ejemplo «Portafolio de Evidencias», «Resultados de Aprendizaje», «Juicios evaluativos») sin traducir conceptos académicos a préstamos ajenos.",
-      "Do acompañar siempre cualquier indicador semántico de color (`carmine-risk`, `amber-watch`, `slate-info`) con texto explícito, cifras tabulares y estado accionable."
+      "Do mantener superficies con cristal sutil calibrado (--surface-glass), bordes teñidos con luz superior y respaldo sólido automático bajo prefers-reduced-transparency: reduce.",
+      "Do usar exclusivamente tipografías locales (Bitter y Public Sans) e íconos SVG consistentes (lucide.min.js), funcionando 100 % offline.",
+      "Do emplear la terminología institucional vigente del SENA (Portafolio de Evidencias, Resultados de Aprendizaje, Juicios evaluativos).",
+      "Do acompañar siempre cualquier indicador semántico de color con texto explícito y cifras tabulares."
     ],
     "donts": [
-      "Don't introducir desenfoque `backdrop-filter`, tarjetas glassmorphism ni sombras de halo decorativas en reposo.",
-      "Don't dibujar barras verticales de color (`border-inline-start: 4px`) en un solo costado de tarjetas redondeadas ni anidar tarjetas con borde dentro de otra tarjeta contenedora.",
-      "Don't colocar rótulos `eyebrow` redundantes sobre encabezados autoexplicativos, numeración decorativa ni emojis o glifos Unicode en reemplazo del sistema de íconos.",
-      "Don't ubicar botones flotantes fijos sobre la navegación inferior o los controles primarios en pantallas pequeñas (`<= 420 px`)."
+      "Don't saturar las vistas con cristal excesivo de baja opacidad (< 75 %) ni añadir más estilos fuera de los tres temas oficiales (sena, elegant, ocean).",
+      "Don't dibujar barras verticales de color (border-inline-start: 4px) en un solo costado de tarjetas redondeadas ni anidar tarjetas con borde dentro de otra tarjeta.",
+      "Don't colocar rótulos eyebrow redundantes ni emojis en reemplazo del sistema de íconos.",
+      "Don't ubicar botones flotantes fijos sobre la navegación inferior en pantallas pequeñas (<= 420 px)."
     ]
   }
 }

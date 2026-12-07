@@ -1,206 +1,117 @@
 /* =====================================================================
-   FOLIO BOTANICO — Paletas coloridas extendidas (Terracota, Lavanda, Aurora)
-   y muestras reales del selector de temas (WCAG 2.1 AA/AAA)
+   FOLIO BOTANICO — Selector visual de los tres estilos oficiales
+   Esmeralda SENA (claro), Zafiro Ejecutivo (claro) y Océano Nocturno (oscuro)
    ===================================================================== */
 
-/* ---------- TEMA 4: TERRACOTA SOLAR (Claro cálido) ---------- */
-[data-theme="terracota"] {
-    color-scheme: light;
-    --bg-base: #FDF5EE;
-    --bg-surface: #F6E6D8;
-    --bg-card: #FFFDFB;
-
-    --text-strong: #2B1710;
-    --text-main: #44291E;
-    --text-muted: #6B4C3E;
-
-    --border-divider: #E9D0BE;
-    --border-subtle: #D9B59C;
-
-    --accent-primary: #BE481C;
-    --accent-hover: #963612;
-    --accent-glow: rgba(190, 72, 28, 0.18);
-
-    --surface-glass-subtle: rgba(255, 253, 251, 0.72);
-    --surface-glass: rgba(255, 253, 251, 0.85);
-    --surface-glass-strong: rgba(255, 255, 255, 0.96);
-    --surface-glass-overlay: rgba(253, 245, 238, 0.94);
-    --surface-data: #FFFFFF;
-    --surface-control: #FFFFFF;
-    --surface-hover: rgba(190, 72, 28, 0.08);
-    --surface-selected: rgba(190, 72, 28, 0.13);
-    --surface-header: #FAEDE2;
-    --border-glass: rgba(135, 94, 72, 0.28);
-    --border-glass-strong: rgba(190, 72, 28, 0.44);
-    --border-control: #875E48;
-    --border-data: #E9D0BE;
-
-    --bg-glass: var(--surface-glass);
-    --bg-glass-hover: var(--surface-glass-strong);
-    --border-glass-card: var(--border-glass);
-    --ficha-toolbar-bg: var(--surface-glass-strong);
-    --sticky-bar-bg: var(--surface-glass-strong);
-    --sticky-bar-border: var(--border-glass);
-
-    --shadow: 0 1px 3px rgba(43, 23, 16, 0.06), 0 4px 14px rgba(190, 72, 28, 0.06);
-    --shadow-lg: 0 6px 20px rgba(43, 23, 16, 0.09), 0 2px 6px rgba(190, 72, 28, 0.05);
-
-    --input-bg: var(--surface-data);
-    --input-bg-focus: #FFFFFF;
-    --focus-ring: 0 0 0 3px rgba(190, 72, 28, 0.34);
-
-    --navbar-bg-solid: #6B250F;
-    --navbar-bg: linear-gradient(180deg, rgba(107, 37, 15, 0.98), rgba(88, 30, 12, 0.98));
-    --navbar-text: #FFF8F3;
-    --nav-link-active-icon: #FDBA74;
-    --nav-active-text: var(--accent-hover);
-    --nav-badge-bg: rgba(255, 255, 255, 0.16);
-    --nav-badge-border: rgba(253, 186, 116, 0.42);
-    --nav-badge-text: #FFF8F3;
-    --modal-backdrop: rgba(43, 23, 16, 0.56);
+.nav-theme-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
 }
 
-/* ---------- TEMA 5: LAVANDA AMATISTA (Claro fresco) ---------- */
-[data-theme="lavanda"] {
-    color-scheme: light;
-    --bg-base: #F6F3FD;
-    --bg-surface: #EAE3F8;
-    --bg-card: #FDFCFF;
-
-    --text-strong: #1E1530;
-    --text-main: #33264F;
-    --text-muted: #584A78;
-
-    --border-divider: #D8CDF0;
-    --border-subtle: #BEB0E2;
-
-    --accent-primary: #6B3EC2;
-    --accent-hover: #512A9C;
-    --accent-glow: rgba(107, 62, 194, 0.18);
-
-    --surface-glass-subtle: rgba(253, 252, 255, 0.72);
-    --surface-glass: rgba(253, 252, 255, 0.85);
-    --surface-glass-strong: rgba(255, 255, 255, 0.96);
-    --surface-glass-overlay: rgba(246, 243, 253, 0.94);
-    --surface-data: #FFFFFF;
-    --surface-control: #FFFFFF;
-    --surface-hover: rgba(107, 62, 194, 0.08);
-    --surface-selected: rgba(107, 62, 194, 0.13);
-    --surface-header: #EFE9FB;
-    --border-glass: rgba(108, 92, 148, 0.28);
-    --border-glass-strong: rgba(107, 62, 194, 0.44);
-    --border-control: #6C5C94;
-    --border-data: #D8CDF0;
-
-    --bg-glass: var(--surface-glass);
-    --bg-glass-hover: var(--surface-glass-strong);
-    --border-glass-card: var(--border-glass);
-    --ficha-toolbar-bg: var(--surface-glass-strong);
-    --sticky-bar-bg: var(--surface-glass-strong);
-    --sticky-bar-border: var(--border-glass);
-
-    --shadow: 0 1px 3px rgba(30, 21, 48, 0.06), 0 4px 14px rgba(107, 62, 194, 0.06);
-    --shadow-lg: 0 6px 20px rgba(30, 21, 48, 0.09), 0 2px 6px rgba(107, 62, 194, 0.05);
-
-    --input-bg: var(--surface-data);
-    --input-bg-focus: #FFFFFF;
-    --focus-ring: 0 0 0 3px rgba(107, 62, 194, 0.34);
-
-    --navbar-bg-solid: #351C69;
-    --navbar-bg: linear-gradient(180deg, rgba(53, 28, 105, 0.98), rgba(42, 22, 84, 0.98));
-    --navbar-text: #FAF8FF;
-    --nav-link-active-icon: #DDD6FE;
-    --nav-active-text: var(--accent-hover);
-    --nav-badge-bg: rgba(255, 255, 255, 0.16);
-    --nav-badge-border: rgba(221, 214, 254, 0.42);
-    --nav-badge-text: #FAF8FF;
-    --modal-backdrop: rgba(30, 21, 48, 0.56);
+.nav-theme-option {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 64px;
+    padding: 8px 6px;
+    border-radius: var(--radius-md);
+    background: var(--surface-control);
+    border: 1px solid var(--border-glass);
+    box-shadow: var(--shadow-xs);
+    color: var(--text-main);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
 }
 
-/* ---------- TEMA 6: AURORA NOCTURNA (Oscuro índigo-violeta) ---------- */
-[data-theme="noche"] {
-    color-scheme: dark;
-    --bg-base: #131126;
-    --bg-surface: #1B1836;
-    --bg-card: #201C3B;
-
-    --text-strong: #F6F3FF;
-    --text-main: #DDD7F7;
-    --text-muted: #AEA5D9;
-
-    --border-divider: #352F5C;
-    --border-subtle: #4A427A;
-
-    --accent-primary: #6D44DB;
-    --accent-hover: #5832BF;
-    --accent-glow: rgba(109, 68, 219, 0.30);
-    --button-on-accent: var(--color-white);
-
-    --surface-glass-subtle: rgba(27, 24, 54, 0.70);
-    --surface-glass: rgba(32, 28, 59, 0.85);
-    --surface-glass-strong: rgba(32, 28, 59, 0.95);
-    --surface-glass-overlay: rgba(19, 17, 38, 0.95);
-    --surface-data: #242042;
-    --surface-control: #2B264F;
-    --surface-hover: rgba(196, 181, 253, 0.12);
-    --surface-selected: rgba(196, 181, 253, 0.20);
-    --surface-header: #1A1633;
-    --border-glass: rgba(174, 165, 217, 0.24);
-    --border-glass-strong: rgba(196, 181, 253, 0.44);
-    --border-control: #8A7EC4;
-    --border-data: #352F5C;
-
-    --bg-glass: var(--surface-glass);
-    --bg-glass-hover: var(--surface-glass-strong);
-    --border-glass-card: var(--border-glass);
-    --ficha-toolbar-bg: var(--surface-glass-strong);
-    --sticky-bar-bg: var(--surface-glass-strong);
-    --sticky-bar-border: var(--border-glass);
-
-    --shadow: 0 2px 8px rgba(7, 5, 18, 0.42), 0 1px 2px rgba(7, 5, 18, 0.25);
-    --shadow-lg: 0 8px 24px rgba(7, 5, 18, 0.52), 0 3px 8px rgba(7, 5, 18, 0.28);
-
-    --input-bg: #1B1836;
-    --input-bg-focus: #252047;
-    --focus-ring: 0 0 0 3px rgba(196, 181, 253, 0.40);
-
-    --status-success-text: #4ADE80;
-    --status-success-bg: rgba(74, 222, 128, 0.14);
-    --status-success-border: rgba(74, 222, 128, 0.32);
-    --status-info-text: #7DD3FC;
-    --status-info-bg: rgba(125, 211, 252, 0.14);
-    --status-info-border: rgba(125, 211, 252, 0.32);
-    --status-warning-text: #FBBF24;
-    --status-warning-bg: rgba(251, 191, 36, 0.14);
-    --status-warning-border: rgba(251, 191, 36, 0.32);
-    --status-danger-text: #FCA5A5;
-    --status-danger-bg: rgba(252, 165, 165, 0.13);
-    --status-danger-border: rgba(252, 165, 165, 0.32);
-
-    --navbar-bg-solid: #0C0A1A;
-    --navbar-bg: linear-gradient(180deg, rgba(12, 10, 26, 0.98), rgba(16, 13, 34, 0.98));
-    --navbar-text: #F6F3FF;
-    --nav-link-active-icon: #C4B5FD;
-    --nav-active-text: #DDD6FE;
-    --nav-alert-text: var(--status-danger-text);
-    --nav-badge-bg: rgba(255, 255, 255, 0.16);
-    --nav-badge-border: rgba(196, 181, 253, 0.42);
-    --nav-badge-text: #F6F3FF;
-    --modal-backdrop: rgba(7, 5, 18, 0.68);
+.nav-theme-option:hover {
+    border-color: var(--accent-primary);
+    background: var(--surface-hover);
+    color: var(--text-strong);
 }
 
-/* ---------- Selector visual: muestras reales de cada paleta ---------- */
-.nav-theme-swatch {
-    width: 12px;
-    height: 12px;
+.nav-theme-option.is-active {
+    border-color: var(--accent-primary);
+    background: var(--surface-selected);
+    color: var(--text-strong);
+    box-shadow: 0 0 0 1px var(--accent-primary), var(--shadow-sm);
+}
+
+.nav-theme-preview {
+    display: grid;
+    grid-template-rows: 8px 1fr;
+    width: 100%;
+    height: 28px;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid rgba(15, 23, 42, 0.16);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.nav-theme-preview-bar {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.nav-theme-preview-card {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 3px 5px;
+}
+
+.nav-theme-preview-dot {
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
-    border: 1.5px solid rgba(0, 0, 0, 0.18);
-    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.45);
 }
 
-.nav-theme-swatch--sena { background: #1C743B; }
-.nav-theme-swatch--elegant { background: #2458BF; }
-.nav-theme-swatch--terracota { background: #BE481C; }
-.nav-theme-swatch--lavanda { background: #6B3EC2; }
-.nav-theme-swatch--ocean { background: #0D7A94; }
-.nav-theme-swatch--noche { background: #6D44DB; }
+/* Muestras de cada estilo */
+.nav-theme-preview--sena {
+    background: #EAF4EC;
+}
+.nav-theme-preview--sena .nav-theme-preview-bar {
+    background: #10522B;
+}
+.nav-theme-preview--sena .nav-theme-preview-card {
+    background: #FFFFFF;
+}
+.nav-theme-preview--sena .nav-theme-preview-dot {
+    background: #15803D;
+}
+
+.nav-theme-preview--elegant {
+    background: #EAF0FC;
+}
+.nav-theme-preview--elegant .nav-theme-preview-bar {
+    background: #153270;
+}
+.nav-theme-preview--elegant .nav-theme-preview-card {
+    background: #FFFFFF;
+}
+.nav-theme-preview--elegant .nav-theme-preview-dot {
+    background: #2563EB;
+}
+
+.nav-theme-preview--ocean {
+    background: #091522;
+    border-color: rgba(56, 189, 248, 0.36);
+}
+.nav-theme-preview--ocean .nav-theme-preview-bar {
+    background: #07111C;
+}
+.nav-theme-preview--ocean .nav-theme-preview-card {
+    background: #162E46;
+}
+.nav-theme-preview--ocean .nav-theme-preview-dot {
+    background: #38BDF8;
+}
+
+.nav-theme-label {
+    line-height: 1.1;
+    white-space: nowrap;
+}
