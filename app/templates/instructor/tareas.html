@@ -375,18 +375,6 @@
             sincronizarAsignacion();
         });
 
-        // Expandir/contraer descripción truncada
-        document.querySelectorAll('[data-desc-toggle]').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                var wrap = btn.closest('[data-desc-wrap]');
-                var texto = wrap && wrap.querySelector('[data-desc-texto]');
-                if (!texto) return;
-                var expandido = texto.classList.toggle('is-expanded');
-                btn.textContent = expandido ? 'Ver menos' : 'Ver más';
-                btn.setAttribute('aria-expanded', expandido ? 'true' : 'false');
-            });
-        });
-
         // Conteo dinámico para chips y filtrado combinado
         var filtroChipActivo = 'todas';
         function tarjetaCumpleChip(card, chip) {

@@ -102,7 +102,9 @@
 
 .selector-aprendiz__nombre {
     max-width: 100%;
-    overflow-wrap: anywhere;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
     font-size: clamp(1.55rem, 3.4vw, 2.6rem);
     line-height: 1.12;
 }

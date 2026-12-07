@@ -11,7 +11,7 @@
 .pl-gantt-resultados summary { cursor: pointer; min-height: 44px; padding: .6rem 0; color: var(--text-strong); font-size: .88rem; font-weight: 600; }
 .pl-gantt-resultados summary span { margin-left: .5rem; color: var(--text-muted); font-weight: 400; }
 .pl-gantt-rap-lista { display: grid; grid-template-columns: minmax(0, 1fr); gap: .65rem; padding-top: .5rem; }
-.pl-gantt-rap { background: var(--bg-surface); border: 1px solid var(--border-divider); border-radius: 10px; padding: 1rem; min-width: 0; overflow-wrap: anywhere; }
+.pl-gantt-rap { background: var(--bg-surface); border: 1px solid var(--border-divider); border-radius: 10px; padding: 1rem; min-width: 0; word-break: normal; overflow-wrap: break-word; hyphens: none; }
 .pl-gantt-rap h4 { font-size: .9rem; line-height: 1.55; margin: .4rem 0; color: var(--text-strong); }
 .pl-gantt-rap small, .pl-gantt-rap p { color: var(--text-muted); font-size: .8rem; line-height: 1.6; margin: .3rem 0; }
 .pl-eval-dialog { box-sizing: border-box; width: min(64rem, calc(100% - 1rem)); max-width: calc(100% - 1rem); max-height: calc(100dvh - 1rem); margin: auto; border: 1px solid var(--border-divider); border-radius: 18px; padding: 0; background: var(--bg-card); color: var(--text-main); box-shadow: var(--shadow); }
@@ -33,11 +33,11 @@
 .pl-eval-filtros { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1rem 0; }
 .pl-eval-filtros button { flex: 1; }
 .pl-eval-filtros button[aria-pressed="true"] { background: var(--text-strong); color: var(--bg-card); border-color: var(--text-strong); }
-.pl-eval-descripcion { color: var(--text-strong); font-size: .86rem; line-height: 1.6; overflow-wrap: anywhere; }
+.pl-eval-descripcion { color: var(--text-strong); font-size: .86rem; line-height: 1.6; word-break: normal; overflow-wrap: break-word; hyphens: none; }
 .pl-eval-nota, .pl-eval-contador { color: var(--text-muted); font-size: .78rem; line-height: 1.6; }
 .pl-eval-contador { font-weight: 600; border-top: 1px solid var(--border-divider); padding-top: .8rem; }
 .pl-eval-lista { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; }
-.pl-eval-aprendiz { padding: 1rem; border: 1px solid var(--border-divider); border-radius: 12px; background: var(--bg-surface); overflow-wrap: anywhere; }
+.pl-eval-aprendiz { padding: 1rem; border: 1px solid var(--border-divider); border-radius: 12px; background: var(--bg-surface); word-break: normal; overflow-wrap: break-word; hyphens: none; }
 .pl-eval-aprendiz-head { display: flex; flex-wrap: wrap; gap: .65rem; align-items: start; justify-content: space-between; }
 .pl-eval-aprendiz h3 { margin: 0 0 .25rem; font-size: 1rem; line-height: 1.5; color: var(--text-strong); }
 .pl-eval-aprendiz-head p, .pl-eval-progreso { margin: .25rem 0; color: var(--text-muted); font-size: .8rem; }

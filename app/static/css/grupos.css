@@ -218,9 +218,13 @@
         font-size: 0.85rem;
         font-weight: 500;
         color: var(--text-strong, inherit);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        min-width: 0;
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        word-break: normal;
+        overflow-wrap: break-word;
+        hyphens: none;
     }
 
     /* Botón mágico generador */
@@ -389,9 +393,13 @@
         font-size: 0.86rem;
         font-weight: 500;
         color: var(--text-strong, inherit);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        min-width: 0;
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        word-break: normal;
+        overflow-wrap: break-word;
+        hyphens: none;
     }
 
     /* Estado vacío */
@@ -516,7 +524,7 @@
         align-items: flex-end;
         justify-content: center;
         gap: 1rem;
-        max-width: 720px;
+        max-width: 100%;
         margin: 0 auto;
         padding-top: 1rem;
     }
@@ -538,10 +546,14 @@
         font-size: 1rem;
         color: var(--text-strong, inherit);
         margin-bottom: 4px;
-        max-width: 180px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        max-width: 100%;
+        min-width: 0;
+        overflow: visible;
+        text-overflow: clip;
+        white-space: normal;
+        word-break: normal;
+        overflow-wrap: break-word;
+        hyphens: none;
     }
     .podio-medal-badge {
         display: inline-flex;

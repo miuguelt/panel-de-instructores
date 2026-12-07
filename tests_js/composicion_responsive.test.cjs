@@ -150,3 +150,85 @@ test('menú de la ficha: en celular el botón es compacto y conserva su nombre a
     const base = fs.readFileSync(path.join(plantillasDir, 'base.html'), 'utf8');
     assert.match(base, /class="ficha-nav-more[^"]*"[^>]*aria-label="Más módulos/);
 });
+
+test('Regla 7.4: folio_tokens no limita la prosa a 70ch y garantiza ancho completo sin cortes', () => {
+    const tokens = sinComentarios(leer(path.join(cssDir, 'folio_tokens.css')));
+    assert.doesNotMatch(tokens, /--folio-measure:\s*\d+ch/);
+    assert.match(tokens, /--folio-measure:\s*100%/);
+    const reglaProsa = ultimaRegla(tokens, 'p, .alert, .dashboard-hero p, .ficha-card-meta, .urgent-desc');
+    assert.match(reglaProsa, /inline-size:\s*100%/);
+    assert.match(reglaProsa, /max-inline-size:\s*100%/);
+    assert.match(reglaProsa, /word-break:\s*normal/);
+    assert.match(reglaProsa, /overflow-wrap:\s*break-word/);
+    assert.match(reglaProsa, /hyphens:\s*none/);
+});
+
+test('Regla 7.4: styles.css libera topes de ancho y elimina truncamientos en texto natural', () => {
+    assert.match(ultimaRegla(styles, '.ficha-toolbar-inner'), /max-width:\s*100%/);
+    assert.match(ultimaRegla(styles, '.sticky-save-bar-inner'), /max-width:\s*100%/);
+    assert.match(ultimaRegla(styles, '.empty-state'), /max-width:\s*100%/);
+    assert.match(ultimaRegla(styles, '.empty-state-tip'), /max-width:\s*100%/);
+    const tituloFicha = ultimaRegla(styles, '.ficha-card-header .card-title');
+    assert.match(tituloFicha, /max-width:\s*100%/);
+    assert.doesNotMatch(tituloFicha, /text-wrap:\s*balance/);
+
+    for (const sel of ['.td-name', '.td-comp', '.td-resultado']) {
+        const regla = ultimaRegla(styles, sel);
+        assert.match(regla, /max-inline-size:\s*100%/);
+        assert.doesNotMatch(regla, /max-width:\s*\d+px/);
+        assert.match(regla, /word-break:\s*normal/);
+    }
+
+    const todasReglas = (css, selector) => {
+        const normalizar = texto => texto.replace(/\s+/g, ' ').trim();
+        return reglasDePrimerNivel(css)
+            .filter(r => normalizar(r.cabecera) === normalizar(selector))
+            .map(r => r.cuerpo)
+            .join('\n');
+    };
+
+    for (const sel of [
+        '.ranking-overview-card strong',
+        '.podium-name',
+        '.progress-card-label',
+        '.progress-detail-label',
+        '.ficha-metric-label',
+        '.ficha-metric small',
+        '.ficha-competency > span',
+        '.comp-mini-name',
+        '.instructor-mini-name',
+        '.case-metric small',
+        '.fase-step-name',
+    ]) {
+        const regla = todasReglas(styles, sel);
+        assert.match(regla, /white-space:\s*normal/, `${sel} debe envolver normalmente`);
+        assert.doesNotMatch(regla, /white-space:\s*nowrap/, `${sel} no debe forzar una sola línea`);
+        assert.doesNotMatch(regla, /text-overflow:\s*ellipsis/, `${sel} no debe truncar con puntos suspensivos`);
+        assert.doesNotMatch(regla, /overflow-wrap:\s*anywhere/, `${sel} no debe partir palabras en cualquier punto`);
+    }
+});
+
+test('Regla 7.4: tareas no recorta descripciones por líneas y hojas modulares respetan partición natural', () => {
+    const tareasCss = sinComentarios(leer(path.join(cssDir, 'tareas.css')));
+    assert.doesNotMatch(ultimaRegla(tareasCss, '.task-desc--clamped'), /-webkit-line-clamp/);
+    const tarjetaHtml = leer(path.join(plantillasDir, 'instructor', '_tarea_card.html'));
+    assert.doesNotMatch(tarjetaHtml, /task-desc--clamped|data-desc-toggle/);
+
+    const hallazgosIlegales = [];
+    for (const archivo of listarArchivos(cssDir, '.css')) {
+        const raw = leer(archivo);
+        const lineas = raw.split(/\r?\n/);
+        lineas.forEach((linea, i) => {
+            if (/word-break:\s*break-all/i.test(linea)) {
+                hallazgosIlegales.push(`${etiqueta(archivo)}:${i + 1} usa word-break: break-all`);
+            }
+            if (/overflow-wrap:\s*anywhere/i.test(linea)) {
+                const ventana = lineas.slice(Math.max(0, i - 14), i + 1).join('\n');
+                if (!/text-layout-exception:/i.test(ventana)) {
+                    hallazgosIlegales.push(`${etiqueta(archivo)}:${i + 1} usa overflow-wrap: anywhere sin text-layout-exception`);
+                }
+            }
+        });
+    }
+    assert.deepEqual(hallazgosIlegales, []);
+});

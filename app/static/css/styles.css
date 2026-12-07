@@ -581,7 +581,7 @@ dialog.app-modal-overlay::backdrop {
     display: flex;
     align-items: stretch;
     width: 100%;
-    max-width: 1600px;
+    max-width: 100%;
     min-height: 48px;
     margin: 0 auto;
     padding: 0 clamp(16px, 3vw, 32px);
@@ -1091,7 +1091,17 @@ body {
     .nav-primary .nav-link { min-width: 0; padding-inline: 9px; }
 }
 .nav-identity small { font-size: 9px; text-transform: uppercase; letter-spacing: .08em; color: var(--navbar-text-muted); opacity: 1; }
-.nav-name { max-width: 190px; overflow: hidden; font-size: 13px; white-space: normal; word-wrap: break-word; color: var(--navbar-text); }
+.nav-name {
+    max-width: 100%;
+    min-width: 0;
+    overflow: visible;
+    font-size: 13px;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
+    color: var(--navbar-text);
+}
 .nav-icon-button {
     position: relative;
     display: grid;
@@ -2325,10 +2335,14 @@ input[type="radio"] {
 
 /* ---- Table cell helpers ---- */
 .td-name {
-    max-width: 300px;
-    display: inline-block;
+    display: block;
+    inline-size: 100%;
+    max-inline-size: 100%;
+    min-inline-size: 0;
     white-space: normal;
-    word-break: break-word;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
     font-weight: 600;
 }
 
@@ -2352,19 +2366,27 @@ input[type="radio"] {
 }
 
 .td-comp {
-    display: inline-block;
-    max-width: 260px;
+    display: block;
+    inline-size: 100%;
+    max-inline-size: 100%;
+    min-inline-size: 0;
     white-space: normal;
-    word-break: break-word;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
     font-weight: 500;
     line-height: 1.35;
 }
 
 .td-resultado {
-    display: inline-block;
-    max-width: 220px;
+    display: block;
+    inline-size: 100%;
+    max-inline-size: 100%;
+    min-inline-size: 0;
     white-space: normal;
-    word-break: break-word;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
     font-size: 12px;
     line-height: 1.4;
     cursor: help;
@@ -2734,7 +2756,7 @@ input[type="radio"] {
     box-shadow: var(--shadow);
     backdrop-filter: var(--blur-glass);
     -webkit-backdrop-filter: var(--blur-glass);
-    max-width: 860px;
+    max-width: 100%;
     margin: 24px auto 0;
 }
 .empty-state-badge {
@@ -2852,7 +2874,7 @@ input[type="radio"] {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    max-width: 620px;
+    max-width: 100%;
     line-height: 1.45;
 }
 
@@ -3263,12 +3285,16 @@ input[type="radio"] {
 }
 .ranking-overview-card strong {
     display: block;
-    overflow: hidden;
+    min-width: 0;
+    overflow: visible;
     color: var(--text-strong);
     font-size: 15px;
-    line-height: 1.2;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.25;
+    text-overflow: clip;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
 }
 .ranking-overview-card small {
     display: block;
@@ -3441,12 +3467,16 @@ input[type="radio"] {
 }
 .podium-name {
     display: block;
-    overflow: hidden;
+    min-width: 0;
+    overflow: visible;
     color: var(--text-strong);
     font-size: 14px;
     line-height: 1.25;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    text-overflow: clip;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
 }
 .podium-doc {
     color: var(--text-muted);
@@ -3781,9 +3811,13 @@ input[type="radio"] {
     font-size: 0.82rem;
     font-weight: 600;
     color: #cbd5e1;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    min-width: 0;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
 }
 .progress-card-value {
     font-size: 1.1rem;
@@ -3861,9 +3895,13 @@ input[type="radio"] {
 .progress-detail-label {
     color: #94a3b8;
     flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    min-width: 0;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
 }
 .progress-detail-bar {
     width: 80px;
@@ -5197,11 +5235,15 @@ input[type="radio"] {
     letter-spacing: .02em;
 }
 .ficha-card-header .card-title {
-    max-width: 780px;
+    max-width: 100%;
+    min-width: 0;
     margin: 10px 0 0;
     font-size: clamp(19px, 3vw, 27px);
     line-height: 1.18;
-    text-wrap: balance;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
 }
 .ficha-card-header .card-title a { color: inherit; text-decoration: none; }
 .ficha-card-header .card-title a:hover { color: var(--accent-hover); }
@@ -5283,14 +5325,18 @@ input[type="radio"] {
 }
 
 .ficha-metric-label {
-    overflow: hidden;
+    min-width: 0;
+    overflow: visible;
     color: var(--text-muted);
     font-size: 8px;
     font-weight: 900;
     letter-spacing: .04em;
-    text-overflow: ellipsis;
+    text-overflow: clip;
     text-transform: uppercase;
-    white-space: nowrap;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
 }
 
 .ficha-metric-value {
@@ -5307,12 +5353,16 @@ input[type="radio"] {
 
 .ficha-metric > .ficha-metric-value { align-self: flex-start; }
 .ficha-metric small {
-    overflow: hidden;
+    min-width: 0;
+    overflow: visible;
     color: var(--text-muted);
     font-size: 10px;
-    line-height: 1.2;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.25;
+    text-overflow: clip;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
 }
 
 .ficha-metric-track {
@@ -5360,9 +5410,13 @@ input[type="radio"] {
 }
 
 .ficha-competency > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    min-width: 0;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
 }
 
 .ficha-competency > strong {
@@ -6196,9 +6250,13 @@ input[type="radio"] {
     font-size: 0.85rem;
     font-weight: 600;
     color: var(--text-strong);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    min-width: 0;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
 }
 
 .comp-mini-meta {
@@ -6322,9 +6380,13 @@ input[type="radio"] {
     font-size: 0.85rem;
     font-weight: 600;
     color: var(--text-strong);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    min-width: 0;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
 }
 
 .instructor-mini-stats {
@@ -7103,7 +7165,19 @@ input[type="radio"] {
 .case-metric strong.is-success { color: var(--success); }
 .case-metric strong.is-warning { color: var(--warning); }
 .case-metric strong.is-danger { color: var(--danger); }
-.case-metric small { display: block; margin-top: .18rem; overflow: hidden; color: var(--text-muted); font-size: .66rem; text-overflow: ellipsis; white-space: nowrap; }
+.case-metric small {
+    display: block;
+    min-width: 0;
+    margin-top: .18rem;
+    overflow: visible;
+    color: var(--text-muted);
+    font-size: .66rem;
+    text-overflow: clip;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
+}
 .case-alert-list { gap: .7rem; margin-top: .8rem; }
 .case-alert-row {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -7396,7 +7470,7 @@ input[type="radio"] {
     justify-content: space-between;
     gap: 16px;
     width: 100%;
-    max-width: 1200px;
+    max-width: 100%;
     margin: 0 auto;
 }
 .sticky-save-summary {
@@ -8564,9 +8638,13 @@ input[type="radio"] {
     font-size: 12px;
     font-weight: 700;
     color: var(--text-strong);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    min-width: 0;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
 }
 
 .fase-step-badges {
@@ -8752,7 +8830,9 @@ input[type="radio"] {
 .ficha-competency > span {
     min-width: 0;
     overflow: visible;
-    overflow-wrap: anywhere;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
     text-overflow: clip;
     white-space: normal;
 }

@@ -7,7 +7,7 @@
 .experience-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
 .experience-heading h2 { margin: .25rem 0 0; color: var(--text-strong); font-size: clamp(1.2rem, 2vw, 1.55rem); }
 .experience-focus-grid, .experience-insight-grid, .experience-settings-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
-.experience-card { padding: 1rem; border: 1px solid var(--border-data); border-radius: var(--radius-card); background: var(--surface-data); overflow-wrap: anywhere; }
+.experience-card { padding: 1rem; border: 1px solid var(--border-data); border-radius: var(--radius-card); background: var(--surface-data); word-break: normal; overflow-wrap: break-word; hyphens: none; }
 .experience-card h3 { margin: .35rem 0 .7rem; color: var(--text-strong); font-size: 1.05rem; }
 .experience-card p { margin: .5rem 0 .8rem; line-height: 1.55; }
 .experience-next-card { border-top: 4px solid var(--learner-custom-accent, var(--accent-primary)); }
@@ -57,7 +57,7 @@
 #panel-aprendiz-root .portafolio-tile { background: var(--surface-data); }
 #panel-aprendiz-root .portafolio-tile-top { flex-wrap: wrap; }
 #panel-aprendiz-root .portafolio-brand-badge { flex: 0 0 40px; }
-#panel-aprendiz-root .portafolio-tile-brand { overflow-wrap: anywhere; }
+#panel-aprendiz-root .portafolio-tile-brand { word-break: normal; overflow-wrap: break-word; hyphens: none; }
 #panel-aprendiz-root .portafolio-tile-body .btn { white-space: normal; max-width: 100%; min-height: 44px; }
 #panel-aprendiz-root .learner-calendar-toolbar { flex-wrap: wrap; min-width: 0; gap: .5rem; }
 #panel-aprendiz-root .learner-calendar-toolbar > * { min-width: 0; }

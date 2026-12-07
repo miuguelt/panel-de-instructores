@@ -73,6 +73,16 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+/* text-layout-exception: URL o identificador técnico sin espacios; el enlace y el botón Copiar ofrecen el valor completo */
+.text-technical-wrap {
+    display: inline-flex;
+    max-width: 100%;
+    min-width: 0;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: anywhere;
+    hyphens: none;
+}
 .text-success { color: var(--status-success-text); }
 .text-danger { color: var(--status-danger-text); }
 .text-warning { color: var(--status-warning-text); }

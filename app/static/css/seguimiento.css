@@ -55,6 +55,7 @@
     align-items: center;
     gap: 0.35rem;
     min-height: 36px;
+    max-width: 100%;
     padding: 0.35rem 0.85rem;
     border-radius: var(--radius-sm);
     color: var(--text-main);
@@ -86,6 +87,7 @@
     display: flex;
     flex-direction: column;
     gap: 0.2rem;
+    min-width: 0;
     padding: 0.95rem 1.05rem;
     background: var(--surface-card);
     border: 1px solid var(--border-divider);
@@ -146,6 +148,7 @@
 }
 
 .seg-card {
+    min-width: 0;
     background: var(--surface-card);
     border: 1px solid var(--border-divider);
     border-left: 4px solid var(--border-control);
@@ -167,6 +170,7 @@
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
+    min-width: 0;
 }
 
 .seg-card-head {
@@ -175,6 +179,7 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 0.75rem;
+    min-width: 0;
 }
 
 .seg-card-meta-row {
@@ -189,6 +194,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
+    max-width: 100%;
     padding: 0.18rem 0.6rem;
     border-radius: 999px;
     font-size: 0.75rem;
@@ -246,6 +252,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
+    max-width: 100%;
     padding: 0.2rem 0.55rem;
     border-radius: 999px;
     font-size: 0.74rem;
@@ -334,6 +341,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
+    max-width: 100%;
     padding: 0.2rem 0.55rem;
     border-radius: var(--radius-sm);
     font-size: 0.75rem;
@@ -379,6 +387,7 @@
     display: flex;
     align-items: center;
     gap: 0.45rem;
+    min-width: 0;
     padding: 0.38rem 0.55rem;
     background: var(--surface-card);
     border: 1px solid var(--border-divider);
@@ -404,9 +413,28 @@
 
 .seg-inline-note {
     display: block;
+    inline-size: 100%;
+    max-inline-size: 100%;
+    min-inline-size: 0;
     margin-top: 0.3rem;
     font-size: 0.8rem;
     color: var(--text-muted);
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
+}
+
+.seg-card p,
+.seg-card dd,
+.seg-card blockquote {
+    inline-size: 100%;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
 }
 
 .seg-modal-form {

@@ -176,10 +176,7 @@
 
     {% if tarea.descripcion %}
     <div class="task-desc-wrap" data-desc-wrap>
-        <p class="task-desc task-desc--clamped" data-desc-texto>{{ tarea.descripcion }}</p>
-        {% if tarea.descripcion|length > 110 %}
-        <button type="button" class="task-desc-toggle" data-desc-toggle aria-expanded="false">Ver más</button>
-        {% endif %}
+        <p class="task-desc" data-desc-texto>{{ tarea.descripcion }}</p>
     </div>
     {% endif %}
 

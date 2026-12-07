@@ -841,8 +841,8 @@
         font-size: 0.74rem;
     }
 
-    .priority-mini-list time { color: var(--text-strong, #172033); font-weight: 800; }
-    .priority-mini-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .priority-mini-list time { color: var(--text-strong, #172033); font-weight: 800; white-space: nowrap; flex-shrink: 0; }
+    .priority-mini-list span { min-width: 0; overflow: visible; text-overflow: clip; white-space: normal; word-break: normal; overflow-wrap: break-word; hyphens: none; }
 
     .priority-alert-detail {
         padding: 0.75rem;

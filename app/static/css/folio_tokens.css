@@ -6,7 +6,7 @@
     --folio-font-display: "Bitter", Georgia, serif;
     --folio-font-sans: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
     --folio-font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
-    --folio-measure: 70ch;
+    --folio-measure: 100%;
     --folio-step-xs: 0.8125rem;
     --folio-step-sm: 0.875rem;
     --folio-step-md: 1rem;
@@ -63,8 +63,14 @@ p,
 .dashboard-hero p,
 .ficha-card-meta,
 .urgent-desc {
-    max-inline-size: var(--folio-measure);
+    inline-size: 100%;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    white-space: normal;
+    word-break: normal;
     overflow-wrap: break-word;
+    hyphens: none;
+    -webkit-hyphens: none;
 }
 
 
