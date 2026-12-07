@@ -35,14 +35,37 @@ class _DatosNotaInvalidos(Exception):
     """El formulario del observador no cumple las validaciones mínimas."""
 
 
-def _leer_datos_nota(form, ids_aprendices):
-    """Valida el formulario del observador y devuelve los campos normalizados."""
+def _leer_aprendices_objetivo(form, ids_aprendices):
+    """Devuelve lista ordenada sin duplicados de IDs válidos (individual o múltiple)."""
+    modo = (form.get('modo_registro') or '').strip()
+    ids_multi = []
+    for raw in form.getlist('aprendiz_ids'):
+        try:
+            aid = int(raw)
+        except (TypeError, ValueError):
+            continue
+        if aid in ids_aprendices and aid not in ids_multi:
+            ids_multi.append(aid)
+
+    if modo == 'multiple' or (ids_multi and not form.get('aprendiz_id')):
+        if not ids_multi:
+            raise _DatosNotaInvalidos('Selecciona al menos un aprendiz de la ficha.')
+        return ids_multi
+
     try:
         aprendiz_id = int(form.get('aprendiz_id', ''))
     except (TypeError, ValueError):
         raise _DatosNotaInvalidos('Selecciona un aprendiz de la ficha.')
     if aprendiz_id not in ids_aprendices:
         raise _DatosNotaInvalidos('El aprendiz no pertenece a esta ficha.')
+    return [aprendiz_id]
+
+
+def _leer_datos_nota(form, ids_aprendices, exigir_aprendiz_unico=True):
+    """Valida el formulario del observador y devuelve los campos normalizados."""
+    aprendiz_id = None
+    if exigir_aprendiz_unico:
+        aprendiz_id = _leer_aprendices_objetivo(form, ids_aprendices)[0]
 
     descripcion = form.get('descripcion', '').strip()
     if not descripcion:
@@ -111,30 +134,42 @@ def observador(ficha_id):
 
     if request.method == 'POST':
         destino_next = _destino_interno(request.form.get('next'))
+        ids_validos = _ids_aprendices_ficha(ficha_id)
         try:
-            datos = _leer_datos_nota(request.form, _ids_aprendices_ficha(ficha_id))
+            objetivos = _leer_aprendices_objetivo(request.form, ids_validos)
+            datos = _leer_datos_nota(request.form, ids_validos, exigir_aprendiz_unico=False)
+            datos.pop('aprendiz_id', None)
         except _DatosNotaInvalidos as exc:
             flash(str(exc), 'error')
             return redirect(destino_next or url_for('instructor.observador', ficha_id=ficha_id))
 
-        nota = NotaObservador(ficha_id=ficha_id, instructor_id=current_user.id, **datos)
-        db.session.add(nota)
+        notas_creadas = [
+            NotaObservador(ficha_id=ficha_id, instructor_id=current_user.id, aprendiz_id=aid, **datos)
+            for aid in objetivos
+        ]
+        db.session.add_all(notas_creadas)
         db.session.commit()
-        if nota.tipo == TIPO_NEGATIVA:
+        if datos['tipo'] == TIPO_NEGATIVA:
             # Un llamado de atención que el aprendiz descubre semanas después no
             # sirve para corregir nada: se le avisa el día que se registra.
-            aprendiz_nota = db.session.get(Aprendiz, nota.aprendiz_id)
-            registrar_notificacion(
-                'aprendiz', nota.aprendiz_id,
-                f'Se registró un llamado de atención en tu observador '
-                f'({nota.etiqueta_categoria}, {nota.fecha.strftime("%d/%m/%Y")}). '
-                'Revísalo en tu panel y habla con tu instructor.',
-                'observador', f'observador:{nota.id}', ficha_id,
-                f'/aprendiz/{ficha_id}/panel'
-                if aprendiz_nota else None,
-            )
+            aprendices_mapa = {
+                ap.id: ap for ap in Aprendiz.query.filter(Aprendiz.id.in_(objetivos)).all()
+            }
+            for nota in notas_creadas:
+                registrar_notificacion(
+                    'aprendiz', nota.aprendiz_id,
+                    f'Se registró un llamado de atención en tu observador '
+                    f'({nota.etiqueta_categoria}, {nota.fecha.strftime("%d/%m/%Y")}). '
+                    'Revísalo en tu panel y habla con tu instructor.',
+                    'observador', f'observador:{nota.id}', ficha_id,
+                    f'/aprendiz/{ficha_id}/panel'
+                    if nota.aprendiz_id in aprendices_mapa else None,
+                )
             db.session.commit()
-        flash('Observación registrada.', 'success')
+        if len(notas_creadas) > 1:
+            flash(f'Observación registrada para {len(notas_creadas)} aprendices.', 'success')
+        else:
+            flash('Observación registrada.', 'success')
         return redirect(destino_next or url_for('instructor.observador', ficha_id=ficha_id))
 
     consulta = NotaObservador.query.filter_by(ficha_id=ficha_id)
@@ -193,6 +228,14 @@ def observador(ficha_id):
     if tipo_sugerido not in TIPOS_NOTA:
         tipo_sugerido = TIPO_NEUTRA
 
+    resumen_observador = {
+        'total': sum(sum(c.values()) for c in resumen.values()),
+        'positiva': sum(c.get('positiva', 0) for c in resumen.values()),
+        'neutra': sum(c.get('neutra', 0) for c in resumen.values()),
+        'negativa': sum(c.get('negativa', 0) for c in resumen.values()),
+        'con_negativas': sum(1 for c in resumen.values() if c.get('negativa', 0) > 0),
+    }
+
     return render_template(
         'observador.html',
         ficha=ficha,
@@ -200,6 +243,7 @@ def observador(ficha_id):
         aprendices_bitacora=aprendices_bitacora,
         notas=notas,
         resumen=resumen,
+        resumen_observador=resumen_observador,
         categorias=CATEGORIAS_NOTA,
         hoy=date.today(),
         filtro_aprendiz=filtro_aprendiz,

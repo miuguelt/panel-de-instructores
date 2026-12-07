@@ -105,7 +105,8 @@ def modulos_ficha(ficha, endpoint, blueprint, corte_id=None, alertas=None):
 
 
 def registrar(app):
-    """Expone `modulos_ficha` y las ayudas visuales (`viz_*`) a las plantillas."""
+    """Expone `modulos_ficha`, contadores de seguimiento y ayudas visuales (`viz_*`)."""
+    from app.services.seguimiento_contadores import contadores_seguimiento
     from app.services.visualizacion import registrar as registrar_visualizacion
     registrar_visualizacion(app)
 
@@ -120,4 +121,8 @@ def registrar(app):
             return modulos_ficha(ficha, request.endpoint, request.blueprint, corte_id,
                                  alertas=contar_alertas_activas(ficha.id))
 
-        return {'nav_ficha': nav_ficha, 'modulos_ficha': modulos_ficha}
+        return {
+            'nav_ficha': nav_ficha,
+            'modulos_ficha': modulos_ficha,
+            'contadores_seguimiento': contadores_seguimiento,
+        }

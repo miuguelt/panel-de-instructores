@@ -418,7 +418,38 @@
                 <tr>
                     <td colspan="4">
                         {% set d = acta.datos_dict %}
-                        {{ render_gor_texto(acta.desarrollo, 'seccion') }}
+                        {% for bloque in bloques_desarrollo %}
+                            {% if bloque.tipo == 'texto' %}
+                                {{ render_gor_texto(bloque.texto, 'seccion') }}
+                            {% elif bloque.tipo == 'subtabla' %}
+                                {% set spec = bloque.spec %}
+                                <div class="gor-subtable-wrap">
+                                    <div class="gor-rich-subheading">{{ spec.titulo }}</div>
+                                    <table class="gor-subtable">
+                                        <thead>
+                                            <tr>
+                                                {% for hdr in spec.encabezados %}
+                                                <th class="{% if loop.index0 in spec.center_cols %}is-center{% endif %}">{{ hdr }}</th>
+                                                {% endfor %}
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for fila in bloque.filas %}
+                                            <tr>
+                                                {% for val in fila %}
+                                                <td class="{% if loop.index0 in spec.center_cols %}is-center{% elif loop.index0 in spec.justify_cols %}is-justify{% endif %}">
+                                                    {% if loop.index0 in spec.bold_cols %}<strong>{{ val }}</strong>{% else %}{{ val }}{% endif %}
+                                                </td>
+                                                {% endfor %}
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            {% endif %}
+                        {% else %}
+                            {{ render_gor_texto(acta.desarrollo, 'seccion') }}
+                        {% endfor %}
                         {% if acta.tipo == 'inicio' and '2. Validación de criterios de inicio' not in (acta.desarrollo or '') and (d.get('codigo_proyecto') or d.get('modalidad') or d.get('ambientes_equipos')) %}
                         <div class="gor-rich-block gor-rich-block--seccion" style="margin-top: 0.6rem;">
                             <div class="gor-rich-subheading">Condiciones verificadas de alistamiento:</div>
@@ -427,128 +458,6 @@
                             {% if d.get('ambientes_equipos') %}<div class="gor-rich-bullet"><span class="gor-marker">•</span><span class="gor-item-text"><strong>Ambientes y equipos:</strong> {{ d.get('ambientes_equipos') }}</span></div>{% endif %}
                             {% if d.get('materiales_disponibles') %}<div class="gor-rich-bullet"><span class="gor-marker">•</span><span class="gor-item-text"><strong>Materiales disponibles:</strong> {{ d.get('materiales_disponibles') }}</span></div>{% endif %}
                             {% if d.get('perfil_instructores') %}<div class="gor-rich-bullet"><span class="gor-marker">•</span><span class="gor-item-text"><strong>Perfil instructores:</strong> {{ d.get('perfil_instructores') }}</span></div>{% endif %}
-                        </div>
-                        {% endif %}
-
-                        {% if d.get('resumen_alistamiento') %}
-                        <div class="gor-subtable-wrap">
-                            <div class="gor-rich-subheading">Resumen ejecutivo del alistamiento inicial:</div>
-                            <table class="gor-subtable">
-                                <thead>
-                                    <tr>
-                                        <th>Aspecto verificado</th>
-                                        <th>Detalle</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for item in d.get('resumen_alistamiento', []) %}
-                                    <tr>
-                                        <td><strong>{{ item.get('aspecto', '') }}</strong></td>
-                                        <td class="is-justify">{{ item.get('detalle', '') }}</td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                        {% endif %}
-
-                        {% if d.get('resumen_indicadores') %}
-                        <div class="gor-subtable-wrap">
-                            <div class="gor-rich-subheading">Indicadores clave de seguimiento académico:</div>
-                            <table class="gor-subtable">
-                                <thead>
-                                    <tr>
-                                        <th>Indicador</th>
-                                        <th class="is-center">Estado</th>
-                                        <th>Detalle</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for item in d.get('resumen_indicadores', []) %}
-                                    <tr>
-                                        <td><strong>{{ item.get('indicador', '') }}</strong></td>
-                                        <td class="is-center">{{ item.get('valor', '') }}</td>
-                                        <td class="is-justify">{{ item.get('detalle', '') }}</td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                        {% endif %}
-
-                        {% if d.get('resumen_cierre') %}
-                        <div class="gor-subtable-wrap">
-                            <div class="gor-rich-subheading">Resumen cuantitativo del estado de aprendices:</div>
-                            <table class="gor-subtable">
-                                <thead>
-                                    <tr>
-                                        <th>Grupo de aprendices</th>
-                                        <th class="is-center">Cantidad</th>
-                                        <th>Observación</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for item in d.get('resumen_cierre', []) %}
-                                    <tr>
-                                        <td><strong>{{ item.get('grupo', '') }}</strong></td>
-                                        <td class="is-center">{{ item.get('cantidad', '0') }}</td>
-                                        <td class="is-justify">{{ item.get('detalle', '') }}</td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                        {% endif %}
-
-                        {% if d.get('tabla_fases') %}
-                        <div class="gor-subtable-wrap">
-                            <div class="gor-rich-heading">Duraciones establecidas por fases del proyecto formativo:</div>
-                            <table class="gor-subtable">
-                                <thead>
-                                    <tr>
-                                        <th>Fases del proyecto formativo</th>
-                                        <th class="is-center">Fecha de inicio</th>
-                                        <th class="is-center">Fecha de finalización</th>
-                                        <th class="is-center">Duración</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for f in d.get('tabla_fases', []) %}
-                                    <tr>
-                                        <td>{{ f.get('fase', '') }}</td>
-                                        <td class="is-center">{{ f.get('fecha_inicio', '') }}</td>
-                                        <td class="is-center">{{ f.get('fecha_fin', '') }}</td>
-                                        <td class="is-center">{{ f.get('duracion', '') }}</td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                        {% endif %}
-
-                        {% if d.get('tabla_competencias') %}
-                        <div class="gor-subtable-wrap">
-                            <div class="gor-rich-heading">Detalle de competencias, aprendices evaluados y resultados de aprendizaje (RAPs):</div>
-                            <table class="gor-subtable">
-                                <thead>
-                                    <tr>
-                                        <th>Nombre de la competencia</th>
-                                        <th class="is-center">Evaluados</th>
-                                        <th class="is-center">Por evaluar</th>
-                                        <th>Observaciones</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for c in d.get('tabla_competencias', []) %}
-                                    <tr>
-                                        <td>{{ c.get('numero', loop.index) }}. {{ c.get('competencia', '') }}</td>
-                                        <td class="is-center">{{ c.get('evaluados', 0) }}</td>
-                                        <td class="is-center">{{ c.get('por_evaluar', 0) }}</td>
-                                        <td class="is-justify">{{ c.get('observaciones', '') }}</td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
                         </div>
                         {% endif %}
                     </td>

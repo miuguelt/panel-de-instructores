@@ -2,74 +2,148 @@
 {% from "components/_recomendacion_card.html" import render_alertas_contextuales %}
 {% block title %}Casos de seguimiento - {{ ficha.codigo }} - SENA Control{% endblock %}
 
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/seguimiento.css') }}">
+{% endblock %}
+
 {% block content %}
-{% if resumen is defined and resumen %}
 {% set page_summary = resumen %}
-{% else %}
-{% set fallback_summary = namespace(casos=casos|length, prioritarios=0, alertas_activas=0, escalados=0, planes_pendientes=0, planes_vencidos=0) %}
-{% for fallback_case in casos %}
-    {% if fallback_case.alertas|selectattr('nivel', 'equalto', 'roja')|list %}{% set fallback_summary.prioritarios = fallback_summary.prioritarios + 1 %}{% endif %}
-    {% for fallback_alert in fallback_case.alertas %}
-        {% if fallback_alert.estado == 'activa' %}{% set fallback_summary.alertas_activas = fallback_summary.alertas_activas + 1 %}{% endif %}
-        {% if fallback_alert.estado == 'escalada_comite' %}{% set fallback_summary.escalados = fallback_summary.escalados + 1 %}{% endif %}
-    {% endfor %}
-{% endfor %}
-{% set page_summary = fallback_summary %}
-{% endif %}
 {% set evaluation_time = ultima_evaluacion|default(datetime.utcnow(), true) %}
 {% set seguimiento_activa = 'casos' %}
 {% include 'instructor/_seguimiento_pestanas.html' %}
-{% if ultima_evaluacion is defined and ultima_evaluacion %}<p class="followup-evaluation-time">Revisión automática: {{ evaluation_time.strftime('%d/%m/%Y %H:%M') }}</p>{% endif %}
+{% if ultima_evaluacion is defined and ultima_evaluacion %}
+<p class="followup-evaluation-time">Revisión automática: {{ evaluation_time.strftime('%d/%m/%Y %H:%M') }}</p>
+{% endif %}
 
 {{ render_alertas_contextuales(ficha.id, 'asistencia_comite') }}
 
+{% if prefill %}
+<div hidden data-seg-prefill-accion="{{ prefill.accion }}" data-seg-prefill-aprendiz="{{ prefill.aprendiz_id }}" data-seg-prefill-nota="{{ prefill.nota_id or '' }}" data-seg-prefill-texto="{{ prefill.texto|e }}"></div>
+{% endif %}
 
 <div class="participation-note followup-guidance">
     <span aria-hidden="true"><i data-lucide="scale" class="icon-md"></i></span>
     <div>
         <strong>El sistema prioriza; el instructor decide.</strong>
-        <p>Las alertas se generan con los parámetros de la ficha. Revisa la evidencia, registra el acuerdo con el aprendiz y elige el siguiente paso: resolver, plan de mejoramiento o comité.</p>
+        <p>Las alertas se generan con los parámetros de la ficha. Revisa la evidencia, sigue el debido proceso del Acuerdo 009 de 2024 y elige el paso siguiente: resolver, plan de mejoramiento o comité.</p>
     </div>
 </div>
 
-<div class="followup-action-bar">
-    <form method="POST" action="{{ url_for('seguimiento.auto_evaluar_ficha', ficha_id=ficha.id) }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit" class="btn btn-outline"><i data-lucide="refresh-cw" class="icon-sm" aria-hidden="true"></i> Revisar de nuevo</button>
-    </form>
+<div class="seg-action-bar">
+    <div class="seg-action-group">
+        <form method="POST" action="{{ url_for('seguimiento.auto_evaluar_ficha', ficha_id=ficha.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline"><i data-lucide="refresh-cw" class="icon-sm" aria-hidden="true"></i> Revisar de nuevo</button>
+        </form>
+        <button type="button" class="btn btn-primary"
+                data-seg-modal="modal-caso-manual"
+                data-modal-action="{{ url_for('seguimiento.abrir_caso_manual_route', ficha_id=ficha.id) }}">
+            <i data-lucide="plus-circle" class="icon-sm" aria-hidden="true"></i> Abrir caso manual
+        </button>
+    </div>
+    <div class="seg-view-tabs" role="navigation" aria-label="Vista de casos">
+        <a href="{{ url_for('seguimiento.casos_seguimiento', ficha_id=ficha.id) }}"
+           class="seg-view-tab{% if vista_actual != 'cerrados' %} is-active{% endif %}">
+            Abiertos <span class="tabular-nums">({{ page_summary.casos }})</span>
+        </a>
+        <a href="{{ url_for('seguimiento.casos_seguimiento', ficha_id=ficha.id, vista='cerrados') }}"
+           class="seg-view-tab{% if vista_actual == 'cerrados' %} is-active{% endif %}">
+            Cerrados <span class="tabular-nums">({{ page_summary.cerrados|default(0) }})</span>
+        </a>
+    </div>
 </div>
 
-<section class="followup-summary-grid" aria-label="Resumen de seguimiento">
-    <div class="followup-summary-card">
-        <span class="followup-summary-icon" aria-hidden="true"><i data-lucide="users" class="icon-md"></i></span>
-        <div><strong>{{ page_summary.casos }}</strong><span>Casos abiertos</span></div>
+<section class="seg-kpi-grid" aria-label="Resumen de seguimiento">
+    <div class="seg-kpi-card">
+        <strong>{{ page_summary.casos }}</strong>
+        <span>Casos abiertos</span>
         <small>Aprendices que requieren revisión</small>
     </div>
-    <div class="followup-summary-card is-danger">
-        <span class="followup-summary-icon" aria-hidden="true"><i data-lucide="flag" class="icon-md"></i></span>
-        <div><strong>{{ page_summary.prioritarios }}</strong><span>Prioridad alta</span></div>
+    <div class="seg-kpi-card is-danger">
+        <strong>{{ page_summary.prioritarios }}</strong>
+        <span>Prioridad alta</span>
         <small>Con causal roja o riesgo crítico</small>
     </div>
-    <div class="followup-summary-card is-warning">
-        <span class="followup-summary-icon" aria-hidden="true"><i data-lucide="hourglass" class="icon-md"></i></span>
-        <div><strong>{{ page_summary.alertas_activas }}</strong><span>Alertas por gestionar</span></div>
+    <div class="seg-kpi-card is-warning">
+        <strong>{{ page_summary.alertas_activas }}</strong>
+        <span>Alertas por gestionar</span>
         <small>{{ page_summary.escalados }} escalada{{ '' if page_summary.escalados == 1 else 's' }} a comité</small>
     </div>
-    <div class="followup-summary-card is-success">
-        <span class="followup-summary-icon" aria-hidden="true"><i data-lucide="clipboard-list" class="icon-md"></i></span>
-        <div><strong>{{ page_summary.planes_pendientes }}</strong><span>Planes pendientes</span></div>
+    <div class="seg-kpi-card is-success">
+        <strong>{{ page_summary.planes_pendientes }}</strong>
+        <span>Planes pendientes</span>
         <small>{{ page_summary.planes_vencidos }} vencido{{ '' if page_summary.planes_vencidos == 1 else 's' }}</small>
     </div>
 </section>
 
-
 <section class="followup-workspace" aria-labelledby="followup-cases-title">
-    <div class="followup-toolbar" data-filter-region="casos-seguimiento-filters">
+    {% if vista_actual == 'cerrados' %}
+    <div class="seg-toolbar">
+        <div>
+            <span class="eyebrow">Historial de resoluciones</span>
+            <h2 id="followup-cases-title">Casos cerrados y decisiones del comité</h2>
+        </div>
+        <span class="followup-results-count">{{ casos_cerrados|length }} aprendiz{{ '' if casos_cerrados|length == 1 else 'ces' }}</span>
+    </div>
+
+    {% if casos_cerrados %}
+    <div class="case-list">
+        {% for cierre in casos_cerrados %}
+        <article id="caso-{{ cierre.aprendiz.id }}" class="seg-card is-success">
+            <div class="seg-card-head">
+                <div>
+                    <div class="seg-card-meta-row">
+                        <span class="seg-pill is-success">Cerrado</span>
+                        <span class="text-muted tabular-nums">Último cierre: {{ cierre.ultima_fecha.strftime('%d/%m/%Y') if cierre.ultima_fecha else '—' }}</span>
+                    </div>
+                    <h3><a href="{{ url_for('instructor.historial_aprendiz', ficha_id=ficha.id, aprendiz_id=cierre.aprendiz.id) }}" class="hover-link">{{ cierre.aprendiz.nombre_completo }}</a></h3>
+                    <p class="text-muted">{{ cierre.aprendiz.tipo_documento }} {{ cierre.aprendiz.documento }}</p>
+                </div>
+                <a href="{{ url_for('seguimiento.reporte_comite', ficha_id=ficha.id, aprendiz_id=cierre.aprendiz.id) }}" class="btn btn-sm btn-outline">Borrador PDF</a>
+            </div>
+            <div class="case-alert-list">
+                {% for alerta in cierre.alertas %}
+                <div class="case-alert-row" data-alert-status="resuelta">
+                    <div class="case-alert-copy">
+                        <strong>{{ alerta.titulo }}</strong>
+                        <p>{{ alerta.mensaje }}</p>
+                        <div class="case-alert-facts">
+                            {% if alerta.fecha_resuelta %}<span>Cerrada {{ alerta.fecha_resuelta.strftime('%d/%m/%Y') }}</span>{% endif %}
+                            {% if alerta.acta_comite %}<span>Acta: {{ alerta.acta_comite }}</span>{% endif %}
+                            {% if alerta.decision_comite %}<span>Decisión: {{ decisiones_comite.get(alerta.decision_comite, alerta.decision_comite) }}</span>{% endif %}
+                        </div>
+                        {% if alerta.observaciones %}<p class="text-muted">{{ alerta.observaciones }}</p>{% endif %}
+                    </div>
+                    <div class="case-actions">
+                        <button type="button" class="btn btn-sm btn-outline"
+                                data-seg-modal="modal-reabrir-caso"
+                                data-modal-action="{{ url_for('seguimiento.reabrir_alerta_route', ficha_id=ficha.id, alerta_id=alerta.id) }}"
+                                data-modal-aprendiz="{{ cierre.aprendiz.nombre_completo }}"
+                                data-modal-titulo="{{ alerta.titulo }}">
+                            Reabrir caso
+                        </button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-icon">📁</div>
+        <h3>No hay casos cerrados todavía</h3>
+        <p>Cuando resuelvas una alerta o registres el acta y decisión del comité, quedará guardada aquí para consulta y reapertura.</p>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="followup-toolbar seg-toolbar" data-filter-region="casos-seguimiento-filters">
         <div>
             <span class="eyebrow">Bandeja de trabajo</span>
             <h2 id="followup-cases-title">Aprendices que requieren una decisión</h2>
         </div>
-        <div class="followup-filters" role="search" aria-label="Filtrar casos">
+        <div class="followup-filters seg-filters" role="search" aria-label="Filtrar casos">
             <label class="sr-only" for="followup-search">Buscar por aprendiz o causal</label>
             <input id="followup-search" class="form-control" type="search" placeholder="Buscar aprendiz, documento o causal..." data-followup-search>
             <label class="sr-only" for="followup-priority">Filtrar por prioridad</label>
@@ -84,7 +158,7 @@
                 <option value="activa">Por gestionar</option>
                 <option value="escalada_comite">Escalado a comité</option>
             </select>
-            <span class="followup-results-count" data-followup-count>{{ casos|length }} casos</span>
+            <span class="followup-results-count tabular-nums" data-followup-count>{{ casos|length }} casos</span>
         </div>
     </div>
 
@@ -96,207 +170,230 @@
         {% set case_plans = caso.planes|default([], true) %}
         {% set raw_indicators = caso.indicadores|default(none, true) %}
         {% set case_values = namespace(asistencia=raw_indicators.asistencia if raw_indicators else none, sesiones=raw_indicators.sesiones if raw_indicators else caso.timeline|selectattr('tipo', 'equalto', 'asistencia')|list|length, faltas=raw_indicators.faltas if raw_indicators else 0, consecutivas=raw_indicators.consecutivas if raw_indicators else 0, tareas_incumplidas=raw_indicators.tareas_incumplidas if raw_indicators else 0) %}
-        {% if not raw_indicators %}
-            {% for case_alert in caso.alertas %}
-                {% set case_detail = case_alert.detalle_json or {} %}
-                {% if case_detail.get('pct_asistencia') is not none %}{% set case_values.asistencia = case_detail.get('pct_asistencia') %}{% endif %}
-                {% if case_detail.get('fallas_consecutivas') %}{% set case_values.consecutivas = [case_values.consecutivas, case_detail.get('fallas_consecutivas')]|max %}{% endif %}
-                {% if case_detail.get('fallas_acumuladas') %}{% set case_values.faltas = [case_values.faltas, case_detail.get('fallas_acumuladas')]|max %}{% endif %}
-                {% if case_detail.get('tareas_incumplidas') %}{% set case_values.tareas_incumplidas = [case_values.tareas_incumplidas, case_detail.get('tareas_incumplidas')]|max %}{% endif %}
-            {% endfor %}
-        {% endif %}
-        {% set case_priority = caso.prioridad|default('roja' if caso.alertas|selectattr('nivel', 'equalto', 'roja')|list else 'amarilla', true) %}
-        {% set case_status = caso.estado|default('escalada_comite' if alertas_escaladas else 'activa', true) %}
+        {% set case_priority = caso.prioridad %}
+        {% set case_status = caso.estado %}
         {% set case_attendance = case_values.asistencia %}
-        {% set planes_pendientes = case_plans|selectattr('estado', 'equalto', 'pendiente')|list %}
-        <article class="case-card {% if case_priority == 'roja' %}case-red{% endif %}" data-followup-case data-case-search="{{ (caso.aprendiz.nombre_completo ~ ' ' ~ caso.aprendiz.documento ~ ' ' ~ caso.alertas|map(attribute='titulo')|join(' '))|lower }}" data-case-priority="{{ case_priority }}" data-case-status="{{ case_status }}">
-            <header class="case-card-header">
-                <div class="case-person">
-                    <span class="case-avatar" aria-hidden="true">{{ caso.aprendiz.nombre[0] }}{{ caso.aprendiz.apellidos[0] }}</span>
-                    <div>
-                        <div class="case-priority-line">
-                            <span class="case-priority-label">{{ 'Prioridad alta' if case_priority == 'roja' else 'Seguimiento preventivo' }}</span>
-                            {% if alertas_escaladas %}<span class="case-state-pill is-escalated">Escalado a comité</span>{% else %}<span class="case-state-pill is-open">{{ alertas_activas|length }} por gestionar</span>{% endif %}
-                        </div>
-                        <h3><a href="{{ url_for('instructor.historial_aprendiz', ficha_id=ficha.id, aprendiz_id=caso.aprendiz.id) }}" class="hover-link">{{ caso.aprendiz.nombre_completo }}</a></h3>
-                        <p class="text-muted">{{ caso.aprendiz.tipo_documento }} {{ caso.aprendiz.documento }}{% if caso.aprendiz.correo %} · {{ caso.aprendiz.correo }}{% endif %}</p>
-                    </div>
-                </div>
-                <div class="case-card-header-actions">
-                    <a href="{{ url_for('instructor.historial_aprendiz', ficha_id=ficha.id, aprendiz_id=caso.aprendiz.id) }}" class="btn btn-sm btn-outline">Ver historial</a>
-                    <a href="{{ url_for('instructor.observador', ficha_id=ficha.id, aprendiz_id=caso.aprendiz.id) }}#registrar" class="btn btn-sm btn-outline">Registrar observación</a>
-                    <a href="{{ url_for('seguimiento.reporte_comite', ficha_id=ficha.id, aprendiz_id=caso.aprendiz.id) }}" class="btn btn-sm btn-outline">Generar borrador PDF</a>
-                    <a href="{{ url_for('comite.novedades_productiva', ficha_id=ficha.id) }}#aprendiz-{{ caso.aprendiz.id }}" class="btn btn-sm btn-outline">Novedades y etapa productiva</a>
-                </div>
-            </header>
+        {% set planes_pendientes = case_plans|selectattr('estado', 'in', ['pendiente', 'requiere_ajustes'])|list %}
 
-            <div class="case-metrics" aria-label="Indicadores del aprendiz">
-                <div class="case-metric">
-                    <span>Asistencia</span>
-                    <strong class="{% if case_attendance is not none and case_attendance < config_comite.porcentaje_minimo_asistencia %}is-danger{% elif case_attendance is not none and case_attendance < 85 %}is-warning{% else %}is-success{% endif %}">{{ case_attendance if case_attendance is not none else 'Sin datos' }}{% if case_attendance is not none %}%{% endif %}</strong>
-                    <small>{{ case_values.sesiones }} sesiones registradas</small>
-                </div>
-                <div class="case-metric">
-                    <span>Faltas sin justificar</span>
-                    <strong>{{ case_values.faltas }}</strong>
-                    <small>{{ case_values.consecutivas }} consecutivas como máximo</small>
-                </div>
-                <div class="case-metric">
-                    <span>Actividad académica</span>
-                    <strong class="{% if case_values.tareas_incumplidas %}is-warning{% else %}is-success{% endif %}">{{ case_values.tareas_incumplidas }}</strong>
-                    <small>tarea{{ '' if case_values.tareas_incumplidas == 1 else 's' }} incumplida{{ '' if case_values.tareas_incumplidas == 1 else 's' }}</small>
-                </div>
-                <div class="case-metric">
-                    <span>Gestión registrada</span>
-                    <strong>{{ case_plans|length }}</strong>
-                    <small>{{ planes_pendientes|length }} plan{{ '' if planes_pendientes|length == 1 else 'es' }} pendiente{{ '' if planes_pendientes|length == 1 else 's' }}</small>
-                </div>
-                <div class="case-metric">
-                    <span>Llamados escritos</span>
-                    <strong>{{ caso.llamados }}</strong>
-                    <small>Art. 46, Acuerdo 009</small>
-                </div>
-            </div>
-
-            {% if caso.llamados_lista %}
-            <details class="case-llamado">
-                <summary>Llamados registrados ({{ caso.llamados_lista|length }})</summary>
-                <ul class="case-llamados-list">
-                    {% for llamado in caso.llamados_lista %}
-                    <li>
-                        <strong>{{ 'Académico' if llamado.tipo == 'academico' else 'Disciplinario' }} n.º {{ llamado.numero }}</strong>
-                        · {{ llamado.fecha.strftime('%d/%m/%Y') }}
-                        {% if not llamado.vigente %}<span class="badge badge-secondary">Anulado: {{ llamado.motivo_anulacion }}</span>{% endif %}
-                        <p>{{ llamado.descripcion }}</p>
-                        {% if llamado.descargos %}<p><em>Descargos del aprendiz ({{ llamado.descargos_en.strftime('%d/%m/%Y') }}):</em> {{ llamado.descargos }}</p>
-                        {% elif llamado.vigente %}<p class="text-muted">El aprendiz aún no presenta descargos.</p>{% endif %}
-                        {% if llamado.vigente %}
-                        <form method="POST" action="{{ url_for('comite.anular_llamado_atencion', ficha_id=ficha.id, llamado_id=llamado.id) }}">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <label for="anular-{{ llamado.id }}">Motivo de anulación</label>
-                            <input id="anular-{{ llamado.id }}" name="motivo" type="text" maxlength="300" required>
-                            <button type="submit" class="btn btn-sm btn-outline">Anular llamado</button>
-                        </form>
-                        {% endif %}
-                    </li>
-                    {% endfor %}
-                </ul>
-            </details>
-            {% endif %}
-
-            <details class="case-llamado">
-                <summary>Registrar llamado de atención escrito</summary>
-                <form method="POST" action="{{ url_for('comite.registrar_llamado_atencion', ficha_id=ficha.id, aprendiz_id=caso.aprendiz.id) }}">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    {% set lid = 'llamado-' ~ caso.aprendiz.id %}
-                    <div class="form-group">
-                        <label for="{{ lid }}-tipo">Tipo de llamado</label>
-                        <select id="{{ lid }}-tipo" name="tipo" required>
-                            <option value="academico">Académico</option>
-                            <option value="disciplinario">Disciplinario</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="{{ lid }}-fase">Fase del proyecto formativo</label>
-                        <select id="{{ lid }}-fase" name="fase">
-                            <option value="">Sin fase (solo llamados disciplinarios)</option>
-                            <option value="analisis">Análisis</option>
-                            <option value="planeacion">Planeación</option>
-                            <option value="ejecucion">Ejecución</option>
-                            <option value="evaluacion">Evaluación</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="{{ lid }}-descripcion">Hechos que motivan el llamado</label>
-                        <textarea id="{{ lid }}-descripcion" name="descripcion" rows="3" required></textarea>
-                    </div>
-                    <div class="form-group">
-                        <label for="{{ lid }}-orientaciones">Orientaciones o recomendaciones</label>
-                        <textarea id="{{ lid }}-orientaciones" name="orientaciones" rows="3" aria-describedby="{{ lid }}-ayuda"></textarea>
-                        <small id="{{ lid }}-ayuda">Obligatorias en el segundo llamado. Se permiten hasta dos llamados académicos por fase y dos disciplinarios en todo el programa (Acuerdo 009 de 2024, Art. 46, págs. 37-38).</small>
-                    </div>
-                    <button type="submit" class="btn btn-sm btn-primary">Registrar llamado</button>
-                </form>
-            </details>
-
-            <div class="case-alert-list">
-                {% for alerta in caso.alertas %}
-                {% set detalle = alerta.detalle_json or {} %}
-                <div class="case-alert-row" data-alert-status="{{ alerta.estado }}">
-                    <div class="case-alert-copy">
-                        <div class="case-alert-heading">
-                            <span class="badge-solid-{{ 'danger' if alerta.nivel == 'roja' else 'warning' }}">{{ 'Prioritaria' if alerta.nivel == 'roja' else 'Preventiva' }}</span>
-                            <span class="case-alert-status">{{ 'Por gestionar' if alerta.estado == 'activa' else 'Escalada a comité' }}</span>
-                        </div>
-                        <strong>{{ alerta.titulo }}</strong>
-                        <p>{{ alerta.mensaje }}</p>
-                        <div class="case-alert-facts">
-                            <span>Generada {{ alerta.fecha_generada.strftime('%d/%m/%Y %H:%M') }}</span>
-                            {% if detalle.get('fallas_consecutivas') %}<span>{{ detalle.get('fallas_consecutivas') }} faltas consecutivas</span>{% endif %}
-                            {% if detalle.get('fallas_acumuladas') %}<span>{{ detalle.get('fallas_acumuladas') }} faltas acumuladas</span>{% endif %}
-                            {% if detalle.get('tareas_incumplidas') %}<span>{{ detalle.get('tareas_incumplidas') }} tareas incumplidas</span>{% endif %}
-                            {% if detalle.get('pct_asistencia') is not none %}<span>Asistencia {{ detalle.get('pct_asistencia') }}%</span>{% endif %}
-                            {% if detalle.get('dias_vencida') is not none %}<span>Ficha cerrada hace {{ detalle.get('dias_vencida') }} días</span>{% endif %}
-                            {% if alerta.auto_escalada %}<span class="case-auto-escalated">Escalado automáticamente (registro anterior)</span>{% endif %}
-                        </div>
-                        {% for advertencia in detalle.get('advertencias', []) %}<p class="text-muted">{{ advertencia }}</p>{% endfor %}
-                        {% set fundamentos = detalle.get('fundamentos') or ([detalle.get('fundamento')] if detalle.get('fundamento') else []) %}
-                        {% include 'instructor/_fundamento_normativo.html' %}
-                    </div>
-                    <div class="case-actions">
-                        {% if alerta.estado == 'activa' %}
-                        <form method="POST" action="{{ url_for('seguimiento.resolver_alerta', ficha_id=ficha.id, alerta_id=alerta.id) }}"
-                              data-confirm="¿Confirma que este caso fue revisado y puede cerrarse?"
-                              data-confirm-title="Cerrar caso revisado" data-confirm-label="Cerrar caso">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="btn btn-sm btn-primary">Marcar revisada</button>
-                        </form>
-                        <form method="POST" action="{{ url_for('seguimiento.escalar_alerta', ficha_id=ficha.id, alerta_id=alerta.id) }}"
-                              data-confirm="¿Confirma que este caso debe prepararse para comité?"
-                              data-confirm-title="Preparar caso para comité" data-confirm-label="Preparar comité" data-confirm-intent="warning">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="btn btn-sm btn-warning">Preparar comité</button>
-                        </form>
-                        {% else %}
-                        <form method="POST" action="{{ url_for('seguimiento.resolver_alerta', ficha_id=ficha.id, alerta_id=alerta.id) }}"
-                              data-confirm="¿Confirma el cierre de este caso escalado?"
-                              data-confirm-title="Cerrar caso escalado" data-confirm-label="Cerrar caso">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <label for="acta-{{ alerta.id }}">Acta del comité</label>
-                            <input id="acta-{{ alerta.id }}" name="acta_comite" type="text" maxlength="60" required placeholder="Número del acta">
-                            <button type="submit" class="btn btn-sm btn-primary">Cerrar caso</button>
-                        </form>
-                        {% endif %}
-                        <a href="{{ url_for('seguimiento.gestionar_planes', ficha_id=ficha.id, aprendiz_id=caso.aprendiz.id, alerta_id=alerta.id) }}" class="btn btn-sm btn-outline">📋 Plan de mejora</a>
-                    </div>
-                    <form method="POST" action="{{ url_for('seguimiento.guardar_observacion', ficha_id=ficha.id, alerta_id=alerta.id) }}" class="case-note-form">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <label for="observacion-{{ alerta.id }}">Observación del instructor</label>
-                        <textarea id="observacion-{{ alerta.id }}" name="observaciones" rows="2" placeholder="Registra contexto, conversación, soporte o acuerdo de apoyo...">{{ alerta.observaciones or '' }}</textarea>
-                        <button type="submit" class="btn btn-sm btn-outline">Guardar observación</button>
-                    </form>
-                </div>
-                {% endfor %}
-            </div>
-
-            <details class="case-timeline">
-                <summary>Ver línea de tiempo de asistencia, evidencias y observador ({{ caso.timeline|length }} eventos)</summary>
-                {% if caso.timeline %}
-                <div class="timeline-list">
-                    {% for evento in caso.timeline %}
-                    <div class="timeline-event">
-                        <span class="timeline-dot timeline-{{ evento.tipo }}"></span>
+        <article id="caso-{{ caso.aprendiz.id }}"
+                 class="seg-card case-card {% if case_priority == 'roja' %}case-red is-danger{% else %}is-warning{% endif %}"
+                 data-followup-case
+                 data-case-search="{{ (caso.aprendiz.nombre_completo ~ ' ' ~ caso.aprendiz.documento ~ ' ' ~ caso.alertas|map(attribute='titulo')|join(' '))|lower }}"
+                 data-case-priority="{{ case_priority }}"
+                 data-case-status="{{ case_status }}">
+            <div class="seg-card-summary">
+                <header class="case-card-header seg-card-head">
+                    <div class="case-person">
+                        <span class="case-avatar" aria-hidden="true">{{ caso.aprendiz.nombre[0] }}{{ caso.aprendiz.apellidos[0] }}</span>
                         <div>
-                            <strong>{{ evento.fecha.strftime('%d/%m/%Y') }} · {{ evento.titulo }}</strong>
-                            <p>{{ evento.detalle }}{% if evento.nota %} · {{ evento.nota }}{% endif %}</p>
-                            {% if evento.soporte_url %}<a href="{{ url_for('aprendiz.descargar_archivo', filename=evento.soporte_url) }}" class="link-download">Ver soporte adjunto</a>{% endif %}
+                            <div class="seg-card-meta-row">
+                                <span class="seg-pill {{ 'is-danger' if case_priority == 'roja' else 'is-warning' }}">
+                                    {{ 'Prioridad alta' if case_priority == 'roja' else 'Seguimiento preventivo' }}
+                                </span>
+                                {% if alertas_escaladas %}
+                                <span class="seg-pill is-info">Escalado a comité</span>
+                                {% else %}
+                                <span class="seg-pill">{{ alertas_activas|length }} por gestionar</span>
+                                {% endif %}
+                                {% if caso.origen_manual %}
+                                <span class="seg-pill is-info">Caso manual</span>
+                                {% endif %}
+                            </div>
+                            <h3><a href="{{ url_for('instructor.historial_aprendiz', ficha_id=ficha.id, aprendiz_id=caso.aprendiz.id) }}" class="hover-link">{{ caso.aprendiz.nombre_completo }}</a></h3>
+                            <p class="text-muted">{{ caso.aprendiz.tipo_documento }} {{ caso.aprendiz.documento }}{% if caso.aprendiz.correo %} · {{ caso.aprendiz.correo }}{% endif %}</p>
                         </div>
+                    </div>
+                    <div class="case-card-header-actions">
+                        <button type="button" class="btn btn-sm btn-outline"
+                                data-seg-modal="modal-llamado"
+                                data-modal-action="{{ url_for('comite.registrar_llamado_atencion', ficha_id=ficha.id, aprendiz_id=caso.aprendiz.id) }}"
+                                data-modal-aprendiz="{{ caso.aprendiz.nombre_completo }}">
+                            Llamado escrito
+                        </button>
+                        <a href="{{ url_for('seguimiento.gestionar_planes', ficha_id=ficha.id, aprendiz_id=caso.aprendiz.id, alerta_id=caso.alertas[0].id) }}" class="btn btn-sm btn-outline">Plan de mejora</a>
+                        <a href="{{ url_for('seguimiento.reporte_comite', ficha_id=ficha.id, aprendiz_id=caso.aprendiz.id) }}" class="btn btn-sm btn-outline">Borrador PDF</a>
+                        <a href="{{ url_for('instructor.historial_aprendiz', ficha_id=ficha.id, aprendiz_id=caso.aprendiz.id) }}" class="btn btn-sm btn-ghost">Historial</a>
+                    </div>
+                </header>
+
+                <div class="case-metrics tabular-nums" aria-label="Indicadores del aprendiz">
+                    <div class="case-metric">
+                        <span>Asistencia</span>
+                        <strong class="{% if case_attendance is not none and case_attendance < config_comite.porcentaje_minimo_asistencia %}is-danger{% elif case_attendance is not none and case_attendance < 85 %}is-warning{% else %}is-success{% endif %}">{{ case_attendance if case_attendance is not none else 'Sin datos' }}{% if case_attendance is not none %}%{% endif %}</strong>
+                        <small>{{ case_values.sesiones }} sesiones</small>
+                    </div>
+                    <div class="case-metric">
+                        <span>Faltas sin justificar</span>
+                        <strong>{{ case_values.faltas }}</strong>
+                        <small>{{ case_values.consecutivas }} consecutivas máx.</small>
+                    </div>
+                    <div class="case-metric">
+                        <span>Actividad académica</span>
+                        <strong class="{% if case_values.tareas_incumplidas %}is-warning{% else %}is-success{% endif %}">{{ case_values.tareas_incumplidas }}</strong>
+                        <small>tarea{{ '' if case_values.tareas_incumplidas == 1 else 's' }} incumplida{{ '' if case_values.tareas_incumplidas == 1 else 's' }}</small>
+                    </div>
+                    <div class="case-metric">
+                        <span>Planes activos</span>
+                        <strong>{{ planes_pendientes|length }}</strong>
+                        <small>{{ case_plans|length }} total</small>
+                    </div>
+                    <div class="case-metric">
+                        <span>Llamados escritos</span>
+                        <strong>{{ caso.llamados }}</strong>
+                        <small>Art. 46, Acuerdo 009</small>
+                    </div>
+                </div>
+
+                {% if caso.ruta_proceso %}
+                <div class="seg-stepper" aria-label="Ruta del debido proceso">
+                    <div class="seg-stepper-track">
+                        {% for paso in caso.ruta_proceso.pasos %}
+                        <span class="seg-step {% if paso.estado == 'completado' %}is-done{% elif paso.estado == 'actual' %}is-current{% endif %}">
+                            {% if paso.estado == 'completado' %}✓ {% endif %}{{ paso.etiqueta }}
+                        </span>
+                        {% endfor %}
+                    </div>
+                    <span class="seg-step-next">Siguiente paso: {{ caso.ruta_proceso.siguiente_paso }}</span>
+                </div>
+                {% endif %}
+            </div>
+
+            <details class="seg-expand" data-case-details>
+                <summary>Ver alertas, llamados, comité y línea de tiempo ({{ caso.alertas|length }} alerta{{ '' if caso.alertas|length == 1 else 's' }})</summary>
+
+                <div class="case-alert-list">
+                    {% for alerta in caso.alertas %}
+                    {% set detalle = alerta.detalle_json or {} %}
+                    {% set plazo_info = caso.plazos_comite.get(alerta.id) if caso.plazos_comite else none %}
+                    <div class="case-alert-row" data-alert-status="{{ alerta.estado }}">
+                        <div class="case-alert-copy">
+                            <div class="case-alert-heading">
+                                <span class="badge-solid-{{ 'danger' if alerta.nivel == 'roja' else 'warning' }}">{{ 'Prioritaria' if alerta.nivel == 'roja' else 'Preventiva' }}</span>
+                                <span class="case-alert-status">{{ 'Por gestionar' if alerta.estado == 'activa' else 'Escalada a comité' }}</span>
+                                {% if alerta.reabierta_en %}<span class="seg-pill is-warning">Reabierta</span>{% endif %}
+                            </div>
+                            <strong>{{ alerta.titulo }}</strong>
+                            <p>{{ alerta.mensaje }}</p>
+                            <div class="case-alert-facts tabular-nums">
+                                <span>Generada {{ alerta.fecha_generada.strftime('%d/%m/%Y %H:%M') }}</span>
+                                {% if detalle.get('fallas_consecutivas') %}<span>{{ detalle.get('fallas_consecutivas') }} faltas consecutivas</span>{% endif %}
+                                {% if detalle.get('fallas_acumuladas') %}<span>{{ detalle.get('fallas_acumuladas') }} faltas acumuladas</span>{% endif %}
+                                {% if detalle.get('tareas_incumplidas') %}<span>{{ detalle.get('tareas_incumplidas') }} tareas incumplidas</span>{% endif %}
+                                {% if detalle.get('pct_asistencia') is not none %}<span>Asistencia {{ detalle.get('pct_asistencia') }}%</span>{% endif %}
+                                {% if alerta.auto_escalada %}<span class="case-auto-escalated">Escalado automáticamente</span>{% endif %}
+                            </div>
+                            {% if alerta.estado == 'escalada_comite' %}
+                            <div class="seg-comite-plazos">
+                                <div>
+                                    {% if plazo_info %}
+                                    <span class="seg-pill {{ 'is-danger' if plazo_info.semaforo == 'vencido' else ('is-warning' if plazo_info.semaforo == 'por_vencer' else 'is-success') }}">
+                                        {{ plazo_info.resumen }}
+                                    </span>
+                                    <div class="seg-comite-plazos-dates">
+                                        <span>Informe: {{ plazo_info.fecha_informe.strftime('%d/%m/%Y') }}</span>
+                                        <span>Citación (3 d.h.): {{ plazo_info.citacion_limite.strftime('%d/%m/%Y') }}{% if plazo_info.fecha_citacion %} · Citado {{ plazo_info.fecha_citacion.strftime('%d/%m/%Y') }}{% endif %}</span>
+                                        <span>Sesión (10 d.h.): {{ plazo_info.sesion_limite.strftime('%d/%m/%Y') }}</span>
+                                    </div>
+                                    {% else %}
+                                    <span class="text-muted">Registra la fecha de radicación del informe para calcular los plazos del Art. 51 (3 y 10 días hábiles).</span>
+                                    {% endif %}
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline"
+                                        data-seg-modal="modal-radicar-comite"
+                                        data-modal-action="{{ url_for('seguimiento.registrar_plazos_comite', ficha_id=ficha.id, alerta_id=alerta.id) }}"
+                                        data-modal-aprendiz="{{ caso.aprendiz.nombre_completo }}"
+                                        data-modal-informe="{{ alerta.fecha_informe_comite.isoformat() if alerta.fecha_informe_comite else hoy.isoformat() }}"
+                                        data-modal-citacion="{{ alerta.fecha_citacion_comite.isoformat() if alerta.fecha_citacion_comite else '' }}">
+                                    {{ 'Actualizar plazos Art. 51' if plazo_info else 'Radicar informe Art. 51' }}
+                                </button>
+                            </div>
+                            {% endif %}
+                            {% set fundamentos = detalle.get('fundamentos') or ([detalle.get('fundamento')] if detalle.get('fundamento') else []) %}
+                            {% include 'instructor/_fundamento_normativo.html' %}
+                        </div>
+
+                        <div class="case-actions">
+                            {% if alerta.estado == 'activa' %}
+                            <form method="POST" action="{{ url_for('seguimiento.resolver_alerta', ficha_id=ficha.id, alerta_id=alerta.id) }}"
+                                  data-confirm="¿Confirma que este caso fue revisado y puede cerrarse?"
+                                  data-confirm-title="Cerrar caso revisado" data-confirm-label="Cerrar caso">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-primary">Marcar revisada</button>
+                            </form>
+                            <form method="POST" action="{{ url_for('seguimiento.escalar_alerta', ficha_id=ficha.id, alerta_id=alerta.id) }}"
+                                  data-confirm="¿Confirma que este caso debe prepararse para comité?"
+                                  data-confirm-title="Preparar caso para comité" data-confirm-label="Preparar comité" data-confirm-intent="warning">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-warning">Preparar comité</button>
+                            </form>
+                            {% else %}
+                            <button type="button" class="btn btn-sm btn-primary"
+                                    data-seg-modal="modal-cerrar-comite"
+                                    data-modal-action="{{ url_for('seguimiento.resolver_alerta', ficha_id=ficha.id, alerta_id=alerta.id) }}"
+                                    data-modal-aprendiz="{{ caso.aprendiz.nombre_completo }}"
+                                    data-modal-titulo="{{ alerta.titulo }}">
+                                Cerrar con acta y decisión
+                            </button>
+                            {% endif %}
+                            <a href="{{ url_for('seguimiento.gestionar_planes', ficha_id=ficha.id, aprendiz_id=caso.aprendiz.id, alerta_id=alerta.id) }}" class="btn btn-sm btn-outline">Plan de mejora</a>
+                        </div>
+
+                        <form method="POST" action="{{ url_for('seguimiento.guardar_observacion', ficha_id=ficha.id, alerta_id=alerta.id) }}" class="case-note-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <label for="observacion-{{ alerta.id }}">Observación del instructor</label>
+                            <textarea id="observacion-{{ alerta.id }}" name="observaciones" rows="2" placeholder="Registra contexto, conversación, soporte o acuerdo de apoyo...">{{ alerta.observaciones or '' }}</textarea>
+                            <button type="submit" class="btn btn-sm btn-outline">Guardar observación</button>
+                        </form>
                     </div>
                     {% endfor %}
                 </div>
-                {% else %}
-                <p class="text-muted case-timeline-empty">No hay eventos registrados todavía.</p>
+
+                {% if caso.llamados_lista %}
+                <details class="case-llamado">
+                    <summary>Llamados registrados ({{ caso.llamados_lista|length }})</summary>
+                    <ul class="case-llamados-list">
+                        {% for llamado in caso.llamados_lista %}
+                        <li>
+                            <strong>{{ 'Académico' if llamado.tipo == 'academico' else 'Disciplinario' }} n.º {{ llamado.numero }}</strong>
+                            · {{ llamado.fecha.strftime('%d/%m/%Y') }}
+                            {% if not llamado.vigente %}<span class="badge badge-secondary">Anulado: {{ llamado.motivo_anulacion }}</span>{% endif %}
+                            <p>{{ llamado.descripcion }}</p>
+                            {% if llamado.orientaciones %}<p><strong>Orientaciones:</strong> {{ llamado.orientaciones }}</p>{% endif %}
+                            {% if llamado.descargos %}<p><em>Descargos del aprendiz ({{ llamado.descargos_en.strftime('%d/%m/%Y') }}):</em> {{ llamado.descargos }}</p>
+                            {% elif llamado.vigente %}<p class="text-muted">El aprendiz aún no presenta descargos.</p>{% endif %}
+                            {% if llamado.vigente %}
+                            <form method="POST" action="{{ url_for('comite.anular_llamado_atencion', ficha_id=ficha.id, llamado_id=llamado.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <label for="anular-{{ llamado.id }}">Motivo de anulación</label>
+                                <input id="anular-{{ llamado.id }}" name="motivo" type="text" maxlength="300" required>
+                                <button type="submit" class="btn btn-sm btn-outline">Anular llamado</button>
+                            </form>
+                            {% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </details>
                 {% endif %}
+
+                <details class="case-timeline">
+                    <summary>Ver línea de tiempo de asistencia, evidencias y observador ({{ caso.timeline|length }} eventos)</summary>
+                    {% if caso.timeline %}
+                    <div class="timeline-list">
+                        {% for evento in caso.timeline %}
+                        <div class="timeline-event">
+                            <span class="timeline-dot timeline-{{ evento.tipo }}"></span>
+                            <div>
+                                <strong>{{ evento.fecha.strftime('%d/%m/%Y') }} · {{ evento.titulo }}</strong>
+                                <p>{{ evento.detalle }}{% if evento.nota %} · {{ evento.nota }}{% endif %}</p>
+                                {% if evento.soporte_url %}<a href="{{ url_for('aprendiz.descargar_archivo', filename=evento.soporte_url) }}" class="link-download">Ver soporte adjunto</a>{% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p class="text-muted case-timeline-empty">No hay eventos registrados todavía.</p>
+                    {% endif %}
+                </details>
             </details>
         </article>
         {% endfor %}
@@ -310,12 +407,13 @@
     <div class="empty-state">
         <div class="empty-icon">🌿</div>
         <h3>No hay casos abiertos para seguimiento</h3>
-        <p>El sistema seguirá observando asistencia y entregas. Las ausencias justificadas no generan una alerta atribuible al aprendiz.</p>
+        <p>El sistema seguirá observando asistencia y entregas. También puedes abrir un caso manual cuando requieras dejar trazabilidad preventiva.</p>
         <form method="POST" action="{{ url_for('seguimiento.auto_evaluar_ficha', ficha_id=ficha.id) }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-primary">Ejecutar revisión ahora</button>
         </form>
     </div>
+    {% endif %}
     {% endif %}
 </section>
 
@@ -378,6 +476,206 @@
         </div>
     </form>
 </details>
+
+<dialog id="modal-caso-manual" class="app-modal-overlay" aria-modal="true" aria-labelledby="modal-caso-manual-titulo">
+    <section class="app-modal-content">
+        <header class="app-modal-header">
+            <div class="app-modal-header-copy">
+                <h2 id="modal-caso-manual-titulo">Abrir caso manual</h2>
+                <p class="text-muted">Crea un seguimiento preventivo que permanecerá abierto hasta su cierre explícito.</p>
+            </div>
+            <button type="button" class="app-modal-close" data-seg-close="modal-caso-manual" aria-label="Cerrar">×</button>
+        </header>
+        <form method="POST" action="{{ url_for('seguimiento.abrir_caso_manual_route', ficha_id=ficha.id) }}" class="seg-modal-form">
+            <div class="app-modal-body seg-modal-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="nota_observador_id" value="">
+                <div class="form-group">
+                    <label for="manual-aprendiz">Aprendiz</label>
+                    <select id="manual-aprendiz" name="aprendiz_id" required>
+                        <option value="">Seleccionar aprendiz...</option>
+                        {% for ap in aprendices_ficha %}
+                        <option value="{{ ap.id }}">{{ ap.nombre_completo }} ({{ ap.documento }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="seg-form-row">
+                    <div class="form-group">
+                        <label for="manual-tipo">Tipo de seguimiento</label>
+                        <select id="manual-tipo" name="tipo" required>
+                            {% for clave, etiqueta in tipos_caso_manual.items() %}
+                            <option value="{{ clave }}">{{ etiqueta }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="manual-nivel">Prioridad</label>
+                        <select id="manual-nivel" name="nivel" required>
+                            {% for clave, etiqueta in niveles_caso_manual.items() %}
+                            <option value="{{ clave }}">{{ etiqueta }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="manual-titulo">Título del caso</label>
+                    <input id="manual-titulo" name="titulo" type="text" maxlength="180" required placeholder="Ej. Seguimiento preventivo de compromiso académico">
+                </div>
+                <div class="form-group">
+                    <label for="manual-motivo">Motivo y hechos iniciales</label>
+                    <textarea id="manual-motivo" name="motivo" rows="3" required placeholder="Describe los hechos que motivan el caso..."></textarea>
+                </div>
+            </div>
+            <footer class="app-modal-footer">
+                <button type="button" class="btn btn-outline" data-seg-close="modal-caso-manual">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Abrir caso</button>
+            </footer>
+        </form>
+    </section>
+</dialog>
+
+<dialog id="modal-llamado" class="app-modal-overlay" aria-modal="true" aria-labelledby="modal-llamado-titulo">
+    <section class="app-modal-content">
+        <header class="app-modal-header">
+            <div class="app-modal-header-copy">
+                <h2 id="modal-llamado-titulo">Registrar llamado de atención escrito</h2>
+                <p class="text-muted" data-modal-subtitle>Acuerdo 009 de 2024, Art. 46.</p>
+            </div>
+            <button type="button" class="app-modal-close" data-seg-close="modal-llamado" aria-label="Cerrar">×</button>
+        </header>
+        <form method="POST" action="" class="seg-modal-form">
+            <div class="app-modal-body seg-modal-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="seg-form-row">
+                    <div class="form-group">
+                        <label for="llamado-tipo">Tipo de llamado</label>
+                        <select id="llamado-tipo" name="tipo" required>
+                            <option value="academico">Académico</option>
+                            <option value="disciplinario">Disciplinario</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="llamado-fase">Fase del proyecto formativo</label>
+                        <select id="llamado-fase" name="fase">
+                            <option value="">Sin fase (solo disciplinarios)</option>
+                            {% for clave, etiqueta in fases_proyecto.items() %}
+                            <option value="{{ clave }}">{{ etiqueta }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="llamado-descripcion">Hechos que motivan el llamado</label>
+                    <textarea id="llamado-descripcion" name="descripcion" rows="3" required></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="llamado-orientaciones">Orientaciones o recomendaciones</label>
+                    <textarea id="llamado-orientaciones" name="orientaciones" rows="3"></textarea>
+                    <small class="text-muted">Obligatorias en el segundo llamado. Máximo 2 académicos por fase y 2 disciplinarios en el programa.</small>
+                </div>
+            </div>
+            <footer class="app-modal-footer">
+                <button type="button" class="btn btn-outline" data-seg-close="modal-llamado">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Registrar llamado</button>
+            </footer>
+        </form>
+    </section>
+</dialog>
+
+<dialog id="modal-radicar-comite" class="app-modal-overlay" aria-modal="true" aria-labelledby="modal-radicar-titulo">
+    <section class="app-modal-content app-modal-content--compact">
+        <header class="app-modal-header">
+            <div class="app-modal-header-copy">
+                <h2 id="modal-radicar-titulo">Radicación ante comité (Art. 51)</h2>
+                <p class="text-muted" data-modal-subtitle>Calcula los plazos de 3 días hábiles para citación y 10 días hábiles para sesión.</p>
+            </div>
+            <button type="button" class="app-modal-close" data-seg-close="modal-radicar-comite" aria-label="Cerrar">×</button>
+        </header>
+        <form method="POST" action="" class="seg-modal-form">
+            <div class="app-modal-body seg-modal-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-group">
+                    <label for="radicar-informe">Fecha de radicación del informe</label>
+                    <input id="radicar-informe" name="fecha_informe_comite" type="date" max="{{ hoy.isoformat() }}" required>
+                </div>
+                <div class="form-group">
+                    <label for="radicar-citacion">Fecha de citación enviada (opcional)</label>
+                    <input id="radicar-citacion" name="fecha_citacion_comite" type="date">
+                </div>
+                <div class="form-group">
+                    <label for="radicar-obs">Nota adicional (opcional)</label>
+                    <textarea id="radicar-obs" name="observaciones" rows="2"></textarea>
+                </div>
+            </div>
+            <footer class="app-modal-footer">
+                <button type="button" class="btn btn-outline" data-seg-close="modal-radicar-comite">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Guardar plazos</button>
+            </footer>
+        </form>
+    </section>
+</dialog>
+
+<dialog id="modal-cerrar-comite" class="app-modal-overlay" aria-modal="true" aria-labelledby="modal-cerrar-titulo">
+    <section class="app-modal-content app-modal-content--compact">
+        <header class="app-modal-header">
+            <div class="app-modal-header-copy">
+                <h2 id="modal-cerrar-titulo">Cerrar caso con acta y decisión</h2>
+                <p class="text-muted" data-modal-subtitle>Registra la determinación oficial del Comité de Evaluación y Seguimiento.</p>
+            </div>
+            <button type="button" class="app-modal-close" data-seg-close="modal-cerrar-comite" aria-label="Cerrar">×</button>
+        </header>
+        <form method="POST" action="" class="seg-modal-form">
+            <div class="app-modal-body seg-modal-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-group">
+                    <label for="cerrar-acta">Número de acta del comité</label>
+                    <input id="cerrar-acta" name="acta_comite" type="text" maxlength="60" required placeholder="Ej. Acta 014-2026">
+                </div>
+                <div class="form-group">
+                    <label for="cerrar-decision">Decisión del comité</label>
+                    <select id="cerrar-decision" name="decision_comite" required>
+                        {% for clave, etiqueta in decisiones_comite.items() %}
+                        <option value="{{ clave }}">{{ etiqueta }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="cerrar-nota">Observación de cierre (opcional)</label>
+                    <textarea id="cerrar-nota" name="nota_cierre" rows="2"></textarea>
+                </div>
+            </div>
+            <footer class="app-modal-footer">
+                <button type="button" class="btn btn-outline" data-seg-close="modal-cerrar-comite">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Cerrar caso</button>
+            </footer>
+        </form>
+    </section>
+</dialog>
+
+<dialog id="modal-reabrir-caso" class="app-modal-overlay" aria-modal="true" aria-labelledby="modal-reabrir-titulo">
+    <section class="app-modal-content app-modal-content--compact">
+        <header class="app-modal-header">
+            <div class="app-modal-header-copy">
+                <h2 id="modal-reabrir-titulo">Reabrir caso de seguimiento</h2>
+                <p class="text-muted" data-modal-subtitle>El caso volverá a la bandeja activa con trazabilidad del motivo.</p>
+            </div>
+            <button type="button" class="app-modal-close" data-seg-close="modal-reabrir-caso" aria-label="Cerrar">×</button>
+        </header>
+        <form method="POST" action="" class="seg-modal-form">
+            <div class="app-modal-body seg-modal-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-group">
+                    <label for="reabrir-motivo">Motivo de reapertura</label>
+                    <textarea id="reabrir-motivo" name="motivo" rows="3" required placeholder="Explica por qué se reabre este caso..."></textarea>
+                </div>
+            </div>
+            <footer class="app-modal-footer">
+                <button type="button" class="btn btn-outline" data-seg-close="modal-reabrir-caso">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Reabrir caso</button>
+            </footer>
+        </form>
+    </section>
+</dialog>
 {% endblock %}
 
 {% block scripts %}

@@ -20,10 +20,12 @@ from app.routes.formatos import (
     _rutas_imagenes_de_acta,
     formatos_bp,
 )
+from app.services.actas_bloques import planificar_bloques_desarrollo
 from app.services.actas_ciclo import (
     ErrorCicloActa,
     actualizar_borrador_acta,
     aprobar_acta,
+    asegurar_docx_aprobado_actualizado,
     crear_borrador_acta,
     crear_nueva_version_acta,
     eliminar_borrador_acta,
@@ -95,11 +97,13 @@ def detalle_acta(ficha_id: int, acta_id: int):
         return redirect(url_for('formatos.detalle_acta', ficha_id=ficha.id, acta_id=acta.id))
 
     regenerar_borrador_acta(acta, forzar=False)
+    bloques_desarrollo = planificar_bloques_desarrollo(acta.tipo, acta.desarrollo, acta.datos_dict)
 
     return render_template(
         'formatos/acta_detalle.html',
         ficha=ficha,
         acta=acta,
+        bloques_desarrollo=bloques_desarrollo,
         tipos_acta=TIPOS_ACTA,
         estado_borrador=ESTADO_ACTA_BORRADOR,
         estado_aprobada=ESTADO_ACTA_APROBADA,
@@ -187,6 +191,9 @@ def descargar_acta(ficha_id: int, acta_id: int):
     ficha, acta = _cargar_acta_autorizada(ficha_id, acta_id)
     if not ficha or not acta:
         abort(404)
+
+    if acta.esta_aprobada:
+        asegurar_docx_aprobado_actualizado(acta)
 
     if acta.esta_aprobada and acta.archivo_docx_ruta:
         try:

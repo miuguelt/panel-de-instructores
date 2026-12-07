@@ -347,7 +347,7 @@ def panel(ficha_id):
         nivel_alerta,
         vencidas=sum(1 for t in tareas_estado if t['estado'] == 'vencida'),
         alertas=len(alertas_activas),
-        planes=sum(1 for p in planes_mejoramiento if p.estado in ('pendiente', 'vencido')),
+        planes=sum(1 for p in planes_mejoramiento if p.estado in ('pendiente', 'requiere_ajustes', 'vencido')),
     )
     resumen_rapido = {
         'saludo': saludo_tiempo,
@@ -1048,7 +1048,7 @@ def subir_evidencia_plan(ficha_id, plan_id):
     if not ficha or not aprendiz or not plan or plan.ficha_id != ficha_id or plan.aprendiz_id != aprendiz.id:
         flash('No encontramos ese plan para tu ficha.', 'error')
         return redirect(url_for('aprendiz.vista_aprendiz', ficha_id=ficha_id))
-    if plan.estado != 'pendiente':
+    if plan.estado not in ('pendiente', 'requiere_ajustes'):
         flash('Este plan ya no acepta nuevas evidencias porque está cerrado.', 'warning')
         return redirect(url_for('aprendiz.panel', ficha_id=ficha_id))
 
@@ -1069,9 +1069,13 @@ def subir_evidencia_plan(ficha_id, plan_id):
         return redirect(url_for('aprendiz.panel', ficha_id=ficha_id))
 
     archivo_anterior = plan.evidencia_url
+    estaba_en_ajustes = plan.estado == 'requiere_ajustes'
     plan.evidencia_url = resultado.url
     plan.evidencia_enviada_en = datetime.utcnow()
     plan.observaciones_aprendiz = request.form.get('observaciones_aprendiz', '').strip() or None
+    if estaba_en_ajustes:
+        plan.estado = 'pendiente'
+        plan.actualizado_en = datetime.utcnow()
     try:
         db.session.commit()
     except Exception:
@@ -1086,11 +1090,16 @@ def subir_evidencia_plan(ficha_id, plan_id):
 
     if plan.creado_por:
         try:
+            mensaje_notif = (
+                f'{aprendiz.nombre_completo} envió correcciones para su plan de mejoramiento.'
+                if estaba_en_ajustes else
+                f'{aprendiz.nombre_completo} envió evidencia para su plan de mejoramiento.'
+            )
             registrar_notificacion(
                 'instructor', plan.creado_por,
-                f'{aprendiz.nombre_completo} envió evidencia para su plan de mejoramiento.',
+                mensaje_notif,
                 'plan_evidencia', f'plan-evidencia:{plan.id}:{plan.evidencia_enviada_en}',
-                ficha_id, f'/instructor/fichas/{ficha_id}/casos-seguimiento',
+                ficha_id, f'/instructor/fichas/{ficha_id}/planes-mejoramiento#plan-{plan.id}',
             )
             db.session.commit()
         except Exception:

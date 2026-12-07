@@ -11,6 +11,7 @@ from app.models.archivo_ficha import (
     TIPO_PROGRAMA,
 )
 from app.models.ficha_instructor import FichaInstructor
+from app.services.actas_redaccion import concordar, pluralizar
 from app.services.emparejamiento_juicios import es_aprobado
 
 
@@ -277,15 +278,19 @@ def construir_tabla_competencias(
         raps_pend = sorted(info['raps_pendientes'] - info['raps_aprobados'])
 
         if evaluados == 0 and raps_pend:
-            obs = f'No se ha evaluado esta competencia. RAP(s) pendiente(s): {"; ".join(raps_pend)}.'
+            etiq_pend = concordar(len(raps_pend), 'Resultado pendiente', 'Resultados pendientes')
+            obs = f'Sin evaluación registrada. {etiq_pend}: {"; ".join(raps_pend)}.'
         elif evaluados == 0:
             obs = 'No se ha visto esta competencia.'
         elif raps_ok and not raps_pend:
-            obs = f'Se evalúa(n) y califica(n) {len(raps_ok)} resultado(s) de aprendizaje: {"; ".join(raps_ok)}.'
+            verbo = concordar(len(raps_ok), 'evalúa y califica', 'evalúan y califican')
+            cant_raps = pluralizar(len(raps_ok), 'resultado de aprendizaje', 'resultados de aprendizaje')
+            obs = f'Se {verbo} {cant_raps}: {"; ".join(raps_ok)}.'
         elif raps_ok and raps_pend:
+            etiq_eval = concordar(len(raps_ok), 'Evaluado', 'Evaluados')
             obs = (
-                f'Evaluado(s): {"; ".join(raps_ok)}. '
-                f'Falta por calificar: {"; ".join(raps_pend)}.'
+                f'{etiq_eval}: {"; ".join(raps_ok)}. '
+                f'Por calificar: {"; ".join(raps_pend)}.'
             )
         else:
             obs = 'Competencia en seguimiento académico.'

@@ -21,6 +21,7 @@ from app.services.actas_consultas import (
     fecha_es,
 )
 from app.services.actas_datos_cierre import _datos_reunion_defecto, prellenar_cierre
+from app.services.actas_redaccion import concordar, pluralizar
 from app.services.analisis_juicios_ficha import analizar_juicios_ficha
 from app.services.analisis_planeacion import construir_analisis
 from app.services.novedades import aplazamiento_vigente, cargar_datos_ficha
@@ -92,6 +93,8 @@ def prellenar_avance(
     pct_tiempo = periodo.get('porcentaje', 0) if periodo.get('configurado') else 0
     pct_raps = stats.get('pct_global', 0)
     etiqueta_corte = corte.nombre if corte else f'Seguimiento al {fecha_es(fecha_reunion)}'
+    dias_rest = periodo.get('dias_restantes_lectiva', 'N/A')
+    dias_txt = pluralizar(dias_rest, 'día restante', 'días restantes') if isinstance(dias_rest, int) else f'{dias_rest} días restantes'
 
     lines = [
         '1. Revisión del avance cronológico del programa de formación y equipo ejecutor:',
@@ -102,19 +105,20 @@ def prellenar_avance(
             f'El periodo lectivo abarca del {fecha_es(periodo.get("inicio_lectiva"))} al '
             f'{fecha_es(periodo.get("fin_lectiva"))}, encontrándose en la fase '
             f'«{periodo.get("fase_label", "Por definir")}» con un avance en tiempo del {pct_tiempo}% '
-            f'y {periodo.get("dias_restantes_lectiva", "N/A")} días restantes de etapa lectiva.'
+            f'y {dias_txt} de etapa lectiva.'
         ),
     ]
     if analisis_plan:
         res_p = analisis_plan['resumen']
+        brecha = res_p['brecha_vs_esperado']
         lines.append(
             f'• Comparativo con planeación pedagógica: avance real del {res_p["avance_global"]}% frente a un '
-            f'avance esperado por horas del {res_p["avance_esperado"]}% (brecha de {res_p["brecha_vs_esperado"]:+d} '
-            f'puntos porcentuales), con {res_p["resultados_completos"]} de {res_p["resultados_planeados"]} '
-            'resultados de aprendizaje completados.'
+            f'avance esperado por horas del {res_p["avance_esperado"]}% (brecha de {brecha:+d} '
+            f'{concordar(abs(brecha), "punto porcentual", "puntos porcentuales")}), con '
+            f'{res_p["resultados_completos"]} de {pluralizar(res_p["resultados_planeados"], "resultado de aprendizaje completado", "resultados de aprendizaje completados")}.'
         )
         detalle_plan = (
-            f'Esperado: {res_p["avance_esperado"]}% · Brecha: {res_p["brecha_vs_esperado"]:+d} pp · '
+            f'Esperado: {res_p["avance_esperado"]}% · Brecha: {brecha:+d} pp · '
             f'{res_p["resultados_completos"]}/{res_p["resultados_planeados"]} RAPs'
         )
         valor_plan = f'{res_p["avance_global"]}%'
@@ -135,16 +139,18 @@ def prellenar_avance(
 
     lines.append('2. Aprendices matriculados a la fecha y seguimiento de novedades:')
     lines.append(
-        f'• Población total registrada: {len(aprendices)} aprendices, de los cuales {en_formacion} permanecen '
-        'en formación activa.'
+        f'• Población total registrada: {pluralizar(len(aprendices), "aprendiz", "aprendices")}, de los cuales '
+        f'{en_formacion} {concordar(en_formacion, "permanece", "permanecen")} en formación activa.'
     )
     if estados:
         for est, cant in sorted(estados.items()):
-            lines.append(f'  - {est}: {cant} aprendiz(ces)')
+            lines.append(f'  - {est}: {pluralizar(cant, "aprendiz", "aprendices")}')
     lines.append(
-        f'• Alertas y debido proceso: {alertas_activas} alerta(s) temprana(s) activa(s), '
-        f'{alertas_comite} caso(s) escalado(s) a comité de evaluación y seguimiento, '
-        f'{planes_pendientes} plan(es) de mejoramiento pendiente(s) y {aplazamientos} aplazamiento(s) vigente(s).'
+        '• Alertas y debido proceso: '
+        f'{pluralizar(alertas_activas, "alerta temprana activa", "alertas tempranas activas")}, '
+        f'{pluralizar(alertas_comite, "caso escalado a comité de evaluación y seguimiento", "casos escalados a comité de evaluación y seguimiento")}, '
+        f'{pluralizar(planes_pendientes, "plan de mejoramiento pendiente", "planes de mejoramiento pendientes")} y '
+        f'{pluralizar(aplazamientos, "aplazamiento vigente", "aplazamientos vigentes")}.'
     )
 
     lines.append('3. Disponibilidad de ambientes, equipos, modalidad y materiales de formación:')
@@ -160,29 +166,29 @@ def prellenar_avance(
     total_con_juicios = stats['resumen'].get('total_aprendices_con_juicios', 0)
     lines.append(
         f'• Aprobación global de juicios evaluativos: {pct_raps}% sobre '
-        f'{total_con_juicios} aprendiz(ces) con juicios registrados.'
+        f'{pluralizar(total_con_juicios, "aprendiz con juicios registrados", "aprendices con juicios registrados")}.'
     )
     comps_eval = sum(1 for c in tabla_competencias if int(c.get('evaluados') or 0) > 0)
     comps_pend = len(tabla_competencias) - comps_eval
     lines.append(
-        f'• Consolidado por competencia: {len(tabla_competencias)} competencia(s) analizada(s) '
-        f'({comps_eval} con evaluación registrada y {comps_pend} pendiente(s) por iniciar o evaluar). '
-        'Los indicadores ejecutivos, el cronograma por fases y el detalle por competencia/RAP se presentan en las tablas adjuntas.'
+        f'• Consolidado por competencia: {pluralizar(len(tabla_competencias), "competencia analizada", "competencias analizadas")} '
+        f'({comps_eval} con evaluación registrada y {pluralizar(comps_pend, "pendiente por iniciar o evaluar", "pendientes por iniciar o evaluar")}). '
+        'El cronograma por fases y el detalle por competencia se presentan a continuación.'
     )
 
     resumen_indicadores = [
         {
             'indicador': 'Avance en tiempo lectivo',
             'valor': f'{pct_tiempo}%',
-            'detalle': (
-                f'Fase «{periodo.get("fase_label", "Por definir")}» · '
-                f'{periodo.get("dias_restantes_lectiva", "N/A")} días restantes'
-            ),
+            'detalle': f'Fase «{periodo.get("fase_label", "Por definir")}» · {dias_txt}',
         },
         {
             'indicador': 'Juicios evaluativos aprobados',
             'valor': f'{pct_raps}%',
-            'detalle': f'{total_con_juicios} aprendiz(ces) con juicios · {comps_eval}/{len(tabla_competencias)} competencias evaluadas',
+            'detalle': (
+                f'{pluralizar(total_con_juicios, "aprendiz con juicios", "aprendices con juicios")} · '
+                f'{comps_eval}/{len(tabla_competencias)} competencias evaluadas'
+            ),
         },
         {
             'indicador': 'Planeación pedagógica',
@@ -192,7 +198,11 @@ def prellenar_avance(
         {
             'indicador': 'Población y alertas',
             'valor': f'{en_formacion}/{len(aprendices)} activos',
-            'detalle': f'{alertas_activas} alerta(s) activa(s) · {planes_pendientes} plan(es) · {alertas_comite} en comité',
+            'detalle': (
+                f'{pluralizar(alertas_activas, "alerta activa", "alertas activas")} · '
+                f'{pluralizar(planes_pendientes, "plan pendiente", "planes pendientes")} · '
+                f'{alertas_comite} en comité'
+            ),
         },
     ]
 
@@ -240,15 +250,18 @@ def prellenar_avance(
         'conclusiones': (
             f'1. Al corte del {fecha_es(fecha_reunion)}, la ficha {ficha.codigo} alcanza un {pct_raps}% de juicios '
             f'evaluativos aprobados frente a un {pct_tiempo}% de tiempo lectivo transcurrido, manteniendo '
-            f'{en_formacion} aprendices en formación activa de {len(aprendices)} matriculados.\n'
+            f'{pluralizar(en_formacion, "aprendiz en formación activa", "aprendices en formación activa")} de '
+            f'{pluralizar(len(aprendices), "matriculado", "matriculados")}.\n'
             f'2. Verificadas las condiciones de modalidad ({modalidad}), materiales ({materiales_disponibles}) y '
             f'ambientes de formación, se prioriza el registro oportuno de juicios en SENA SOFIA Plus y el '
-            f'acompañamiento a {planes_pendientes} plan(es) de mejoramiento pendiente(s) y {alertas_activas} alerta(s) activa(s).\n'
+            f'acompañamiento a {pluralizar(planes_pendientes, "plan de mejoramiento pendiente", "planes de mejoramiento pendientes")} '
+            f'y {pluralizar(alertas_activas, "alerta activa", "alertas activas")}.\n'
             f'Siendo las {hora_fin} del {fecha_es(fecha_reunion)}, se da por terminada la reunión y se suscribe la presente acta.'
         ),
         'anexos_texto': 'Reporte oficial de juicios evaluativos, consolidado de seguimiento de aprendices y planeación pedagógica vigente.',
         'datos_especificos': {
-            'plantilla_modelo_version': 2,
+            'plantilla_modelo_version': 3,
+            'docx_layout_version': 3,
             'periodo_label': etiqueta_corte,
             'codigo_proyecto': codigo_proyecto,
             'modalidad': modalidad,

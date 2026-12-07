@@ -289,7 +289,10 @@ def test_justificacion_jerarquia_tres_niveles_y_continuidad_sin_huecos():
     p_titulo = next(p for p in celda_des.paragraphs if p.text.startswith('1. Verificación'))
     assert p_titulo.alignment == WD_ALIGN_PARAGRAPH.LEFT
     assert p_titulo.runs[0].bold is True
-    assert p_titulo.paragraph_format.keep_with_next is True
+    assert p_titulo.paragraph_format.keep_with_next is not True
+
+    p_titulo_2 = next(p for p in celda_des.paragraphs if p.text.startswith('2. Alistamiento'))
+    assert p_titulo_2.paragraph_format.keep_with_next is True
 
     p_narr = next(p for p in celda_des.paragraphs if p.text.startswith('Párrafo narrativo'))
     assert p_narr.alignment == WD_ALIGN_PARAGRAPH.JUSTIFY
@@ -329,6 +332,19 @@ def test_justificacion_jerarquia_tres_niveles_y_continuidad_sin_huecos():
     assert tabla.rows[8].cells[0].paragraphs[0].paragraph_format.keep_with_next is True
     assert tabla.rows[10].cells[0].paragraphs[0].paragraph_format.keep_with_next is True
     assert tabla.rows[16].cells[0].paragraphs[0].paragraph_format.keep_with_next is True
+    # Primer párrafo (p[0]) de celdas multipárrafo NO tiene keep_with_next para evitar saltos de hoja
+    for idx_celda in (4, 5, 7, 9, 23):
+        p0 = tabla.rows[idx_celda].cells[0].paragraphs[0]
+        assert p0.paragraph_format.keep_with_next is not True
+
+    # Conserva exactamente 1 sección con encabezado SENA y pie oficial GOR-F-084 V02 (sin GD-F-007)
+    assert len(doc.sections) == 1
+    sec = doc.sections[0]
+    assert sec.header._element.xpath('.//a:blip') or sec.header._element.xpath('.//v:imagedata')
+    footer_txt = ''.join(sec.footer._element.itertext())
+    assert 'GOR-F-084 V02' in footer_txt
+    assert 'GD-F-007' not in footer_txt
+
     # Desarrollo NO tiene cantSplit directo para que fluya continuo entre páginas
     assert tabla.rows[7]._tr.xpath('./w:trPr/w:cantSplit') == []
     # Sin atributos de salto de página manual en párrafos
@@ -338,6 +354,7 @@ def test_justificacion_jerarquia_tres_niveles_y_continuidad_sin_huecos():
 
 def test_microtablas_avance_cierre_y_subincisos_lista():
     from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.oxml.ns import qn
 
     acta = SimpleNamespace(
         tipo='cierre',
@@ -352,19 +369,23 @@ def test_microtablas_avance_cierre_y_subincisos_lista():
         agenda='• Verificación general\n  - Subdetalle en lista',
         objetivos='1. Evaluar cierre lectivo.',
         desarrollo=(
-            'Encabezado sin número:\n'
+            '2. Consolidado de competencias desarrolladas:\n'
             'a) Subinciso sin sangría inicial.\n'
             '  b) Subinciso con sangría inicial.\n'
-            '  Continuación indentada sin marcador.'
+            '3. Estado final de aprendices:\n'
+            'Resumen de estado de aprendices.'
         ),
         conclusiones='1. Cierre validado.',
         anexos_texto='Reporte de juicios.',
         datos_dict={
-            'resumen_indicadores': [
-                {'indicador': 'Avance tiempo', 'valor': '100%', 'detalle': 'Etapa lectiva finalizada.'},
-            ],
             'resumen_cierre': [
                 {'grupo': 'Sin RAPs pendientes', 'cantidad': '10', 'detalle': 'Listos para etapa productiva.'},
+            ],
+            'tabla_competencias': [
+                {'numero': 1, 'competencia': '220501092 - Requisitos', 'evaluados': 10, 'por_evaluar': 0, 'observaciones': 'Aprobada.'},
+            ],
+            'tabla_aprendices_cierre': [
+                {'nombre': 'Laura Gómez', 'documento': 'CC 1001234567', 'estado': 'En formación', 'observacion': 'Al día.'},
             ],
         },
         compromisos=[],
@@ -375,10 +396,32 @@ def test_microtablas_avance_cierre_y_subincisos_lista():
     contenido, _ = generar_docx_acta(acta)
     doc = docx.Document(io.BytesIO(contenido))
     tabla = doc.tables[0]
+    # Compromisos y asistentes mantienen mínimo 4 filas oficiales GOR-F-084
+    assert len(tabla.rows) == 24
     celda_des = tabla.rows[7].cells[0]
-    assert len(celda_des.tables) == 2
-    assert 'Indicadores clave de seguimiento' in celda_des.text
+    assert len(celda_des.tables) == 3
+    assert 'Detalle de competencias' in celda_des.text
     assert 'Resumen cuantitativo del estado de aprendices' in celda_des.text
+    assert 'Estado final detallado de aprendices' in celda_des.text
+    assert 'Laura Gómez' in celda_des.tables[2].rows[1].cells[0].text
+
+    # Verifica orden intercalado XML: tabla_competencias aparece antes de "3. Estado final"
+    hijos_orden = [
+        'tbl' if el.tag.endswith('}tbl') else ''.join(el.itertext()).strip()
+        for el in celda_des._tc
+        if el.tag.endswith('}tbl') or ''.join(el.itertext()).strip()
+    ]
+    idx_tbl_comp = hijos_orden.index('tbl')
+    idx_tit_3 = next(i for i, val in enumerate(hijos_orden) if val.startswith('3. Estado final'))
+    assert idx_tbl_comp < idx_tit_3
+
+    # Verifica encabezado repetible, keep_with_next y tblLayout fixed en subtabla
+    sub_comp = celda_des.tables[0]
+    assert sub_comp._tbl.tblPr.xpath('./w:tblLayout[@w:type="fixed"]') != []
+    assert sub_comp.rows[0]._tr.xpath('./w:trPr/w:tblHeader') != []
+    assert sub_comp.rows[0].cells[0].paragraphs[0].paragraph_format.keep_with_next is True
+    assert sub_comp.rows[1]._tr.xpath('./w:trPr/w:cantSplit') != []
+
     p_sub_a = next(p for p in celda_des.paragraphs if p.text.startswith('a) '))
     assert p_sub_a.alignment == WD_ALIGN_PARAGRAPH.JUSTIFY
     assert p_sub_a.runs[0].bold is True

@@ -47,11 +47,45 @@ def _aplicar_margenes_celda(cell, *, top: int = 65, bottom: int = 65, left: int 
     tc_pr.append(mar)
 
 
-def _aplicar_bordes_subtabla(subtabla) -> None:
-    """Dibuja bordes sutiles uniformes en una subtabla embebida."""
+def _ajustar_altura_fila(row, val_dxa: int | None, rule: str = 'atLeast') -> None:
+    """Normaliza ``w:trHeight`` de una fila; si ``val_dxa`` es ``None``, deja altura automática."""
+    tr_pr = row._tr.get_or_add_trPr()
+    for prev in tr_pr.findall(qn('w:trHeight')):
+        tr_pr.remove(prev)
+    if val_dxa is not None:
+        h = OxmlElement('w:trHeight')
+        h.set(qn('w:val'), str(val_dxa))
+        h.set(qn('w:hRule'), rule)
+        tr_pr.append(h)
+
+
+def _fijar_ancho_celda_dxa(cell, width_dxa: int) -> None:
+    """Fija ``w:tcW`` explícito en dxa para respetar el ancho de columna."""
+    tc_pr = cell._tc.get_or_add_tcPr()
+    for prev in tc_pr.findall(qn('w:tcW')):
+        tc_pr.remove(prev)
+    tc_w = OxmlElement('w:tcW')
+    tc_w.set(qn('w:w'), str(width_dxa))
+    tc_w.set(qn('w:type'), 'dxa')
+    tc_pr.append(tc_w)
+
+
+def _configurar_subtabla_fija(subtabla, col_widths_dxa: list[int]) -> None:
+    """Configura bordes, ancho total en dxa y diseño fijo para una subtabla embebida."""
     tbl_pr = subtabla._tbl.tblPr
-    for prev in tbl_pr.findall(qn('w:tblBorders')):
-        tbl_pr.remove(prev)
+    for tag in ('w:tblW', 'w:tblLayout', 'w:tblBorders'):
+        for prev in tbl_pr.findall(qn(tag)):
+            tbl_pr.remove(prev)
+
+    tbl_w = OxmlElement('w:tblW')
+    tbl_w.set(qn('w:w'), str(sum(col_widths_dxa)))
+    tbl_w.set(qn('w:type'), 'dxa')
+    tbl_pr.append(tbl_w)
+
+    layout = OxmlElement('w:tblLayout')
+    layout.set(qn('w:type'), 'fixed')
+    tbl_pr.append(layout)
+
     borders = OxmlElement('w:tblBorders')
     for lado in ('top', 'left', 'bottom', 'right', 'insideH', 'insideV'):
         el = OxmlElement(f'w:{lado}')
@@ -123,30 +157,45 @@ def _agregar_tabla_embebida(
 
     _limpiar_ultimo_parrafo_vacio_si_existe(cell)
 
-    p_tit = cell.add_paragraph()
+    children = list(cell._tc)
+    reutilizar_primero = (
+        len(children) == 1
+        and children[0].tag.endswith('}p')
+        and not ''.join(children[0].itertext()).strip()
+    )
+    if reutilizar_primero:
+        p_tit = cell.paragraphs[0]
+        p_tit.clear()
+    else:
+        p_tit = cell.add_paragraph()
+
     p_tit.alignment = WD_ALIGN_PARAGRAPH.LEFT
     p_tit.paragraph_format.left_indent = Inches(indent_titulo_in)
-    p_tit.paragraph_format.space_before = Pt(7)
-    p_tit.paragraph_format.space_after = Pt(3)
-    p_tit.paragraph_format.keep_with_next = True
+    p_tit.paragraph_format.space_before = Pt(1.5 if reutilizar_primero else 5.0)
+    p_tit.paragraph_format.space_after = Pt(2.5)
+    # Solo mantener unido si NO es el primer párrafo de la celda (evita encadenar filas padre).
+    p_tit.paragraph_format.keep_with_next = not reutilizar_primero
     _escribir_run(p_tit, titulo, negrita=True, font_size_pt=9.5, color=COLOR_TITULO_OSCURO)
 
+    col_widths_dxa = [round(w * 1440) for w in col_widths_in]
     sub = cell.add_table(rows=1 + len(filas), cols=len(encabezados))
     sub.alignment = WD_TABLE_ALIGNMENT.CENTER
     sub.autofit = False
-    _aplicar_bordes_subtabla(sub)
+    _configurar_subtabla_fija(sub, col_widths_dxa)
 
     hdr_row = sub.rows[0]
     _marcar_fila_subtabla(hdr_row, es_encabezado=True)
     for col_idx, texto_hdr in enumerate(encabezados):
         c = hdr_row.cells[col_idx]
         c.width = Inches(col_widths_in[col_idx])
+        _fijar_ancho_celda_dxa(c, col_widths_dxa[col_idx])
         _aplicar_sombreado_celda(c, 'E8F3EA')
-        _aplicar_margenes_celda(c, top=70, bottom=70, left=85, right=85)
+        _aplicar_margenes_celda(c, top=55, bottom=55, left=75, right=75)
         p = c.paragraphs[0]
         p.paragraph_format.space_before = Pt(1)
         p.paragraph_format.space_after = Pt(1)
         p.paragraph_format.line_spacing = 1.1
+        p.paragraph_format.keep_with_next = True
         if col_idx in center_cols:
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         _escribir_run(p, texto_hdr, negrita=True, font_size_pt=8.5, color=COLOR_VERDE_SENA)
@@ -158,12 +207,13 @@ def _agregar_tabla_embebida(
         for col_idx, val in enumerate(valores):
             c = row.cells[col_idx]
             c.width = Inches(col_widths_in[col_idx])
+            _fijar_ancho_celda_dxa(c, col_widths_dxa[col_idx])
             _aplicar_sombreado_celda(c, fondo)
-            _aplicar_margenes_celda(c, top=55, bottom=55, left=85, right=85)
+            _aplicar_margenes_celda(c, top=45, bottom=45, left=75, right=75)
             p = c.paragraphs[0]
             p.paragraph_format.space_before = Pt(1)
             p.paragraph_format.space_after = Pt(1)
-            p.paragraph_format.line_spacing = 1.15
+            p.paragraph_format.line_spacing = 1.12
             if col_idx in center_cols:
                 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             elif col_idx in justify_cols:
@@ -210,8 +260,35 @@ def _insertar_imagen_en_celda(
     return True
 
 
+def _preservar_seccion_oficial(body) -> None:
+    """Conserva el encabezado SENA y pie GOR-F-084 V02 de la primera sección tras quitar instrucciones."""
+    sect_oficial = None
+    for sp in body.xpath('.//w:sectPr'):
+        if sp.findall(qn('w:headerReference')) or sp.findall(qn('w:footerReference')):
+            sect_oficial = sp
+            break
+    if sect_oficial is None:
+        return
+
+    copia = copy.deepcopy(sect_oficial)
+    for tag in ('w:headerReference', 'w:footerReference'):
+        for ref in list(copia.findall(qn(tag))):
+            if ref.get(qn('w:type')) == 'first':
+                copia.remove(ref)
+    for tp in list(copia.findall(qn('w:titlePg'))):
+        copia.remove(tp)
+
+    sect_final = body.find(qn('w:sectPr'))
+    if sect_final is not None:
+        body.replace(sect_final, copia)
+    else:
+        body.append(copia)
+
+
 def _eliminar_instrucciones(doc: docx.Document) -> None:
-    """Elimina las instrucciones finales y párrafos vacíos innecesarios del formato GOR-F-084."""
+    """Elimina las instrucciones finales preservando el encabezado y pie oficiales GOR-F-084 V02."""
+    _preservar_seccion_oficial(doc.element.body)
+
     if len(doc.tables) > 1:
         tbl_instr = doc.tables[1]._element
         tbl_instr.getparent().remove(tbl_instr)

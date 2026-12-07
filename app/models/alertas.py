@@ -74,6 +74,14 @@ class Alerta(db.Model):
     escalada_por = db.Column(db.Integer, db.ForeignKey('instructores.id'), nullable=True)
     auto_escalada = db.Column(db.Boolean, nullable=False, default=False)
     fecha_ultima_evaluacion = db.Column(db.DateTime, nullable=True)
+    origen_manual = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    fecha_informe_comite = db.Column(db.Date, nullable=True)
+    fecha_citacion_comite = db.Column(db.Date, nullable=True)
+    acta_comite = db.Column(db.String(60), nullable=True)
+    decision_comite = db.Column(db.String(40), nullable=True)
+    reabierta_en = db.Column(db.DateTime, nullable=True)
+    reabierta_por = db.Column(db.Integer, db.ForeignKey('instructores.id'), nullable=True)
+    motivo_reapertura = db.Column(db.Text, nullable=True)
 
     aprendiz = db.relationship('Aprendiz', backref=db.backref('alertas', lazy='dynamic'))
     ficha = db.relationship('Ficha', backref=db.backref('alertas', lazy='dynamic'))
@@ -235,11 +243,20 @@ class PlanMejoramiento(db.Model):
     # Fase del proyecto formativo: el tope de planes es por fase (Art. 46, par. 1).
     fase = db.Column(db.String(30), nullable=True)
     creado_por = db.Column(db.Integer, db.ForeignKey('instructores.id'), nullable=True)
+    devuelto_en = db.Column(db.DateTime, nullable=True)
+    anulado_en = db.Column(db.DateTime, nullable=True)
+    anulado_por = db.Column(db.Integer, db.ForeignKey('instructores.id'), nullable=True)
+    motivo_anulacion = db.Column(db.Text, nullable=True)
+    actualizado_en = db.Column(db.DateTime, nullable=True)
 
     aprendiz = db.relationship('Aprendiz', backref=db.backref('planes_mejoramiento', lazy='dynamic'))
     ficha = db.relationship('Ficha', backref=db.backref('planes_mejoramiento', lazy='dynamic'))
     alerta = db.relationship('Alerta', backref=db.backref('planes_mejoramiento', lazy='dynamic'))
     tarea = db.relationship('Tarea', backref=db.backref('planes_mejoramiento', lazy='dynamic'))
+
+    @property
+    def vigente(self):
+        return self.anulado_en is None and self.estado != 'anulado'
 
 
 class LlamadoAtencion(db.Model):

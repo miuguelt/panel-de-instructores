@@ -120,7 +120,7 @@ def registrar_llamado_atencion(ficha_id, aprendiz_id):
         flash(str(error), 'error')
     else:
         flash('Llamado de atención registrado. El aprendiz recibirá una notificación.', 'success')
-    return redirect(url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id))
+    return redirect(f"{url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id)}#caso-{aprendiz.id}")
 
 
 @comite_bp.route('/fichas/<int:ficha_id>/llamados/<int:llamado_id>/anular', methods=['POST'])
@@ -141,7 +141,7 @@ def anular_llamado_atencion(ficha_id, llamado_id):
         flash(str(error), 'error')
     else:
         flash('Llamado anulado. Queda en el expediente con su motivo y ya no cuenta en los topes.', 'success')
-    return redirect(url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id))
+    return redirect(f"{url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id)}#caso-{llamado.aprendiz_id}")
 
 
 def _ficha_gestionable(ficha_id):
@@ -187,8 +187,21 @@ def novedades_productiva(ficha_id):
     aprendices = Aprendiz.query.filter_by(ficha_id=ficha.id).order_by(
         Aprendiz.apellidos, Aprendiz.nombre).all()
     filas = [resumen_aprendiz(a, etapas.get(a.id), novedades.get(a.id, []), hoy) for a in aprendices]
+    resumen_novedades = {
+        'total_aprendices': len(filas),
+        'con_alertas': sum(1 for fila in filas if fila.get('recomendacion')),
+        'novedades_solicitadas': sum(
+            1 for fila in filas for nov in fila.get('novedades', ()) if nov.estado == 'solicitada'
+        ),
+        'en_etapa_productiva': sum(1 for fila in filas if fila.get('etapa')),
+        'sin_aval': sum(
+            1 for fila in filas if fila.get('etapa') and not fila['etapa'].planeacion_avalada
+        ),
+        'momentos_completos': sum(1 for fila in filas if len(fila.get('momentos') or ()) >= 3),
+    }
     return render_template(
         'novedades_productiva.html', ficha=ficha, filas=filas, hoy=hoy,
+        resumen_novedades=resumen_novedades,
         tipos=TIPOS_NOVEDAD, estados_novedad=ESTADOS_NOVEDAD, causas=CAUSAS_APLAZAMIENTO,
         alternativas=ALTERNATIVAS_PRODUCTIVA, estados_productiva=ESTADOS_PRODUCTIVA,
         momentos=MOMENTOS_SEGUIMIENTO,

@@ -2,6 +2,10 @@
 {% from "components/_recomendacion_card.html" import render_alertas_contextuales %}
 {% block title %}Planes de mejoramiento - {{ ficha.codigo }} - SENA Control{% endblock %}
 
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/seguimiento.css') }}">
+{% endblock %}
+
 {% block content %}
 {% set seguimiento_activa = 'planes' %}
 {% include 'instructor/_seguimiento_pestanas.html' %}
@@ -10,53 +14,91 @@
 
 <div class="participation-note">
     <span aria-hidden="true"><i data-lucide="clipboard-list" class="icon-md"></i></span>
-    <p><strong>Plan de mejoramiento — Acuerdo 009 de 2024, Art. 46, num. 1, lit. b (pág. 37).</strong> Dura máximo 20 días calendario y procede después de dos llamados de atención escritos. El plan de mejoramiento es un acuerdo entre el instructor y el aprendiz para superar las dificultades académicas antes de llegar a comité.</p>
+    <p><strong>Plan de mejoramiento — Acuerdo 009 de 2024, Art. 46, num. 1, lit. b (pág. 37).</strong> Dura máximo 20 días calendario y procede después de dos llamados de atención escritos. Es un acuerdo formativo para superar dificultades antes de acudir al comité.</p>
 </div>
 
-<details class="card form-card" {% if request.args.get('aprendiz_id') %}open{% endif %}>
+{% if resumen_planes is defined %}
+<section class="seg-kpi-grid" aria-label="Resumen de planes de mejoramiento">
+    <div class="seg-kpi-card">
+        <strong>{{ resumen_planes.activos }}</strong>
+        <span>Planes activos</span>
+        <small>Pendientes, en ajustes o vencidos</small>
+    </div>
+    <div class="seg-kpi-card is-info">
+        <strong>{{ resumen_planes.por_revisar }}</strong>
+        <span>Por revisar</span>
+        <small>Con evidencia enviada por el aprendiz</small>
+    </div>
+    <div class="seg-kpi-card is-warning">
+        <strong>{{ resumen_planes.requiere_ajustes }}</strong>
+        <span>En ajustes / {{ resumen_planes.vencidos }} vencidos</span>
+        <small>Seguimiento prioritario</small>
+    </div>
+    <div class="seg-kpi-card is-success">
+        <strong>{{ resumen_planes.cumplidos }}</strong>
+        <span>Cumplidos</span>
+        <small>Cerrados con evidencia verificada</small>
+    </div>
+</section>
+{% endif %}
+
+<details class="card form-card" {% if request.args.get('aprendiz_id') or request.args.get('tarea_id') %}open{% endif %}>
     <summary><span>Crear plan de mejoramiento</span></summary>
     <form method="POST" action="{{ url_for('seguimiento.gestionar_planes', ficha_id=ficha.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="form-group">
-            <label for="aprendiz_id">Aprendiz</label>
-            <select id="aprendiz_id" name="aprendiz_id" required>
-                <option value="">Seleccionar aprendiz...</option>
-                {% for ap in aprendices %}
-                <option value="{{ ap.id }}" {% if request.args.get('aprendiz_id')|int == ap.id %}selected{% endif %}>{{ ap.nombre_completo }} ({{ ap.documento }})</option>
-                {% endfor %}
-            </select>
+        <div class="seg-form-row">
+            <div class="form-group">
+                <label for="aprendiz_id">Aprendiz</label>
+                <select id="aprendiz_id" name="aprendiz_id" required>
+                    <option value="">Seleccionar aprendiz...</option>
+                    {% for ap in aprendices %}
+                    <option value="{{ ap.id }}" {% if request.args.get('aprendiz_id')|int == ap.id %}selected{% endif %}>{{ ap.nombre_completo }} ({{ ap.documento }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="fase">Fase del proyecto formativo</label>
+                <select id="fase" name="fase">
+                    <option value="">Sin fase específica (etapa productiva / general)</option>
+                    {% for clave, etiqueta in (fases_proyecto or {}).items() %}
+                    <option value="{{ clave }}">{{ etiqueta }}</option>
+                    {% endfor %}
+                </select>
+            </div>
         </div>
-        <div class="form-group">
-            <label for="alerta_id">Asociar a alerta (opcional)</label>
-            <select id="alerta_id" name="alerta_id">
-                <option value="">Sin alerta específica...</option>
-                {% for caso in casos_activos %}
-                {% if caso is mapping %}
-                    {% set caso_aprendiz = caso.aprendiz %}
-                    {% set caso_alertas = caso.alertas %}
-                {% else %}
-                    {% set caso_aprendiz = caso[0].aprendiz if caso else none %}
-                    {% set caso_alertas = caso %}
+        <div class="seg-form-row">
+            <div class="form-group">
+                <label for="alerta_id">Asociar a alerta (opcional)</label>
+                <select id="alerta_id" name="alerta_id">
+                    <option value="">Sin alerta específica...</option>
+                    {% for caso in casos_activos %}
+                    {% if caso is mapping %}
+                        {% set caso_aprendiz = caso.aprendiz %}
+                        {% set caso_alertas = caso.alertas %}
+                    {% else %}
+                        {% set caso_aprendiz = caso[0].aprendiz if caso else none %}
+                        {% set caso_alertas = caso %}
+                    {% endif %}
+                    {% for alerta in caso_alertas %}
+                    <option value="{{ alerta.id }}" {% if request.args.get('alerta_id')|int == alerta.id %}selected{% endif %}>{{ alerta.titulo }} — {{ caso_aprendiz.nombre_completo }}</option>
+                    {% endfor %}
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="tarea_id">Asociar a tarea / evidencia no entregada (opcional)</label>
+                <select id="tarea_id" name="tarea_id">
+                    <option value="">Sin tarea específica (plan general)...</option>
+                    {% for t in tareas_ficha %}
+                    <option value="{{ t.id }}" {% if (tarea_preseleccionada and tarea_preseleccionada.id == t.id) or request.args.get('tarea_id')|int == t.id %}selected{% endif %}>
+                        {{ t.titulo }} {% if t.fecha_limite %}(Vence: {{ t.fecha_limite.strftime('%d/%m/%Y') }}){% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
+                {% if tarea_preseleccionada %}
+                <small class="seg-inline-note">Originado desde la evidencia pendiente de: <strong>{{ tarea_preseleccionada.titulo }}</strong></small>
                 {% endif %}
-                {% for alerta in caso_alertas %}
-                <option value="{{ alerta.id }}" {% if request.args.get('alerta_id')|int == alerta.id %}selected{% endif %}>{{ alerta.titulo }} — {{ caso_aprendiz.nombre_completo }}</option>
-                {% endfor %}
-                {% endfor %}
-            </select>
-        </div>
-        <div class="form-group">
-            <label for="tarea_id">Asociar a tarea / evidencia no entregada (opcional)</label>
-            <select id="tarea_id" name="tarea_id">
-                <option value="">Sin tarea específica (plan general)...</option>
-                {% for t in tareas_ficha %}
-                <option value="{{ t.id }}" {% if (tarea_preseleccionada and tarea_preseleccionada.id == t.id) or request.args.get('tarea_id')|int == t.id %}selected{% endif %}>
-                    {{ t.titulo }} {% if t.fecha_limite %}(Vence: {{ t.fecha_limite.strftime('%d/%m/%Y') }}){% endif %}
-                </option>
-                {% endfor %}
-            </select>
-            {% if tarea_preseleccionada %}
-            <small class="text-muted" style="display: block; margin-top: 4px;">Originado desde la evidencia pendiente de: <strong>{{ tarea_preseleccionada.titulo }}</strong></small>
-            {% endif %}
+            </div>
         </div>
         <div class="form-group">
             <label for="fecha_limite">Fecha límite para cumplimiento</label>
@@ -96,34 +138,86 @@
 </details>
 
 {% if planes %}
-<div class="plan-list followup-plan-list">
+<div class="seg-toolbar" data-filter-region="planes-filters">
+    <div>
+        <span class="eyebrow">Control de compromisos</span>
+        <h2>Planes registrados</h2>
+    </div>
+    <div class="seg-filters" role="search" aria-label="Filtrar planes de mejoramiento">
+        <label class="sr-only" for="planes-search">Buscar plan por aprendiz o actividad</label>
+        <input id="planes-search" class="form-control" type="search" placeholder="Buscar aprendiz, actividad o evidencia..." data-planes-search>
+        <label class="sr-only" for="planes-status">Filtrar por estado</label>
+        <select id="planes-status" class="form-control" data-planes-status>
+            <option value="">Todos los estados</option>
+            <option value="por_revisar">Por revisar (con evidencia)</option>
+            <option value="pendiente">Pendiente</option>
+            <option value="requiere_ajustes">Requiere ajustes</option>
+            <option value="vencido">Vencido</option>
+            <option value="cumplido">Cumplido</option>
+            <option value="anulado">Anulado</option>
+        </select>
+        <label class="sr-only" for="planes-fase">Filtrar por fase</label>
+        <select id="planes-fase" class="form-control" data-planes-fase>
+            <option value="">Todas las fases</option>
+            {% for clave, etiqueta in (fases_proyecto or {}).items() %}
+            <option value="{{ clave }}">{{ etiqueta }}</option>
+            {% endfor %}
+        </select>
+        <span class="followup-results-count tabular-nums" data-planes-count>{{ planes|length }} planes</span>
+    </div>
+</div>
+
+<div class="plan-list followup-plan-list" data-planes-list>
     {% for plan in planes %}
-    <div class="card plan-card plan-state-{{ plan.estado }}">
-        <div class="plan-card-header">
+    {% set por_revisar = (plan.estado == 'pendiente' and plan.evidencia_url) %}
+    {% set estado_css = 'is-success' if plan.estado == 'cumplido' else ('is-danger' if plan.estado == 'vencido' else ('is-info' if por_revisar else 'is-warning')) %}
+    <article id="plan-{{ plan.id }}"
+             class="seg-card plan-card plan-state-{{ plan.estado }} {{ estado_css }}"
+             data-plan-card
+             data-plan-search="{{ (plan.aprendiz.nombre_completo ~ ' ' ~ plan.aprendiz.documento ~ ' ' ~ plan.actividades ~ ' ' ~ (plan.tarea.titulo if plan.tarea else ''))|lower }}"
+             data-plan-status="{{ plan.estado }}"
+             data-plan-revisar="{{ '1' if por_revisar else '0' }}"
+             data-plan-fase="{{ plan.fase or '' }}">
+        <div class="seg-card-head plan-card-header">
             <div>
+                <div class="seg-card-meta-row">
+                    <span class="seg-pill {{ 'is-success' if plan.estado == 'cumplido' else ('is-danger' if plan.estado == 'vencido' else ('is-info' if por_revisar else 'is-warning')) }}">
+                        {{ 'Por revisar' if por_revisar else (estados_plan.get(plan.estado, plan.estado) if estados_plan is defined else plan.estado) }}
+                    </span>
+                    {% if plan.fase %}
+                    <span class="seg-pill">{{ fases_proyecto.get(plan.fase, plan.fase) }}</span>
+                    {% endif %}
+                    {% if plan.tarea %}
+                    <span class="seg-pill is-info">Evidencia origen: {{ plan.tarea.titulo }}</span>
+                    {% endif %}
+                </div>
                 <h3>{{ plan.aprendiz.nombre_completo }}</h3>
-                <p class="text-muted">Creado {{ plan.fecha_creacion.strftime('%d/%m/%Y') }}</p>
-                {% if plan.tarea %}
-                <p style="margin: 4px 0 0 0; font-size: 13px;">
-                    <span class="badge badge-info">Evidencia origen: {{ plan.tarea.titulo }}</span>
-                    <a href="{{ url_for('instructor.ver_entregas', tarea_id=plan.tarea.id) }}" style="font-size: 12px; margin-left: 6px;">Ver entregas de la tarea &rarr;</a>
+                <p class="text-muted tabular-nums">
+                    Creado {{ plan.fecha_creacion.strftime('%d/%m/%Y') }}
+                    {% if plan.fecha_limite %} · Límite {{ plan.fecha_limite.strftime('%d/%m/%Y') }}{% endif %}
+                    {% if plan.fecha_cumplimiento %} · Cumplido {{ plan.fecha_cumplimiento.strftime('%d/%m/%Y') }}{% endif %}
                 </p>
+            </div>
+            <div class="seg-action-group">
+                <a href="{{ url_for('seguimiento.descargar_constancia_plan', ficha_id=ficha.id, plan_id=plan.id) }}" class="btn btn-sm btn-outline">Constancia PDF</a>
+                {% if plan.tarea %}
+                <a href="{{ url_for('instructor.ver_entregas', tarea_id=plan.tarea.id) }}" class="btn btn-sm btn-ghost">Ver entregas</a>
                 {% endif %}
             </div>
-            <span class="badge badge-{{ 'success' if plan.estado == 'cumplido' else 'danger' if plan.estado == 'vencido' else 'warning' }} plan-state-badge">
-                {{ {'pendiente': 'Pendiente', 'cumplido': 'Cumplido', 'vencido': 'Vencido'}[plan.estado] }}
-            </span>
         </div>
+
         <div class="plan-activities">
             <strong>Actividades:</strong>
             <p>{{ plan.actividades }}</p>
         </div>
-        <div class="plan-meta">
-            {% if plan.fecha_limite %}<span>Límite: {{ plan.fecha_limite.strftime('%d/%m/%Y') }}</span>{% endif %}
-            {% if plan.fecha_cumplimiento %}<span>Cumplido: {{ plan.fecha_cumplimiento.strftime('%d/%m/%Y') }}</span>{% endif %}
+
+        <div class="plan-meta tabular-nums">
             {% if plan.evidencia_enviada_en %}<span>Evidencia enviada: {{ plan.evidencia_enviada_en.strftime('%d/%m/%Y %H:%M') }}</span>{% endif %}
-            {% if plan.observaciones_instructor %}<span>Nota: {{ plan.observaciones_instructor }}</span>{% endif %}
+            {% if plan.devuelto_en %}<span>Devuelto para ajustes: {{ plan.devuelto_en.strftime('%d/%m/%Y') }}</span>{% endif %}
+            {% if plan.observaciones_instructor %}<span>Nota del instructor: {{ plan.observaciones_instructor }}</span>{% endif %}
+            {% if plan.motivo_anulacion %}<span>Motivo de anulación: {{ plan.motivo_anulacion }}</span>{% endif %}
         </div>
+
         {% if plan.evidencia_url %}
         <div class="plan-evidence-review">
             <strong>📎 Evidencia del aprendiz</strong>
@@ -132,19 +226,65 @@
         </div>
         {% elif plan.estado == 'pendiente' %}
         <div class="alert alert-warning plan-evidence-missing">El aprendiz aún no ha enviado evidencia. El plan no se puede marcar como cumplido.</div>
+        {% elif plan.estado == 'requiere_ajustes' %}
+        <div class="alert alert-warning plan-evidence-missing">El plan fue devuelto para ajustes. Se espera una nueva carga de evidencia por parte del aprendiz.</div>
         {% endif %}
-        {% if plan.estado == 'pendiente' %}
-        <div class="plan-actions">
-            <form method="POST" action="{{ url_for('seguimiento.cumplir_plan', ficha_id=ficha.id, plan_id=plan.id) }}">
+
+        {% if plan.estado in ('pendiente', 'requiere_ajustes', 'vencido') %}
+        <div class="plan-actions seg-action-bar">
+            {% if plan.estado == 'pendiente' %}
+            <form method="POST" action="{{ url_for('seguimiento.cumplir_plan', ficha_id=ficha.id, plan_id=plan.id) }}" class="seg-action-group">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <label for="plan-nota-{{ plan.id }}" class="sr-only">Observación del instructor</label>
                 <input id="plan-nota-{{ plan.id }}" type="text" name="observaciones_instructor" placeholder="Observación de cierre (opcional)">
                 <button type="submit" class="btn btn-sm btn-primary" {% if not plan.evidencia_url %}disabled title="Espera la evidencia del aprendiz"{% endif %}>Marcar como cumplido</button>
             </form>
+            {% endif %}
+
+            <div class="seg-action-group">
+                {% if plan.estado == 'pendiente' and plan.evidencia_url %}
+                <button type="button" class="btn btn-sm btn-warning"
+                        data-seg-modal="modal-devolver-plan"
+                        data-modal-action="{{ url_for('seguimiento.devolver_plan', ficha_id=ficha.id, plan_id=plan.id) }}"
+                        data-modal-aprendiz="{{ plan.aprendiz.nombre_completo }}">
+                    Devolver con observaciones
+                </button>
+                {% endif %}
+                {% if plan.estado in ('pendiente', 'requiere_ajustes') %}
+                <button type="button" class="btn btn-sm btn-outline"
+                        data-seg-modal="modal-editar-plan"
+                        data-modal-action="{{ url_for('seguimiento.editar_plan', ficha_id=ficha.id, plan_id=plan.id) }}"
+                        data-modal-aprendiz="{{ plan.aprendiz.nombre_completo }}"
+                        data-modal-actividades="{{ plan.actividades|e }}"
+                        data-modal-fecha="{{ plan.fecha_limite.strftime('%Y-%m-%d') if plan.fecha_limite else '' }}"
+                        data-modal-fase="{{ plan.fase or '' }}">
+                    Editar plan
+                </button>
+                <button type="button" class="btn btn-sm btn-outline"
+                        data-seg-modal="modal-anular-plan"
+                        data-modal-action="{{ url_for('seguimiento.anular_plan', ficha_id=ficha.id, plan_id=plan.id) }}"
+                        data-modal-aprendiz="{{ plan.aprendiz.nombre_completo }}">
+                    Anular plan
+                </button>
+                {% endif %}
+                {% if plan.estado == 'vencido' %}
+                <form method="POST" action="{{ url_for('seguimiento.remitir_plan_comite', ficha_id=ficha.id, plan_id=plan.id) }}"
+                      data-confirm="¿Remitir el incumplimiento de este plan vencido al Comité de Evaluación y Seguimiento?"
+                      data-confirm-title="Remitir a comité" data-confirm-label="Remitir a comité" data-confirm-intent="warning">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-warning">Remitir incumplimiento a comité</button>
+                </form>
+                {% endif %}
+            </div>
         </div>
         {% endif %}
-    </div>
+    </article>
     {% endfor %}
+</div>
+<div class="empty-state" data-planes-empty hidden>
+    <div class="empty-icon">🔎</div>
+    <h3>No hay planes que coincidan</h3>
+    <p>Prueba cambiando el texto de búsqueda, el estado o la fase.</p>
 </div>
 {% else %}
 <div class="empty-state followup-plan-empty">
@@ -153,4 +293,99 @@
     <p>Crea un plan cuando un aprendiz acumule incumplimientos académicos. El plan es el paso previo al comité según el Acuerdo 009 de 2024, Art. 46, num. 1 (págs. 37-38).</p>
 </div>
 {% endif %}
+
+<dialog id="modal-devolver-plan" class="app-modal-overlay" aria-modal="true" aria-labelledby="modal-devolver-titulo">
+    <section class="app-modal-content app-modal-content--compact">
+        <header class="app-modal-header">
+            <div class="app-modal-header-copy">
+                <h2 id="modal-devolver-titulo">Devolver evidencia para ajustes</h2>
+                <p class="text-muted" data-modal-subtitle>El aprendiz recibirá una notificación con tus observaciones para reenviar la evidencia.</p>
+            </div>
+            <button type="button" class="app-modal-close" data-seg-close="modal-devolver-plan" aria-label="Cerrar">×</button>
+        </header>
+        <form method="POST" action="" class="seg-modal-form">
+            <div class="app-modal-body seg-modal-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-group">
+                    <label for="devolver-observaciones">Qué debe corregir o completar el aprendiz</label>
+                    <textarea id="devolver-observaciones" name="observaciones_instructor" rows="3" required placeholder="Especifica los ajustes requeridos en la evidencia..."></textarea>
+                </div>
+            </div>
+            <footer class="app-modal-footer">
+                <button type="button" class="btn btn-outline" data-seg-close="modal-devolver-plan">Cancelar</button>
+                <button type="submit" class="btn btn-warning">Devolver para ajustes</button>
+            </footer>
+        </form>
+    </section>
+</dialog>
+
+<dialog id="modal-editar-plan" class="app-modal-overlay" aria-modal="true" aria-labelledby="modal-editar-plan-titulo">
+    <section class="app-modal-content">
+        <header class="app-modal-header">
+            <div class="app-modal-header-copy">
+                <h2 id="modal-editar-plan-titulo">Editar plan de mejoramiento</h2>
+                <p class="text-muted" data-modal-subtitle>Respeta el límite máximo de 20 días calendario desde su creación (Art. 46).</p>
+            </div>
+            <button type="button" class="app-modal-close" data-seg-close="modal-editar-plan" aria-label="Cerrar">×</button>
+        </header>
+        <form method="POST" action="" class="seg-modal-form">
+            <div class="app-modal-body seg-modal-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="seg-form-row">
+                    <div class="form-group">
+                        <label for="editar-plan-fecha">Fecha límite</label>
+                        <input id="editar-plan-fecha" name="fecha_limite" type="date" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="editar-plan-fase">Fase del proyecto formativo</label>
+                        <select id="editar-plan-fase" name="fase">
+                            <option value="">Sin fase específica</option>
+                            {% for clave, etiqueta in (fases_proyecto or {}).items() %}
+                            <option value="{{ clave }}">{{ etiqueta }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="editar-plan-actividades">Actividades acordadas</label>
+                    <textarea id="editar-plan-actividades" name="actividades" rows="4" required></textarea>
+                </div>
+            </div>
+            <footer class="app-modal-footer">
+                <button type="button" class="btn btn-outline" data-seg-close="modal-editar-plan">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Guardar cambios</button>
+            </footer>
+        </form>
+    </section>
+</dialog>
+
+<dialog id="modal-anular-plan" class="app-modal-overlay" aria-modal="true" aria-labelledby="modal-anular-plan-titulo">
+    <section class="app-modal-content app-modal-content--compact">
+        <header class="app-modal-header">
+            <div class="app-modal-header-copy">
+                <h2 id="modal-anular-plan-titulo">Anular plan de mejoramiento</h2>
+                <p class="text-muted" data-modal-subtitle>El registro se conserva con su motivo y deja de contar en el tope del reglamento.</p>
+            </div>
+            <button type="button" class="app-modal-close" data-seg-close="modal-anular-plan" aria-label="Cerrar">×</button>
+        </header>
+        <form method="POST" action="" class="seg-modal-form">
+            <div class="app-modal-body seg-modal-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-group">
+                    <label for="anular-plan-motivo">Motivo de anulación</label>
+                    <textarea id="anular-plan-motivo" name="motivo" rows="3" required placeholder="Explica por qué se anula este plan..."></textarea>
+                </div>
+            </div>
+            <footer class="app-modal-footer">
+                <button type="button" class="btn btn-outline" data-seg-close="modal-anular-plan">Cancelar</button>
+                <button type="submit" class="btn btn-danger">Anular plan</button>
+            </footer>
+        </form>
+    </section>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/seguimiento_pestanas.js') }}"></script>
+<script src="{{ url_for('static', filename='js/seguimiento.js') }}"></script>
 {% endblock %}

@@ -1,0 +1,435 @@
+/* =====================================================================
+   MODULO SEGUIMIENTO — Folio Botanico Secuencial (Casos, Planes, Novedades, Observador)
+   ===================================================================== */
+
+.seguimiento-pestana-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.35rem;
+    height: 1.35rem;
+    padding: 0 0.42rem;
+    border-radius: 999px;
+    background: var(--surface-selected);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-strong);
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.seguimiento-pestana.is-active .seguimiento-pestana-badge {
+    background: var(--button-on-accent);
+    border-color: transparent;
+    color: var(--accent-primary);
+}
+
+.seg-action-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1.1rem;
+}
+
+.seg-action-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+}
+
+.seg-view-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.22rem;
+    background: var(--surface-secondary);
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-md);
+}
+
+.seg-view-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 36px;
+    padding: 0.35rem 0.85rem;
+    border-radius: var(--radius-sm);
+    color: var(--text-main);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.seg-view-tab:hover {
+    background: var(--surface-hover);
+    color: var(--text-strong);
+}
+
+.seg-view-tab.is-active {
+    background: var(--surface-card);
+    color: var(--text-strong);
+    box-shadow: var(--shadow-xs);
+}
+
+.seg-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+    gap: 0.85rem;
+    margin-bottom: 1.25rem;
+}
+
+.seg-kpi-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.95rem 1.05rem;
+    background: var(--surface-card);
+    border: 1px solid var(--border-divider);
+    border-top: 3px solid var(--border-control);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xs);
+}
+
+.seg-kpi-card.is-danger { border-top-color: var(--danger); }
+.seg-kpi-card.is-warning { border-top-color: var(--warning); }
+.seg-kpi-card.is-success { border-top-color: var(--success); }
+.seg-kpi-card.is-info { border-top-color: var(--info); }
+
+.seg-kpi-card strong {
+    font-size: 1.55rem;
+    line-height: 1.1;
+    color: var(--text-strong);
+    font-variant-numeric: tabular-nums;
+}
+
+.seg-kpi-card.is-danger strong { color: var(--danger); }
+.seg-kpi-card.is-warning strong { color: var(--warning); }
+.seg-kpi-card.is-success strong { color: var(--success); }
+.seg-kpi-card.is-info strong { color: var(--info); }
+
+.seg-kpi-card span {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.seg-kpi-card small {
+    font-size: 0.74rem;
+    color: var(--text-muted);
+}
+
+.seg-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.85rem;
+    margin-bottom: 1rem;
+}
+
+.seg-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+}
+
+.seg-filters .form-control,
+.seg-filters select,
+.seg-filters input[type="search"] {
+    min-height: 40px;
+    max-width: 100%;
+}
+
+.seg-card {
+    background: var(--surface-card);
+    border: 1px solid var(--border-divider);
+    border-left: 4px solid var(--border-control);
+    border-radius: var(--radius-lg);
+    padding: 1rem 1.15rem;
+    box-shadow: var(--shadow-xs);
+}
+
+.seg-card + .seg-card {
+    margin-top: 0.85rem;
+}
+
+.seg-card.is-danger { border-left-color: var(--danger); }
+.seg-card.is-warning { border-left-color: var(--warning); }
+.seg-card.is-success { border-left-color: var(--success); }
+.seg-card.is-info { border-left-color: var(--info); }
+
+.seg-card-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.seg-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.seg-card-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.25rem;
+}
+
+.seg-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.18rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: var(--surface-secondary);
+    color: var(--text-strong);
+    border: 1px solid var(--border-divider);
+}
+
+.seg-pill.is-danger {
+    background: rgba(220, 38, 38, 0.12);
+    border-color: rgba(220, 38, 38, 0.35);
+    color: var(--danger);
+}
+
+.seg-pill.is-warning {
+    background: rgba(217, 119, 6, 0.12);
+    border-color: rgba(217, 119, 6, 0.35);
+    color: var(--warning);
+}
+
+.seg-pill.is-success {
+    background: rgba(21, 128, 61, 0.12);
+    border-color: rgba(21, 128, 61, 0.35);
+    color: var(--success);
+}
+
+.seg-pill.is-info {
+    background: rgba(2, 132, 199, 0.12);
+    border-color: rgba(2, 132, 199, 0.35);
+    color: var(--info);
+}
+
+/* Stepper del debido proceso (5 pasos del Acuerdo 009 de 2024) */
+.seg-stepper {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    padding: 0.65rem 0.85rem;
+    background: var(--surface-secondary);
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-md);
+}
+
+.seg-stepper-track {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.seg-step {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: var(--surface-card);
+    border: 1px solid var(--border-divider);
+}
+
+.seg-step.is-done {
+    color: var(--success);
+    border-color: rgba(21, 128, 61, 0.4);
+    background: rgba(21, 128, 61, 0.08);
+}
+
+.seg-step.is-current {
+    color: var(--text-strong);
+    border-color: var(--accent-primary);
+    background: var(--surface-selected);
+    font-weight: 700;
+}
+
+.seg-step-next {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-strong);
+}
+
+/* Plegable de detalle en tarjetas */
+.seg-expand {
+    border-top: 1px solid var(--border-divider);
+    padding-top: 0.65rem;
+    margin-top: 0.25rem;
+}
+
+.seg-expand > summary {
+    cursor: pointer;
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: var(--accent-primary);
+    list-style: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.seg-expand > summary::-webkit-details-marker {
+    display: none;
+}
+
+.seg-expand[open] > summary {
+    margin-bottom: 0.75rem;
+}
+
+/* Plazos Art. 51 comité */
+.seg-comite-plazos {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.65rem;
+    padding: 0.75rem 0.9rem;
+    background: var(--surface-secondary);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+}
+
+.seg-comite-plazos-dates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.85rem;
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Momentos de etapa productiva (3 pasos) */
+.seg-momentos-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.seg-momento-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: var(--surface-secondary);
+    border: 1px solid var(--border-divider);
+    color: var(--text-muted);
+}
+
+.seg-momento-chip.is-done {
+    background: rgba(21, 128, 61, 0.12);
+    border-color: rgba(21, 128, 61, 0.35);
+    color: var(--success);
+}
+
+/* Selector múltiple en observador */
+.seg-multi-picker {
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-md);
+    padding: 0.75rem;
+    background: var(--surface-secondary);
+}
+
+.seg-multi-picker-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.6rem;
+}
+
+.seg-multi-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+    gap: 0.4rem;
+    max-height: 220px;
+    overflow-y: auto;
+    padding: 0.25rem 0;
+}
+
+.seg-multi-item {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.38rem 0.55rem;
+    background: var(--surface-card);
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-sm);
+    font-size: 0.84rem;
+    cursor: pointer;
+}
+
+.seg-bridge-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.65rem;
+    padding-top: 0.55rem;
+    border-top: 1px dashed var(--border-divider);
+}
+
+.seg-card-padded {
+    padding: 1.25rem;
+    margin-top: 1.25rem;
+    border-radius: var(--radius-lg);
+}
+
+.seg-inline-note {
+    display: block;
+    margin-top: 0.3rem;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.seg-modal-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.seg-form-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+    gap: 0.75rem;
+}
+
+@media (max-width: 720px) {
+    .seg-action-bar,
+    .seg-toolbar,
+    .seg-card-head {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .seg-filters {
+        width: 100%;
+    }
+}

@@ -29,6 +29,7 @@ from app.services.actas_docx import generar_docx_acta
 from app.services.archivos import (
     ArchivoService,
     TiposCarpeta,
+    resolver_archivo_subido,
 )
 
 
@@ -191,6 +192,9 @@ def aprobar_acta(acta: ActaFicha, usuario) -> ActaFicha:
         for previa in previas:
             previa.es_vigente = False
 
+    datos = dict(acta.datos_dict)
+    datos['docx_layout_version'] = DOCX_LAYOUT_VERSION_ACTUAL
+    acta.datos_especificos_json = datos
     acta.estado = ESTADO_ACTA_APROBADA
     acta.es_vigente = True
     acta.aprobado_por_id = usuario.id
@@ -200,6 +204,43 @@ def aprobar_acta(acta: ActaFicha, usuario) -> ActaFicha:
     acta.archivo_docx_hash = sha256
     db.session.commit()
     return acta
+
+
+def asegurar_docx_aprobado_actualizado(acta: ActaFicha) -> bool:
+    """Regenera el archivo .docx oficial de un acta aprobada si usa una maquetación anterior o falta en disco."""
+    if not acta.esta_aprobada:
+        return False
+    datos_act = dict(acta.datos_dict)
+    version_layout = int(datos_act.get('docx_layout_version') or 1)
+    archivo_ok = False
+    if acta.archivo_docx_ruta:
+        try:
+            resolver_archivo_subido(acta.archivo_docx_ruta)
+            archivo_ok = True
+        except FileNotFoundError:
+            archivo_ok = False
+    if version_layout >= DOCX_LAYOUT_VERSION_ACTUAL and archivo_ok:
+        return False
+
+    contenido_docx, sha256 = generar_docx_acta(
+        acta,
+        resolver_ruta_imagen=resolver_imagen_acta,
+    )
+    nombre_legible = nombre_descarga_acta(acta)
+    guardado = ArchivoService.guardar_bytes(
+        contenido_docx,
+        nombre_archivo_original=nombre_legible,
+        carpeta=TiposCarpeta.ACTAS,
+        subcarpeta=f'ficha_{acta.ficha_id}',
+        prefijo_extra=f'acta_{acta.tipo}_v{acta.version}',
+    )
+    datos_act['docx_layout_version'] = DOCX_LAYOUT_VERSION_ACTUAL
+    acta.datos_especificos_json = datos_act
+    acta.archivo_docx_ruta = guardado.url
+    acta.archivo_docx_nombre = nombre_legible
+    acta.archivo_docx_hash = sha256
+    db.session.commit()
+    return True
 
 
 def crear_nueva_version_acta(acta_origen: ActaFicha, usuario) -> ActaFicha:
@@ -253,11 +294,12 @@ def eliminar_borrador_acta(acta: ActaFicha) -> None:
     db.session.commit()
 
 
-MODELO_PLANTILLA_ACTUAL = 2
+MODELO_PLANTILLA_ACTUAL = 3
+DOCX_LAYOUT_VERSION_ACTUAL = 3
 
 
 def regenerar_borrador_acta(acta: ActaFicha, *, forzar: bool = True) -> bool:
-    """Actualiza un borrador con la plantilla de alta calidad v2 y datos actuales de la ficha."""
+    """Actualiza un borrador con la plantilla de alta calidad v3 y datos actuales de la ficha."""
     if acta.esta_aprobada:
         return False
     datos_act = dict(acta.datos_dict)
@@ -296,6 +338,7 @@ def regenerar_borrador_acta(acta: ActaFicha, *, forzar: bool = True) -> bool:
     if datos_act.get('perfil_instructores'):
         nuevos_datos['perfil_instructores'] = datos_act['perfil_instructores']
     nuevos_datos['plantilla_modelo_version'] = MODELO_PLANTILLA_ACTUAL
+    nuevos_datos['docx_layout_version'] = DOCX_LAYOUT_VERSION_ACTUAL
 
     acta.datos_especificos_json = nuevos_datos
     db.session.commit()

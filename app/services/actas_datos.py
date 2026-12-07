@@ -22,6 +22,7 @@ from app.services.actas_consultas import (
     siguiente_numero_acta,
 )
 from app.services.actas_datos_seguimiento import prellenar_avance, prellenar_cierre
+from app.services.actas_redaccion import pluralizar, unir_lista_es
 from app.services.periodo_formacion import obtener_periodo_formacion
 
 CIUDAD_DEFECTO = 'Vélez, Santander'
@@ -50,6 +51,10 @@ def _prellenar_inicio(ficha, periodo, aprendices, instructores, datos_reunion: d
     codigo_proyecto = str(datos_reunion.get('codigo_proyecto') or getattr(ficha, 'codigo_programa', '') or '').strip()
     cod_txt = f' (código proyecto SENA SOFIA Plus: {codigo_proyecto})' if codigo_proyecto else ''
 
+    aprendices_reg = pluralizar(matriculados, 'aprendiz registrado', 'aprendices registrados')
+    aprendices_act = f'{en_formacion} en formación activa'
+    meses_prod = ficha.duracion_productiva_meses or 6
+
     lines_desarrollo = [
         '1. Verificación del proceso de inducción y apertura formal del programa:',
         (
@@ -58,24 +63,21 @@ def _prellenar_inicio(ficha, periodo, aprendices, instructores, datos_reunion: d
             f'{ficha.nombre_programa} (ficha {ficha.codigo}). Según el registro oficial en SENA SOFIA Plus, '
             f'la ficha inicia el {fecha_es(ficha.fecha_inicio)} y finaliza el {fecha_es(ficha.fecha_fin)}, con etapa '
             f'lectiva del {fecha_es(periodo.get("inicio_lectiva"))} al {fecha_es(periodo.get("fin_lectiva"))} y '
-            f'etapa productiva de {ficha.duracion_productiva_meses or 6} meses del '
+            f'etapa productiva de {pluralizar(meses_prod, "mes", "meses")} del '
             f'{fecha_es(periodo.get("inicio_productiva"))} al {fecha_es(periodo.get("fin_productiva"))}. '
             'Durante la jornada se dio apertura al proceso de inducción, socializando el reglamento del aprendiz, '
             'la metodología de formación por proyectos y los canales institucionales.'
         ),
         '2. Validación de criterios de inicio (equipo ejecutor, aprendices, ambientes y materiales):',
         (
-            f'• Equipo ejecutor vinculado: {nombres_inst}, quienes cumplen con el perfil requerido '
-            'en el diseño curricular vigente del programa.'
+            f'• Equipo ejecutor y población: participan {nombres_inst}, quienes cumplen el perfil requerido en el '
+            f'diseño curricular vigente, con {aprendices_reg} ({aprendices_act}).'
         ),
-        (
-            f'• Aprendices registrados a la fecha: {matriculados} en total '
-            f'({en_formacion} en formación activa).'
-        ),
-        f'• Modalidad y condiciones locativas: modalidad {modalidad}. {ambientes_equipos}',
+        f'• Condiciones locativas y ambientes: {ambientes_equipos}',
         (
             f'• Materiales de formación{cod_txt}: se registra la revisión inicial de disponibilidad '
-            'para su verificación y gestión oportuna ante la Coordinación Académica.'
+            'para su verificación y gestión oportuna ante la Coordinación Académica. '
+            'La síntesis operativa del alistamiento se detalla en la tabla siguiente.'
         ),
         '3. Alistamiento de actividades de aprendizaje, fases y competencias:',
     ]
@@ -83,15 +85,17 @@ def _prellenar_inicio(ficha, periodo, aprendices, instructores, datos_reunion: d
     if horas_total:
         lines_desarrollo.append(
             f'Se revisó la planeación pedagógica registrada, la cual contempla una carga total de {horas_total:g} horas '
-            '(el cronograma estimado por fases y el resumen de alistamiento se presentan en las tablas adjuntas).'
+            '(el cronograma estimado por fases se detalla en la tabla siguiente).'
         )
     if fases:
-        lines_desarrollo.append('• Fases del proyecto formativo identificadas en planeación:')
-        for f in fases:
-            desc = f' — {f["actividad"]}' if f.get('actividad') else ''
-            lines_desarrollo.append(f'  - {f["fase"]}{desc}')
+        nombres_fases = unir_lista_es([f['fase'] for f in fases if f.get('fase')])
+        if nombres_fases:
+            lines_desarrollo.append(
+                f'• Fases del proyecto formativo identificadas en planeación: {nombres_fases}.'
+            )
     if competencias:
-        lines_desarrollo.append(f'• Competencias del programa registradas ({len(competencias)}):')
+        etiqueta_comps = pluralizar(len(competencias), 'competencia registrada', 'competencias registradas')
+        lines_desarrollo.append(f'• Competencias del programa ({etiqueta_comps}):')
         for idx, c in enumerate(competencias, 1):
             hrs = f' ({c["horas"]:g} h)' if c.get('horas') else ''
             lines_desarrollo.append(f'  {idx}. {c["nombre"]}{hrs}')
@@ -108,14 +112,17 @@ def _prellenar_inicio(ficha, periodo, aprendices, instructores, datos_reunion: d
             'aspecto': 'Vigencia de etapas',
             'detalle': (
                 f'Lectiva: {fecha_es(periodo.get("inicio_lectiva"))} al {fecha_es(periodo.get("fin_lectiva"))} · '
-                f'Productiva ({ficha.duracion_productiva_meses or 6} meses): '
+                f'Productiva ({pluralizar(meses_prod, "mes", "meses")}): '
                 f'{fecha_es(periodo.get("inicio_productiva"))} al {fecha_es(periodo.get("fin_productiva"))}'
             ),
         },
         {'aspecto': 'Modalidad y lugar', 'detalle': f'{modalidad} — {lugar_enlace}'},
         {
             'aspecto': 'Población y equipo ejecutor',
-            'detalle': f'{matriculados} aprendices ({en_formacion} activos) · Instructores: {nombres_inst}',
+            'detalle': (
+                f'{pluralizar(matriculados, "aprendiz", "aprendices")} ({en_formacion} en formación activa) · '
+                f'Instructores: {nombres_inst}'
+            ),
         },
     ]
 
@@ -161,7 +168,7 @@ def _prellenar_inicio(ficha, periodo, aprendices, instructores, datos_reunion: d
         'desarrollo': '\n'.join(lines_desarrollo),
         'conclusiones': (
             f'1. Verificadas las condiciones académicas y locativas de la ficha {ficha.codigo} ({ficha.nombre_programa}), '
-            f'se confirma el inicio formal con {matriculados} aprendices registrados ({en_formacion} en formación activa), '
+            f'se confirma el inicio formal con {aprendices_reg} ({aprendices_act}), '
             f'modalidad {modalidad} y equipo ejecutor asignado en {lugar_enlace}.\n'
             '2. Socializada la estructura de fases y competencias en el sistema, el equipo ejecutor asume los compromisos '
             'de inducción, cargue de planeación pedagógica y seguimiento inicial.\n'
@@ -169,7 +176,8 @@ def _prellenar_inicio(ficha, periodo, aprendices, instructores, datos_reunion: d
         ),
         'anexos_texto': 'Listado oficial de aprendices matriculados y planeación pedagógica de la ficha.',
         'datos_especificos': {
-            'plantilla_modelo_version': 2,
+            'plantilla_modelo_version': 3,
+            'docx_layout_version': 3,
             'codigo_proyecto': codigo_proyecto,
             'modalidad': modalidad,
             'materiales_disponibles': 'Por verificar',

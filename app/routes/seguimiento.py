@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from xml.sax.saxutils import escape
 import io
 
@@ -12,20 +12,22 @@ from app.models.alertas import (
     Alerta,
     ConfiguracionAlertas,
     ConfiguracionAlertasComite,
+    LlamadoAtencion,
     Notificacion,
+    PlanMejoramiento,
+    PushSubscription,
 )
 from app.models.aprendiz import Aprendiz
 from app.models.ficha import Ficha
+from app.models.observador import TIPO_NEGATIVA, TIPO_POSITIVA, NotaObservador
 from app.models.tarea import Tarea
 from app.routes.auth import _destino_interno
-from app.models.observador import TIPO_NEGATIVA, TIPO_POSITIVA, NotaObservador
 from app.services.alertas import (
     ContextoFicha,
     actualizar_alertas_ficha,
     asegurar_resumen_semanal,
     crear_plan_mejoramiento,
     cumplir_plan_mejoramiento,
-    ejecutar_revision_automatica,
     obtener_casos,
     obtener_config_comite,
     obtener_indicadores_caso,
@@ -34,10 +36,29 @@ from app.services.alertas import (
     registrar_notificacion,
     vencer_planes_pendientes,
 )
+from app.services.debido_proceso import ETIQUETAS_FASE, ReglaDebidoProceso
 from app.services.permisos import aprendiz_de_sesion, puede_gestionar_ficha
-from app.models.alertas import PlanMejoramiento
-from app.models.alertas import PushSubscription
-from app.routes.auth import _destino_interno
+from app.services.seguimiento_casos import (
+    DECISIONES_COMITE,
+    NIVELES_CASO_MANUAL,
+    TIPOS_CASO_MANUAL,
+    abrir_caso_manual,
+    cerrar_alerta_con_decision,
+    obtener_casos_cerrados,
+    plazos_estado_comite,
+    radicar_informe_comite,
+    reabrir_alerta,
+    ruta_debido_proceso,
+)
+from app.services.seguimiento_planes import (
+    ESTADOS_PLAN,
+    anular_plan_mejoramiento,
+    devolver_evidencia_plan,
+    editar_plan_mejoramiento,
+    remitir_plan_vencido_a_comite,
+    resumen_planes,
+)
+from app.services.seguimiento_planes_pdf import generar_constancia_plan_pdf
 
 
 seguimiento_bp = Blueprint('seguimiento', __name__, template_folder='../templates/instructor')
@@ -95,7 +116,7 @@ def marcar_todas_instructor():
 @seguimiento_bp.route('/fichas/<int:ficha_id>/casos-seguimiento')
 @login_required
 def casos_seguimiento(ficha_id):
-    # Build the decision workspace from persisted alert, plan and evidence data.
+    # Construye la bandeja de seguimiento desde alertas, planes, llamados y evidencias persistidas.
     ficha = _ficha_autorizada(ficha_id)
     if not ficha:
         flash('Ficha no encontrada.', 'error')
@@ -104,57 +125,108 @@ def casos_seguimiento(ficha_id):
     vencer_planes_pendientes(ficha_id=ficha_id)
     asegurar_resumen_semanal(ficha)
     ahora = datetime.utcnow()
+    hoy = ahora.date()
     planes = PlanMejoramiento.query.filter_by(ficha_id=ficha_id).all()
     casos = []
-    # Indice compartido por todos los casos: los indicadores de cada aprendiz
-    # salen de la misma carga de asistencia y entregas.
     contexto = ContextoFicha(ficha_id, ahora)
     casos_alertas = obtener_casos(ficha_id)
     lineas_tiempo = obtener_lineas_tiempo(
         ficha_id, {alertas[0].aprendiz_id for alertas in casos_alertas}
     )
-    from app.models.alertas import LlamadoAtencion
     llamados_por_aprendiz = {}
     for llamado in LlamadoAtencion.query.filter_by(ficha_id=ficha_id).order_by(
         LlamadoAtencion.fecha.asc(), LlamadoAtencion.id.asc()
     ).all():
         llamados_por_aprendiz.setdefault(llamado.aprendiz_id, []).append(llamado)
+
     for alertas in casos_alertas:
         aprendiz = alertas[0].aprendiz
         indicadores = obtener_indicadores_caso(aprendiz.id, ficha_id, ahora, contexto)
         llamados_caso = llamados_por_aprendiz.get(aprendiz.id, [])
+        llamados_vigentes = [llamado for llamado in llamados_caso if llamado.vigente]
         planes_aprendiz = [plan for plan in planes if plan.aprendiz_id == aprendiz.id]
+        planes_vigentes = [plan for plan in planes_aprendiz if plan.vigente]
+        plazos_por_alerta = {
+            alerta.id: plazos_estado_comite(alerta, hoy)
+            for alerta in alertas
+            if alerta.estado == 'escalada_comite' and alerta.fecha_informe_comite
+        }
         casos.append({
             'aprendiz': aprendiz,
             'alertas': alertas,
             'timeline': lineas_tiempo.get(aprendiz.id, []),
             'indicadores': indicadores,
             'planes': planes_aprendiz,
-            'llamados': sum(1 for llamado in llamados_caso if llamado.vigente),
+            'llamados': len(llamados_vigentes),
             'llamados_lista': llamados_caso,
+            'ruta_proceso': ruta_debido_proceso(alertas, llamados_vigentes, planes_vigentes),
+            'plazos_comite': plazos_por_alerta,
+            'origen_manual': any(getattr(alerta, 'origen_manual', False) for alerta in alertas),
             'prioridad': 'roja' if any(alerta.nivel == 'roja' for alerta in alertas) else 'amarilla',
             'estado': 'escalada_comite' if any(
                 alerta.estado == 'escalada_comite' for alerta in alertas
             ) else 'activa',
         })
+
+    casos_cerrados = obtener_casos_cerrados(ficha_id)
     alertas_abiertas = [alerta for caso in casos for alerta in caso['alertas']]
+    planes_vigentes_ficha = [plan for plan in planes if plan.vigente]
     resumen = {
         'casos': len(casos),
         'prioritarios': sum(caso['prioridad'] == 'roja' for caso in casos),
         'alertas_activas': sum(alerta.estado == 'activa' for alerta in alertas_abiertas),
         'escalados': sum(alerta.estado == 'escalada_comite' for alerta in alertas_abiertas),
-        'planes_pendientes': sum(plan.estado == 'pendiente' for plan in planes),
-        'planes_vencidos': sum(plan.estado == 'vencido' for plan in planes),
+        'planes_pendientes': sum(plan.estado in ('pendiente', 'requiere_ajustes') for plan in planes_vigentes_ficha),
+        'planes_vencidos': sum(plan.estado == 'vencido' for plan in planes_vigentes_ficha),
+        'cerrados': len(casos_cerrados),
     }
+
+    aprendices_ficha = sorted(
+        (ap for ap in (ficha.aprendices if ficha else []) if ap.en_formacion),
+        key=lambda ap: ap.nombre_completo.lower(),
+    )
+    prefill = _prefill_desde_observador(ficha_id)
+    vista_actual = 'cerrados' if request.args.get('vista') == 'cerrados' else 'abiertos'
     return render_template(
         'casos_seguimiento.html',
         ficha=ficha,
         casos=casos,
+        casos_cerrados=casos_cerrados,
+        vista_actual=vista_actual,
+        aprendices_ficha=aprendices_ficha,
         config_comite=obtener_config_comite(ficha_id),
         resumen=resumen,
         ahora=ahora,
+        hoy=hoy,
         ultima_evaluacion=ahora,
+        decisiones_comite=DECISIONES_COMITE,
+        tipos_caso_manual=TIPOS_CASO_MANUAL,
+        niveles_caso_manual=NIVELES_CASO_MANUAL,
+        fases_proyecto=ETIQUETAS_FASE,
+        prefill=prefill,
     )
+
+
+def _prefill_desde_observador(ficha_id):
+    """Prepara apertura de modal cuando se llega desde una nota del observador."""
+    aprendiz_id = request.args.get('aprendiz_id', type=int)
+    nota_id = request.args.get('nota_id', type=int)
+    accion = 'caso' if request.args.get('abrir_caso') == '1' else (
+        'llamado' if request.args.get('abrir_llamado') == '1' else None
+    )
+    if not accion or not aprendiz_id:
+        return None
+    texto_nota = ''
+    if nota_id:
+        nota = db.session.get(NotaObservador, nota_id)
+        if nota and nota.ficha_id == ficha_id and nota.aprendiz_id == aprendiz_id:
+            texto_nota = f'{nota.fecha:%d/%m/%Y} ({nota.etiqueta_categoria}): {nota.descripcion}'
+    return {
+        'accion': accion,
+        'aprendiz_id': aprendiz_id,
+        'nota_id': nota_id,
+        'texto': texto_nota,
+    }
 
 
 @seguimiento_bp.route('/fichas/<int:ficha_id>/alertas/config-comite', methods=['POST'])
@@ -210,6 +282,68 @@ def guardar_observacion(ficha_id, alerta_id):
     return redirect(url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id))
 
 
+@seguimiento_bp.route('/fichas/<int:ficha_id>/casos/manual', methods=['POST'])
+@login_required
+def abrir_caso_manual_route(ficha_id):
+    ficha = _ficha_autorizada(ficha_id)
+    if not ficha:
+        flash('Ficha no encontrada.', 'error')
+        return redirect(url_for('instructor.fichas'))
+    aprendiz_id = request.form.get('aprendiz_id', type=int)
+    aprendiz = db.session.get(Aprendiz, aprendiz_id) if aprendiz_id else None
+    if not aprendiz or aprendiz.ficha_id != ficha_id:
+        flash('Selecciona un aprendiz válido de esta ficha.', 'error')
+        return redirect(url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id))
+    try:
+        abrir_caso_manual(
+            ficha,
+            aprendiz,
+            request.form.get('tipo', 'academica'),
+            request.form.get('nivel', 'amarilla'),
+            request.form.get('titulo', ''),
+            request.form.get('motivo', ''),
+            current_user.id,
+            nota_observador_id=request.form.get('nota_observador_id', type=int),
+        )
+    except ReglaDebidoProceso as error:
+        db.session.rollback()
+        flash(str(error), 'error')
+        return redirect(url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id))
+    flash('Caso manual abierto en la bandeja de seguimiento.', 'success')
+    return redirect(f"{url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id)}#caso-{aprendiz.id}")
+
+
+@seguimiento_bp.route('/fichas/<int:ficha_id>/alertas/<int:alerta_id>/comite-plazos', methods=['POST'])
+@login_required
+def registrar_plazos_comite(ficha_id, alerta_id):
+    ficha = _ficha_autorizada(ficha_id)
+    alerta = db.session.get(Alerta, alerta_id)
+    if not ficha or not alerta or alerta.ficha_id != ficha_id:
+        flash('Caso no encontrado.', 'error')
+        return redirect(url_for('instructor.fichas'))
+    try:
+        f_inf_raw = (request.form.get('fecha_informe_comite') or '').strip()
+        f_cit_raw = (request.form.get('fecha_citacion_comite') or '').strip()
+        fecha_informe = date.fromisoformat(f_inf_raw) if f_inf_raw else None
+        fecha_citacion = date.fromisoformat(f_cit_raw) if f_cit_raw else None
+    except ValueError:
+        flash('Las fechas de radicación o citación no tienen un formato válido.', 'error')
+        return redirect(f"{url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id)}#caso-{alerta.aprendiz_id}")
+    try:
+        radicar_informe_comite(
+            alerta,
+            fecha_informe,
+            fecha_citacion=fecha_citacion,
+            observaciones=request.form.get('observaciones'),
+        )
+    except ReglaDebidoProceso as error:
+        db.session.rollback()
+        flash(str(error), 'error')
+    else:
+        flash('Radicación de comité registrada. Los plazos del Art. 51 quedaron calculados.', 'success')
+    return redirect(f"{url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id)}#caso-{alerta.aprendiz_id}")
+
+
 @seguimiento_bp.route('/fichas/<int:ficha_id>/alertas/<int:alerta_id>/resolver', methods=['POST'])
 @login_required
 def resolver_alerta(ficha_id, alerta_id):
@@ -218,29 +352,19 @@ def resolver_alerta(ficha_id, alerta_id):
     if not ficha or not alerta or alerta.ficha_id != ficha_id:
         flash('Caso no encontrado.', 'error')
         return redirect(url_for('instructor.fichas'))
-    if alerta.estado not in ('activa', 'escalada_comite'):
-        flash('Este caso ya fue cerrado.', 'warning')
-        return redirect(url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id))
     era_escalada = alerta.estado == 'escalada_comite'
-    acta = (request.form.get('acta_comite') or '').strip()
-    if era_escalada and not acta:
-        # Un caso remitido lo cierra el comité: sin su acta, el instructor no lo resuelve.
-        flash('Para cerrar un caso remitido a comité, registra el número del acta del comité.', 'error')
-        return redirect(url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id))
-    if acta:
-        nota = f'Cerrado con acta del comité {acta}.'
-        alerta.observaciones = f'{alerta.observaciones} {nota}'.strip() if alerta.observaciones else nota
-    alerta.estado = 'resuelta'
-    alerta.fecha_resuelta = datetime.utcnow()
-    alerta.resuelta_por = current_user.id
-    if alerta.aprendiz:
-        registrar_notificacion(
-            'aprendiz', alerta.aprendiz_id,
-            'Tu instructor registró que este caso quedó revisado. Si necesitas aclarar algo, puedes conversar con él o ella.',
-            'caso_resuelto', f'caso-resuelto:{alerta.id}', ficha_id,
-            f'/aprendiz/{ficha_id}/panel',
+    try:
+        cerrar_alerta_con_decision(
+            alerta,
+            current_user.id,
+            acta_comite=request.form.get('acta_comite'),
+            decision_comite=request.form.get('decision_comite'),
+            nota_cierre=request.form.get('nota_cierre'),
         )
-    db.session.commit()
+    except ReglaDebidoProceso as error:
+        db.session.rollback()
+        flash(str(error), 'error')
+        return redirect(url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id))
     mensaje = (
         'Caso escalado cerrado como revisado por el instructor.' if era_escalada else
         'Caso marcado como revisado y resuelto por el instructor.'
@@ -248,7 +372,26 @@ def resolver_alerta(ficha_id, alerta_id):
         else 'Alerta general de la ficha marcada como revisada.'
     )
     flash(mensaje, 'success')
-    return redirect(url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id))
+    destino = url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id)
+    return redirect(f'{destino}#caso-{alerta.aprendiz_id}' if alerta.aprendiz_id else destino)
+
+
+@seguimiento_bp.route('/fichas/<int:ficha_id>/alertas/<int:alerta_id>/reabrir', methods=['POST'])
+@login_required
+def reabrir_alerta_route(ficha_id, alerta_id):
+    ficha = _ficha_autorizada(ficha_id)
+    alerta = db.session.get(Alerta, alerta_id)
+    if not ficha or not alerta or alerta.ficha_id != ficha_id:
+        flash('Caso no encontrado.', 'error')
+        return redirect(url_for('instructor.fichas'))
+    try:
+        reabrir_alerta(alerta, current_user.id, request.form.get('motivo'))
+    except ReglaDebidoProceso as error:
+        db.session.rollback()
+        flash(str(error), 'error')
+        return redirect(url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id, vista='cerrados'))
+    flash('Caso reabierto y devuelto a la bandeja activa.', 'success')
+    return redirect(f"{url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id)}#caso-{alerta.aprendiz_id}")
 
 
 @seguimiento_bp.route('/fichas/<int:ficha_id>/alertas/<int:alerta_id>/escalar', methods=['POST'])
@@ -323,6 +466,7 @@ def gestionar_planes(ficha_id):
             flash(advertencia, 'warning')
         flash('Plan de mejoramiento creado. El aprendiz recibirá una notificación.', 'success')
         return redirect(destino_next or url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id))
+    vencer_planes_pendientes(ficha_id=ficha_id)
     planes = PlanMejoramiento.query.filter_by(ficha_id=ficha_id).order_by(
         PlanMejoramiento.fecha_creacion.desc()
     ).all()
@@ -339,6 +483,7 @@ def gestionar_planes(ficha_id):
     tareas_ficha = Tarea.query.filter_by(ficha_id=ficha_id).order_by(Tarea.fecha_limite.desc()).all()
     aprendiz_preseleccionado = request.args.get('aprendiz_id', type=int)
     tarea_preseleccionada_id = request.args.get('tarea_id', type=int)
+    nota_id = request.args.get('nota_id', type=int)
     tarea_preseleccionada = Tarea.query.filter_by(
         id=tarea_preseleccionada_id, ficha_id=ficha_id,
     ).first() if tarea_preseleccionada_id else None
@@ -348,6 +493,13 @@ def gestionar_planes(ficha_id):
             f'Desarrollar y presentar la evidencia correspondiente a la actividad "{tarea_preseleccionada.titulo}". '
             'Demostrar el logro del resultado de aprendizaje asociado conforme a los criterios de evaluación.'
         )
+    elif nota_id and aprendiz_preseleccionado:
+        nota_origen = db.session.get(NotaObservador, nota_id)
+        if nota_origen and nota_origen.ficha_id == ficha_id and nota_origen.aprendiz_id == aprendiz_preseleccionado:
+            actividades_sugeridas = (
+                f'Plan de mejoramiento derivado de la observación del {nota_origen.fecha:%d/%m/%Y} '
+                f'({nota_origen.etiqueta_categoria}): {nota_origen.descripcion}'
+            )
     notas_observador = []
     if aprendiz_preseleccionado:
         notas_observador = (
@@ -365,7 +517,10 @@ def gestionar_planes(ficha_id):
                            actividades_sugeridas=actividades_sugeridas,
                            notas_observador=notas_observador,
                            aprendiz_preseleccionado=aprendiz_preseleccionado,
-                           fecha_limite_sugerida=fecha_limite_sugerida)
+                           fecha_limite_sugerida=fecha_limite_sugerida,
+                           resumen_planes=resumen_planes(planes),
+                           estados_plan=ESTADOS_PLAN,
+                           fases_proyecto=ETIQUETAS_FASE)
 
 
 @seguimiento_bp.route('/fichas/<int:ficha_id>/planes/<int:plan_id>/cumplir', methods=['POST'])
@@ -381,7 +536,7 @@ def cumplir_plan(ficha_id, plan_id):
         return redirect(url_for('seguimiento.gestionar_planes', ficha_id=ficha_id))
     if plan_existente.estado == 'pendiente' and not plan_existente.evidencia_url:
         flash('El aprendiz aún no ha enviado evidencia. Revísala antes de marcar el plan como cumplido.', 'warning')
-        return redirect(url_for('seguimiento.gestionar_planes', ficha_id=ficha_id))
+        return redirect(f"{url_for('seguimiento.gestionar_planes', ficha_id=ficha_id)}#plan-{plan_id}")
     if request.form.get('observaciones_instructor', '').strip():
         plan_existente.observaciones_instructor = request.form['observaciones_instructor'].strip()
         db.session.commit()
@@ -390,7 +545,110 @@ def cumplir_plan(ficha_id, plan_id):
         flash('Plan de mejoramiento marcado como cumplido.', 'success')
     else:
         flash('Plan no encontrado o ya fue cerrado.', 'error')
-    return redirect(url_for('seguimiento.gestionar_planes', ficha_id=ficha_id))
+    return redirect(f"{url_for('seguimiento.gestionar_planes', ficha_id=ficha_id)}#plan-{plan_id}")
+
+
+@seguimiento_bp.route('/fichas/<int:ficha_id>/planes/<int:plan_id>/devolver', methods=['POST'])
+@login_required
+def devolver_plan(ficha_id, plan_id):
+    ficha = _ficha_autorizada(ficha_id)
+    plan = db.session.get(PlanMejoramiento, plan_id)
+    if not ficha or not plan or plan.ficha_id != ficha_id:
+        flash('Plan no encontrado para esta ficha.', 'error')
+        return redirect(url_for('instructor.fichas'))
+    try:
+        devolver_evidencia_plan(plan, current_user.id, request.form.get('observaciones_instructor'))
+    except ReglaDebidoProceso as error:
+        db.session.rollback()
+        flash(str(error), 'error')
+    else:
+        flash('Evidencia devuelta al aprendiz con tus observaciones para ajuste.', 'success')
+    return redirect(f"{url_for('seguimiento.gestionar_planes', ficha_id=ficha_id)}#plan-{plan.id}")
+
+
+@seguimiento_bp.route('/fichas/<int:ficha_id>/planes/<int:plan_id>/editar', methods=['POST'])
+@login_required
+def editar_plan(ficha_id, plan_id):
+    ficha = _ficha_autorizada(ficha_id)
+    plan = db.session.get(PlanMejoramiento, plan_id)
+    if not ficha or not plan or plan.ficha_id != ficha_id:
+        flash('Plan no encontrado para esta ficha.', 'error')
+        return redirect(url_for('instructor.fichas'))
+    fecha_limite_str = (request.form.get('fecha_limite') or '').strip()
+    try:
+        fecha_limite = datetime.strptime(fecha_limite_str, '%Y-%m-%d') if fecha_limite_str else None
+    except ValueError:
+        flash('Fecha límite no válida.', 'error')
+        return redirect(f"{url_for('seguimiento.gestionar_planes', ficha_id=ficha_id)}#plan-{plan.id}")
+    try:
+        editar_plan_mejoramiento(
+            plan,
+            request.form.get('actividades'),
+            fecha_limite,
+            fase=request.form.get('fase') or None,
+        )
+    except ReglaDebidoProceso as error:
+        db.session.rollback()
+        flash(str(error), 'error')
+    else:
+        flash('Plan de mejoramiento actualizado.', 'success')
+    return redirect(f"{url_for('seguimiento.gestionar_planes', ficha_id=ficha_id)}#plan-{plan.id}")
+
+
+@seguimiento_bp.route('/fichas/<int:ficha_id>/planes/<int:plan_id>/anular', methods=['POST'])
+@login_required
+def anular_plan(ficha_id, plan_id):
+    ficha = _ficha_autorizada(ficha_id)
+    plan = db.session.get(PlanMejoramiento, plan_id)
+    if not ficha or not plan or plan.ficha_id != ficha_id:
+        flash('Plan no encontrado para esta ficha.', 'error')
+        return redirect(url_for('instructor.fichas'))
+    try:
+        anular_plan_mejoramiento(plan, current_user.id, request.form.get('motivo'))
+    except ReglaDebidoProceso as error:
+        db.session.rollback()
+        flash(str(error), 'error')
+    else:
+        flash('Plan de mejoramiento anulado. Se conserva en el expediente fuera del tope.', 'success')
+    return redirect(f"{url_for('seguimiento.gestionar_planes', ficha_id=ficha_id)}#plan-{plan.id}")
+
+
+@seguimiento_bp.route('/fichas/<int:ficha_id>/planes/<int:plan_id>/remitir-comite', methods=['POST'])
+@login_required
+def remitir_plan_comite(ficha_id, plan_id):
+    ficha = _ficha_autorizada(ficha_id)
+    plan = db.session.get(PlanMejoramiento, plan_id)
+    if not ficha or not plan or plan.ficha_id != ficha_id:
+        flash('Plan no encontrado para esta ficha.', 'error')
+        return redirect(url_for('instructor.fichas'))
+    try:
+        remitir_plan_vencido_a_comite(plan, ficha, current_user.id)
+    except ReglaDebidoProceso as error:
+        db.session.rollback()
+        flash(str(error), 'error')
+        return redirect(f"{url_for('seguimiento.gestionar_planes', ficha_id=ficha_id)}#plan-{plan.id}")
+    flash('Incumplimiento de plan remitido a comité en la bandeja de casos.', 'warning')
+    return redirect(f"{url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id)}#caso-{plan.aprendiz_id}")
+
+
+@seguimiento_bp.route('/fichas/<int:ficha_id>/planes/<int:plan_id>/constancia.pdf')
+@login_required
+def descargar_constancia_plan(ficha_id, plan_id):
+    ficha = _ficha_autorizada(ficha_id)
+    plan = db.session.get(PlanMejoramiento, plan_id)
+    if not ficha or not plan or plan.ficha_id != ficha_id:
+        flash('Plan no encontrado para esta ficha.', 'error')
+        return redirect(url_for('instructor.fichas'))
+    llamados_previos = LlamadoAtencion.query.filter_by(
+        ficha_id=ficha_id, aprendiz_id=plan.aprendiz_id
+    ).filter(LlamadoAtencion.anulado_en.is_(None)).all()
+    pdf = generar_constancia_plan_pdf(ficha, plan, llamados_previos=llamados_previos)
+    return send_file(
+        pdf,
+        mimetype='application/pdf',
+        as_attachment=True,
+        download_name=f'plan_mejoramiento_{ficha.codigo}_{plan.aprendiz.documento}_{plan.id}.pdf',
+    )
 
 
 @seguimiento_bp.route('/fichas/<int:ficha_id>/alertas/auto-evaluar', methods=['POST'])
@@ -504,12 +762,18 @@ def _generar_reporte_comite(ficha, aprendiz, alertas, timeline):
     ]
     datos_alertas = [['Fecha', 'Tipo / nivel', 'Estado', 'Detalle', 'Observaciones']]
     for alerta in alertas:
+        detalle_obs = alerta.observaciones or 'Sin observaciones'
+        if getattr(alerta, 'fecha_informe_comite', None):
+            detalle_obs = f'Informe radicado: {alerta.fecha_informe_comite:%d/%m/%Y}. {detalle_obs}'
+        if getattr(alerta, 'acta_comite', None):
+            decision = DECISIONES_COMITE.get(alerta.decision_comite or '', alerta.decision_comite or '')
+            detalle_obs = f'Acta {alerta.acta_comite} ({decision}). {detalle_obs}'
         datos_alertas.append([
             alerta.fecha_generada.strftime('%d/%m/%Y'),
             f'{alerta.tipo} · {alerta.nivel}',
             alerta.estado,
             alerta.mensaje,
-            alerta.observaciones or 'Sin observaciones',
+            detalle_obs,
         ])
     ancho_util = doc.width
     tabla_alertas = Table(datos_alertas, colWidths=[ancho_util*0.15, ancho_util*0.15, ancho_util*0.15, ancho_util*0.35, ancho_util*0.20], repeatRows=1, hAlign='CENTER')

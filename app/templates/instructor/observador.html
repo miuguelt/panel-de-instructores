@@ -3,38 +3,91 @@
 
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/instructor_comunes.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/seguimiento.css') }}">
 {% endblock %}
-
 
 {% block content %}
 {% set seguimiento_activa = 'observador' %}
 {% include 'instructor/_seguimiento_pestanas.html' %}
 
-<div class="card form-card" id="registrar">
-    <h2>Registrar una nota</h2>
+{% if resumen_observador is defined %}
+<section class="seg-kpi-grid" aria-label="Resumen del observador">
+    <div class="seg-kpi-card">
+        <strong>{{ resumen_observador.total }}</strong>
+        <span>Registros en bitácora</span>
+        <small>Historial fechado de la ficha</small>
+    </div>
+    <div class="seg-kpi-card is-success">
+        <strong>{{ resumen_observador.positiva }}</strong>
+        <span>Reconocimientos</span>
+        <small>Notas positivas registradas</small>
+    </div>
+    <div class="seg-kpi-card is-info">
+        <strong>{{ resumen_observador.neutra }}</strong>
+        <span>Observaciones neutras</span>
+        <small>Seguimiento descriptivo</small>
+    </div>
+    <div class="seg-kpi-card {{ 'is-danger' if resumen_observador.negativa else '' }}">
+        <strong>{{ resumen_observador.negativa }}</strong>
+        <span>Llamados / notas negativas</span>
+        <small>{{ resumen_observador.con_negativas }} aprendiz{{ '' if resumen_observador.con_negativas == 1 else 'ces' }} con registros</small>
+    </div>
+</section>
+{% endif %}
+
+<details class="card form-card" id="registrar" {% if request.args.get('aprendiz_id') or request.args.get('nota_tipo') or not notas %}open{% endif %}>
+    <summary><span>Registrar una nota en el observador</span></summary>
     <p class="text-muted">
         Deja constancia fechada de hechos de convivencia, puntualidad, compromiso o trabajo en equipo. El aprendiz verá la nota en su panel.
     </p>
-    <form method="POST">
+    <form method="POST" data-observador-form>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="form-row">
-            <div class="form-group flex-grow">
-                <label for="aprendiz_id">Aprendiz</label>
-                <select id="aprendiz_id" name="aprendiz_id" required>
-                    <option value="">Seleccionar aprendiz...</option>
-                    {% for ap in aprendices_bitacora %}
-                    <option value="{{ ap.id }}" {% if request.args.get('aprendiz_id')|int == ap.id or filtro_aprendiz == ap.id|string %}selected{% endif %}>
-                        {{ ap.apellidos }} {{ ap.nombre }} - {{ ap.documento }}{% if not ap.en_formacion %} ({{ ap.estado.replace('_', ' ')|lower }}){% endif %}
-                    </option>
-                    {% endfor %}
-                </select>
+        <input type="hidden" name="modo_registro" value="individual" data-observador-mode-input>
+
+        <div class="seg-action-bar">
+            <div class="seg-view-tabs" role="tablist" aria-label="Modo de selección de aprendices">
+                <button type="button" class="seg-view-tab is-active" role="tab" aria-selected="true" data-observador-mode="individual">Un aprendiz</button>
+                <button type="button" class="seg-view-tab" role="tab" aria-selected="false" data-observador-mode="multiple">Varios aprendices</button>
             </div>
             <div class="form-group">
                 <label for="fecha">Fecha del hecho</label>
                 <input type="date" id="fecha" name="fecha" value="{{ hoy.isoformat() if hoy else '' }}" max="{{ hoy.isoformat() if hoy else '' }}" required>
             </div>
         </div>
-        <div class="form-row">
+
+        <div class="form-group" data-observador-individual>
+            <label for="aprendiz_id">Aprendiz</label>
+            <select id="aprendiz_id" name="aprendiz_id" required>
+                <option value="">Seleccionar aprendiz...</option>
+                {% for ap in aprendices_bitacora %}
+                <option value="{{ ap.id }}" {% if request.args.get('aprendiz_id')|int == ap.id or filtro_aprendiz == ap.id|string %}selected{% endif %}>
+                    {{ ap.apellidos }} {{ ap.nombre }} - {{ ap.documento }}{% if not ap.en_formacion %} ({{ ap.estado.replace('_', ' ')|lower }}){% endif %}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group seg-multi-picker" data-observador-multiple hidden>
+            <div class="seg-multi-picker-tools">
+                <label for="observador-multi-search" class="sr-only">Buscar aprendiz para selección múltiple</label>
+                <input id="observador-multi-search" type="search" class="form-control" placeholder="Filtrar aprendices..." data-observador-multi-search>
+                <div class="seg-action-group">
+                    <button type="button" class="btn btn-sm btn-outline" data-observador-select-all>Seleccionar visibles</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-observador-clear-all>Limpiar</button>
+                    <span class="followup-results-count tabular-nums" data-observador-multi-count>0 seleccionados</span>
+                </div>
+            </div>
+            <div class="seg-multi-list" data-observador-multi-list>
+                {% for ap in aprendices %}
+                <label class="seg-multi-item" data-multi-name="{{ (ap.apellidos ~ ' ' ~ ap.nombre ~ ' ' ~ ap.documento)|lower }}">
+                    <input type="checkbox" name="aprendiz_ids" value="{{ ap.id }}" data-observador-multi-checkbox>
+                    <span>{{ ap.apellidos }} {{ ap.nombre }} ({{ ap.documento }})</span>
+                </label>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="seg-form-row">
             <div class="form-group">
                 <label for="tipo">Tipo</label>
                 <select id="tipo" name="tipo">
@@ -58,11 +111,15 @@
         </div>
         <button type="submit" class="btn btn-primary">Guardar observación</button>
     </form>
-</div>
+</details>
 
 {% if aprendices_bitacora %}
-<div class="card" style="padding: 24px; margin-top: 24px; border-radius: var(--radius);">
-    <h2 style="margin-top: 0;">Resumen por Aprendiz</h2>
+<details class="card seg-card-padded">
+    <summary><span>Resumen por aprendiz ({{ aprendices_bitacora|length }})</span></summary>
+    <div class="seg-toolbar">
+        <p class="text-muted">Conteo histórico de notas por aprendiz.</p>
+        <input type="search" class="form-control" placeholder="Filtrar aprendiz en resumen..." data-observador-resumen-search aria-label="Filtrar aprendiz en resumen">
+    </div>
     <div class="table-responsive" tabindex="0" role="region" aria-label="Tabla de resumen por aprendiz">
         <table class="resumen-tabla">
             <thead>
@@ -74,21 +131,21 @@
                     <th>Acciones</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody data-observador-resumen-body>
                 {% for ap in aprendices_bitacora %}
                 {% set conteo = resumen.get(ap.id, {}) if resumen else {} %}
-                <tr>
+                <tr data-resumen-row data-resumen-search="{{ (ap.apellidos ~ ' ' ~ ap.nombre ~ ' ' ~ ap.documento)|lower }}">
                     <td>
-                        <a href="{{ url_for('instructor.historial_aprendiz', ficha_id=ficha.id, aprendiz_id=ap.id) }}" style="color: inherit; text-decoration: none; font-weight: 600;" class="hover-link">
-                            {{ ap.apellidos }} {{ ap.nombre }}
+                        <a href="{{ url_for('instructor.historial_aprendiz', ficha_id=ficha.id, aprendiz_id=ap.id) }}" class="hover-link">
+                            <strong>{{ ap.apellidos }} {{ ap.nombre }}</strong>
                         </a>
                         {% if not ap.en_formacion %}
-                        <span class="badge badge-secondary" style="font-size: 11px;">{{ ap.estado.replace('_', ' ')|lower }}</span>
+                        <span class="badge badge-secondary">{{ ap.estado.replace('_', ' ')|lower }}</span>
                         {% endif %}
                     </td>
-                    <td><span class="contador contador-positiva">{{ conteo.get('positiva', 0) }}</span></td>
-                    <td><span class="contador contador-neutra">{{ conteo.get('neutra', 0) }}</span></td>
-                    <td><span class="contador contador-negativa">{{ conteo.get('negativa', 0) }}</span></td>
+                    <td class="tabular-nums"><span class="contador contador-positiva">{{ conteo.get('positiva', 0) }}</span></td>
+                    <td class="tabular-nums"><span class="contador contador-neutra">{{ conteo.get('neutra', 0) }}</span></td>
+                    <td class="tabular-nums"><span class="contador contador-negativa">{{ conteo.get('negativa', 0) }}</span></td>
                     <td>
                         <div class="acciones-rapidas">
                             <a href="{{ url_for('instructor.observador', ficha_id=ficha.id, aprendiz_id=ap.id, nota_tipo='positiva') }}#registrar"
@@ -104,16 +161,20 @@
             </tbody>
         </table>
     </div>
-</div>
+</details>
 {% endif %}
 
-<div class="card" style="padding: 24px; margin-top: 24px;" data-filter-region="observador-bitacora-filtros">
-    <h2 style="margin-top: 0;">Bitácora</h2>
-
-    <form method="GET" class="filtros-observador">
-        <div class="form-group" style="flex: 2;">
-            <label for="filtro-aprendiz">Aprendiz</label>
-            <select id="filtro-aprendiz" name="aprendiz_id">
+<div class="card seg-card-padded" data-filter-region="observador-bitacora-filtros">
+    <div class="seg-toolbar">
+        <div>
+            <span class="eyebrow">Historial completo</span>
+            <h2>Bitácora</h2>
+        </div>
+        <div class="seg-filters" role="search" aria-label="Filtrar bitácora del observador">
+            <label class="sr-only" for="obs-search">Buscar texto o aprendiz</label>
+            <input id="obs-search" class="form-control" type="search" placeholder="Buscar hecho o aprendiz..." data-observador-search>
+            <label class="sr-only" for="filtro-aprendiz">Aprendiz</label>
+            <select id="filtro-aprendiz" class="form-control" data-observador-aprendiz>
                 <option value="">Todos los aprendices</option>
                 {% for ap in aprendices_bitacora %}
                 <option value="{{ ap.id }}" {% if filtro_aprendiz == ap.id|string %}selected{% endif %}>
@@ -121,29 +182,40 @@
                 </option>
                 {% endfor %}
             </select>
-        </div>
-        <div class="form-group" style="flex: 1;">
-            <label for="filtro-tipo">Tipo de novedad</label>
-            <select id="filtro-tipo" name="tipo">
+            <label class="sr-only" for="filtro-tipo">Tipo de novedad</label>
+            <select id="filtro-tipo" class="form-control" data-observador-tipo>
                 <option value="">Todos los tipos</option>
-                <option value="positiva" {% if filtro_tipo == 'positiva' %}selected{% endif %}>⭐ Reconocimiento (Positiva)</option>
-                <option value="neutra" {% if filtro_tipo == 'neutra' %}selected{% endif %}>ℹ️ Observación (Neutra)</option>
-                <option value="negativa" {% if filtro_tipo == 'negativa' %}selected{% endif %}>⚠️ Llamado de atención (Negativa)</option>
+                <option value="positiva" {% if filtro_tipo == 'positiva' %}selected{% endif %}>⭐ Reconocimiento</option>
+                <option value="neutra" {% if filtro_tipo == 'neutra' %}selected{% endif %}>ℹ️ Observación</option>
+                <option value="negativa" {% if filtro_tipo == 'negativa' %}selected{% endif %}>⚠️ Negativa</option>
             </select>
+            <label class="sr-only" for="filtro-categoria">Dimensión</label>
+            <select id="filtro-categoria" class="form-control" data-observador-categoria>
+                <option value="">Todas las dimensiones</option>
+                {% for clave, etiqueta in categorias %}
+                <option value="{{ clave }}">{{ etiqueta }}</option>
+                {% endfor %}
+            </select>
+            <span class="followup-results-count tabular-nums" data-observador-count>{{ notas|length }} registros</span>
+            {% if filtro_aprendiz or filtro_tipo %}
+            <a href="{{ url_for('instructor.observador', ficha_id=ficha.id) }}" class="btn btn-sm btn-outline">Ver todo</a>
+            {% endif %}
         </div>
-        <div class="filtros-acciones">
-            <button type="submit" class="btn btn-primary">Filtrar</button>
-            <a href="{{ url_for('instructor.observador', ficha_id=ficha.id) }}" class="btn btn-outline">Limpiar</a>
-        </div>
-    </form>
+    </div>
 
     {% if notas %}
+    <div data-observador-list>
     {% for nota in notas %}
-    <div class="nota-card nota-{{ nota.tipo }}">
+    <article class="nota-card nota-{{ nota.tipo }}"
+             data-observador-card
+             data-obs-search="{{ (nota.aprendiz.apellidos ~ ' ' ~ nota.aprendiz.nombre ~ ' ' ~ nota.descripcion ~ ' ' ~ nota.etiqueta_categoria)|lower }}"
+             data-obs-aprendiz="{{ nota.aprendiz_id }}"
+             data-obs-tipo="{{ nota.tipo }}"
+             data-obs-categoria="{{ nota.categoria }}">
         <div class="nota-encabezado">
             <div>
                 <h3>{{ nota.aprendiz.apellidos }} {{ nota.aprendiz.nombre }}</h3>
-                <span class="nota-meta">
+                <span class="nota-meta tabular-nums">
                     {{ nota.fecha.strftime('%d/%m/%Y') }} ·
                     {{ nota.etiqueta_categoria }} ·
                     Registró {{ nota.autor.nombre if nota.autor else 'instructor retirado' }}
@@ -156,23 +228,30 @@
         </div>
         <p class="nota-texto">{{ nota.descripcion }}</p>
 
+        {% if nota.tipo == 'negativa' %}
+        <div class="seg-bridge-actions" aria-label="Acciones de seguimiento desde esta observación">
+            <a href="{{ url_for('seguimiento.casos_seguimiento', ficha_id=ficha.id, abrir_llamado=1, aprendiz_id=nota.aprendiz_id, nota_id=nota.id) }}" class="btn btn-sm btn-outline">Registrar llamado escrito</a>
+            <a href="{{ url_for('seguimiento.casos_seguimiento', ficha_id=ficha.id, abrir_caso=1, aprendiz_id=nota.aprendiz_id, nota_id=nota.id) }}" class="btn btn-sm btn-outline">Abrir caso</a>
+            <a href="{{ url_for('seguimiento.gestionar_planes', ficha_id=ficha.id, aprendiz_id=nota.aprendiz_id, nota_id=nota.id) }}" class="btn btn-sm btn-outline">Plan de mejoramiento</a>
+        </div>
+        {% endif %}
+
         {% if puede_gestionar_nota(nota) %}
         <div class="nota-acciones">
             <details class="u-w-full">
-                <summary style="cursor: pointer; font-weight: 600; color: var(--sena-green);">✏️ Editar</summary>
+                <summary>✏️ Editar</summary>
                 <form method="POST"
-                      action="{{ url_for('instructor.editar_nota_observador', ficha_id=ficha.id, nota_id=nota.id) }}"
-                      style="margin-top: 12px;">
+                      action="{{ url_for('instructor.editar_nota_observador', ficha_id=ficha.id, nota_id=nota.id) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="aprendiz_id" value="{{ nota.aprendiz_id }}">
 
-                    <div class="form-row">
+                    <div class="seg-form-row">
                         <div class="form-group">
                             <label for="fecha-{{ nota.id }}">Fecha</label>
                             <input type="date" id="fecha-{{ nota.id }}" name="fecha"
                                    value="{{ nota.fecha.isoformat() }}" max="{{ hoy.isoformat() }}">
                         </div>
-                        <div class="form-group flex-grow">
+                        <div class="form-group">
                             <label for="tipo-{{ nota.id }}">Tipo</label>
                             <select id="tipo-{{ nota.id }}" name="tipo">
                                 <option value="positiva" {% if nota.tipo == 'positiva' %}selected{% endif %}>Reconocimiento</option>
@@ -180,7 +259,7 @@
                                 <option value="negativa" {% if nota.tipo == 'negativa' %}selected{% endif %}>Llamado de atención</option>
                             </select>
                         </div>
-                        <div class="form-group flex-grow">
+                        <div class="form-group">
                             <label for="categoria-{{ nota.id }}">Dimensión</label>
                             <select id="categoria-{{ nota.id }}" name="categoria">
                                 {% for clave, etiqueta in categorias %}
@@ -207,8 +286,14 @@
             </form>
         </div>
         {% endif %}
-    </div>
+    </article>
     {% endfor %}
+    </div>
+    <div class="empty-state" data-observador-empty hidden>
+        <div class="empty-icon">🔎</div>
+        <h3>No hay registros que coincidan</h3>
+        <p>Prueba cambiando el texto, aprendiz, tipo o dimensión.</p>
+    </div>
     {% else %}
     <div class="empty-state">
         <div class="empty-icon">📓</div>
@@ -217,4 +302,9 @@
     </div>
     {% endif %}
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/seguimiento_pestanas.js') }}"></script>
+<script src="{{ url_for('static', filename='js/seguimiento.js') }}"></script>
 {% endblock %}

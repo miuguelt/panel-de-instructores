@@ -146,14 +146,24 @@
                         <p class="text-muted">Sin fecha límite registrada</p>
                         {% endif %}
                     </div>
-                    <span class="badge badge-{{ 'success' if plan.estado == 'cumplido' else 'danger' if plan.estado == 'vencido' else 'warning' }}">
-                        {{ {'pendiente': 'Pendiente', 'cumplido': 'Cumplido', 'vencido': 'Vencido'}[plan.estado] }}
+                    <span class="badge badge-{{ 'success' if plan.estado == 'cumplido' else ('danger' if plan.estado == 'vencido' else ('secondary' if plan.estado == 'anulado' else 'warning')) }}">
+                        {{ {'pendiente': 'Pendiente', 'requiere_ajustes': 'Requiere ajustes', 'cumplido': 'Cumplido', 'vencido': 'Vencido', 'anulado': 'Anulado'}.get(plan.estado, plan.estado) }}
                     </span>
                 </div>
                 {% if plan.estado == 'vencido' %}
                 <div class="learner-plan-notice learner-plan-notice-overdue" role="status">
                     <strong>La fecha límite ya pasó</strong>
                     <p>Habla con tu instructor para revisar los pasos que siguen.</p>
+                </div>
+                {% elif plan.estado == 'requiere_ajustes' %}
+                <div class="learner-plan-notice learner-plan-notice-pending" role="status">
+                    <strong>Tu instructor solicitó ajustes a la evidencia</strong>
+                    {% if plan.observaciones_instructor %}<p>{{ plan.observaciones_instructor }}</p>{% endif %}
+                </div>
+                {% elif plan.estado == 'anulado' %}
+                <div class="learner-plan-notice" role="status">
+                    <strong>Plan anulado</strong>
+                    {% if plan.motivo_anulacion %}<p>{{ plan.motivo_anulacion }}</p>{% endif %}
                 </div>
                 {% elif plan.estado == 'pendiente' and not plan.evidencia_url %}
                 <div class="learner-plan-notice learner-plan-notice-pending" role="status">
@@ -179,9 +189,9 @@
 
                 {% if plan.fecha_cumplimiento %}
                 <p class="text-muted">Cumplido el {{ plan.fecha_cumplimiento.strftime('%d/%m/%Y') }}.</p>
-                {% elif plan.estado == 'pendiente' %}
-                <details class="entrega-form learner-plan-evidence-form">
-                    <summary class="entrega-summary">📤 {{ 'Reemplazar evidencia' if plan.evidencia_url else 'Enviar evidencia' }}</summary>
+                {% elif plan.estado in ('pendiente', 'requiere_ajustes') %}
+                <details class="entrega-form learner-plan-evidence-form" {% if plan.estado == 'requiere_ajustes' %}open{% endif %}>
+                    <summary class="entrega-summary">📤 {{ 'Enviar evidencia corregida' if plan.estado == 'requiere_ajustes' else ('Reemplazar evidencia' if plan.evidencia_url else 'Enviar evidencia') }}</summary>
                     <form method="POST" action="{{ url_for('aprendiz.subir_evidencia_plan', ficha_id=ficha.id, plan_id=plan.id) }}" enctype="multipart/form-data" class="entrega-form-inner">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="form-group">

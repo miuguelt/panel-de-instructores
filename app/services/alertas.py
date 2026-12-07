@@ -643,6 +643,10 @@ def actualizar_alertas_ficha(ficha_id, ahora=None):
 
         activas = [a for a in contexto.alertas_de(aprendiz.id) if a.estado == 'activa']
         for alerta in activas:
+            # Casos abiertos manualmente o reabiertos por el instructor se conservan
+            # hasta que una persona registre su cierre explícito.
+            if getattr(alerta, 'origen_manual', False) or getattr(alerta, 'reabierta_en', None) is not None:
+                continue
             if alerta.tipo in (
                 'asistencia', 'academica', 'comite_desercion', 'observador'
             ) and alerta.tipo not in tipos_activos:
@@ -796,23 +800,35 @@ def cumplir_plan_mejoramiento(plan_id):
 
 
 def vencer_planes_pendientes(ahora=None, ficha_id=None):
-    """Marca vencidos los planes sin evidencia cuya fecha límite ya pasó.
+    """Marca vencidos los planes sin evidencia o en ajustes cuya fecha límite ya pasó.
 
-    Un plan con evidencia enviada espera la revisión del instructor: el
-    aprendiz cumplió a tiempo y no se le puede tratar como incumplido.
+    Un plan pendiente con evidencia enviada espera la revisión del instructor: el
+    aprendiz cumplió a tiempo y no se le puede tratar como incumplido. En cambio,
+    si fue devuelto para ajustes y venció el plazo sin nueva entrega, sí vence.
     """
     ahora = ahora or datetime.utcnow()
     consulta = PlanMejoramiento.query.filter(
-        PlanMejoramiento.estado == 'pendiente',
+        PlanMejoramiento.estado.in_(('pendiente', 'requiere_ajustes')),
+        PlanMejoramiento.anulado_en.is_(None),
         PlanMejoramiento.fecha_limite.isnot(None),
         PlanMejoramiento.fecha_limite < ahora,
-        PlanMejoramiento.evidencia_enviada_en.is_(None),
     )
     if ficha_id is not None:
         consulta = consulta.filter(PlanMejoramiento.ficha_id == ficha_id)
-    vencidos = consulta.all()
-    for plan in vencidos:
+    candidatos = consulta.all()
+    vencidos = []
+    for plan in candidatos:
+        if plan.estado == 'pendiente' and plan.evidencia_enviada_en is not None:
+            continue
+        if (
+            plan.estado == 'requiere_ajustes'
+            and plan.evidencia_enviada_en is not None
+            and plan.devuelto_en is not None
+            and plan.evidencia_enviada_en > plan.devuelto_en
+        ):
+            continue
         plan.estado = 'vencido'
+        vencidos.append(plan)
     if vencidos:
         db.session.commit()
     return len(vencidos)

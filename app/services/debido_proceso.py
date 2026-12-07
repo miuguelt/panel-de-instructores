@@ -218,7 +218,8 @@ def validar_plan(aprendiz_id, ficha, fecha_creacion, fecha_limite, fase=None):
         )
     planes = sum(
         1 for plan in PlanMejoramiento.query.filter_by(aprendiz_id=aprendiz_id, ficha_id=ficha.id)
-        if etapa_en(ficha, plan.fecha_creacion) == etapa
+        if plan.vigente
+        and etapa_en(ficha, plan.fecha_creacion) == etapa
         and (not por_fase or plan.fase == fase)
     )
     tope = MAX_PLANES_POR_ETAPA[etapa]
@@ -294,14 +295,21 @@ def armar_expediente(ficha, aprendiz, alertas, fecha_informe=None):
         .filter(LlamadoAtencion.anulado_en.is_(None))
         .order_by(LlamadoAtencion.fecha.asc(), LlamadoAtencion.id.asc()).all()
     )
-    planes = (
-        PlanMejoramiento.query.filter_by(aprendiz_id=aprendiz.id, ficha_id=ficha.id)
-        .order_by(PlanMejoramiento.fecha_creacion.asc()).all()
-    )
+    planes = [
+        plan for plan in (
+            PlanMejoramiento.query.filter_by(aprendiz_id=aprendiz.id, ficha_id=ficha.id)
+            .order_by(PlanMejoramiento.fecha_creacion.asc()).all()
+        )
+        if plan.vigente
+    ]
     if fecha_informe is None:
-        # El plazo corre desde la remisión del caso, no desde que se abre el expediente.
-        fechas = [a.fecha_escalada for a in alertas if getattr(a, 'fecha_escalada', None)]
-        fecha_informe = min(fechas) if fechas else date.today()
+        # El plazo corre desde la radicación formal del informe si existe, o desde la remisión.
+        fechas_informe = [a.fecha_informe_comite for a in alertas if getattr(a, 'fecha_informe_comite', None)]
+        if fechas_informe:
+            fecha_informe = min(fechas_informe)
+        else:
+            fechas = [a.fecha_escalada for a in alertas if getattr(a, 'fecha_escalada', None)]
+            fecha_informe = min(fechas) if fechas else date.today()
     return {
         'tipo_falta': tipo_falta_de(tipos),
         'fundamentos': fundamentos,

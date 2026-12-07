@@ -193,7 +193,7 @@ def test_ciclo_completo_tres_actas_firmas_anexos_y_descarga_separada(entorno_act
         assert actas['cierre'].numero_acta == '03'
         assert 'ANÁLISIS' in actas['inicio'].desarrollo
         assert 'Trimestre 1' in actas['avance'].titulo_reunion
-        assert 'Laura Gómez' in actas['cierre'].desarrollo
+        assert any(a['nombre'] == 'Laura Gómez' for a in actas['cierre'].datos_dict.get('tabla_aprendices_cierre', []))
 
         inicio_id = actas['inicio'].id
         avance_id = actas['avance'].id
@@ -499,28 +499,35 @@ def test_modal_datos_reunion_trazabilidad_y_subgrupos_actas(entorno_actas):
         assert '2. Aprendices matriculados a la fecha' in avance.desarrollo
         assert '3. Disponibilidad de ambientes, equipos, modalidad y materiales' in avance.desarrollo
         assert '4. Análisis de juicios evaluativos y detalle de competencias' in avance.desarrollo
-        assert avance.datos_dict.get('plantilla_modelo_version') == 2
+        assert avance.datos_dict.get('plantilla_modelo_version') == 3
+        assert avance.datos_dict.get('docx_layout_version') == 3
         assert len(avance.datos_dict.get('tabla_fases') or []) >= 2
         assert len(avance.datos_dict.get('tabla_competencias') or []) == 2
         assert len(inicio.datos_dict.get('resumen_alistamiento') or []) >= 4
         assert len(avance.datos_dict.get('resumen_indicadores') or []) >= 4
         assert len(cierre.datos_dict.get('resumen_cierre') or []) == 4
+        assert len(cierre.datos_dict.get('tabla_aprendices_cierre') or []) == 2
         assert 'Siendo las 11:15 del 15/05/2026' in avance.conclusiones
+
+        for acta_chk in (inicio, avance, cierre):
+            for prohibida in ('aprendiz(ces)', 'alerta(s)', 'plan(es)', 'caso(s)', 'competencia(s)', 'RAP(s)'):
+                assert prohibida not in acta_chk.desarrollo
+                assert prohibida not in acta_chk.conclusiones
 
         assert cierre is not None
         assert '1. Verificación del reporte oficial' in cierre.desarrollo
         assert '2. Consolidado de competencias desarrolladas' in cierre.desarrollo
         assert '3. Estado final de aprendices' in cierre.desarrollo
-        assert 'Aprendices en formación sin RAPs pendientes' in cierre.desarrollo
-        assert 'Aprendices en formación con RAPs pendientes por evaluar' in cierre.desarrollo
-        assert 'Aprendices con novedad académica' in cierre.desarrollo
+        assert 'aprendices sin RAPs pendientes' in cierre.desarrollo
+        assert 'aprendices con RAPs pendientes por evaluar' in cierre.desarrollo
+        assert 'aprendices con novedad académica' in cierre.desarrollo
         assert 'Siendo las 10:45 del 20/11/2026' in cierre.conclusiones
 
     # Verificar que las vistas previas HTML muestran las micro-tablas y la nueva jerarquía visual
     for aid, titulo_subtabla in (
         (inicio.id, 'Resumen ejecutivo del alistamiento inicial:'),
         (avance.id, 'Indicadores clave de seguimiento académico:'),
-        (cierre.id, 'Resumen cuantitativo del estado de aprendices:'),
+        (cierre.id, 'Estado final detallado de aprendices de la ficha:'),
     ):
         resp_prev = client.get(f'/instructor/fichas/{ficha_id}/formatos/actas/{aid}')
         assert resp_prev.status_code == 200
@@ -581,7 +588,8 @@ def test_actualizacion_automatica_borrador_antiguo_y_regeneracion(entorno_actas)
 
     with app.app_context():
         actualizada = db.session.get(ActaFicha, acta_id)
-        assert actualizada.datos_dict.get('plantilla_modelo_version') == 2
+        assert actualizada.datos_dict.get('plantilla_modelo_version') == 3
+        assert actualizada.datos_dict.get('docx_layout_version') == 3
         assert len(actualizada.datos_dict.get('tabla_competencias') or []) == 2
 
     resp_regen = client.post(
@@ -611,7 +619,73 @@ def test_cierre_sin_juicios_y_grupos_vacios(entorno_actas):
 
         borrador = construir_borrador_prellenado(ficha_vacia, 'cierre', hoy=date(2026, 12, 5))
         assert 'Sin competencias registradas' in borrador['desarrollo']
-        assert 'Ningún aprendiz cumple esta condición' in borrador['desarrollo']
-        assert 'Ningún aprendiz activo registra RAPs pendientes' in borrador['desarrollo']
-        assert 'No se registran aprendices con novedades' in borrador['desarrollo']
+        assert 'Sin aprendices registrados' in borrador['desarrollo']
+        assert borrador['datos_especificos']['tabla_aprendices_cierre'] == []
         assert len(borrador['datos_especificos']['resumen_cierre']) == 4
+
+
+def test_regeneracion_automatica_acta_aprobada_con_layout_antiguo(entorno_actas):
+    """Si un acta aprobada tiene docx_layout_version < 3, al descargar se regenera el DOCX preservando sus textos."""
+    from pathlib import Path
+
+    app = entorno_actas['app']
+    ficha_id = entorno_actas['ficha'].id
+    client = app.test_client()
+    _iniciar_sesion(client, 'miguel@sena.edu.co')
+
+    client.post(f'/instructor/fichas/{ficha_id}/formatos/actas/nueva/inicio')
+    with app.app_context():
+        acta = ActaFicha.query.filter_by(ficha_id=ficha_id, tipo='inicio').first()
+        acta_id = acta.id
+
+    client.post(
+        f'/instructor/fichas/{ficha_id}/formatos/actas/{acta_id}',
+        data={
+            'accion': 'aprobar',
+            'numero_acta': '01',
+            'titulo_reunion': 'ACTA APROBADA HEREDADA',
+            'ciudad': 'Vélez, Santander',
+            'fecha_reunion': '2026-12-03',
+            'hora_inicio': '08:00',
+            'hora_fin': '10:00',
+            'lugar_enlace': 'Sede Vélez',
+            'direccion_regional_centro': 'Regional Santander',
+            'agenda': '1. Agenda fija aprobada',
+            'objetivos': '1. Objetivo fijo aprobado',
+            'desarrollo': '1. Desarrollo aprobado manualmente.\nContenido intocable.',
+            'conclusiones': '1. Conclusión aprobada.',
+            'anexos_texto': 'Anexo aprobado.',
+            'compromisos_json': '[]',
+            'asistentes_json': '[]',
+            'anexos_imagenes_json': '[]',
+        },
+        follow_redirects=False,
+    )
+
+    with app.app_context():
+        acta = db.session.get(ActaFicha, acta_id)
+        ruta_vieja = Path(app.config['UPLOAD_FOLDER']) / acta.archivo_docx_ruta
+        ruta_vieja.write_bytes(b'DOCX-LEGACY-SIMULADO')
+        datos = dict(acta.datos_dict)
+        datos['docx_layout_version'] = 1
+        acta.datos_especificos_json = datos
+        acta.archivo_docx_hash = 'hash_viejo'
+        db.session.commit()
+
+    resp_dl = client.get(f'/instructor/fichas/{ficha_id}/formatos/actas/{acta_id}/descargar')
+    assert resp_dl.status_code == 200
+    assert resp_dl.data.startswith(b'PK')
+
+    doc = docx.Document(io.BytesIO(resp_dl.data))
+    assert len(doc.sections) == 1
+    assert 'GOR-F-084 V02' in ''.join(doc.sections[0].footer._element.itertext())
+    tbl = doc.tables[0]
+    assert tbl.rows[4].cells[0].paragraphs[0].paragraph_format.keep_with_next is not True
+    assert 'ACTA APROBADA HEREDADA' in tbl.rows[1].cells[0].text
+    assert 'Contenido intocable.' in tbl.rows[7].cells[0].text
+
+    with app.app_context():
+        refrescada = db.session.get(ActaFicha, acta_id)
+        assert refrescada.datos_dict.get('docx_layout_version') == 3
+        assert refrescada.archivo_docx_hash != 'hash_viejo'
+        assert refrescada.titulo_reunion == 'ACTA APROBADA HEREDADA'

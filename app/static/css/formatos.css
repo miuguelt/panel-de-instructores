@@ -467,8 +467,12 @@
 }
 
 .gor-subtable-wrap {
-    margin-top: 0.85rem;
+    margin: 0.7rem 0 0.85rem;
     overflow-x: auto;
+}
+
+.gor-subtable-wrap + .gor-rich-block {
+    margin-top: 0.85rem;
 }
 
 .gor-subtable {

@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
 
 _RE_TITULO_N1 = re.compile(r'^(\d+\.)\s+(.+)$')
@@ -17,13 +18,13 @@ COLOR_TEXTO_BASE = RGBColor(0x11, 0x18, 0x27)
 
 # (alineación, indent_base, indent_seccion, primera_linea, before_prev, before_ini, after, keep_next)
 _ESTILOS_LINEA: dict[str, tuple] = {
-    'titulo': (WD_ALIGN_PARAGRAPH.LEFT, 0.0, 0.0, 0.0, 8.0, 1.5, 3.0, True),
-    'subtitulo': (WD_ALIGN_PARAGRAPH.LEFT, 0.14, 0.14, 0.0, 5.5, 1.5, 2.5, True),
-    'item_num': (WD_ALIGN_PARAGRAPH.JUSTIFY, 0.28, 0.28, -0.22, 2.0, 1.0, 3.0, False),
-    'vineta': (WD_ALIGN_PARAGRAPH.JUSTIFY, 0.24, 0.32, -0.16, 1.5, 1.5, 2.5, False),
-    'subnum': (WD_ALIGN_PARAGRAPH.JUSTIFY, 0.44, 0.54, -0.22, 1.0, 1.0, 2.0, False),
-    'subinciso': (WD_ALIGN_PARAGRAPH.JUSTIFY, 0.40, 0.50, -0.18, 1.0, 1.0, 2.0, False),
-    'subvineta': (WD_ALIGN_PARAGRAPH.JUSTIFY, 0.40, 0.50, -0.16, 1.0, 1.0, 2.0, False),
+    'titulo': (WD_ALIGN_PARAGRAPH.LEFT, 0.0, 0.0, 0.0, 6.5, 1.5, 2.5, True),
+    'subtitulo': (WD_ALIGN_PARAGRAPH.LEFT, 0.14, 0.14, 0.0, 5.0, 1.5, 2.0, True),
+    'item_num': (WD_ALIGN_PARAGRAPH.JUSTIFY, 0.28, 0.28, -0.22, 1.5, 1.0, 2.5, False),
+    'vineta': (WD_ALIGN_PARAGRAPH.JUSTIFY, 0.24, 0.32, -0.16, 1.5, 1.5, 2.0, False),
+    'subnum': (WD_ALIGN_PARAGRAPH.JUSTIFY, 0.44, 0.54, -0.22, 1.0, 1.0, 1.8, False),
+    'subinciso': (WD_ALIGN_PARAGRAPH.JUSTIFY, 0.40, 0.50, -0.18, 1.0, 1.0, 1.8, False),
+    'subvineta': (WD_ALIGN_PARAGRAPH.JUSTIFY, 0.40, 0.50, -0.16, 1.0, 1.0, 1.8, False),
 }
 
 
@@ -73,7 +74,7 @@ def _set_cell_lines(
         p = primer_p if idx == 0 else cell.add_paragraph()
         p.paragraph_format.space_before = Pt(1.5)
         p.paragraph_format.space_after = Pt(1.5)
-        p.paragraph_format.line_spacing = 1.15
+        p.paragraph_format.line_spacing = 1.12
         if alignment is not None:
             p.alignment = alignment
         _escribir_run(p, texto, negrita=negrita, font_size_pt=font_size_pt)
@@ -170,7 +171,7 @@ def _renderizar_linea_rica(
     modo: str,
 ) -> bool:
     """Aplica formato y runs a una línea clasificada; retorna el estado actualizado de sección."""
-    p.paragraph_format.line_spacing = 1.15
+    p.paragraph_format.line_spacing = 1.12
     if tipo in _ESTILOS_LINEA:
         align, base_in, sec_in, first_in, sp_prev, sp_ini, sp_after, keep_next = _ESTILOS_LINEA[tipo]
         p.alignment = align
@@ -178,7 +179,8 @@ def _renderizar_linea_rica(
         p.paragraph_format.first_line_indent = Inches(first_in)
         p.paragraph_format.space_before = Pt(sp_prev if ya_habia else sp_ini)
         p.paragraph_format.space_after = Pt(sp_after)
-        if keep_next:
+        # Nunca aplicar keep_with_next al primer párrafo de la celda para no encadenar filas enteras.
+        if keep_next and ya_habia:
             p.paragraph_format.keep_with_next = True
     else:
         p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
@@ -186,8 +188,8 @@ def _renderizar_linea_rica(
         indent = 0.14 if (en_seccion and modo == 'seccion' and not es_cierre_formal) else 0.0
         p.paragraph_format.left_indent = Inches(indent)
         p.paragraph_format.first_line_indent = Inches(0.0)
-        p.paragraph_format.space_before = Pt(4 if es_cierre_formal and ya_habia else 1.5)
-        p.paragraph_format.space_after = Pt(2 if es_cierre_formal else 3.5)
+        p.paragraph_format.space_before = Pt(3.5 if es_cierre_formal and ya_habia else 1.5)
+        p.paragraph_format.space_after = Pt(2.0 if es_cierre_formal else 2.5)
 
     if tipo in ('titulo', 'subtitulo'):
         color = COLOR_VERDE_SENA if tipo == 'titulo' else COLOR_TITULO_OSCURO
@@ -206,39 +208,47 @@ def _renderizar_linea_rica(
     return en_seccion
 
 
-def _set_cell_rich_lines(
+def _obtener_parrafo_incremental(cell, primero_usado: bool):
+    """Obtiene el primer párrafo vacío o el cierre mínimo post-subtabla, o crea uno nuevo."""
+    if not primero_usado:
+        return cell.paragraphs[0]
+    children = list(cell._tc)
+    if len(children) >= 2 and children[-1].tag.endswith('}p') and children[-2].tag.endswith('}tbl'):
+        p_el = children[-1]
+        if not ''.join(p_el.itertext()).strip():
+            p = cell.paragraphs[-1]
+            p.clear()
+            return p
+    return cell.add_paragraph()
+
+
+def _agregar_bloque_rico(
     cell,
-    texto: str,
+    lineas: list[str],
     *,
     font_size_pt: float = 9.5,
     encabezado: str | None = None,
     extras: list[tuple[str, bool]] | None = None,
     modo: str = 'seccion',
-) -> None:
-    """Renderiza texto estructurado con jerarquía de 3 niveles, sangrías limpias y justificación."""
-    primer_p = _limpiar_celda(cell)
-    primero_usado = False
-    en_seccion = False
-
+    en_seccion: bool = False,
+    primero_usado: bool = False,
+) -> tuple[bool, bool]:
+    """Agrega un bloque de líneas jerárquicas a una celda existente; retorna ``(en_seccion, primero_usado)``."""
     def _nuevo_p():
         nonlocal primero_usado
-        if not primero_usado:
-            primero_usado = True
-            return primer_p
-        return cell.add_paragraph()
+        p = _obtener_parrafo_incremental(cell, primero_usado)
+        primero_usado = True
+        return p
 
     if encabezado:
         p = _nuevo_p()
         p.alignment = WD_ALIGN_PARAGRAPH.LEFT
         p.paragraph_format.space_before = Pt(1.5)
-        p.paragraph_format.space_after = Pt(3.5)
-        p.paragraph_format.line_spacing = 1.15
-        p.paragraph_format.keep_with_next = True
+        p.paragraph_format.space_after = Pt(2.5)
+        p.paragraph_format.line_spacing = 1.12
+        # El encabezado de celda (p[0]) no lleva keep_with_next para no forzar saltos de fila completa.
+        p.paragraph_format.keep_with_next = False
         _escribir_run(p, encabezado, negrita=True, font_size_pt=font_size_pt, color=COLOR_TEXTO_BASE)
-
-    lineas = [ln.rstrip() for ln in (texto or '').splitlines()]
-    if not any(lineas) and not encabezado and not extras:
-        return
 
     for raw in lineas:
         if not raw.strip():
@@ -251,22 +261,51 @@ def _set_cell_rich_lines(
         )
 
     for txt_extra, negrita in extras or ():
+        ya_habia = primero_usado
         p = _nuevo_p()
-        p.paragraph_format.line_spacing = 1.15
+        p.paragraph_format.line_spacing = 1.12
         if negrita:
             p.alignment = WD_ALIGN_PARAGRAPH.LEFT
             p.paragraph_format.left_indent = Inches(0.14 if en_seccion else 0.0)
-            p.paragraph_format.space_before = Pt(6 if primero_usado else 1.5)
-            p.paragraph_format.space_after = Pt(2.5)
-            p.paragraph_format.keep_with_next = True
+            p.paragraph_format.space_before = Pt(5.5 if ya_habia else 1.5)
+            p.paragraph_format.space_after = Pt(2.0)
+            p.paragraph_format.keep_with_next = ya_habia
             _escribir_run(p, txt_extra, negrita=True, font_size_pt=font_size_pt, color=COLOR_TITULO_OSCURO)
         else:
             p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
             p.paragraph_format.left_indent = Inches(0.32 if en_seccion else 0.24)
             p.paragraph_format.first_line_indent = Inches(-0.16)
             p.paragraph_format.space_before = Pt(1.5)
-            p.paragraph_format.space_after = Pt(2.5)
+            p.paragraph_format.space_after = Pt(2.0)
             _escribir_con_etiqueta_negrita(p, txt_extra, font_size_pt=font_size_pt)
+
+    return en_seccion, primero_usado
+
+
+def _set_cell_rich_lines(
+    cell,
+    texto: str,
+    *,
+    font_size_pt: float = 9.5,
+    encabezado: str | None = None,
+    extras: list[tuple[str, bool]] | None = None,
+    modo: str = 'seccion',
+) -> None:
+    """Renderiza texto estructurado con jerarquía de 3 niveles, sangrías limpias y justificación."""
+    _limpiar_celda(cell)
+    lineas = [ln.rstrip() for ln in (texto or '').splitlines()]
+    if not any(lineas) and not encabezado and not extras:
+        return
+    _agregar_bloque_rico(
+        cell,
+        lineas,
+        font_size_pt=font_size_pt,
+        encabezado=encabezado,
+        extras=extras,
+        modo=modo,
+        en_seccion=False,
+        primero_usado=False,
+    )
 
 
 def _agregar_texto(
@@ -278,9 +317,23 @@ def _agregar_texto(
     keep_with_next: bool = False,
 ) -> None:
     """Agrega un párrafo simple alineado a la izquierda al final de una celda."""
-    p = cell.add_paragraph()
+    p = _obtener_parrafo_incremental(cell, primero_usado=bool(cell.paragraphs[0].text.strip() or cell.tables))
     p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-    p.paragraph_format.space_before = Pt(5 if negrita else 1.5)
+    p.paragraph_format.space_before = Pt(4.5 if negrita else 1.5)
     p.paragraph_format.space_after = Pt(2)
-    p.paragraph_format.keep_with_next = keep_with_next
+    p.paragraph_format.keep_with_next = keep_with_next and len(cell.paragraphs) > 1
     _escribir_run(p, texto, negrita=negrita, font_size_pt=font_size_pt)
+
+
+__all__ = [
+    'COLOR_TEXTO_BASE',
+    'COLOR_TITULO_OSCURO',
+    'COLOR_VERDE_SENA',
+    '_agregar_bloque_rico',
+    '_agregar_texto',
+    '_escribir_run',
+    '_limpiar_celda',
+    '_set_cell_lines',
+    '_set_cell_rich_lines',
+    'qn',
+]
