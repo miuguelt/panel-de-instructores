@@ -242,6 +242,17 @@ async function evaluarVista(ancho, zoomFactor = 1) {
     }, zoomFactor);
   }
   await page.evaluate(() => window.DevBrainProseLayout && window.DevBrainProseLayout.refresh());
+  // Entry animations (e.g. modalSlideUp with an overshooting cubic-bezier) scale
+  // boxes above 1 mid-flight; getBoundingClientRect includes transforms, so a
+  // measurement taken under load could read 768.33 px instead of 768 px.
+  // Jump every animation to its final state to measure the resting layout.
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      const { iterations } = animation.effect.getComputedTiming();
+      if (Number.isFinite(iterations)) animation.finish();
+      else animation.cancel(); // infinite loops cannot finish(); drop them
+    }
+  });
 
   const reporte = await page.evaluate(() => {
     const medir = id => {

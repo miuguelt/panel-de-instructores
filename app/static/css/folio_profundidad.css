@@ -1,0 +1,217 @@
+/* =====================================================================
+   FOLIO PROFUNDIDAD — Capa final de elegancia: bordes luminosos,
+   sombras en capas, cristal translúcido y hover coherente.
+   Se carga después de folio_dinamismo.css y reutiliza sus tokens.
+   ===================================================================== */
+
+:root {
+    --folio-elev-3: 0 2px 6px rgba(15, 23, 42, 0.08), 0 24px 48px -12px rgba(15, 23, 42, 0.22), 0 12px 32px -14px var(--accent-glow), inset 0 1px 0 var(--folio-rim-light);
+    --folio-elev-inset: inset 0 1px 3px rgba(15, 23, 42, 0.08), inset 0 0 0 1px rgba(15, 23, 42, 0.03);
+    --folio-elev-ctrl: 0 1px 2px rgba(15, 23, 42, 0.06), inset 0 1px 0 var(--folio-rim-light);
+    --folio-elev-ctrl-hover: 0 4px 12px -2px rgba(15, 23, 42, 0.12), inset 0 1px 0 var(--folio-rim-light);
+    --folio-glass-tint: linear-gradient(180deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0) 55%);
+    --folio-row-accent: inset 3px 0 0 var(--accent-primary);
+}
+
+[data-theme="ocean"],
+[data-theme="dark"] {
+    --folio-elev-3: 0 4px 12px rgba(2, 8, 16, 0.5), 0 28px 56px -12px rgba(2, 8, 16, 0.7), 0 14px 36px -14px rgba(14, 165, 233, 0.22), inset 0 1px 0 var(--folio-rim-light);
+    --folio-elev-inset: inset 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+    --folio-elev-ctrl: 0 1px 2px rgba(0, 0, 0, 0.3), inset 0 1px 0 var(--folio-rim-light);
+    --folio-elev-ctrl-hover: 0 6px 14px -2px rgba(0, 0, 0, 0.45), inset 0 1px 0 var(--folio-rim-light);
+    --folio-glass-tint: linear-gradient(180deg, rgba(186, 230, 253, 0.06) 0%, rgba(186, 230, 253, 0) 55%);
+}
+
+/* ---------- Superficies de módulo: cristal + borde luminoso + elevación ---------- */
+.table-responsive,
+.table-container,
+.tools-accordion,
+.aprendiz-entregas-card,
+.material-card,
+.tarea-card,
+.planeacion-card,
+.gantt-card,
+.attendance-save-bar {
+    background-color: var(--surface-glass);
+    background-image: var(--folio-glass-tint);
+    backdrop-filter: var(--blur-glass-subtle);
+    -webkit-backdrop-filter: var(--blur-glass-subtle);
+    border: 1px solid var(--border-glass);
+    box-shadow: var(--folio-elev-1);
+    transition: transform 220ms var(--folio-ease),
+                box-shadow 220ms var(--folio-ease),
+                border-color 220ms var(--folio-ease);
+}
+
+/* Velo de luz superior en tarjetas generales */
+.card,
+.auth-card,
+.viz-panel {
+    background-image: var(--folio-glass-tint);
+}
+
+.card:hover,
+.viz-panel:hover,
+.table-responsive:hover,
+.table-container:hover {
+    border-color: var(--border-glass-strong);
+}
+
+/* Tarjetas accionables: elevación al pasar o enfocar */
+.tarea-card:hover,
+.tarea-card:focus-within,
+.material-card:hover,
+.material-card:focus-within,
+.aprendiz-entregas-card:hover,
+.planeacion-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--folio-elev-2);
+    border-color: var(--accent-primary);
+}
+
+/* ---------- Tablas: filas vivas con acento lateral ---------- */
+.table tbody tr {
+    transition: background-color 160ms var(--folio-ease), box-shadow 160ms var(--folio-ease);
+}
+
+.table tbody tr:hover {
+    background-color: var(--surface-hover);
+    box-shadow: var(--folio-row-accent);
+}
+
+.table thead th {
+    box-shadow: inset 0 -1px 0 var(--border-glass), inset 0 1px 0 var(--folio-rim-light);
+}
+
+/* ---------- Modales: elevación máxima y velo translúcido ---------- */
+.app-modal-overlay {
+    background-color: rgba(15, 23, 42, 0.38);
+}
+
+.app-modal-content,
+.modal-content-base {
+    box-shadow: var(--folio-elev-3);
+    border: 1px solid var(--border-glass-strong);
+    background-image: var(--folio-glass-tint);
+}
+
+/* ---------- Controles secundarios con respuesta física ---------- */
+.btn-secondary,
+.btn-outline,
+.btn-outline-primary,
+.btn-outline-secondary,
+.btn-outline-danger,
+.btn-outline-success,
+.btn-outline-warning,
+.btn-outline-info,
+.btn-danger,
+.btn-success,
+.btn-warning,
+.btn-info {
+    box-shadow: var(--folio-elev-ctrl);
+}
+
+.btn-secondary:hover:not(:disabled),
+.btn-outline-primary:hover:not(:disabled),
+.btn-outline-secondary:hover:not(:disabled),
+.btn-outline-danger:hover:not(:disabled),
+.btn-outline-success:hover:not(:disabled),
+.btn-outline-warning:hover:not(:disabled),
+.btn-outline-info:hover:not(:disabled),
+.btn-danger:hover:not(:disabled),
+.btn-success:hover:not(:disabled),
+.btn-warning:hover:not(:disabled),
+.btn-info:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: var(--folio-elev-ctrl-hover);
+}
+
+.btn:active:not(:disabled) {
+    transform: translateY(1px) scale(0.99);
+}
+
+.btn-ghost:hover:not(:disabled) {
+    background-color: var(--surface-hover);
+}
+
+/* Pestañas de ficha: indicador activo luminoso */
+.ficha-nav a:hover {
+    background-color: var(--surface-hover);
+}
+
+.ficha-nav a.is-active {
+    box-shadow: inset 0 -2px 0 var(--accent-primary), 0 2px 8px -2px var(--accent-glow);
+}
+
+/* Campos: borde reforzado al pasar y pozo sutil */
+.form-control:hover:not(:focus):not(:disabled) {
+    border-color: var(--border-glass-strong, var(--border-control));
+}
+
+.viz-bar-track,
+.table-progress-track,
+.experience-progress {
+    box-shadow: var(--folio-elev-inset);
+}
+
+/* Alertas e insignias con borde translúcido y luz interior */
+.alert {
+    box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.08), inset 0 1px 0 var(--folio-rim-light);
+}
+
+/* ---------- Respaldo sin backdrop-filter o con transparencia reducida ---------- */
+@supports not (backdrop-filter: blur(1px)) {
+    .table-responsive,
+    .table-container,
+    .tools-accordion,
+    .aprendiz-entregas-card,
+    .material-card,
+    .tarea-card,
+    .planeacion-card,
+    .gantt-card,
+    .attendance-save-bar {
+        background-color: var(--surface-data);
+        background-image: none;
+    }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    .table-responsive,
+    .table-container,
+    .tools-accordion,
+    .aprendiz-entregas-card,
+    .material-card,
+    .tarea-card,
+    .planeacion-card,
+    .gantt-card,
+    .attendance-save-bar,
+    .card,
+    .auth-card,
+    .viz-panel,
+    .app-modal-content,
+    .modal-content-base {
+        background-color: var(--surface-data);
+        background-image: none;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+
+    .app-modal-overlay {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        background-color: rgba(15, 23, 42, 0.6);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tarea-card:hover,
+    .tarea-card:focus-within,
+    .material-card:hover,
+    .material-card:focus-within,
+    .aprendiz-entregas-card:hover,
+    .planeacion-card:hover,
+    .btn:hover:not(:disabled),
+    .btn:active:not(:disabled) {
+        transform: none;
+    }
+}
