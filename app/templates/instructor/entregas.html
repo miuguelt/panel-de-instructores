@@ -1,25 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Entregas - {{ tarea.titulo }} - SENA Control<script>
-    (function () {
-        var focused = document.querySelector('.entrega-card.is-focused-learner');
-        if (focused && typeof focused.scrollIntoView === 'function') {
-            focused.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-    })();
-</script>
-{% endblock %}
+{% block title %}Entregas - {{ tarea.titulo }} - SENA Control{% endblock %}
 
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/grupo_chat.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/entregas.css') }}">
-<script>
-    (function () {
-        var focused = document.querySelector('.entrega-card.is-focused-learner');
-        if (focused && typeof focused.scrollIntoView === 'function') {
-            focused.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-    })();
-</script>
 {% endblock %}
 
 
@@ -307,33 +291,61 @@
                 ('Por calificar', stats.sin_calificar, 'warning')], 'Revisión de las entregas') }}
 </section>
 
-{% if puede_editar_tarea %}<form id="evaluacion-masiva" method="POST"
+{% if puede_editar_tarea %}
+{% if total_ent > 0 %}
+<form id="evaluacion-masiva" method="POST"
       action="{{ url_for('instructor.evaluar_entregas_en_bloque', tarea_id=tarea.id) }}"
       class="evaluacion-masiva">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="evaluacion-masiva-header">
         <div>
             <h3 class="evaluacion-masiva-title">Evaluación masiva</h3>
-            <small class="text-muted">Selecciona las entregas que recibirán la misma nota y retroalimentación.</small>
+            <small class="text-muted">Marca las entregas abajo o usa un acceso rápido para aplicarles la misma nota y resultado.</small>
         </div>
-        <label class="label-masiva">
-            <input type="checkbox" id="seleccionar-entregas" class="checkbox-masiva">
-            Seleccionar todas las entregas
-        </label>
+        <div class="evaluacion-masiva-controles">
+            <button type="button" id="seleccionar-pendientes" class="btn btn-sm btn-outline"
+                    {% if stats.sin_calificar == 0 %}disabled{% endif %}>
+                Seleccionar pendientes ({{ stats.sin_calificar }})
+            </button>
+            <label class="label-masiva">
+                <input type="checkbox" id="seleccionar-entregas" class="checkbox-masiva">
+                Todas ({{ total_ent }})
+            </label>
+            <button type="button" id="limpiar-seleccion-masiva" class="btn btn-sm btn-outline" hidden>
+                Limpiar
+            </button>
+        </div>
     </div>
     <div class="evaluacion-masiva-grid">
-        <input type="text" name="calificacion_general" placeholder="Nota común" maxlength="10" required>
-        <select name="estado_revision_general" aria-label="Estado de las entregas">
-            <option value="aprobada">Aprobadas</option>
-            <option value="rechazada">Requieren ajustes</option>
-        </select>
-        <textarea name="feedback_general" placeholder="Retroalimentación común (opcional)" rows="1"></textarea>
+        <div class="evaluacion-masiva-campo">
+            <label for="masiva-nota">Nota común <span aria-hidden="true">*</span></label>
+            <input id="masiva-nota" type="text" name="calificacion_general" placeholder="Ej: 4.5 o A" maxlength="10" required>
+        </div>
+        <div class="evaluacion-masiva-campo">
+            <label for="masiva-estado">Resultado</label>
+            <select id="masiva-estado" name="estado_revision_general">
+                <option value="aprobada">Aprobadas</option>
+                <option value="rechazada">Requieren ajustes</option>
+            </select>
+        </div>
+        <div class="evaluacion-masiva-campo">
+            <label for="masiva-feedback">Retroalimentación común (opcional)</label>
+            <textarea id="masiva-feedback" name="feedback_general" placeholder="Comentario común para las entregas seleccionadas..." rows="1"></textarea>
+        </div>
     </div>
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;">
-        <small id="entregas-seleccionadas" class="text-muted">0 entregas seleccionadas</small>
-        <button type="submit" id="guardar-evaluacion-masiva" class="btn btn-primary" disabled>Evaluar seleccionadas</button>
+    <div class="evaluacion-masiva-footer">
+        <small id="entregas-seleccionadas" class="text-muted" aria-live="polite">
+            Marca una o más entregas abajo para habilitar la calificación masiva.
+        </small>
+        <button type="submit" id="guardar-evaluacion-masiva" class="btn btn-primary" disabled>Calificar seleccionadas</button>
     </div>
-</form>{% endif %}
+</form>
+{% else %}
+<div class="card alerta-info-card">
+    <p class="text-muted" style="margin: 0;">Aún no hay entregas enviadas. Cuando los aprendices suban sus evidencias, aquí podrás calificarlas de forma individual o masiva.</p>
+</div>
+{% endif %}
+{% endif %}
 
 <div class="entregas-grid">
     {% for ap in aprendices %}
@@ -389,11 +401,11 @@
             </div>
         </div>
 
-        {% if entrega %}
+        {% if entrega and puede_editar_tarea %}
         <label class="seleccion-entrega">
             <input type="checkbox" name="entrega_ids" value="{{ entrega.id }}" form="evaluacion-masiva"
                    data-entrega-checkbox data-entrega-calificada="{{ 'true' if entrega.calificada else 'false' }}">
-            Seleccionar para evaluación masiva
+            Incluir en calificación masiva
         </label>
         {% endif %}
 
@@ -540,55 +552,127 @@
         if (!form) return;
         var checks = Array.prototype.slice.call(document.querySelectorAll('[data-entrega-checkbox]'));
         var selectAll = document.getElementById('seleccionar-entregas');
+        var selectPending = document.getElementById('seleccionar-pendientes');
+        var clearSelection = document.getElementById('limpiar-seleccion-masiva');
+        var notaInput = document.getElementById('masiva-nota');
         var submit = document.getElementById('guardar-evaluacion-masiva');
         var counter = document.getElementById('entregas-seleccionadas');
+        var confirmadoEnvio = false;
 
         function update() {
             var selected = checks.filter(function (check) { return check.checked; });
-            submit.disabled = selected.length === 0;
-            counter.textContent = selected.length + (selected.length === 1 ? ' entrega seleccionada' : ' entregas seleccionadas');
-            selected.forEach(function (check) {
+            var totalSelected = selected.length;
+            var yaEvaluadas = selected.filter(function (check) {
+                return check.dataset.entregaCalificada === 'true';
+            }).length;
+            var pendientesSel = totalSelected - yaEvaluadas;
+
+            submit.disabled = totalSelected === 0;
+            submit.textContent = totalSelected > 0
+                ? 'Calificar ' + totalSelected + (totalSelected === 1 ? ' entrega' : ' entregas')
+                : 'Calificar seleccionadas';
+
+            if (clearSelection) {
+                clearSelection.hidden = totalSelected === 0;
+            }
+
+            if (totalSelected === 0) {
+                counter.textContent = 'Marca una o más entregas abajo para habilitar la calificación masiva.';
+            } else {
+                var detalle = totalSelected + (totalSelected === 1 ? ' entrega seleccionada' : ' entregas seleccionadas');
+                var partes = [];
+                if (pendientesSel > 0) {
+                    partes.push(pendientesSel + (pendientesSel === 1 ? ' pendiente' : ' pendientes'));
+                }
+                if (yaEvaluadas > 0) {
+                    partes.push(yaEvaluadas + (yaEvaluadas === 1 ? ' ya calificada (se actualizará)' : ' ya calificadas (se actualizarán)'));
+                }
+                counter.textContent = partes.length ? detalle + ' · ' + partes.join(' · ') : detalle;
+            }
+
+            checks.forEach(function (check) {
                 var card = document.querySelector('[data-entrega-card="' + check.value + '"]');
-                if (card) card.classList.add('is-seleccionada');
+                if (card) card.classList.toggle('is-seleccionada', check.checked);
             });
-            checks.filter(function (check) { return !check.checked; }).forEach(function (check) {
-                var card = document.querySelector('[data-entrega-card="' + check.value + '"]');
-                if (card) card.classList.remove('is-seleccionada');
-            });
-            selectAll.checked = checks.length > 0 && selected.length === checks.length;
+            if (selectAll) {
+                selectAll.checked = checks.length > 0 && totalSelected === checks.length;
+                selectAll.indeterminate = totalSelected > 0 && totalSelected < checks.length;
+            }
         }
 
         checks.forEach(function (check) { check.addEventListener('change', update); });
-        selectAll.addEventListener('change', function () {
-            checks.forEach(function (check) { check.checked = selectAll.checked; });
-            update();
-        });
+        if (selectAll) {
+            selectAll.addEventListener('change', function () {
+                checks.forEach(function (check) { check.checked = selectAll.checked; });
+                update();
+            });
+        }
+        if (selectPending) {
+            selectPending.addEventListener('click', function () {
+                checks.forEach(function (check) {
+                    check.checked = check.dataset.entregaCalificada !== 'true';
+                });
+                update();
+            });
+        }
+        if (clearSelection) {
+            clearSelection.addEventListener('click', function () {
+                checks.forEach(function (check) { check.checked = false; });
+                update();
+            });
+        }
         form.addEventListener('submit', function (event) {
+            if (confirmadoEnvio) {
+                confirmadoEnvio = false;
+                return;
+            }
             var selected = checks.filter(function (check) { return check.checked; });
             if (selected.length === 0) {
                 event.preventDefault();
                 if (checks[0]) checks[0].focus();
-                window.mostrarAviso('Selecciona al menos una entrega para evaluar.', {
-                    title: 'Selecciona una entrega',
-                    intent: 'warning'
-                });
+                if (typeof window.mostrarAviso === 'function') {
+                    window.mostrarAviso('Selecciona al menos una entrega para calificar.', {
+                        title: 'Selecciona una entrega',
+                        intent: 'warning'
+                    });
+                }
+                return;
+            }
+            if (notaInput && !notaInput.value.trim()) {
+                event.preventDefault();
+                notaInput.focus();
+                if (typeof window.mostrarAviso === 'function') {
+                    window.mostrarAviso('Escribe la nota común antes de aplicar la calificación.', {
+                        title: 'Falta la nota',
+                        intent: 'warning'
+                    });
+                }
                 return;
             }
             var yaEvaluadas = selected.filter(function (check) {
                 return check.dataset.entregaCalificada === 'true';
             }).length;
-            if (yaEvaluadas > 0) {
+            if (yaEvaluadas > 0 && typeof window.confirmarAccion === 'function') {
                 event.preventDefault();
-                window.confirmarYEnviarFormulario(
-                    form,
-                    'Seleccionó ' + yaEvaluadas + ' entrega(s) ya evaluada(s). La nueva evaluación reemplazará la nota y la retroalimentación actuales.',
+                var submitter = event.submitter || submit;
+                window.confirmarAccion(
+                    'Seleccionaste ' + yaEvaluadas + ' entrega' + (yaEvaluadas === 1 ? '' : 's') +
+                    ' ya calificada' + (yaEvaluadas === 1 ? '' : 's') +
+                    '. La nueva calificación reemplazará la nota y la retroalimentación actuales.',
                     {
-                        title: 'Reemplazar evaluación',
-                        confirmLabel: 'Reemplazar evaluación',
+                        title: 'Reemplazar calificación',
+                        confirmLabel: 'Sí, reemplazar',
                         intent: 'warning'
-                    },
-                    event.submitter
-                );
+                    }
+                ).then(function (confirmado) {
+                    if (!confirmado) return;
+                    confirmadoEnvio = true;
+                    if (typeof form.requestSubmit === 'function') {
+                        form.requestSubmit(submitter);
+                    } else {
+                        form.submit();
+                    }
+                });
             }
         });
         update();

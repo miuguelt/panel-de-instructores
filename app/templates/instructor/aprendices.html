@@ -9,14 +9,19 @@
 
 {% block content %}
 {% from 'components/_viz.html' import barra, apilada %}
+{% from 'components/_modal_cargar_reporte.html' import modal_cargar_reporte %}
 <div class="page-header">
     <div class="page-title-cluster">
         <h1><i data-lucide="users" class="icon-lg" aria-hidden="true"></i> Aprendices</h1>
     </div>
     <div class="page-header-actions">
+        <button type="button" class="btn btn-primary btn-sm" onclick="abrirModal('modal-cargar-aprendices')" aria-haspopup="dialog">
+            <i data-lucide="upload" class="icon-sm" aria-hidden="true"></i> Actualizar reporte
+        </button>
         <a href="#selector-aprendiz" class="btn btn-outline btn-sm"><i data-lucide="dices" class="icon-sm" aria-hidden="true"></i> ¿Quién participa?</a>
     </div>
 </div>
+{{ modal_cargar_reporte('modal-cargar-aprendices', url_for('instructor.cargar_excel', ficha_id=ficha.id), titulo='Actualizar grupo y juicios', ficha=ficha, retorno='aprendices', ultima_carga=ultima_carga_juicios, eyebrow='SOFIA Plus', input_id='input-archivo-aprendices-modal') }}
 
 {% if estado_seleccionado == 'todos' %}
 {% set aprendices_selector = aprendices_administrables %}
@@ -48,15 +53,15 @@
 </section>
 
 {# ============================================================
-   HERRAMIENTAS Y CARGA AGRUPADAS (COLAPSABLE PARA PRIORIZAR MÓVIL)
+   ACCESO DE APRENDICES (QR Y ENLACE) Y CONFIGURACIÓN DEL GRUPO
    ============================================================ #}
 <details class="card tools-accordion" id="herramientas-card">
     <summary class="tools-summary">
         <div class="tools-summary-main">
-            <span class="tools-summary-icon" aria-hidden="true"><i data-lucide="upload" class="icon-md"></i></span>
+            <span class="tools-summary-icon" aria-hidden="true"><i data-lucide="qr-code" class="icon-md"></i></span>
             <div>
-                <strong class="tools-summary-title">Actualizar el grupo y compartir el acceso</strong>
-                <p class="tools-summary-desc text-muted">Carga la lista o el reporte de juicios y comparte el enlace de ingreso de los aprendices.</p>
+                <strong class="tools-summary-title">Compartir acceso con aprendices (QR y enlace)</strong>
+                <p class="tools-summary-desc text-muted">Proyecta el código QR en el ambiente o copia el enlace directo para que ingresen con su documento.</p>
             </div>
         </div>
         <span class="tools-summary-action">
@@ -65,52 +70,12 @@
     </summary>
 
     <div class="tools-accordion-body">
-        <section class="tools-subcard tools-upload-panel" aria-labelledby="tools-upload-title">
-            <div class="tools-subcard-heading">
-                <span class="tools-step-badge" aria-hidden="true">01</span>
-                <div>
-                    <h3 id="tools-upload-title">Actualizar información del grupo</h3>
-                    <p class="text-muted">Carga la plantilla o el reporte oficial de Juicios de Evaluación. Los datos existentes y el historial se conservan.</p>
-                    {% if ultima_carga_juicios %}
-                    <p class="text-muted" style="margin: 0.25rem 0 0; font-size: 0.85rem;">
-                        Última carga de juicios: <strong>{{ ultima_carga_juicios.fecha_texto }}</strong> · Por {{ ultima_carga_juicios.instructor }}
-                    </p>
-                    {% endif %}
-                </div>
-            </div>
-
-            <form class="tools-upload-form" method="POST" action="{{ url_for('instructor.cargar_excel', ficha_id=ficha.id) }}" enctype="multipart/form-data">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <div class="tools-file-row">
-                    <div class="form-group tools-file-field">
-                        <label for="archivo-aprendices">Archivo Excel de aprendices</label>
-                        <div class="tools-file-control">
-                            <input class="tools-file-input" type="file" id="archivo-aprendices" name="archivo" accept=".xlsx,.xls" aria-describedby="archivo-aprendices-ayuda" required>
-                            <span class="tools-file-button" aria-hidden="true">Seleccionar archivo</span>
-                            <span class="tools-file-name" id="archivo-aprendices-nombre" aria-live="polite">Sin archivo seleccionado</span>
-                        </div>
-                        <small class="tools-field-help text-muted" id="archivo-aprendices-ayuda">Formatos permitidos: .xls y .xlsx</small>
-                    </div>
-                    <button type="submit" class="btn btn-primary tools-submit-btn">
-                        <span aria-hidden="true">↑</span>
-                        Subir y procesar
-                    </button>
-                </div>
-
-            </form>
-
-            <nav class="tools-actions-row" aria-label="Acciones complementarias de actualización">
-                <a href="{{ url_for('instructor.descargar_plantilla', ficha_id=ficha.id) }}" class="btn btn-outline btn-sm"><span aria-hidden="true">↓</span> Descargar plantilla</a>
-                <a href="{{ url_for('instructor.configuracion_aprendices', ficha_id=ficha.id) }}" class="btn btn-outline btn-sm"><i data-lucide="user-cog" class="icon-sm" aria-hidden="true"></i> Aprendiz administrador</a>
-            </nav>
-        </section>
-
         <section class="tools-subcard tools-share-panel" aria-labelledby="tools-share-title">
             <div class="tools-subcard-heading">
-                <span class="tools-step-badge" aria-hidden="true">02</span>
+                <span class="tools-step-badge" aria-hidden="true"><i data-lucide="qr-code" class="icon-sm"></i></span>
                 <div>
-                    <h3 id="tools-share-title">Compartir acceso con aprendices</h3>
-                    <p class="text-muted">El grupo ingresa con su documento de identidad. No necesita usuario ni contraseña.</p>
+                    <h3 id="tools-share-title">Ingreso directo de los aprendices</h3>
+                    <p class="text-muted">El grupo ingresa con su número de documento. No necesita usuario ni contraseña.</p>
                 </div>
             </div>
 
@@ -121,28 +86,36 @@
                             <span class="qr-loading" aria-hidden="true"></span>
                         </div>
                         <span class="qr-expand-overlay" aria-hidden="true">
-                            <span class="qr-expand-badge"><span aria-hidden="true">⛶</span> Ampliar</span>
+                            <span class="qr-expand-badge"><i data-lucide="maximize-2" class="icon-sm" aria-hidden="true"></i> Ampliar</span>
                         </span>
                     </button>
                     <span class="qr-caption">Escanea para ingresar</span>
                     <button type="button" class="btn btn-outline btn-sm qr-tv-trigger-btn" id="btn-open-tv-modal-action" aria-haspopup="dialog" aria-controls="qr-tv-modal">
-                        <span aria-hidden="true">📺</span> Ampliar
+                        <i data-lucide="tv" class="icon-sm" aria-hidden="true"></i> Ampliar
                     </button>
                 </div>
                 <div class="share-url-box">
                     <div class="share-url-header-row">
-                        <span class="share-access-badge"><span aria-hidden="true">✓</span> Acceso habilitado</span>
+                        <span class="share-access-badge"><i data-lucide="check" class="icon-sm" aria-hidden="true"></i> Acceso habilitado</span>
                     </div>
                     <label for="learner-access-url">Enlace directo de la ficha</label>
                     <input id="learner-access-url" type="text" value="{{ enlace_acceso_aprendices }}" readonly class="form-control">
 
                     <div class="share-actions-row">
-                        <button type="button" class="btn btn-primary" id="copy-learner-access"><span aria-hidden="true">⧉</span> Copiar enlace</button>
-                        <button type="button" class="btn btn-outline" id="btn-open-tv-modal-secondary" aria-haspopup="dialog" aria-controls="qr-tv-modal"><span aria-hidden="true">⛶</span> Ampliar</button>
+                        <button type="button" class="btn btn-primary" id="copy-learner-access"><i data-lucide="copy" class="icon-sm" aria-hidden="true"></i> Copiar enlace</button>
+                        <button type="button" class="btn btn-outline" id="btn-open-tv-modal-secondary" aria-haspopup="dialog" aria-controls="qr-tv-modal"><i data-lucide="maximize-2" class="icon-sm" aria-hidden="true"></i> Ampliar</button>
                     </div>
                     <p class="copy-feedback" id="copy-feedback" role="status" aria-live="polite"></p>
                 </div>
             </div>
+
+            <nav class="tools-actions-row" aria-label="Acciones complementarias del grupo">
+                <button type="button" class="btn btn-outline btn-sm" onclick="abrirModal('modal-cargar-aprendices')" aria-haspopup="dialog">
+                    <i data-lucide="upload" class="icon-sm" aria-hidden="true"></i> Actualizar reporte de SOFIA Plus
+                </button>
+                <a href="{{ url_for('instructor.descargar_plantilla', ficha_id=ficha.id) }}" class="btn btn-outline btn-sm"><i data-lucide="download" class="icon-sm" aria-hidden="true"></i> Descargar plantilla</a>
+                <a href="{{ url_for('instructor.configuracion_aprendices', ficha_id=ficha.id) }}" class="btn btn-outline btn-sm"><i data-lucide="user-cog" class="icon-sm" aria-hidden="true"></i> Aprendiz administrador</a>
+            </nav>
         </section>
     </div>
 </details>
@@ -153,7 +126,7 @@
 <div class="aprendices-toolbar">
     <!-- Buscador en tiempo real -->
     <div class="search-field-wrap">
-        <span class="search-field-icon" aria-hidden="true">🔍</span>
+        <span class="search-field-icon" aria-hidden="true"><i data-lucide="search" class="icon-sm"></i></span>
         <input type="search" id="aprendices-search" class="search-field-input" placeholder="Buscar por nombre, apellido o documento..." aria-label="Buscar aprendiz en la lista">
         <span id="search-counter" class="search-counter-badge" style="display:none;"></span>
     </div>

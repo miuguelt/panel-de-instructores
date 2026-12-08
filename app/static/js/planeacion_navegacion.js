@@ -54,6 +54,38 @@ function initPlaneacionNavigation(root = document, win = window) {
         });
     }
 
+    const tabButtons = page.querySelectorAll('.pl-view-tab[data-pl-tab-target]');
+    const tabPanels = page.querySelectorAll('.pl-tab-panel[data-pl-tab]');
+
+    function setTab(tabName, persist = true) {
+        if (!tabButtons.length || !tabPanels.length) return;
+        const valid = Array.from(tabPanels).some(p => p.dataset.plTab === tabName);
+        const targetTab = valid ? tabName : tabPanels[0].dataset.plTab;
+        for (const btn of tabButtons) {
+            const active = btn.dataset.plTabTarget === targetTab;
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-selected', String(active));
+        }
+        for (const panel of tabPanels) {
+            panel.classList.toggle('is-tab-active', panel.dataset.plTab === targetTab);
+        }
+        if (persist) {
+            try { win.localStorage.setItem('pl-tab:f' + page.dataset.fichaId, targetTab); }
+            catch (_) { /* La navegación de pestañas funciona sin almacenamiento. */ }
+        }
+    }
+
+    if (tabButtons.length && tabPanels.length) {
+        page.classList.add('has-pl-tabs');
+        for (const btn of tabButtons) {
+            btn.addEventListener('click', function () { setTab(btn.dataset.plTabTarget); });
+        }
+        try {
+            const savedTab = win.localStorage.getItem('pl-tab:f' + page.dataset.fichaId);
+            if (savedTab) setTab(savedTab, false);
+        } catch (_) { /* Se conserva la pestaña por defecto. */ }
+    }
+
     function setActive(id, revealMenu = false) {
         for (const link of links) {
             const active = link.getAttribute('href') === '#' + id;
@@ -73,6 +105,8 @@ function initPlaneacionNavigation(root = document, win = window) {
         catch (_) { return; }
         const target = doc.getElementById(id);
         if (!target) return;
+        const tabPanel = target.closest ? target.closest('.pl-tab-panel[data-pl-tab]') : null;
+        if (tabPanel) setTab(tabPanel.dataset.plTab, false);
         const section = target.closest('section.pl-card[id]');
         if (section) setCollapsed(section, false);
         if (id === 'centro-carga') {

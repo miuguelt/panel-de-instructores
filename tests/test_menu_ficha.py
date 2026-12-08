@@ -18,10 +18,10 @@ from app.models import (
     Instructor,
 )
 
-PRINCIPALES = ('Visión general', 'Asistencia', 'Tareas', 'Aprendices', 'Juicios', 'Planeación', 'Seguimiento')
-# Casos, planes, novedades y observador son pestañas de «Seguimiento», no entradas sueltas del menú.
+PRINCIPALES = ('Visión general', 'Asistencia', 'Tareas', 'Aprendices', 'Juicios', 'Planeación', 'Seguimiento y alertas')
+# Casos, riesgo, planes, novedades y observador son pestañas de «Seguimiento y alertas»; Estadísticas y Saber TyT viven en «Juicios».
 SECUNDARIOS = ('Aseo', 'Ranking', 'Grupos', 'Fila de atención',
-               'Formatos y actas', 'Estadísticas', 'Pruebas Saber TyT', 'Materiales')
+               'Formatos y actas', 'Materiales')
 
 
 class MenuFichaTestCase(unittest.TestCase):
@@ -88,7 +88,7 @@ class MenuFichaTestCase(unittest.TestCase):
     def test_panel_mas_agrupa_los_modulos_con_titulo(self):
         _, mas = self._menu(f'/instructor/fichas/{self.ficha.id}/tareas')
         self.assertEqual(re.findall(r'<p class="ficha-nav-group-title"[^>]*>([^<]+)</p>', mas),
-                         ['Participación', 'Informes y recursos'])
+                         ['Participación', 'Recursos y actas'])
 
     def test_modulo_activo_dentro_de_mas_resalta_el_boton(self):
         nav, mas = self._menu(f'/instructor/fichas/{self.ficha.id}/ranking')
@@ -105,29 +105,28 @@ class MenuFichaTestCase(unittest.TestCase):
         self.assertIn('Más módulos', boton)
 
     def test_menu_visible_en_fila_tyt_y_novedades(self):
-        for ruta, etiqueta in ((f'/instructor/fichas/{self.ficha.id}/fila-atencion', 'Fila de atención'),
-                               (f'/instructor/fichas/{self.ficha.id}/seguimiento-tyt', 'Pruebas Saber TyT')):
-            nav, _ = self._menu(ruta)
-            boton = re.search(r'<button[^>]*ficha-nav-more[^>]*>[\s\S]*?</button>', nav).group(0)
-            self.assertIn(etiqueta, boton, ruta)
-        # Novedades es una pestaña de Seguimiento: se resalta Seguimiento en la barra principal.
+        nav, _ = self._menu(f'/instructor/fichas/{self.ficha.id}/fila-atencion')
+        boton = re.search(r'<button[^>]*ficha-nav-more[^>]*>[\s\S]*?</button>', nav).group(0)
+        self.assertIn('Fila de atención', boton)
+        # Saber TyT y Estadísticas viven en las pestañas de Juicios.
+        nav_tyt, _ = self._menu(f'/instructor/fichas/{self.ficha.id}/seguimiento-tyt')
+        activo_tyt = re.search(r'<a[^>]*class="is-active"[^>]*>[\s\S]*?</a>', nav_tyt.split('ficha-nav-more')[0]).group(0)
+        self.assertIn('Juicios', activo_tyt)
+        # Novedades es una pestaña de Seguimiento y alertas.
         nav, _ = self._menu(f'/instructor/fichas/{self.ficha.id}/novedades-productiva')
         activo = re.search(r'<a[^>]*class="is-active"[^>]*>[\s\S]*?</a>', nav.split('ficha-nav-more')[0]).group(0)
-        self.assertIn('Seguimiento', activo)
+        self.assertIn('Seguimiento y alertas', activo)
 
-    def test_alertas_es_distintivo_junto_a_vision_general(self):
+    def test_alertas_se_integra_en_seguimiento_y_alertas(self):
         from app.models.alertas import Alerta
         db.session.add(Alerta(ficha_id=self.ficha.id, titulo='Riesgo', mensaje='Inasistencia'))
         db.session.commit()
         nav, mas = self._menu(f'/instructor/fichas/{self.ficha.id}/tareas')
-        enlace = re.search(r'<a [^>]*class="ficha-nav-alertas[^"]*"[^>]*>[\s\S]*?</a>', nav)
+        enlace = re.search(r'<a [^>]*>[\s\S]*?Seguimiento y alertas[\s\S]*?</a>', nav)
         self.assertIsNotNone(enlace)
-        self.assertIn('aria-label="Alertas: 1 activas"', enlace.group(0))
+        self.assertIn('aria-label="Seguimiento y alertas: 1 alerta activa"', enlace.group(0))
         self.assertIn('ficha-nav-alertas-count">1<', enlace.group(0))
-        # El texto visible acompaña al icono desde 768 px (el nombre accesible ya lo da aria-label).
-        self.assertIn('<span class="ficha-nav-alertas-texto" aria-hidden="true">Alertas</span>', enlace.group(0))
-        self.assertLess(nav.index('Visión general'), nav.index('ficha-nav-alertas'))
-        self.assertLess(nav.index('ficha-nav-alertas'), nav.index('>Asistencia<'))
+        self.assertNotIn('ficha-nav-alertas-texto', nav)
         self.assertNotIn('Alertas', mas)
 
     def test_menu_de_usuario_agrupa_tema_notificaciones_y_salir(self):
@@ -165,7 +164,6 @@ class MenuFichaTestCase(unittest.TestCase):
             f'/instructor/fichas/{fid}/asistencia': 'Asistencia',
             f'/instructor/fichas/{fid}/juicios': 'Juicios',
             f'/instructor/fichas/{fid}/planeacion': 'Planeación',
-            f'/instructor/fichas/{fid}/alertas': 'Alertas',
             f'/instructor/fichas/{fid}/estadisticas': 'Estadísticas',
         }
         for ruta, etiqueta in paginas.items():
@@ -173,13 +171,15 @@ class MenuFichaTestCase(unittest.TestCase):
                 titulo, h1 = self._titulo_y_h1(self._pagina(ruta))
                 self.assertTrue(titulo.startswith(f'{etiqueta} - '), titulo)
                 self.assertEqual(h1, etiqueta)
+        titulo_alerta, h1_alerta = self._titulo_y_h1(self._pagina(f'/instructor/fichas/{fid}/alertas'))
+        self.assertTrue(titulo_alerta.startswith('Alertas - '), titulo_alerta)
+        self.assertEqual(h1_alerta, 'Seguimiento y alertas')
 
     def test_las_etiquetas_usadas_en_los_titulos_existen_en_los_menus(self):
         nav, _ = self._menu(f'/instructor/fichas/{self.ficha.id}/tareas')
         modulos = self._textos(nav.split('ficha-nav-more')[0])
-        for etiqueta in ('Asistencia', 'Juicios', 'Planeación'):
+        for etiqueta in ('Asistencia', 'Juicios', 'Planeación', 'Seguimiento y alertas'):
             self.assertIn(etiqueta, modulos)
-        self.assertIn('Alertas', nav)
         general = self._pagina('/instructor/')
         barra = re.search(r'<div class="nav-primary"[\s\S]*?</div>', general).group(0)
         for etiqueta in ('Mis fichas', 'Fichas por certificar'):

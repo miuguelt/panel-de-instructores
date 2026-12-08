@@ -45,9 +45,9 @@
         {% endif %}
     </div>
     {% if corte_actual and not corte_actual.esta_activo %}
-    <div class="alert alert-info" style="margin-top: 10px;">Este corte está {{ corte_actual.estado }} y se puede consultar, pero no modificar.</div>
+    <div class="alert alert-info asistencia-alert-gap">Este corte está {{ corte_actual.estado }} y se puede consultar, pero no modificar.</div>
     {% elif corte_actual and not puede_editar_corte %}
-    <div class="alert alert-info" style="margin-top: 10px;">Este corte es compartido y está disponible en modo consulta.</div>
+    <div class="alert alert-info asistencia-alert-gap">Este corte es compartido y está disponible en modo consulta.</div>
     {% endif %}
     {% endif %}
 
@@ -77,7 +77,7 @@
         {% if aprendices %}
         <div class="attendance-toolbar" data-filter-region="asistencia-toolbar">
             <button type="button" class="btn btn-sm btn-outline" id="mark-all-present"><i data-lucide="check-check" class="icon-sm" aria-hidden="true"></i> Marcar a todos como «Asiste»</button>
-            <input type="search" id="asistencia-search" class="form-control" placeholder="Buscar aprendiz…" style="font-size: 13px; padding: 7px 12px; max-width: 240px;" aria-label="Buscar aprendiz en la lista de asistencia">
+            <input type="search" id="asistencia-search" class="form-control asistencia-search-input" placeholder="Buscar aprendiz…" aria-label="Buscar aprendiz en la lista de asistencia">
             <span id="attendance-summary" role="status" aria-live="polite"></span>
         </div>
         <div class="asistencia-list">
@@ -126,10 +126,12 @@
 
                 <!-- Botones de estado -->  
                 <div class="col-botones">
-                    <div class="asistencia-buttons" role="radiogroup" aria-labelledby="aprendiz-{{ ap.id }}">
+                    {% set estado_secundario_activo = registro and registro.estado in ('FALTA_JUSTIFICADA', 'EXCUSA_MEDICA', 'TARDANZA') %}
+                    <div class="asistencia-buttons{% if estado_secundario_activo %} is-expanded{% endif %}" role="radiogroup" aria-labelledby="aprendiz-{{ ap.id }}">
                         {% for valor, etiqueta in estados_asistencia %}
                         {% set seleccionado = (registro and registro.estado == valor) or (not registro and valor == 'ASISTE') %}
-                        <label class="attendance-btn {% if seleccionado %}active state-{{ valor|lower }}{% endif %}">
+                        {% set es_secundario = valor in ('FALTA_JUSTIFICADA', 'EXCUSA_MEDICA', 'TARDANZA') %}
+                        <label class="attendance-btn {% if es_secundario %}attendance-btn--secondary {% endif %}{% if seleccionado %}active state-{{ valor|lower }}{% endif %}">
                             <input type="radio" name="asistencia_{{ ap.id }}" value="{{ valor }}"
                                    {% if seleccionado %}checked{% endif %}
                                    {% if not puede_editar_corte %}disabled{% endif %}
@@ -137,6 +139,9 @@
                             {{ etiqueta }}
                         </label>
                         {% endfor %}
+                        <button type="button" class="asistencia-more-toggle" aria-expanded="{{ 'true' if estado_secundario_activo else 'false' }}" title="Mostrar justificada, excusa o tardanza">
+                            {{ 'Menos' if estado_secundario_activo else 'Más ▾' }}
+                        </button>
                     </div>
                     <div class="causal-select" id="causal_{{ ap.id }}_wrap" style="display:{% if registro and registro.causal_justificacion %}flex{% else %}none{% endif %}">
                         <select name="causal_{{ ap.id }}" aria-label="Causal" {% if not puede_editar_corte %}disabled{% endif %}>
@@ -152,7 +157,7 @@
         </div>
 
         {% if not puede_editar_corte %}
-        <div class="text-muted text-center" style="margin-top: 16px;">
+        <div class="text-muted text-center asistencia-readonly-note">
             La asistencia está disponible solo en modo consulta para este corte.
         </div>
         {% endif %}
@@ -195,8 +200,8 @@
         </a>
         {% endfor %}
     </div>
-    <div class="mt-1" style="background: var(--gray-50); padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--gray-200);">
-        <h4 style="margin-bottom: 8px; font-size: 14px;">Exportar Reporte</h4>
+    <div class="mt-1 asistencia-export-box">
+        <h4 class="asistencia-export-title">Exportar reporte</h4>
         <form method="GET" action="{{ url_for('instructor.reporte_asistencia', ficha_id=ficha.id) }}" class="form-row align-center">
             {% if corte_actual %}<input type="hidden" name="corte_id" value="{{ corte_actual.id }}">{% endif %}
             <div class="form-group">
@@ -214,7 +219,7 @@
                     <option value="pdf">PDF</option>
                 </select>
             </div>
-            <div class="form-group" style="flex: 0 0 auto;">
+            <div class="form-group asistencia-export-submit">
                 <button type="submit" class="btn btn-primary">Exportar</button>
             </div>
         </form>
@@ -367,5 +372,34 @@ if (searchInput) {
 
     searchInput.addEventListener('input', debouncedFiltrarAsistencia);
 }
+
+var formAsistencia = document.querySelector('.form-card form[method="POST"]');
+var formAsistenciaDirty = false;
+if (formAsistencia) {
+    formAsistencia.addEventListener('change', function(e) {
+        if (e.target && e.target.name && (e.target.name.indexOf('asistencia_') === 0 || e.target.name.indexOf('causal_') === 0)) {
+            formAsistenciaDirty = true;
+        }
+    });
+    if (markAllButton) {
+        markAllButton.addEventListener('click', function() { formAsistenciaDirty = true; });
+    }
+    formAsistencia.addEventListener('submit', function() { formAsistenciaDirty = false; });
+    window.addEventListener('beforeunload', function(e) {
+        if (!formAsistenciaDirty) return;
+        e.preventDefault();
+        e.returnValue = '';
+    });
+}
+
+document.querySelectorAll('.asistencia-more-toggle').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+        var grupo = btn.closest('.asistencia-buttons');
+        if (!grupo) return;
+        var abierto = grupo.classList.toggle('is-expanded');
+        btn.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+        btn.textContent = abierto ? 'Menos' : 'Más ▾';
+    });
+});
 </script>
 {% endblock %}

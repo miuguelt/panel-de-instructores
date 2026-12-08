@@ -212,6 +212,16 @@ class VisionGeneralTestCase(unittest.TestCase):
         self.assertIn('Atención inmediata', contenido)
         self.assertIn('Entregas por calificar', contenido)
         self.assertIn('Aseo de hoy', contenido)
+        self.assertIn('vision-timeline', contenido)
+        self.assertIn('Inicio lectiva', contenido)
+        self.assertIn('Fase real (RAPs)', contenido)
+
+    def test_resumen_expone_hoy_y_tarea_sin_fecha_no_rompe(self):
+        resumen = obtener_resumen_ficha_360(self.ficha, instructor_id=self.instructor.id)
+        self.assertIsInstance(resumen['hoy'], date)
+        self._login()
+        res = self.client.get(f'/instructor/fichas/{self.ficha.id}')
+        self.assertEqual(res.status_code, 200)
 
     def test_ruta_vision_general_alias_resumen(self):
         self._login()

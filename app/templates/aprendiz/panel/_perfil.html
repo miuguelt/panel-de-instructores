@@ -56,7 +56,7 @@
                     <i data-lucide="palette" class="icon-sm" aria-hidden="true"></i> Personalizar foto, avatar y tema
                 </button>
                 {% if grupo_actual %}
-                <button type="button" class="btn btn-sm btn-ghost" data-jump-tab="grupo" data-jump-target-id="seccion-grupo-trabajo">
+                <button type="button" class="btn btn-sm btn-ghost" data-jump-tab="evidencias" data-jump-target-id="seccion-grupo-trabajo">
                     Ver mi grupo
                 </button>
                 {% endif %}
@@ -173,6 +173,10 @@
                 </div>
             </dl>
             <div class="learner-profile-actions">
+                <button type="button" id="btn-toggle-view-mode" class="btn btn-sm btn-outline" title="Configurar y guardar el modo de vista" aria-haspopup="dialog" aria-controls="personalizacion-modal">
+                    <i data-lucide="layout-panel-top" class="icon-sm" aria-hidden="true"></i>
+                    <span id="view-mode-text">Por pestañas · Configurar</span>
+                </button>
                 <button type="button" class="btn btn-sm btn-outline" data-jump-tab="resumen" data-jump-target-id="experience-settings">
                     <i data-lucide="sliders-horizontal" class="icon-sm" aria-hidden="true"></i> Ajustar metas y avisos
                 </button>

@@ -529,3 +529,79 @@
 .dashboard-order-status.is-error {
     color: var(--danger, #b91c1c);
 }
+
+/* Visión general: cronograma en cuatro hitos y fases como chips. */
+.vision-timeline {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: 0.5rem;
+    margin: 1rem 0 0.5rem;
+    padding: 0;
+    list-style: none;
+}
+
+.vision-timeline-hito {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    padding: 0.5rem 0.75rem;
+    border-block-start: 3px solid var(--border-divider);
+}
+
+.vision-timeline-hito.is-pasado { border-block-start-color: var(--success, currentColor); }
+.vision-timeline-k { font-size: 0.8125rem; color: var(--text-muted); }
+.vision-fases-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.5rem 0 0; }
+.vision-corte-nota { font-weight: 600; }
+.urgent-meta .badge { margin-inline-end: 0.25rem; }
+
+.vision-onboarding {
+    margin-bottom: 1rem;
+    padding: 0.875rem 1.125rem;
+}
+
+.vision-onboarding-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    cursor: pointer;
+    font-weight: 600;
+    list-style: none;
+}
+
+.vision-onboarding-summary > span:first-child {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.onboarding-steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 0.5rem;
+    list-style: none;
+    margin: 0.875rem 0 0;
+    padding: 0;
+}
+
+.onboarding-step a {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    color: var(--text-strong);
+    text-decoration: none;
+    font-size: 0.875rem;
+}
+
+.onboarding-step a:hover {
+    border-color: var(--accent-primary);
+}
+
+.onboarding-step.is-done a {
+    color: var(--text-muted);
+    background: var(--bg-base);
+}

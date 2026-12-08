@@ -8,6 +8,7 @@
 
 {% from "instructor/_ficha_acciones.html" import acciones_ficha %}
 {% from "components/_viz.html" import kpi, semaforo %}
+{% from "components/_modal_cargar_reporte.html" import modal_cargar_reporte %}
 {% block content %}
 <div class="dashboard">
     <section class="dashboard-hero" aria-labelledby="dashboard-title">
@@ -189,33 +190,8 @@
     {% endif %}
 </div>
 
-{#- Importar o actualizar una ficha desde el reporte oficial de SOFIA Plus. -#}
-<dialog id="nueva-ficha" class="app-modal-overlay" aria-modal="true" aria-labelledby="nueva-ficha-titulo">
-    <div class="app-modal-content app-modal-content--wide">
-        <header class="app-modal-header">
-            <div class="app-modal-header-copy">
-                <h2 id="nueva-ficha-titulo">Importar ficha</h2>
-            </div>
-            <button type="button" class="app-modal-close" onclick="cerrarModal('nueva-ficha')" aria-label="Cerrar">&times;</button>
-        </header>
-        <div class="app-modal-body">
-            <section class="app-modal-section">
-                <h3 class="app-modal-section-title">Desde el reporte de juicios de SOFIA Plus</h3>
-                <p id="report-help" class="text-muted">Sube el reporte de juicios evaluativos de SOFIA Plus. El Excel es la fuente de verdad: crea o actualiza la ficha, el programa, las fechas, los aprendices y sus juicios.</p>
-                <form id="import-report-form" method="POST" action="{{ url_for('instructor.importar_reporte_ficha') }}" enctype="multipart/form-data">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <div class="form-group">
-                        <label for="reporte_juicios">Archivo del reporte (.xls o .xlsx)</label>
-                        <input type="file" id="reporte_juicios" name="archivo"
-                               accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                               aria-describedby="report-help" required>
-                    </div>
-                    <button type="submit" class="btn btn-primary btn-full">Importar ficha y reporte</button>
-                </form>
-            </section>
-        </div>
-    </div>
-</dialog>
+{#- Importar o actualizar una ficha desde el reporte oficial de SOFIA Plus con el asistente unificado. -#}
+{{ modal_cargar_reporte('nueva-ficha', url_for('instructor.importar_reporte_ficha'), titulo='Importar ficha', input_id='reporte_juicios', wide=True) }}
 {% endblock %}
 
 {% block scripts %}

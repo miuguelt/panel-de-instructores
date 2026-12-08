@@ -178,3 +178,28 @@ test('el script se inicializa automáticamente en un navegador', () => {
     assert.equal(e.actualizar.open, true);
     assert.equal(e.sections[1].querySelector('.pl-card-toggle').getAttribute('aria-expanded'), 'false');
 });
+
+test('las pestañas ligeras de planeación cambian al hacer clic o seguir un ancla', () => {
+    const e = entorno();
+    const tabsBar = e.page.appendChild(new Elemento('DIV', { classes: 'pl-view-tabs' }));
+    const btnResumen = tabsBar.appendChild(new Elemento('BUTTON', { classes: 'pl-view-tab is-active' }));
+    btnResumen.dataset.plTabTarget = 'resumen';
+    const btnCronograma = tabsBar.appendChild(new Elemento('BUTTON', { classes: 'pl-view-tab' }));
+    btnCronograma.dataset.plTabTarget = 'cronograma';
+    const panelResumen = e.page.appendChild(new Elemento('DIV', { classes: 'pl-tab-panel is-tab-active' }));
+    panelResumen.dataset.plTab = 'resumen';
+    const panelCronograma = e.page.appendChild(new Elemento('DIV', { classes: 'pl-tab-panel' }));
+    panelCronograma.dataset.plTab = 'cronograma';
+    panelCronograma.appendChild(e.sections[1]);
+
+    initPlaneacionNavigation(e.root, e.win);
+    assert.equal(e.page.classList.contains('has-pl-tabs'), true);
+    btnCronograma.dispatch('click');
+    assert.equal(panelCronograma.classList.contains('is-tab-active'), true);
+    assert.equal(e.values.get('pl-tab:f42'), 'cronograma');
+
+    btnResumen.dispatch('click');
+    assert.equal(panelResumen.classList.contains('is-tab-active'), true);
+    e.links[1].dispatch('click');
+    assert.equal(panelCronograma.classList.contains('is-tab-active'), true);
+});

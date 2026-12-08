@@ -1,0 +1,61 @@
+{#- Asistente unificado para importar o actualizar una ficha desde el reporte de SOFIA Plus. -#}
+{% macro modal_cargar_reporte(modal_id, action_url, titulo='Importar reporte de SOFIA Plus', ficha=None, retorno=None, ultima_carga=None, eyebrow=None, input_id=None, wide=False) -%}
+{% set _input_id = input_id or (modal_id ~ '-archivo') %}
+<dialog id="{{ modal_id }}" class="app-modal-overlay" aria-modal="true" aria-labelledby="{{ modal_id }}-titulo">
+    <div class="app-modal-content{% if wide %} app-modal-content--wide{% endif %}">
+        <form method="POST" action="{{ action_url }}" enctype="multipart/form-data" class="app-modal-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% if retorno %}<input type="hidden" name="retorno" value="{{ retorno }}">{% endif %}
+            <header class="app-modal-header">
+                <div class="app-modal-header-copy">
+                    {% if eyebrow %}<span class="app-modal-eyebrow">{{ eyebrow }}</span>{% endif %}
+                    <h2 id="{{ modal_id }}-titulo"><i data-lucide="upload" class="icon-sm" aria-hidden="true"></i> {{ titulo }}</h2>
+                </div>
+                <button type="button" class="app-modal-close" onclick="cerrarModal('{{ modal_id }}')" aria-label="Cerrar">&times;</button>
+            </header>
+            <div class="app-modal-body">
+                <p class="app-modal-subtitle">
+                    Sube el Reporte Oficial de Juicios Evaluativos de SOFIA Plus (.xls o .xlsx).
+                    {% if ficha %}
+                    Los datos existentes y el historial se conservan; solo se actualizan los aprendices y sus juicios.
+                    {% else %}
+                    El Excel crea la ficha, matricula a los aprendices y registra sus juicios evaluativos.
+                    {% endif %}
+                </p>
+                {% if ultima_carga %}
+                <p class="text-muted">
+                    Última actualización: <strong>{{ ultima_carga.fecha_texto }}</strong> · Por {{ ultima_carga.instructor }}
+                </p>
+                {% endif %}
+                <section class="app-modal-section">
+                    <label for="{{ _input_id }}" class="app-modal-section-title">Archivo del reporte (.xls o .xlsx)</label>
+                    <input type="file" id="{{ _input_id }}" name="archivo"
+                           accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                           aria-describedby="{{ modal_id }}-ruta-sofia" required class="form-control">
+                    <small id="{{ modal_id }}-ruta-sofia" class="text-muted">
+                        En SOFIA Plus: <strong>Gestión de la Formación &gt; Juicios Evaluativos &gt; Reporte de Juicios Evaluativos</strong>.
+                    </small>
+                </section>
+                {% if ficha %}
+                <section class="app-modal-section">
+                    <div class="tools-actions-row">
+                        <a href="{{ url_for('instructor.descargar_plantilla', ficha_id=ficha.id) }}" class="btn btn-outline btn-sm">
+                            <i data-lucide="download" class="icon-sm" aria-hidden="true"></i> Descargar plantilla
+                        </a>
+                        <a href="{{ url_for('planeacion.analisis', ficha_id=ficha.id) }}#centro-carga" class="btn btn-outline btn-sm">
+                            <i data-lucide="compass" class="icon-sm" aria-hidden="true"></i> Cargar GPFI-F-134 o programa PDF
+                        </a>
+                    </div>
+                </section>
+                {% endif %}
+            </div>
+            <footer class="app-modal-footer">
+                <button type="button" class="btn btn-outline btn-sm" onclick="cerrarModal('{{ modal_id }}')">Cancelar</button>
+                <button type="submit" class="btn btn-primary btn-sm">
+                    <i data-lucide="upload" class="icon-sm" aria-hidden="true"></i> {{ 'Subir y procesar' if ficha else 'Importar ficha y reporte' }}
+                </button>
+            </footer>
+        </form>
+    </div>
+</dialog>
+{%- endmacro %}

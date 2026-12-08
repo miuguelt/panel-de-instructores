@@ -144,6 +144,8 @@ def evaluar_aprendiz_productiva(aprendiz, ficha, hoy, etapa=None, novedades=()):
         'ficha_codigo': ficha.codigo,
         'fecha_fin_ficha': limite,
         'dias_vencida': dias_vencida,
+        'dias_para_cancelacion': max(
+            0, DIAS_CANCELACION_ADMINISTRATIVA - (dias_vencida - dias_aplazados)),
         'aplazado': aplazado,
         'accion': accion,
         'nivel': 'roja',
@@ -201,8 +203,62 @@ def analizar_fichas_terminadas(fichas, hoy=None):
             'dias_desde_cierre': (hoy - ficha.fecha_fin).days,
             'total_aprendices': len(aprendices),
             'recomendaciones': recomendaciones,
+            'conteo_por_accion': _conteo_por_accion(recomendaciones),
         })
     resultado.sort(key=lambda f: (-len(f['recomendaciones']), f['ficha'].codigo))
+    return resultado
+
+
+def _conteo_por_accion(recomendaciones):
+    return {
+        ACCION_COMITE: sum(1 for r in recomendaciones if r['accion'] == ACCION_COMITE),
+        ACCION_CANCELACION: sum(1 for r in recomendaciones if r['accion'] == ACCION_CANCELACION),
+    }
+
+
+def resumir_remisiones(analisis):
+    """Totales de la página: pendientes por acción, aplazados y fichas."""
+    recomendaciones = [r for item in analisis for r in item['recomendaciones']]
+    conteo = _conteo_por_accion(recomendaciones)
+    return {
+        'pendientes': len(recomendaciones),
+        'comite': conteo[ACCION_COMITE],
+        'cancelacion': conteo[ACCION_CANCELACION],
+        'aplazados': sum(1 for r in recomendaciones if r['aplazado']),
+        'fichas_con_pendientes': sum(1 for item in analisis if item['recomendaciones']),
+        'fichas_sin_pendientes': sum(1 for item in analisis if not item['recomendaciones']),
+    }
+
+
+def filtrar_analisis(analisis, accion=None, ficha=None, q=None):
+    """Copia del análisis con solo las recomendaciones que cumplen los filtros.
+
+    `accion` es una de las acciones; `ficha` es el código exacto; `q` busca, sin
+    distinguir mayúsculas, en el nombre o el documento del aprendiz. Con algún
+    filtro activo se omiten las fichas que quedan sin recomendaciones.
+    """
+    accion = (accion or '').strip() or None
+    ficha = (ficha or '').strip() or None
+    q = (q or '').strip().lower() or None
+    if not (accion or ficha or q):
+        return analisis
+
+    resultado = []
+    for item in analisis:
+        if ficha and str(item['ficha'].codigo) != ficha:
+            continue
+        recomendaciones = [
+            r for r in item['recomendaciones']
+            if (not accion or r['accion'] == accion)
+            and (not q or q in str(r['nombre']).lower() or q in str(r['documento']).lower())
+        ]
+        if not recomendaciones:
+            continue
+        resultado.append({
+            **item,
+            'recomendaciones': recomendaciones,
+            'conteo_por_accion': _conteo_por_accion(recomendaciones),
+        })
     return resultado
 
 

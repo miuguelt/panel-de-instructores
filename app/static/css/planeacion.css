@@ -3045,4 +3045,44 @@ details.pl-collapsible-section > .pl-collapsible-body {
 
 @media print {
     .pl-estado { break-inside: avoid; }
+    .pl-page.has-pl-tabs .pl-tab-panel { display: block !important; }
+    .pl-view-tabs { display: none; }
+}
+
+.pl-view-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.pl-view-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 42px;
+    padding: 0.5rem 0.95rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    color: var(--text-main);
+    font-weight: 600;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.pl-view-tab:hover {
+    border-color: var(--accent-primary);
+    color: var(--text-strong);
+}
+
+.pl-view-tab.is-active {
+    background: var(--surface-selected);
+    border-color: var(--accent-primary);
+    color: var(--accent-hover);
+}
+
+.pl-page.has-pl-tabs .pl-tab-panel:not(.is-tab-active) {
+    display: none;
 }

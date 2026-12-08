@@ -32,6 +32,17 @@
 </header>
 
 {% if analisis %}
+<div class="pl-view-tabs" role="tablist" aria-label="Vistas principales de planeación">
+    <button type="button" class="pl-view-tab is-active" data-pl-tab-target="resumen" role="tab" aria-selected="true">
+        <i data-lucide="activity" class="icon-sm" aria-hidden="true"></i> Resumen y retrasos
+    </button>
+    <button type="button" class="pl-view-tab" data-pl-tab-target="cronograma" role="tab" aria-selected="false">
+        <i data-lucide="calendar-range" class="icon-sm" aria-hidden="true"></i> Cronograma (Gantt)
+    </button>
+    <button type="button" class="pl-view-tab" data-pl-tab-target="avanzado" role="tab" aria-selected="false">
+        <i data-lucide="sliders-horizontal" class="icon-sm" aria-hidden="true"></i> Análisis avanzado y fuentes
+    </button>
+</div>
 <nav class="pl-subnav" aria-label="Secciones de esta página">
     <div class="pl-nav-primary">
         <a href="#seccion-resumen" class="pl-subnav-link is-active" aria-current="location">Estado</a>

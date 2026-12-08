@@ -164,20 +164,11 @@
             <div class="ficha-toolbar-inner">
                 <nav class="ficha-nav" aria-label="Módulos de la ficha {{ ficha.codigo }}">
                     {% for m in menu.principales %}
-                    <a href="{{ m.url }}" class="{% if m.activo %}is-active{% endif %}" title="{{ m.title }}"{% if m.activo %} aria-current="page"{% endif %}>
+                    <a href="{{ m.url }}" class="{% if m.activo %}is-active{% endif %}" title="{{ m.title }}"{% if m.activo %} aria-current="page"{% endif %}{% if m.count %} aria-label="{{ m.label }}: {{ m.count }} {{ 'alerta activa' if m.count == 1 else 'alertas activas' }}"{% endif %}>
                         <i data-lucide="{{ m.icon }}" class="nav-icon" aria-hidden="true"></i>
                         <span class="ficha-nav-label">{{ m.label }}</span>
+                        {% if m.count %}<span class="ficha-nav-alertas-count">{{ m.count|contador_compacto }}</span>{% endif %}
                     </a>
-                    {% if loop.first %}
-                    {% set al = menu.alertas %}
-                    <a href="{{ al.url }}" class="ficha-nav-alertas{% if al.activo %} is-active{% endif %}{% if al.count %} has-count{% endif %}"
-                       title="{{ al.title }}"{% if al.activo %} aria-current="page"{% endif %}
-                       aria-label="Alertas{% if al.count %}: {{ al.count }} activas{% endif %}">
-                        <i data-lucide="{{ al.icon }}" class="nav-icon" aria-hidden="true"></i>
-                        <span class="ficha-nav-alertas-texto" aria-hidden="true">Alertas</span>
-                        {% if al.count %}<span class="ficha-nav-alertas-count">{{ al.count|contador_compacto }}</span>{% endif %}
-                    </a>
-                    {% endif %}
                     {% endfor %}
                     <button type="button" class="ficha-nav-more{% if activo_mas %} is-active{% endif %}" popovertarget="ficha-nav-mas" aria-haspopup="true" aria-expanded="false" aria-label="Más módulos{% if activo_mas %}. Módulo actual: {{ activo_mas.label }}{% endif %}">
                         <i data-lucide="{{ activo_mas.icon if activo_mas else 'layout-grid' }}" class="nav-icon" aria-hidden="true"></i>

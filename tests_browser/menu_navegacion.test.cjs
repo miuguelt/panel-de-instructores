@@ -185,7 +185,7 @@ test('popovers del menú abren dentro del viewport, sincronizan aria-expanded y 
 
     // Contraste de enlace activo en tema Océano (modo oscuro)
     const colorActivo = await page.locator('.ficha-nav-item.is-active').evaluate(el => getComputedStyle(el).color);
-    assert.equal(colorActivo, 'rgb(56, 189, 248)');
+    assert.equal(colorActivo, 'rgb(125, 211, 252)');
 
     await page.close();
 });

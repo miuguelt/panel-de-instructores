@@ -248,7 +248,8 @@ def obtener_resumen_ficha_360(ficha: Ficha, instructor_id: Optional[int] = None,
 
     # 8. Planes de mejoramiento pendientes
     planes_pendientes = (
-        PlanMejoramiento.query.filter_by(ficha_id=ficha.id, estado='pendiente')
+        PlanMejoramiento.query.options(joinedload(PlanMejoramiento.aprendiz))
+        .filter_by(ficha_id=ficha.id, estado='pendiente')
         .order_by(PlanMejoramiento.fecha_creacion.desc())
         .all()
     )
@@ -331,7 +332,8 @@ def obtener_resumen_ficha_360(ficha: Ficha, instructor_id: Optional[int] = None,
 
     # 11. Últimas notas registradas en observador
     ultimas_notas = (
-        NotaObservador.query.filter_by(ficha_id=ficha.id)
+        NotaObservador.query.options(joinedload(NotaObservador.aprendiz))
+        .filter_by(ficha_id=ficha.id)
         .order_by(NotaObservador.fecha.desc(), NotaObservador.id.desc())
         .limit(5)
         .all()
@@ -359,6 +361,7 @@ def obtener_resumen_ficha_360(ficha: Ficha, instructor_id: Optional[int] = None,
         'alertas_activas': alertas_activas,
         'planes_pendientes': planes_pendientes,
         'turno_aseo_hoy': turno_aseo_hoy,
+        'hoy': hoy,
 
         # KPIs Asistencia
         'sesiones_asistencia_total': total_sesiones,

@@ -5,16 +5,9 @@
 {% endblock %}
 
 {% block content %}
-{#- El semáforo agregado vive en la Visión general; aquí se trabaja la lista por aprendiz. -#}
-<div class="page-header">
-    <div class="page-title-cluster">
-        <span class="eyebrow">Ficha {{ ficha.codigo }}</span>
-        <h1><i data-lucide="alert-triangle" class="icon-lg" aria-hidden="true"></i> Alertas</h1>
-    </div>
-    <div class="page-header-actions">
-        <a href="{{ url_for('seguimiento.casos_seguimiento', ficha_id=ficha.id) }}" class="btn btn-primary"><i data-lucide="scale" class="icon-sm" aria-hidden="true"></i> Casos de seguimiento</a>
-    </div>
-</div>
+{#- El semáforo agregado vive en la Visión general; aquí se trabaja la lista por aprendiz dentro de Seguimiento y alertas. -#}
+{% set seguimiento_activa = 'riesgo' %}
+{% include 'instructor/_seguimiento_pestanas.html' %}
 
 <p class="alertas-abiertas">
     {% if alertas_abiertas %}

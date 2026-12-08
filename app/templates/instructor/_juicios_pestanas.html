@@ -1,0 +1,12 @@
+{#- Pestañas del módulo «Juicios»: competencias oficiales, estadísticas de tendencia y preparación Saber TyT. -#}
+<nav class="seguimiento-pestanas" aria-label="Secciones de juicios evaluativos">
+    {% for clave, etiqueta, icono, url in [
+        ('juicios', 'Competencias y juicios', 'graduation-cap', url_for('instructor.juicios', ficha_id=ficha.id)),
+        ('estadisticas', 'Estadísticas y tendencia', 'bar-chart-3', url_for('instructor.estadisticas', ficha_id=ficha.id)),
+        ('tyt', 'Pruebas Saber TyT', 'target', url_for('tyt.detalle', ficha_id=ficha.id)),
+    ] %}
+    <a href="{{ url }}" class="seguimiento-pestana{% if clave == juicios_activa %} is-active{% endif %}"{% if clave == juicios_activa %} aria-current="page"{% endif %}>
+        <i data-lucide="{{ icono }}" class="icon-sm" aria-hidden="true"></i> {{ etiqueta }}
+    </a>
+    {% endfor %}
+</nav>

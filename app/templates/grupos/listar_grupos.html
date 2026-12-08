@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components/_ui.html" import page_header %}
 {% block title %}Gestión de grupos - {{ ficha.codigo }} - SENA Control{% endblock %}
 
 {% block head %}
@@ -11,33 +12,14 @@
 {% endblock %}
 
 {% block content %}
-<div class="grupos-module" style="padding: 1.25rem 0;">
+<div class="grupos-module">
 
-    <!-- ═══ 1. Cabecera Principal ═══ -->
-    <header class="grupos-header">
-        <div class="grupos-header-info">
-            <div class="grupos-header-icon" aria-hidden="true">
-               <i data-lucide="users" class="icon-lg"></i>
-            </div>
-            <div>
-                <h1 class="grupos-titulo">
-                    Gestión de grupos
-                </h1>
-                <p style="font-size:0.86rem;color:var(--text-muted);margin:0.2rem 0 0 0;">
-                    Ficha <strong style="color:var(--accent-primary);">{{ ficha.codigo }}</strong>
-                    &middot; {{ ficha.nombre_programa }}
-                </p>
-            </div>
-        </div>
-        <div class="grupos-header-actions">
-            <a href="{{ url_for('instructor.vision_general', ficha_id=ficha.id) }}" class="btn btn-secondary btn-sm" style="border-radius:50px;">
-               <i data-lucide="arrow-left" class="icon-sm" style="margin-right:4px;"></i> Volver a la Ficha
-            </a>
-            <a href="{{ url_for('grupos.podio_grupos', ficha_id=ficha.id) }}" class="btn btn-podio">
-               <i data-lucide="award" class="icon-sm"></i> Podio de Grupos
-            </a>
-        </div>
-    </header>
+    {# ═══ 1. Cabecera Principal ═══ #}
+    {% call page_header('Gestión de grupos', subtitulo='Ficha ' ~ ficha.codigo ~ ' · ' ~ ficha.nombre_programa, icono='users') %}
+        <a href="{{ url_for('grupos.podio_grupos', ficha_id=ficha.id) }}" class="btn btn-podio">
+            <i data-lucide="award" class="icon-sm" aria-hidden="true"></i> Podio de grupos
+        </a>
+    {% endcall %}
 
     <!-- ═══ 2. Grid de Trabajo: Generador + Equipos ═══ -->
     <div class="grupos-layout">

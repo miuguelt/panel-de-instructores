@@ -89,8 +89,10 @@ class AlertasPaginaTest(unittest.TestCase):
         html = self.contenido(self.pagina())
         cabecera = html[html.index('page-header'):html.index('</h1>')]
         self.assertIn('Ficha 5151', cabecera)
-        self.assertEqual(len(re.findall(r'class="btn btn-primary', html)), 2,
-                         'Solo «Casos de seguimiento» y «Guardar configuración» (dentro de los ajustes).')
+        self.assertIn('seguimiento-pestanas', html)
+        self.assertIn('Riesgo hoy', html)
+        self.assertEqual(len(re.findall(r'class="btn btn-primary', html)), 1,
+                         'Solo «Guardar configuración» dentro de los ajustes; la navegación entre pestañas va en seguimiento-pestanas.')
 
     def test_parametros_una_sola_vez_y_al_final(self):
         html = self.contenido(self.pagina())

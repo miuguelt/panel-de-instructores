@@ -10,7 +10,9 @@ from flask_login import current_user, login_required
 from app import db
 from app.models.aprendiz import Aprendiz
 from app.models.ficha import Ficha
-from app.services.comite_productiva import analizar_fichas_terminadas
+from app.services.comite_productiva import (
+    analizar_fichas_terminadas, filtrar_analisis, resumir_remisiones,
+)
 from app.services.debido_proceso import ReglaDebidoProceso, anular_llamado, registrar_llamado
 from app.services.permisos import puede_gestionar_ficha
 from app.services.normativa_sena import CATALOGO_NORMAS, FUNDAMENTOS, obtener_fundamento, ruta_archivo
@@ -81,7 +83,13 @@ def fichas_terminadas():
     from app.services.alertas import fecha_colombia
     from datetime import datetime
     hoy = fecha_colombia(datetime.utcnow())
-    analisis = analizar_fichas_terminadas(_fichas_del_usuario(), hoy)
+    completo = analizar_fichas_terminadas(_fichas_del_usuario(), hoy)
+    filtros = {
+        'accion': request.args.get('accion', '') if request.args.get('accion') in ACCIONES else '',
+        'ficha': request.args.get('ficha', '').strip(),
+        'q': request.args.get('q', '').strip()[:80],
+    }
+    analisis = filtrar_analisis(completo, **filtros)
     if request.args.get('formato') == 'csv':
         salida = io.StringIO()
         escritor = csv.writer(salida, delimiter=';')
@@ -94,8 +102,13 @@ def fichas_terminadas():
         )
         return respuesta
     total = sum(len(item['recomendaciones']) for item in analisis)
+    con_pendientes = [item for item in analisis if item['recomendaciones']]
+    cerradas = [item for item in completo if not item['recomendaciones']]
     return render_template(
-        'comite_fichas_terminadas.html', analisis=analisis, total=total, hoy=hoy,
+        'comite_fichas_terminadas.html', analisis=con_pendientes, cerradas=cerradas,
+        total=total, hoy=hoy, resumen=resumir_remisiones(completo), filtros=filtros,
+        hay_filtros=any(filtros.values()),
+        codigos_fichas=sorted(str(item['ficha'].codigo) for item in completo if item['recomendaciones']),
         acciones=ACCIONES, es_admin=getattr(current_user, 'es_admin', False),
     )
 

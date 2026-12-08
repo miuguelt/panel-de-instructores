@@ -13,11 +13,17 @@
         <h1><i data-lucide="trophy" class="icon-lg" aria-hidden="true"></i> Ranking de participación</h1>
     </div>
     <div class="page-header-actions">
-        <a href="{{ url_for('ranking.insignias', ficha_id=ficha.id) }}" class="btn btn-secondary">🏅 Insignias</a>
+        <a href="{{ url_for('ranking.insignias', ficha_id=ficha.id) }}" class="btn btn-secondary">
+            <i data-lucide="award" class="icon-sm" aria-hidden="true"></i> Insignias
+        </a>
         <a href="{{ url_for('ranking.exportar_ranking', ficha_id=ficha.id, periodo=periodo, formato='excel', corte_id=corte_actual.id if corte_actual else None) }}"
-           class="btn btn-outline" aria-label="Descargar ranking en Excel" title="Descargar ranking en Excel">📊 Excel</a>
+           class="btn btn-outline" aria-label="Descargar ranking en Excel" title="Descargar ranking en Excel">
+            <i data-lucide="file-spreadsheet" class="icon-sm" aria-hidden="true"></i> Excel
+        </a>
         <a href="{{ url_for('ranking.exportar_ranking', ficha_id=ficha.id, periodo=periodo, formato='pdf', corte_id=corte_actual.id if corte_actual else None) }}"
-           class="btn btn-outline" aria-label="Descargar ranking en PDF" title="Descargar ranking en PDF">📄 PDF</a>
+           class="btn btn-outline" aria-label="Descargar ranking en PDF" title="Descargar ranking en PDF">
+            <i data-lucide="file-down" class="icon-sm" aria-hidden="true"></i> PDF
+        </a>
     </div>
 </div>
 
@@ -75,7 +81,7 @@
 <div class="ranking-layout">
     <div class="ranking-main">
         <div class="participation-note">
-            <span class="participation-note-icon" aria-hidden="true">ℹ️</span>
+            <span class="participation-note-icon" aria-hidden="true"><i data-lucide="info" class="icon-sm"></i></span>
             <p><strong>Ranking de participación.</strong> Es una herramienta motivacional y no corresponde a una nota ni a una evaluación oficial del SENA.</p>
         </div>
 

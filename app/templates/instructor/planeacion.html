@@ -59,21 +59,30 @@
         </div>
         {% endif %}
 
-        {# Orden: calidad de los datos → estado (fechas, fase, avance) → qué atender → cronograma → detalle → análisis → archivos #}
-        {% include 'instructor/_planeacion_diagnostico.html' %}
-        {% include 'instructor/_planeacion_estado.html' %}
-        {{ render_alertas_contextuales(ficha.id, 'fases_cronograma') }}
-        {% include 'instructor/_planeacion_atencion.html' %}
-        {% include 'instructor/_planeacion_mapa.html' %}
-        {% include 'instructor/_planeacion_gantt_detalle.html' %}
+        {# Orden por pestañas ligeras: Resumen y retrasos / Cronograma / Análisis avanzado y fuentes #}
+        <div class="pl-tab-panel is-tab-active" data-pl-tab="resumen" role="tabpanel">
+            {% include 'instructor/_planeacion_diagnostico.html' %}
+            {% include 'instructor/_planeacion_estado.html' %}
+            {{ render_alertas_contextuales(ficha.id, 'fases_cronograma') }}
+            {% include 'instructor/_planeacion_atencion.html' %}
+        </div>
+        <div class="pl-tab-panel" data-pl-tab="cronograma" role="tabpanel">
+            {% include 'instructor/_planeacion_mapa.html' %}
+            {% include 'instructor/_planeacion_gantt_detalle.html' %}
+            {% include 'instructor/_planeacion_detalle.html' %}
+        </div>
+        <div class="pl-tab-panel" data-pl-tab="avanzado" role="tabpanel">
+            {% include 'instructor/_planeacion_panorama.html' %}
+            {% include 'instructor/_planeacion_programa.html' %}
+            {% include 'instructor/_planeacion_carga_unificada.html' %}
+            {% include 'instructor/_planeacion_documentos.html' %}
+        </div>
         {% include 'instructor/_planeacion_evaluaciones.html' %}
-        {% include 'instructor/_planeacion_panorama.html' %}
-        {% include 'instructor/_planeacion_detalle.html' %}
-        {% include 'instructor/_planeacion_programa.html' %}
-        {% include 'instructor/_planeacion_carga_unificada.html' %}
     {% endif %}
 
+    {% if not analisis %}
     {% include 'instructor/_planeacion_documentos.html' %}
+    {% endif %}
 
     <!-- Modal Pedagógico de Competencia / RAP -->
     <div id="modal-pedagogico" class="pl-modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="pl-modal-title">

@@ -21,25 +21,27 @@ class ModulosFichaTestCase(unittest.TestCase):
     def _labels(self, menu):
         return [m['label'] for m in menu['principales']]
 
-    def test_principales_incluyen_seguimiento_y_no_alertas(self):
+    def test_principales_incluyen_seguimiento_y_alertas_unificado(self):
         menu = modulos_ficha(self.ficha, 'instructor.tareas', 'instructor')
         self.assertEqual(self._labels(menu), ['Visión general', 'Asistencia', 'Tareas', 'Aprendices',
-                                              'Juicios', 'Planeación', 'Seguimiento'])
+                                              'Juicios', 'Planeación', 'Seguimiento y alertas'])
         secundarios = [m['label'] for g in menu['grupos'] for m in g['modulos']]
         self.assertIn('Aseo', secundarios)
         self.assertIn('Formatos y actas', secundarios)
-        self.assertNotIn('Alertas', secundarios)
+        self.assertNotIn('Estadísticas', secundarios)
+        self.assertNotIn('Pruebas Saber TyT', secundarios)
         for pestana in ('Observador', 'Casos de seguimiento', 'Novedades'):
             self.assertNotIn(pestana, secundarios)
 
-    def test_seguimiento_se_activa_en_sus_cuatro_pestanas(self):
-        for endpoint, blueprint in (('seguimiento.casos_seguimiento', 'seguimiento'),
+    def test_seguimiento_se_activa_en_todas_sus_pestanas(self):
+        for endpoint, blueprint in (('instructor.alertas', 'instructor'),
+                                    ('seguimiento.casos_seguimiento', 'seguimiento'),
                                     ('seguimiento.gestionar_planes', 'seguimiento'),
                                     ('comite.novedades_productiva', 'comite'),
                                     ('instructor.observador', 'instructor')):
             with self.subTest(endpoint=endpoint):
                 menu = modulos_ficha(self.ficha, endpoint, blueprint)
-                self.assertEqual([m['label'] for m in menu['principales'] if m['activo']], ['Seguimiento'])
+                self.assertEqual([m['label'] for m in menu['principales'] if m['activo']], ['Seguimiento y alertas'])
         # Las notificaciones viven en el blueprint seguimiento, pero no son una pestaña del módulo.
         menu = modulos_ficha(self.ficha, 'seguimiento.notificaciones_instructor', 'seguimiento')
         self.assertFalse(any(m['activo'] for m in menu['principales']))
@@ -62,8 +64,18 @@ class ModulosFichaTestCase(unittest.TestCase):
 
     def test_alertas_activo_y_contador(self):
         menu = modulos_ficha(self.ficha, 'instructor.alertas', 'instructor', alertas=4)
+        self.assertTrue(menu['principales'][-1]['activo'])
+        self.assertEqual(menu['principales'][-1]['count'], 4)
         self.assertTrue(menu['alertas']['activo'])
         self.assertEqual(menu['alertas']['count'], 4)
+
+    def test_juicios_incluye_estadisticas_y_tyt(self):
+        for endpoint, blueprint in (('instructor.juicios', 'instructor'),
+                                    ('instructor.estadisticas', 'instructor'),
+                                    ('tyt.detalle', 'tyt')):
+            with self.subTest(endpoint=endpoint):
+                menu = modulos_ficha(self.ficha, endpoint, blueprint)
+                self.assertEqual([m['label'] for m in menu['principales'] if m['activo']], ['Juicios'])
 
     def test_corte_se_propaga_en_urls(self):
         menu = modulos_ficha(self.ficha, 'instructor.asistencia', 'instructor', corte_id=3)

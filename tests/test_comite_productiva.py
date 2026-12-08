@@ -242,6 +242,57 @@ class IntegracionComiteTest(unittest.TestCase):
         self.assertNotIn('Ana Ríos', html)
         self.assertIn('No hay fichas terminadas por fecha', html)
 
+    def test_resumir_remisiones_cuenta_por_accion_y_aplazados(self):
+        resumen = cp.resumir_remisiones(cp.analizar_fichas_terminadas([self.terminada]))
+        self.assertEqual(resumen, {
+            'pendientes': 2, 'comite': 2, 'cancelacion': 0, 'aplazados': 1,
+            'fichas_con_pendientes': 1, 'fichas_sin_pendientes': 0,
+        })
+
+    def test_dias_para_cancelacion_descuenta_dias_vencidos(self):
+        rec = cp.analizar_fichas_terminadas([self.terminada])[0]['recomendaciones'][0]
+        self.assertEqual(rec['dias_para_cancelacion'], 365 - 20)
+
+    def test_dias_para_cancelacion_no_es_negativo(self):
+        hoy = fecha_colombia(datetime.utcnow())
+        vieja = SimpleNamespace(id=99, codigo='V9', fecha_fin=hoy - timedelta(days=400))
+        ap = SimpleNamespace(id=1, documento='5', nombre_completo='Eva Luz', estado='EN_FORMACION')
+        rec = cp.evaluar_aprendiz_productiva(ap, vieja, hoy)
+        self.assertEqual(rec['accion'], cp.ACCION_CANCELACION)
+        self.assertEqual(rec['dias_para_cancelacion'], 0)
+
+    def test_filtrar_analisis_por_texto_accion_y_ficha(self):
+        analisis = cp.analizar_fichas_terminadas([self.terminada])
+        self.assertIs(cp.filtrar_analisis(analisis), analisis)
+        por_doc = cp.filtrar_analisis(analisis, q='2')
+        self.assertEqual([r['nombre'] for r in por_doc[0]['recomendaciones']], ['Beto Gil'])
+        self.assertEqual(por_doc[0]['conteo_por_accion'][cp.ACCION_COMITE], 1)
+        por_nombre = cp.filtrar_analisis(analisis, q='aNa')
+        self.assertEqual(len(por_nombre[0]['recomendaciones']), 1)
+        self.assertEqual(cp.filtrar_analisis(analisis, accion=cp.ACCION_CANCELACION), [])
+        self.assertEqual(cp.filtrar_analisis(analisis, ficha='OTRA'), [])
+        self.assertEqual(len(cp.filtrar_analisis(analisis, ficha='T1')), 1)
+        # El análisis original no se modifica.
+        self.assertEqual(len(analisis[0]['recomendaciones']), 2)
+
+    def test_vista_filtrada_y_csv_filtrado(self):
+        self._autenticar(self.instructor)
+        html = self.cliente.get('/instructor/comite/fichas-terminadas?q=Beto').get_data(as_text=True)
+        self.assertIn('Beto Gil', html)
+        self.assertNotIn('Ana Ríos', html)
+        self.assertIn('Limpiar', html)
+        self.assertIn('Aprendices pendientes', html)
+        vacio = self.cliente.get('/instructor/comite/fichas-terminadas?q=zzz').get_data(as_text=True)
+        self.assertIn('Ningún aprendiz coincide con los filtros', vacio)
+        texto = self.cliente.get('/instructor/comite/fichas-terminadas?formato=csv&q=Beto').get_data(as_text=True)
+        self.assertIn('Beto Gil', texto)
+        self.assertNotIn('Ana Ríos', texto)
+
+    def test_accion_invalida_se_ignora(self):
+        self._autenticar(self.instructor)
+        html = self.cliente.get('/instructor/comite/fichas-terminadas?accion=x').get_data(as_text=True)
+        self.assertIn('Ana Ríos', html)
+
     def test_vista_requiere_sesion(self):
         self.assertEqual(self.cliente.get('/instructor/comite/fichas-terminadas').status_code, 302)
 

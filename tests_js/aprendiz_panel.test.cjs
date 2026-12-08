@@ -98,10 +98,11 @@ function ventana({ hash = '', guardada = null, almacenamientoFalla = false, resp
 
 // ---------------------------------------------------------------- Funciones puras
 
-test('la pestaña inicial respeta el ancla, luego la guardada y por último el resumen', () => {
+test('la pestaña inicial respeta el ancla, luego la guardada (mapeando alias heredados) y por último el resumen', () => {
     assert.equal(panel.pestanaInicial('#seccion-tareas', 'grupo'), 'evidencias');
     assert.equal(panel.pestanaInicial('#tab-juicios', null), 'juicios');
-    assert.equal(panel.pestanaInicial('', 'rendimiento'), 'rendimiento');
+    assert.equal(panel.pestanaInicial('', 'rendimiento'), 'convivencia');
+    assert.equal(panel.pestanaInicial('', 'grupo'), 'evidencias');
     assert.equal(panel.pestanaInicial('#otra', 'inventada'), 'resumen');
     assert.equal(panel.pestanaInicial('', null), 'resumen');
 });

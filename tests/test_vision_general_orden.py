@@ -111,7 +111,7 @@ class VisionGeneralOrdenTestCase(unittest.TestCase):
         # La barra de la ficha sigue ofreciendo esos accesos.
         nav = re.search(r'<nav class="ficha-nav"[\s\S]*?</nav>', html).group(0)
         self.assertIn(f'/instructor/fichas/{ficha.id}/asistencia', nav)
-        self.assertIn(f'/instructor/fichas/{ficha.id}/alertas', nav)
+        self.assertIn(f'/instructor/fichas/{ficha.id}/casos-seguimiento', nav)
 
     def test_volver_lleva_a_mis_fichas_con_la_etiqueta_del_menu(self):
         ficha = self.crear_ficha(date(2026, 1, 1), date(2027, 12, 31))
@@ -160,9 +160,9 @@ class VisionGeneralOrdenTestCase(unittest.TestCase):
         ficha = self.crear_ficha(date(2026, 1, 1), date(2027, 12, 31))
         bloque = self.bloque_tiempo(self.pagina(ficha))
 
-        self.assertRegex(bloque, r'Inicio productiva:</span>\s*<strong>30/06/2027</strong>')
-        self.assertRegex(bloque, r'Fin de la ficha:</span>\s*<strong>31/12/2027</strong>')
-        self.assertRegex(bloque, r'Etapa productiva:</span>\s*<strong>6 meses</strong>')
+        self.assertRegex(bloque, r'Inicio productiva</span>\s*<strong>30/06/2027</strong>')
+        self.assertRegex(bloque, r'Fin de la ficha</span>\s*<strong>31/12/2027</strong>')
+        self.assertRegex(bloque, r'Etapa productiva: 6 meses</span>')
 
     def test_ficha_sin_planeacion_ni_juicios_no_inventa_fases_ni_duracion(self):
         ficha = self.crear_ficha()
@@ -178,9 +178,9 @@ class VisionGeneralOrdenTestCase(unittest.TestCase):
         with self.app.test_request_context():
             enlace = url_for('planeacion.analisis', ficha_id=ficha.id)
         self.assertRegex(bloque, rf'<a\b[^>]*href="{re.escape(enlace)}"[^>]*>\s*Cargar planeación\s*</a>')
-        self.assertRegex(bloque, r'Fase esperada:</span>\s*<strong>Sin datos</strong>')
-        self.assertRegex(bloque, r'Fase real \(RAPs\):</span>\s*<strong>Sin datos</strong>')
-        self.assertRegex(bloque, r'Etapa productiva:</span>\s*<strong>Sin datos</strong>')
+        self.assertRegex(bloque, r'Fase esperada: sin datos</span>')
+        self.assertRegex(bloque, r'Fase real \(RAPs\): sin datos</span>')
+        self.assertRegex(bloque, r'Etapa productiva: sin datos</span>')
 
     def test_rastreador_de_fases_no_inventa_fases_cuando_faltan(self):
         ficha = self.crear_ficha()

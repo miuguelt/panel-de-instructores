@@ -13,6 +13,9 @@
     </div>
 </div>
 
+{% set juicios_activa = 'estadisticas' %}
+{% include 'instructor/_juicios_pestanas.html' %}
+
 
 <!-- Resumen: aprobación global, distribución y comparación por tipo de competencia -->
 {% set juicios_transversales = (resumen.transversales_vistas if resumen else 0) %}

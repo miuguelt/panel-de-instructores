@@ -1,75 +1,161 @@
 {% extends "base.html" %}
+{% from 'components/_viz.html' import kpi, semaforo, vacio %}
 {% block title %}Fichas por certificar - SENA Control{% endblock %}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/instructor_comunes.css') }}">
 {% endblock %}
 
+{#- Orden de lectura: totales → filtros → fichas con pendientes (más urgentes
+    primero) → fichas cerradas sin pendientes. -#}
 {% block content %}
+{% set url_base = url_for('comite.fichas_terminadas') %}
 <div class="page-header">
     <div class="page-title-cluster">
         <h1><i data-lucide="award" class="icon-lg" aria-hidden="true"></i> Fichas por certificar</h1>
-        <p class="text-muted">Aprendices de fichas cerradas que siguen sin certificar.</p>
+        <p class="text-muted">Aprendices de fichas cerradas que siguen sin certificar. Corte al {{ hoy.strftime('%d/%m/%Y') }}.</p>
     </div>
     <div class="page-header-actions">
-        {% if total %}<a href="{{ url_for('comite.fichas_terminadas', formato='csv') }}" class="btn btn-primary">Descargar CSV para el acta</a>{% endif %}
+        {% if total %}<a href="{{ url_for('comite.fichas_terminadas', formato='csv', **filtros) }}" class="btn btn-primary">Descargar CSV para el acta{% if hay_filtros %} (filtrado){% endif %}</a>{% endif %}
         <a href="{{ url_for('comite.reporte_coordinacion') }}" class="btn btn-outline">Reporte para coordinación (Excel)</a>
         <a href="{{ url_for('comite.normativa') }}" class="btn btn-ghost">Normativa SENA</a>
     </div>
 </div>
 
-<div class="card reglamento-card">
+{% if resumen.pendientes or resumen.fichas_sin_pendientes %}
+<div class="viz-grid comite-kpis">
+    {{ kpi('Aprendices pendientes', resumen.pendientes, estado=('warning' if resumen.pendientes else 'success'), icono='users',
+           detalle=(resumen.fichas_con_pendientes ~ (' ficha' if resumen.fichas_con_pendientes == 1 else ' fichas') ~ ' con pendientes')) }}
+    {{ kpi('Remitir a comité', resumen.comite, estado=('warning' if resumen.comite else 'neutral'), icono='gavel',
+           url=(url_for('comite.fichas_terminadas', accion='remitir_comite') if resumen.comite else none)) }}
+    {{ kpi('Cancelación administrativa', resumen.cancelacion, estado=('danger' if resumen.cancelacion else 'neutral'), icono='user-x',
+           url=(url_for('comite.fichas_terminadas', accion='cancelacion_administrativa') if resumen.cancelacion else none)) }}
+    {{ kpi('Aplazados por verificar', resumen.aplazados, estado=('info' if resumen.aplazados else 'neutral'), icono='pause-circle') }}
+</div>
+{% endif %}
+
+<details class="card reglamento-card comite-reglamento">
+    <summary><i data-lucide="scale" class="icon-sm" aria-hidden="true"></i> Cómo se calcula y qué decide el comité</summary>
     <p class="devbrain-prose">
-        Corte al {{ hoy.strftime('%d/%m/%Y') }}. La etapa productiva vence con la fecha de cierre del grupo
-        (Acuerdo 009 de 2024, Art. 30, num. 2); pasado un año sin certificar procede la cancelación
-        administrativa (Art. 47, num. 2, par. 1).
+        La etapa productiva vence con la fecha de cierre del grupo (Acuerdo 009 de 2024, Art. 30, num. 2);
+        pasado un año sin certificar procede la cancelación administrativa (Art. 47, num. 2, par. 1). El plazo
+        de un año descuenta los días que el aprendiz estuvo aplazado.
     </p>
     <p class="devbrain-prose text-muted">
         El sistema recomienda y el comité decide. Antes de remitir, confirme en SOFIA Plus que no haya una
         etapa productiva, novedad o certificación sin reflejar en el reporte.
     </p>
-</div>
+</details>
+
+{% if resumen.pendientes %}
+<form method="GET" action="{{ url_base }}" class="card comite-filtros" role="search" aria-label="Filtrar aprendices pendientes">
+    <div class="comite-filtro">
+        <label for="filtro-q">Aprendiz o documento</label>
+        <input type="search" id="filtro-q" name="q" value="{{ filtros.q }}" class="form-control" placeholder="Ej.: Pérez o 1020…" maxlength="80">
+    </div>
+    <div class="comite-filtro">
+        <label for="filtro-accion">Acción recomendada</label>
+        <select id="filtro-accion" name="accion" class="form-select">
+            <option value="">Todas</option>
+            {% for clave, etiqueta in acciones.items() %}
+            <option value="{{ clave }}" {% if filtros.accion == clave %}selected{% endif %}>{{ 'Remitir a comité' if clave == 'remitir_comite' else 'Cancelación administrativa' }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="comite-filtro">
+        <label for="filtro-ficha">Ficha</label>
+        <select id="filtro-ficha" name="ficha" class="form-select">
+            <option value="">Todas</option>
+            {% for codigo in codigos_fichas %}
+            <option value="{{ codigo }}" {% if filtros.ficha == codigo %}selected{% endif %}>{{ codigo }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="comite-filtro-acciones">
+        <button type="submit" class="btn btn-primary">Filtrar</button>
+        {% if hay_filtros %}<a href="{{ url_base }}" class="btn btn-ghost">Limpiar</a>{% endif %}
+    </div>
+</form>
+{% endif %}
 
 {% if not analisis %}
-<div class="empty-state">
-    <h3>No hay fichas terminadas por fecha</h3>
-    <p>Cuando una de sus fichas supere su fecha fin, aparecerá aquí con los aprendices pendientes.</p>
-</div>
+    {% if hay_filtros %}
+    {{ vacio('Ningún aprendiz coincide con los filtros', 'Pruebe con otro nombre, documento, acción o ficha.', url_base, 'Limpiar filtros', 'search-x') }}
+    {% elif not cerradas %}
+    {{ vacio('No hay fichas terminadas por fecha', 'Cuando una de sus fichas supere su fecha fin, aparecerá aquí con los aprendices pendientes.', none, none, 'calendar-check') }}
+    {% else %}
+    {{ vacio('Sin remisiones pendientes', 'Todas las fichas cerradas tienen a sus aprendices certificados o con el proceso al día.', none, none, 'check-circle-2') }}
+    {% endif %}
 {% endif %}
 
 {% for item in analisis %}
-<section class="card" aria-labelledby="ficha-{{ item.ficha.id }}">
-    <h2 id="ficha-{{ item.ficha.id }}">Ficha {{ item.ficha.codigo }} — {{ item.ficha.nombre_programa }}</h2>
-    <p class="text-muted">Terminó el {{ item.fecha_fin.strftime('%d/%m/%Y') }} (hace {{ item.dias_desde_cierre }} días) · {{ item.total_aprendices }} {{ 'aprendiz registrado' if item.total_aprendices == 1 else 'aprendices registrados' }}</p>
-    {% if item.recomendaciones %}
-    <div class="table-responsive">
-        <table class="table">
-            <thead>
-                <tr><th>Aprendiz</th><th>Documento</th><th>Estado</th><th>Acción recomendada</th></tr>
-            </thead>
-            <tbody>
-                {% for r in item.recomendaciones %}
-                <tr>
-                    <td>{{ r.nombre }}</td>
-                    <td>{{ r.documento }}</td>
-                    <td>{{ r.estado_etiqueta }}</td>
-                    <td><strong>{{ acciones[r.accion] }}</strong></td>
-                </tr>
-                <tr class="fila-sustento">
-                    <td colspan="4">
-                        <p class="devbrain-prose">{{ r.motivo }}</p>
-                        {% for advertencia in r.advertencias %}<p class="devbrain-prose text-muted">{{ advertencia }}</p>{% endfor %}
-                        {% set fundamentos = r.fundamentos %}
-                        {% set titulo_sustento = '¿Por qué se envía a comité? Ver sustento normativo' if r.accion == 'remitir_comite' else 'Ver sustento normativo de la cancelación' %}
-                        {% include 'instructor/_fundamento_normativo.html' %}
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+{% set conteo = item.conteo_por_accion %}
+<details class="card comite-ficha" open aria-labelledby="ficha-{{ item.ficha.id }}">
+    <summary class="comite-ficha-summary">
+        <div class="comite-ficha-titulo">
+            <h2 id="ficha-{{ item.ficha.id }}">Ficha {{ item.ficha.codigo }} <span class="comite-ficha-programa">{{ item.ficha.nombre_programa|trim('.') }}</span></h2>
+            <p class="text-muted">Cerró el {{ item.fecha_fin.strftime('%d/%m/%Y') }} (hace {{ item.dias_desde_cierre }} días) · {{ item.recomendaciones|length }} de {{ item.total_aprendices }} {{ 'aprendiz' if item.total_aprendices == 1 else 'aprendices' }} pendientes</p>
+        </div>
+        <div class="comite-ficha-chips">
+            {% if conteo.cancelacion_administrativa %}<span class="badge badge-danger">{{ conteo.cancelacion_administrativa }} a cancelación</span>{% endif %}
+            {% if conteo.remitir_comite %}<span class="badge badge-warning">{{ conteo.remitir_comite }} a comité</span>{% endif %}
+        </div>
+    </summary>
+    <div class="comite-ficha-body">
+        <div class="table-responsive">
+            <table class="table comite-tabla">
+                <caption class="sr-only">Aprendices pendientes de la ficha {{ item.ficha.codigo }}</caption>
+                <thead>
+                    <tr><th scope="col">Aprendiz</th><th scope="col">Estado</th><th scope="col">Plazo</th><th scope="col">Acción recomendada</th></tr>
+                </thead>
+                <tbody>
+                    {% for r in item.recomendaciones %}
+                    {% set es_cancelacion = r.accion == 'cancelacion_administrativa' %}
+                    <tr>
+                        <td>
+                            <strong>{{ r.nombre }}</strong>
+                            <small class="text-muted comite-doc">Doc. {{ r.documento }}</small>
+                        </td>
+                        <td>{{ r.estado_etiqueta }}{% if r.aplazado %} <span class="badge badge-info">Verificar aplazamiento</span>{% endif %}</td>
+                        <td class="comite-plazo">
+                            <span>{{ r.dias_vencida }} días desde el cierre</span>
+                            {% if es_cancelacion %}
+                            {{ semaforo('danger', 'Plazo de un año cumplido') }}
+                            {% elif r.dias_para_cancelacion <= 60 %}
+                            {{ semaforo('danger', 'Faltan ' ~ r.dias_para_cancelacion ~ ' días para cancelación') }}
+                            {% else %}
+                            {{ semaforo('warning', 'Faltan ' ~ r.dias_para_cancelacion ~ ' días para cancelación') }}
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge {{ 'badge-danger' if es_cancelacion else 'badge-warning' }}">{{ acciones[r.accion] }}</span>
+                            <details class="comite-sustento">
+                                <summary>Ver motivo y sustento</summary>
+                                <p class="devbrain-prose">{{ r.motivo }}</p>
+                                {% for advertencia in r.advertencias %}<p class="devbrain-prose text-muted">{{ advertencia }}</p>{% endfor %}
+                                {% set fundamentos = r.fundamentos %}
+                                {% set titulo_sustento = '¿Por qué se envía a comité? Ver sustento normativo' if r.accion == 'remitir_comite' else 'Ver sustento normativo de la cancelación' %}
+                                {% include 'instructor/_fundamento_normativo.html' %}
+                            </details>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="comite-ficha-pie"><a href="{{ url_for('instructor.vision_general', ficha_id=item.ficha.id) }}" class="btn btn-sm btn-outline">Abrir la ficha {{ item.ficha.codigo }} &rarr;</a></p>
     </div>
-    {% else %}
-    <p>Todos los aprendices de esta ficha cerraron su proceso: no hay remisiones pendientes.</p>
-    {% endif %}
-</section>
+</details>
 {% endfor %}
+
+{% if cerradas and not hay_filtros %}
+<section class="card comite-cerradas" aria-labelledby="comite-cerradas-titulo">
+    <h2 id="comite-cerradas-titulo"><i data-lucide="check-circle-2" class="icon-md" aria-hidden="true"></i> Fichas cerradas sin pendientes ({{ cerradas|length }})</h2>
+    <p class="text-muted">Todos los aprendices de estas fichas cerraron su proceso: no hay remisiones pendientes.</p>
+    <ul class="comite-cerradas-lista">
+        {% for item in cerradas %}
+        <li><a href="{{ url_for('instructor.vision_general', ficha_id=item.ficha.id) }}">Ficha {{ item.ficha.codigo }}</a> · {{ item.ficha.nombre_programa|trim('.') }} · cerró el {{ item.fecha_fin.strftime('%d/%m/%Y') }}</li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
 {% endblock %}

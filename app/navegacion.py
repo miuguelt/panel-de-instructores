@@ -13,8 +13,9 @@ from flask import url_for
 
 log = logging.getLogger(__name__)
 
-# Pestañas del módulo «Seguimiento»: casos, planes, novedades y observador.
-ENDPOINTS_SEGUIMIENTO = ('seguimiento.casos_seguimiento', 'seguimiento.gestionar_planes',
+# Pestañas del módulo «Seguimiento y alertas»: riesgo hoy, casos, planes, novedades y observador.
+ENDPOINTS_SEGUIMIENTO = ('instructor.alertas', 'instructor.guardar_config_alertas',
+                         'seguimiento.casos_seguimiento', 'seguimiento.gestionar_planes',
                          'comite.novedades_productiva', 'instructor.observador')
 
 # Blueprints en los que se muestra la barra de la ficha.
@@ -66,13 +67,15 @@ def modulos_ficha(ficha, endpoint, blueprint, corte_id=None, alertas=None):
                 url_for('instructor.aprendices', ficha_id=fid),
                 ep in ('instructor.aprendices', 'instructor.historial_aprendiz',
                        'instructor.configuracion_aprendices')),
-        _modulo('Juicios', 'graduation-cap', 'Juicios evaluativos y RAPs',
-                url_for('instructor.juicios', ficha_id=fid), ep == 'instructor.juicios'),
+        _modulo('Juicios', 'graduation-cap', 'Juicios evaluativos, estadísticas y Saber TyT',
+                url_for('instructor.juicios', ficha_id=fid),
+                ep in ('instructor.juicios', 'instructor.estadisticas') or blueprint == 'tyt'),
         _modulo('Planeación', 'compass', 'Planeación pedagógica y línea de tiempo',
                 url_for('planeacion.analisis', ficha_id=fid), blueprint == 'planeacion'),
-        _modulo('Seguimiento', 'scale', 'Casos, planes de mejoramiento, novedades y observador',
+        _modulo('Seguimiento y alertas', 'scale', 'Riesgo hoy, casos, planes de mejoramiento, novedades y observador',
                 url_for('seguimiento.casos_seguimiento', ficha_id=fid), ep in ENDPOINTS_SEGUIMIENTO),
     ]
+    principales[-1]['count'] = alertas
     grupos = [
         {'titulo': 'Participación', 'modulos': [
             _modulo('Aseo', 'sparkles', 'Turnos de aseo del ambiente',
@@ -84,13 +87,9 @@ def modulos_ficha(ficha, endpoint, blueprint, corte_id=None, alertas=None):
             _modulo('Fila de atención', 'hand', 'Turnos de atención a aprendices',
                     url_for('atencion.fila_atencion', ficha_id=fid), blueprint == 'atencion'),
         ]},
-        {'titulo': 'Informes y recursos', 'modulos': [
+        {'titulo': 'Recursos y actas', 'modulos': [
             _modulo('Formatos y actas', 'file-text', 'Actas de inicio, avance, cierre y otros formatos',
                     url_for('formatos.ficha_formatos', ficha_id=fid), blueprint == 'formatos'),
-            _modulo('Estadísticas', 'bar-chart-3', 'Estadísticas de juicios de la ficha',
-                    url_for('instructor.estadisticas', ficha_id=fid), ep == 'instructor.estadisticas'),
-            _modulo('Pruebas Saber TyT', 'target', 'Preparación para las pruebas Saber TyT',
-                    url_for('tyt.detalle', ficha_id=fid), blueprint == 'tyt'),
             _modulo('Materiales', 'folder', 'Materiales de apoyo',
                     url_for('instructor.materiales', ficha_id=fid), ep == 'instructor.materiales'),
         ]},

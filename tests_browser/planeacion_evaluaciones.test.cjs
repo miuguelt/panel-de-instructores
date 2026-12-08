@@ -11,15 +11,13 @@ let servidor, browser, url;
 
 test.before(async () => {
     const destinoHtml = path.join(raiz, 'test-results', 'evaluaciones-navegador.html');
+    const venvWin = path.join(raiz, 'venv_win', 'Scripts', 'python.exe');
+    const pythonBin = process.env.PYTHON || (process.platform === 'win32' && fs.existsSync(venvWin)
+        ? venvWin
+        : (process.platform === 'win32' ? 'python' : 'python3'));
+    execFileSync(pythonBin, ['-m', 'tests.exportar_evaluaciones'], { cwd: raiz, stdio: 'pipe' });
     if (!fs.existsSync(destinoHtml)) {
-        const pythonBin = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
-        try {
-            execFileSync(pythonBin, ['-m', 'tests.exportar_evaluaciones'], { cwd: raiz, stdio: 'ignore' });
-        } catch {
-            try {
-                execFileSync('python', ['-m', 'tests.exportar_evaluaciones'], { cwd: raiz, stdio: 'ignore' });
-            } catch {}
-        }
+        throw new Error(`No se generó el archivo esperado: ${destinoHtml}`);
     }
 
     servidor = http.createServer((req, res) => {
@@ -42,11 +40,16 @@ test.after(async () => {
     if (servidor) await new Promise(resolve => servidor.close(resolve));
 });
 
+async function abrirCronograma(page) {
+    await page.locator('[data-pl-tab-target="cronograma"]').click();
+}
+
 test('El recorrido real muestra juicios, RAP, filtros y foco de teclado', async () => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     const errores = [];
     page.on('pageerror', error => errores.push(error.message));
     await page.goto(url);
+    await abrirCronograma(page);
     await page.locator('[data-gantt-target="evento-0-0"]').click();
     await page.locator('#evento-0-0 [data-gantt-tab="aprendices"]').click();
     await page.locator('[data-evaluacion-target="tramo-0"]').click();
@@ -96,6 +99,7 @@ test('Las tarjetas, los RAP y el diálogo caben desde 320 px y al ampliar al 200
     for (const width of [320, 390, 768, 1440, 1920, 2560]) {
         const page = await browser.newPage({ viewport: { width, height: 1000 } });
         await page.goto(url);
+        await abrirCronograma(page);
         await page.locator('[data-gantt-target="evento-0-0"]').click();
         await page.locator('#evento-0-0 [data-gantt-tab="resultados"]').click();
         assert.equal(await page.locator('.pl-gantt-rap h4').first().isVisible(), true);
@@ -134,6 +138,7 @@ test('El cronograma reserva el ancho para la línea de tiempo y abre eventos des
     const errores = [];
     page.on('pageerror', error => errores.push(error.message));
     await page.goto(url);
+    await abrirCronograma(page);
     const fila = page.locator('.pl-gantt-row').first();
     const medidas = await fila.evaluate(e => {
         const label = e.querySelector('.pl-gantt-label').getBoundingClientRect();
@@ -183,6 +188,7 @@ test('Ocultar la columna amplía el calendario, conserva los nombres y permite n
     for (const width of [320, 390, 768, 1440, 1920, 2560]) {
         const page = await browser.newPage({ viewport: { width, height: 1000 } });
         await page.goto(url);
+        await abrirCronograma(page);
         const control = page.locator('#pl-gantt-columnas');
         assert.equal(await control.count(), 1, 'El cronograma necesita un control para la columna');
         assert.ok(await page.locator('#contenido-principal').evaluate(e => e.getBoundingClientRect().width >= innerWidth * .95), 'La vista debe usar el ancho de pantalla');
@@ -226,6 +232,7 @@ test('Ocultar la columna amplía el calendario, conserva los nombres y permite n
 test('Los filtros ocultan las fases sin coincidencias y el estado vacío permite volver al cronograma', async () => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await page.goto(url);
+    await abrirCronograma(page);
     const tecnicas = await page.locator('.pl-gantt-item[data-type="tecnicas"]').count();
     await page.locator('[data-filter="tecnicas"]').click();
     assert.equal(await page.locator('.pl-gantt-item:visible').count(), tecnicas);

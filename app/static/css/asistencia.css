@@ -759,7 +759,34 @@
     .asistencia-row .col-stats { grid-row: auto; }
     .asistencia-row .col-botones { justify-content: flex-start; }
     .asistencia-row .asistencia-buttons { flex-wrap: wrap; }
+    .asistencia-buttons:not(.is-expanded) .attendance-btn--secondary { display: none; }
+    .asistencia-more-toggle { display: inline-flex; }
 }
+
+.asistencia-more-toggle {
+    display: none;
+    align-items: center;
+    padding: 5px 10px;
+    border: 1px dashed var(--border-subtle);
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.asistencia-alert-gap { margin-top: 10px; }
+.asistencia-search-input { font-size: 13px; padding: 7px 12px; max-width: 240px; }
+.asistencia-readonly-note { margin-top: 16px; }
+.asistencia-export-box {
+    background: var(--bg-surface);
+    padding: 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+}
+.asistencia-export-title { margin-bottom: 8px; font-size: 14px; }
+.asistencia-export-submit { flex: 0 0 auto; }
 
 /* Columna botones */
 .col-botones {

@@ -272,10 +272,16 @@ class DesignSystemAndDepthTestCase(unittest.TestCase):
         with open(nav_path, 'r', encoding='utf-8') as f:
             nav_py = f.read()
 
-        # El menú de la ficha declara cada icono en navegacion.py y base.html lo pinta con data-lucide.
+        juicios_tabs_path = os.path.join(self.app.root_path, 'templates', 'instructor', '_juicios_pestanas.html')
+        with open(juicios_tabs_path, 'r', encoding='utf-8') as f:
+            juicios_tabs_html = f.read()
+
+        # El menú de la ficha declara cada icono en navegacion.py (y pestañas de Juicios) y base.html lo pinta con data-lucide.
         self.assertIn('data-lucide="{{ m.icon }}"', base_html)
-        for icono in ('layout-dashboard', 'clipboard-check', 'file-check', 'sparkles', 'users', 'graduation-cap', 'compass', 'bar-chart-3', 'alert-triangle', 'scale', 'target', 'hand', 'folder', 'trophy', 'users-2'):
+        for icono in ('layout-dashboard', 'clipboard-check', 'file-check', 'sparkles', 'users', 'graduation-cap', 'compass', 'alert-triangle', 'scale', 'hand', 'folder', 'trophy', 'users-2'):
             self.assertIn(f"'{icono}'", nav_py)
+        for icono in ('bar-chart-3', 'target'):
+            self.assertIn(f"'{icono}'", juicios_tabs_html)
         self.assertIn('data-lucide="bell"', base_html)
         self.assertIn('data-lucide="log-out"', base_html)
 

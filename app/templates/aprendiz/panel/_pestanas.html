@@ -1,48 +1,28 @@
-{#- Barra de pestañas y selector de vista. Parcial de aprendiz/panel.html: usa su mismo contexto. -#}
-    <!-- ============================================================ -->
-    <!-- BARRA DE PESTAÑAS MODULARES CON SELECTOR DE VISTA            -->
-    <!-- ============================================================ -->
+{#- Barra de cinco pestañas principales del aprendiz. Parcial de aprendiz/panel.html: usa su mismo contexto. -#}
     <div class="learner-navigation-sticky">
         <div class="learner-tab-navigation-bar">
             <div class="learner-tabs-track" role="tablist" aria-label="Pestañas principales del panel">
                 <button type="button" class="learner-tab-btn is-active" data-tab-target="resumen" role="tab" aria-selected="true" id="btn-tab-resumen-main">
                     <i data-lucide="layout-dashboard" class="tab-icon" aria-hidden="true"></i>
-                    <span class="tab-label">Resumen</span>
+                    <span class="tab-label">Inicio</span>
                 </button>
                 <button type="button" class="learner-tab-btn" data-tab-target="evidencias" role="tab" aria-selected="false" id="btn-tab-evidencias-main">
                     <i data-lucide="file-check" class="tab-icon" aria-hidden="true"></i>
                     <span class="tab-label">Evidencias</span>
-                    {% if evidencias_pendientes and evidencias_pendientes.individuales %}<span class="tab-pill-badge" id="tab-evidencias-counter" title="Evidencias por entregar">{{ evidencias_pendientes.individuales }}</span>{% endif %}
-                </button>
-                <button type="button" class="learner-tab-btn" data-tab-target="grupo" role="tab" aria-selected="false" id="btn-tab-grupo-main">
-                    <i data-lucide="users-2" class="tab-icon" aria-hidden="true"></i>
-                    <span class="tab-label">Grupo</span>
-                    {% if evidencias_pendientes and evidencias_pendientes.grupales %}<span class="tab-pill-badge" title="Trabajos del grupo por entregar">{{ evidencias_pendientes.grupales }}</span>{% endif %}
+                    {% set pendientes_totales = evidencias_pendientes.total if evidencias_pendientes else 0 %}
+                    {% if pendientes_totales %}<span class="tab-pill-badge" id="tab-evidencias-counter" title="Evidencias individuales y de grupo por entregar">{{ pendientes_totales }}</span>{% endif %}
                 </button>
                 <button type="button" class="learner-tab-btn" data-tab-target="juicios" role="tab" aria-selected="false" id="btn-tab-juicios-main">
                     <i data-lucide="graduation-cap" class="tab-icon" aria-hidden="true"></i>
                     <span class="tab-label">Juicios</span>
-                    
-                </button>
-                <button type="button" class="learner-tab-btn" data-tab-target="rendimiento" role="tab" aria-selected="false" id="btn-tab-rendimiento-main">
-                    <i data-lucide="trophy" class="tab-icon" aria-hidden="true"></i>
-                    <span class="tab-label">Logros</span>
                 </button>
                 <button type="button" class="learner-tab-btn" data-tab-target="convivencia" role="tab" aria-selected="false" id="btn-tab-convivencia-main">
                     <i data-lucide="sparkles" class="tab-icon" aria-hidden="true"></i>
-                    <span class="tab-label">Aseo</span>
+                    <span class="tab-label">Aseo y logros</span>
                 </button>
                 <button type="button" class="learner-tab-btn" data-tab-target="perfil" role="tab" aria-selected="false" id="btn-tab-perfil-main">
                     <i data-lucide="user-circle" class="tab-icon" aria-hidden="true"></i>
                     <span class="tab-label">Perfil</span>
-                </button>
-            </div>
-
-            <!-- Botón para alternar entre pestañas y vista continua (cascada) -->
-            <div class="learner-view-mode-toggle">
-                <button type="button" id="btn-toggle-view-mode" class="btn btn-sm btn-ghost view-toggle-button" title="Configurar y guardar el modo de vista" aria-haspopup="dialog" aria-controls="personalizacion-modal">
-                    <i data-lucide="layout-panel-top" class="icon-sm" aria-hidden="true"></i>
-                    <span id="view-mode-text">Configurar vista</span>
                 </button>
             </div>
         </div>

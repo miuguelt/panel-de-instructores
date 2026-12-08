@@ -193,11 +193,27 @@
         margin-bottom: 16px;
     }
     .evaluacion-masiva-title { margin: 0; color: var(--gray-900); font-size: 17px; }
+    .evaluacion-masiva-controles {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
     .evaluacion-masiva-grid {
         display: grid;
-        grid-template-columns: minmax(120px, 160px) minmax(160px, 220px) 1fr;
+        grid-template-columns: minmax(140px, 180px) minmax(170px, 220px) 1fr;
         gap: 12px;
-        align-items: start;
+        align-items: end;
+    }
+    .evaluacion-masiva-campo {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+    .evaluacion-masiva-campo label {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--gray-700);
     }
     .evaluacion-masiva-grid input,
     .evaluacion-masiva-grid select,
@@ -211,6 +227,21 @@
         background: var(--surface-data);
     }
     .evaluacion-masiva-grid textarea { min-height: 42px; resize: vertical; }
+    .evaluacion-masiva-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 14px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border-divider);
+    }
+    @media (max-width: 768px) {
+        .evaluacion-masiva-grid {
+            grid-template-columns: 1fr;
+        }
+    }
     .seleccion-entrega {
         display: flex;
         align-items: center;

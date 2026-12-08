@@ -244,8 +244,8 @@ class AprendizAdministradorTestCase(unittest.TestCase):
         )
         self.assertEqual(directorio.status_code, 200)
         self.assertEqual(configuracion.status_code, 200)
-        self.assertIn('Actualizar el grupo y compartir el acceso'.encode(), directorio.data)
-        self.assertIn(b'aria-describedby="archivo-aprendices-ayuda"', directorio.data)
+        self.assertIn('Compartir acceso con aprendices (QR y enlace)'.encode(), directorio.data)
+        self.assertIn(b'aria-describedby="modal-cargar-aprendices-ruta-sofia"', directorio.data)
         # El rol se asigna solo en su página de configuración, no al subir un archivo.
         self.assertNotIn(b'aria-describedby="aprendiz-administrativo-ayuda"', directorio.data)
         self.assertIn(b'class="qr-loading"', directorio.data)

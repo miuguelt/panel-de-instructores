@@ -2,6 +2,7 @@
 {% from 'components/_recomendacion_card.html' import render_banner_recomendacion, render_alertas_contextuales %}
 {% from 'components/_viz.html' import kpi, barra, dona, apilada %}
 {% from 'components/_ui.html' import page_header %}
+{% from 'components/_modal_cargar_reporte.html' import modal_cargar_reporte %}
 {% block title %}Juicios - {{ ficha.codigo }} - SENA Control{% endblock %}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/juicios.css') }}">
@@ -10,7 +11,7 @@
 
 {% block content %}
 {% call page_header('Juicios', subtitulo='Juicios de evaluación oficiales reportados en SOFIA Plus.', icono='graduation-cap') %}
-    <button type="button" class="btn btn-primary" onclick="document.getElementById('modal-cargar-juicios').showModal()" title="Cargar o actualizar el reporte de juicios de SOFIA Plus">
+    <button type="button" class="btn btn-primary" onclick="abrirModal('modal-cargar-juicios')" title="Cargar o actualizar el reporte de juicios de SOFIA Plus">
         <i data-lucide="upload" class="icon-sm" aria-hidden="true"></i> Cargar juicios
     </button>
     <a href="{{ url_for('planeacion.analisis', ficha_id=ficha.id) }}" class="btn btn-outline" title="Analizar la planeación pedagógica">
@@ -18,6 +19,8 @@
     </a>
 {% endcall %}
 
+{% set juicios_activa = 'juicios' %}
+{% include 'instructor/_juicios_pestanas.html' %}
 
 <div class="juicios-container">
     {% set importacion_id = request.args.get('importacion_id')|int %}
@@ -29,34 +32,7 @@
     <script src="{{ url_for('static', filename='js/importaciones.js') }}" defer></script>
     {% endif %}
 
-    <dialog id="modal-cargar-juicios" class="app-modal-overlay" aria-modal="true" aria-labelledby="modal-cargar-juicios-titulo">
-        <div class="app-modal-content">
-            <form method="POST" action="{{ url_for('instructor.cargar_excel', ficha_id=ficha.id) }}" enctype="multipart/form-data" class="app-modal-form">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="hidden" name="retorno" value="juicios">
-                <header class="app-modal-header">
-                    <div class="app-modal-header-copy">
-                        <span class="app-modal-eyebrow">Juicios evaluativos</span>
-                        <h2 id="modal-cargar-juicios-titulo"><i data-lucide="upload" class="icon-sm" aria-hidden="true"></i> Cargar reporte de juicios evaluativos</h2>
-                    </div>
-                    <button type="button" class="app-modal-close" onclick="document.getElementById('modal-cargar-juicios').close()" aria-label="Cerrar">&times;</button>
-                </header>
-                <div class="app-modal-body">
-                    <p class="app-modal-subtitle">
-                        Selecciona el Reporte Oficial de Juicios de Evaluación emitido por SOFIA Plus (.xls o .xlsx). Los registros existentes se conservarán y las nuevas calificaciones se actualizarán sin alterar la identidad de los aprendices.
-                    </p>
-                    <section class="app-modal-section">
-                        <label for="input-archivo-juicios-modal" class="app-modal-section-title">Archivo Excel (.xls / .xlsx)</label>
-                        <input type="file" id="input-archivo-juicios-modal" name="archivo" accept=".xls,.xlsx" required class="form-control">
-                    </section>
-                </div>
-                <footer class="app-modal-footer">
-                    <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('modal-cargar-juicios').close()">Cancelar</button>
-                    <button type="submit" class="btn btn-primary btn-sm">↑ Subir y procesar</button>
-                </footer>
-            </form>
-        </div>
-    </dialog>
+    {{ modal_cargar_reporte('modal-cargar-juicios', url_for('instructor.cargar_excel', ficha_id=ficha.id), titulo='Cargar reporte de juicios evaluativos', ficha=ficha, retorno='juicios', ultima_carga=ultima_carga_juicios, eyebrow='Juicios evaluativos', input_id='input-archivo-juicios-modal') }}
 
     {{ render_alertas_contextuales(ficha.id, 'juicios_evaluativos', recomendaciones_juicios) }}
 

@@ -176,6 +176,25 @@ class TareasSencillasTest(unittest.TestCase):
         for opcional in ('name="enlace_externo"', 'name="material_apoyo"', 'name="tipo_asignacion"'):
             self.assertIn(opcional, avanzadas)
 
+    def test_tarjeta_siempre_conserva_boton_calificar(self):
+        tarjeta = leer('instructor/_tarea_card.html')
+        pie = tarjeta[tarjeta.index('class="task-card-footer"'):tarjeta.index('</div>', tarjeta.index('class="task-card-footer"'))]
+        self.assertIn('Calificar {{ pan.pendientes }}', pie)
+        self.assertIn('Calificar entregas', pie)
+        self.assertNotIn('Ver entregas', pie)
+
+    def test_entregas_calificacion_masiva_clara_y_sin_bucle_de_confirmacion(self):
+        html = leer('instructor/entregas.html')
+        titulo = html[html.index('{% block title %}'):html.index('{% endblock %}')]
+        self.assertNotIn('<script>', titulo)
+        self.assertIn('{% if total_ent > 0 %}', html)
+        self.assertIn('id="seleccionar-pendientes"', html)
+        self.assertIn('id="limpiar-seleccion-masiva"', html)
+        self.assertIn('id="masiva-nota"', html)
+        self.assertIn('confirmadoEnvio', html)
+        self.assertIn('confirmarAccion', html)
+        self.assertNotIn('confirmarYEnviarFormulario', html)
+
 
 if __name__ == '__main__':
     unittest.main()

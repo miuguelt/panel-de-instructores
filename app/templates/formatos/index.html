@@ -14,9 +14,9 @@
     </div>
 </header>
 
-<section aria-labelledby="catalogo-formatos-title" class="formatos-grid formatos-grid--dos">
+<section aria-labelledby="selector-fichas-title" class="formatos-grid formatos-grid--dos">
     {% for fmt in catalogo_formatos %}
-    <article class="formato-card" id="catalogo-formatos-title">
+    <article class="formato-card">
         <div class="formato-card-head">
             <h2 class="formato-card-title">
                 <i data-lucide="file-check-2" class="icon-md" aria-hidden="true"></i>
@@ -62,14 +62,10 @@
         <table class="fichas-formatos-tabla">
             <thead>
                 <tr>
-                    <th>Ficha</th>
-                    <th>Programa de formación</th>
-                    <th>Inicio</th>
-                    <th>Avance</th>
-                    <th>Cierre</th>
-                    <th>Inventario</th>
-                    <th>Hojas de control</th>
+                    <th>Ficha y programa</th>
+                    <th>Actas</th>
                     <th>Planeación V05</th>
+                    <th>Otros formatos</th>
                     <th>Acción</th>
                 </tr>
             </thead>
@@ -80,73 +76,60 @@
                 {% set actas_av = info.get('avance', []) %}
                 {% set acta_cie = info.get('cierre') %}
                 <tr>
-                    <td><strong>{{ f.codigo }}</strong></td>
-                    <td>{{ f.nombre_programa }}</td>
                     <td>
-                        {% if acta_ini %}
-                            <span class="badge {{ 'badge-success' if acta_ini.esta_aprobada else 'badge-warning' }}">
-                                {{ acta_ini.estado_etiqueta }}
+                        <strong>Ficha {{ f.codigo }}</strong><br>
+                        <small class="text-muted">{{ f.nombre_programa }}</small>
+                    </td>
+                    <td>
+                        <div class="compact-cell-stack">
+                            <span class="badge {{ ('badge-success' if acta_ini.esta_aprobada else 'badge-warning') if acta_ini else 'badge-secondary' }}">
+                                Inicio: {{ acta_ini.estado_etiqueta if acta_ini else 'Pendiente' }}
                             </span>
-                        {% else %}
-                            <span class="badge badge-secondary">Sin generar</span>
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if actas_av %}
-                            <span class="badge badge-info">{{ actas_av|length }} {{ 'acta' if actas_av|length == 1 else 'actas' }}</span>
-                        {% else %}
-                            <span class="badge badge-secondary">Sin generar</span>
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if acta_cie %}
-                            <span class="badge {{ 'badge-success' if acta_cie.esta_aprobada else 'badge-warning' }}">
-                                {{ acta_cie.estado_etiqueta }}
+                            <span class="badge {{ 'badge-info' if actas_av else 'badge-secondary' }}">
+                                Avance: {{ actas_av|length if actas_av else '0' }}
                             </span>
-                        {% else %}
-                            <span class="badge badge-secondary">Sin generar</span>
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% set total = resumen_aprendices.get(f.id, 0) %}
-                        <a href="{{ url_for('formatos.descargar_inventario', ficha_id=f.id) }}"
-                           class="btn btn-sm btn-outline">
-                            <i data-lucide="download" class="icon-sm" aria-hidden="true"></i>
-                            GD-F-004 (.xlsx)
-                        </a>
-                        <span class="badge badge-info">{{ total }} {{ 'aprendiz' if total == 1 else 'aprendices' }}</span>
-                    </td>
-                    <td>
-                        <a href="{{ url_for('formatos.descargar_paquete_hojas_control', ficha_id=f.id) }}"
-                           data-zip-preparar-url="{{ url_for('formatos.preparar_paquete_hojas_control', ficha_id=f.id) }}"
-                           data-zip-ficha="{{ f.codigo }}"
-                           class="btn btn-sm btn-outline">
-                            <i data-lucide="download" class="icon-sm" aria-hidden="true"></i>
-                            GD-F-003 (.zip)
-                        </a>
-                        <a href="{{ url_for('formatos.ficha_formatos', ficha_id=f.id) }}#hoja-control"
-                           class="btn btn-sm btn-ghost">
-                            Por aprendiz
-                        </a>
-                    </td>
-                    <td>
-                        {% set plan_v05 = resumen_planeaciones.get(f.id) %}
-                        {% if plan_v05 %}
-                            <span class="badge {{ 'badge-success' if plan_v05.esta_publicada else 'badge-warning' }}">
-                                v{{ plan_v05.version }} · {{ plan_v05.estado_etiqueta }}
+                            <span class="badge {{ ('badge-success' if acta_cie.esta_aprobada else 'badge-warning') if acta_cie else 'badge-secondary' }}">
+                                Cierre: {{ acta_cie.estado_etiqueta if acta_cie else 'Pendiente' }}
                             </span>
-                        {% else %}
-                            <span class="badge badge-secondary">Sin generar</span>
-                        {% endif %}
-                        <a href="{{ url_for('formatos.descargar_planeacion_v05', ficha_id=f.id) }}"
-                           class="btn btn-sm btn-outline">
-                            <i data-lucide="download" class="icon-sm" aria-hidden="true"></i>
-                            GFPI-F-134 V05 (.xlsx)
-                        </a>
-                        <a href="{{ url_for('formatos.editor_planeacion_v05', ficha_id=f.id) }}"
-                           class="btn btn-sm btn-ghost">
-                            Abrir V05
-                        </a>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="compact-cell-stack">
+                            {% set plan_v05 = resumen_planeaciones.get(f.id) %}
+                            {% if plan_v05 %}
+                                <span class="badge {{ 'badge-success' if plan_v05.esta_publicada else 'badge-warning' }}">
+                                    v{{ plan_v05.version }} · {{ plan_v05.estado_etiqueta }}
+                                </span>
+                            {% else %}
+                                <span class="badge badge-secondary">Sin generar</span>
+                            {% endif %}
+                            <a href="{{ url_for('formatos.descargar_planeacion_v05', ficha_id=f.id) }}"
+                               class="btn btn-sm btn-outline">
+                                <i data-lucide="download" class="icon-sm" aria-hidden="true"></i>
+                                GFPI-F-134 V05
+                            </a>
+                            <a href="{{ url_for('formatos.editor_planeacion_v05', ficha_id=f.id) }}"
+                               class="btn btn-sm btn-ghost">
+                                Abrir V05
+                            </a>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="compact-cell-stack">
+                            {% set total = resumen_aprendices.get(f.id, 0) %}
+                            <a href="{{ url_for('formatos.descargar_inventario', ficha_id=f.id) }}"
+                               class="btn btn-sm btn-outline">
+                                <i data-lucide="download" class="icon-sm" aria-hidden="true"></i>
+                                GD-F-004 ({{ total }})
+                            </a>
+                            <a href="{{ url_for('formatos.descargar_paquete_hojas_control', ficha_id=f.id) }}"
+                               data-zip-preparar-url="{{ url_for('formatos.preparar_paquete_hojas_control', ficha_id=f.id) }}"
+                               data-zip-ficha="{{ f.codigo }}"
+                               class="btn btn-sm btn-outline">
+                                <i data-lucide="download" class="icon-sm" aria-hidden="true"></i>
+                                GD-F-003 (.zip)
+                            </a>
+                        </div>
                     </td>
                     <td>
                         <a href="{{ url_for('formatos.ficha_formatos', ficha_id=f.id) }}" class="btn btn-sm btn-primary">

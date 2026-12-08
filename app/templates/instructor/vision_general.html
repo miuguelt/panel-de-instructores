@@ -40,7 +40,7 @@
                     {% if hito %}{{ semaforo(hito.estado, hito.texto) }}{% endif %}
                 </div>
                 <h1 class="vision-title">{{ ficha.nombre_programa|trim('.') }}</h1>
-                <p class="vision-meta-line">{{ resumen.total_aprendices }} activos{% if ficha.codigo_programa %} · Programa {{ ficha.codigo_programa }}{% endif %}</p>
+                <p class="vision-meta-line">{{ resumen.total_aprendices }} activos{% if ficha.codigo_programa %} · Programa {{ ficha.codigo_programa }}{% endif %}{% if corte_actual %} · <span class="vision-corte-nota">Datos del corte {{ corte_actual.numero }}</span>{% endif %}</p>
             </div>
         </div>
 
@@ -71,6 +71,46 @@
             <small class="text-muted">Lo que requiere tu acción o seguimiento hoy</small>
         </h2>
 
+        {% set paso_fechas = crono.configurado %}
+        {% set paso_aprendices = resumen.total_aprendices > 0 %}
+        {% set paso_asistencia = resumen.sesiones_asistencia_total > 0 %}
+        {% set paso_documentos = resumen.juicios_totales > 0 and tiene_fase_esperada %}
+        {% if not (paso_fechas and paso_aprendices and paso_asistencia and paso_documentos) %}
+        {% set pasos_listos = (1 if paso_fechas else 0) + (1 if paso_aprendices else 0) + (1 if paso_asistencia else 0) + (1 if paso_documentos else 0) %}
+        <details class="card vision-onboarding" open>
+            <summary class="vision-onboarding-summary">
+                <span><i data-lucide="compass" class="icon-sm" aria-hidden="true"></i> Primeros pasos en esta ficha</span>
+                <span class="badge badge-info">{{ pasos_listos }} de 4 listos</span>
+            </summary>
+            <ol class="onboarding-steps">
+                <li class="onboarding-step{% if paso_fechas %} is-done{% endif %}">
+                    <a href="{{ url_for('planeacion.analisis', ficha_id=ficha.id) }}">
+                        <i data-lucide="{{ 'check-circle-2' if paso_fechas else 'calendar' }}" class="icon-sm" aria-hidden="true"></i>
+                        <span>1. Verificar fechas lectiva y productiva</span>
+                    </a>
+                </li>
+                <li class="onboarding-step{% if paso_aprendices %} is-done{% endif %}">
+                    <a href="{{ url_for('instructor.aprendices', ficha_id=ficha.id) }}#herramientas-card">
+                        <i data-lucide="{{ 'check-circle-2' if paso_aprendices else 'qr-code' }}" class="icon-sm" aria-hidden="true"></i>
+                        <span>2. Cargar aprendices y compartir QR de acceso</span>
+                    </a>
+                </li>
+                <li class="onboarding-step{% if paso_asistencia %} is-done{% endif %}">
+                    <a href="{{ url_for('instructor.asistencia', ficha_id=ficha.id) }}">
+                        <i data-lucide="{{ 'check-circle-2' if paso_asistencia else 'clipboard-check' }}" class="icon-sm" aria-hidden="true"></i>
+                        <span>3. Registrar la primera sesión de asistencia</span>
+                    </a>
+                </li>
+                <li class="onboarding-step{% if paso_documentos %} is-done{% endif %}">
+                    <a href="{{ url_for('planeacion.analisis', ficha_id=ficha.id) }}#centro-carga">
+                        <i data-lucide="{{ 'check-circle-2' if paso_documentos else 'upload' }}" class="icon-sm" aria-hidden="true"></i>
+                        <span>4. Subir juicios y planeación pedagógica</span>
+                    </a>
+                </li>
+            </ol>
+        </details>
+        {% endif %}
+
         <div class="urgent-grid">
             <!-- Riesgo de los aprendices -->
             <div class="urgent-card {% if n_rojo %}is-danger{% elif n_amarillo %}is-warning{% else %}is-ok{% endif %}">
@@ -90,7 +130,12 @@
                             <a href="{{ url_for('instructor.historial_aprendiz', ficha_id=ficha.id, aprendiz_id=item.aprendiz.id) }}" class="urgent-link">
                                 <strong>{{ item.aprendiz.apellidos }}, {{ item.aprendiz.nombre }}</strong>
                             </a>
-                            <small class="urgent-meta">{{ item.stats.faltas_no_justificadas }} fallas · {{ item.stats.tareas_pendientes }} tareas pendientes</small>
+                            {% set faltas = item.stats.faltas_no_justificadas or 0 %}
+                            {% set pend = item.stats.tareas_pendientes or 0 %}
+                            <small class="urgent-meta">
+                                <span class="badge {{ 'badge-danger' if faltas >= pend else 'badge-warning' }}">{{ 'Inasistencia' if faltas >= pend else 'Entregas' }}</span>
+                                {{ faltas }} {{ 'falla' if faltas == 1 else 'fallas' }} · {{ pend }} {{ 'tarea pendiente' if pend == 1 else 'tareas pendientes' }}
+                            </small>
                         </li>
                         {% endfor %}
                         {% if n_rojo > 4 %}
@@ -122,7 +167,9 @@
                         {% for ent in resumen.entregas_pendientes[:3] %}
                         <li>
                             <a href="{{ url_for('instructor.ver_entregas', tarea_id=ent.tarea_id) }}" class="urgent-link"><strong>{{ ent.tarea.titulo }}</strong></a>
-                            <small class="urgent-meta">{{ ent.aprendiz.nombre }} {{ ent.aprendiz.apellidos }}{% if ent.fecha_entrega %} · {{ ent.fecha_entrega.strftime('%d/%m') }}{% endif %}</small>
+                            {% set espera = ((resumen.hoy - ent.fecha_entrega.date()).days) if (ent.fecha_entrega and resumen.hoy) else none %}
+                            <small class="urgent-meta">{% if ent.aprendiz %}{{ ent.aprendiz.nombre }} {{ ent.aprendiz.apellidos }}{% endif %}{% if ent.fecha_entrega %} · {{ ent.fecha_entrega.strftime('%d/%m') }}{% endif %}
+                                {% if espera is not none and espera > 7 %}<span class="badge badge-danger">{{ espera }} días esperando</span>{% elif espera is not none and espera > 0 %}<span class="badge badge-secondary">{{ espera }} {{ 'día' if espera == 1 else 'días' }}</span>{% endif %}</small>
                         </li>
                         {% endfor %}
                         {% if resumen.num_entregas_pendientes > 3 %}
@@ -155,7 +202,7 @@
                     <ul class="urgent-list">
                         {% for plan in resumen.planes_pendientes[:2] %}
                         <li>
-                            <strong>{{ plan.aprendiz.nombre_completo }}</strong>
+                            <strong>{{ plan.aprendiz.nombre_completo if plan.aprendiz else 'Plan de la ficha' }}</strong>
                             <small class="urgent-meta">{{ plan.actividades }}</small>
                         </li>
                         {% endfor %}
@@ -211,46 +258,28 @@
             {{ dona(resumen.pct_meta_tyt if resumen.total_aprendices else none, 'Aprendices con meta TyT', estado='info', detalle=(resumen.aprendices_meta_tyt ~ ' de ' ~ resumen.total_aprendices ~ ' aprendices')) }}
         </div>
 
-        <div class="time-hero-meta-row">
-            <span class="time-meta-item">
-                <span class="time-meta-k">Inicio lectiva:</span>
-                <strong>{% if crono.inicio_lectiva %}{{ crono.inicio_lectiva.strftime('%d/%m/%Y') }}{% else %}--/--/----{% endif %}</strong>
-            </span>
-            <span class="time-meta-divider" aria-hidden="true">·</span>
-            <span class="time-meta-item">
-                <span class="time-meta-k">Fin lectiva:</span>
-                <strong>{% if crono.fin_lectiva %}{{ crono.fin_lectiva.strftime('%d/%m/%Y') }}{% else %}--/--/----{% endif %}</strong>
-            </span>
-            <span class="time-meta-divider" aria-hidden="true">·</span>
-            <span class="time-meta-item">
-                <span class="time-meta-k">Inicio productiva:</span>
-                <strong>{% if crono.inicio_productiva %}{{ crono.inicio_productiva.strftime('%d/%m/%Y') }}{% else %}Sin datos{% endif %}</strong>
-            </span>
-            <span class="time-meta-divider" aria-hidden="true">·</span>
-            <span class="time-meta-item">
-                <span class="time-meta-k">Fin de la ficha:</span>
-                <strong>{% if crono.fin_productiva %}{{ crono.fin_productiva.strftime('%d/%m/%Y') }}{% else %}Sin datos{% endif %}</strong>
-            </span>
-            <span class="time-meta-divider" aria-hidden="true">·</span>
-            <span class="time-meta-item">
-                <span class="time-meta-k">Etapa productiva:</span>
-                <strong>{% if crono.meses_productiva %}{{ crono.meses_productiva }} meses{% else %}Sin datos{% endif %}</strong>
-            </span>
-            <span class="time-meta-divider" aria-hidden="true">·</span>
-            <span class="time-meta-item">
-                <span class="time-meta-k">Fase esperada:</span>
-                <strong>{% if tiene_fase_esperada %}{{ fase_esperada.icono }} {{ fase_esperada.nombre|title }}{% else %}Sin datos{% endif %}</strong>
-            </span>
-            <span class="time-meta-divider" aria-hidden="true">·</span>
-            <span class="time-meta-item">
-                <span class="time-meta-k">Fase real (RAPs):</span>
-                <strong>{% if tiene_fase_real %}{{ fase_real.icono }} {{ fase_real.nombre|title }}{% else %}Sin datos{% endif %}</strong>
-            </span>
-            {% if not tiene_fase_esperada or not tiene_fase_real %}
-            <span class="time-meta-divider" aria-hidden="true">·</span>
-            <a href="{{ url_for('planeacion.analisis', ficha_id=ficha.id) }}" class="time-meta-link">Cargar planeación</a>
-            {% endif %}
-        </div>
+        {% set hitos = [
+            ('Inicio lectiva', crono.inicio_lectiva),
+            ('Fin lectiva', crono.fin_lectiva),
+            ('Inicio productiva', crono.inicio_productiva),
+            ('Fin de la ficha', crono.fin_productiva),
+        ] %}
+        {% set hoy_vg = resumen.hoy %}
+        <ol class="vision-timeline" aria-label="Cronograma de la ficha">
+            {% for etiqueta, fecha in hitos %}
+            {% set f = fecha.date() if (fecha and fecha.date is defined and fecha.hour is defined) else fecha %}
+            <li class="vision-timeline-hito{% if f and hoy_vg and f <= hoy_vg %} is-pasado{% endif %}">
+                <span class="vision-timeline-k">{{ etiqueta }}</span>
+                <strong>{% if f %}{{ f.strftime('%d/%m/%Y') }}{% else %}Sin datos{% endif %}</strong>
+            </li>
+            {% endfor %}
+        </ol>
+        <p class="vision-fases-chips">
+            <span class="badge badge-secondary">Fase esperada: {% if tiene_fase_esperada %}{{ fase_esperada.icono }} {{ fase_esperada.nombre|title }}{% else %}sin datos{% endif %}</span>
+            <span class="badge badge-secondary">Fase real (RAPs): {% if tiene_fase_real %}{{ fase_real.icono }} {{ fase_real.nombre|title }}{% else %}sin datos{% endif %}</span>
+            <span class="badge badge-secondary">Etapa productiva: {% if crono.meses_productiva %}{{ crono.meses_productiva }} meses{% else %}sin datos{% endif %}</span>
+            {% if not tiene_fase_esperada or not tiene_fase_real %}<a href="{{ url_for('planeacion.analisis', ficha_id=ficha.id) }}" class="time-meta-link">Cargar planeación</a>{% endif %}
+        </p>
 
         {% if fases_data and fases_data.disponible and (tiene_fase_esperada or tiene_fase_real) %}
         <details class="ficha-phase-details vision-phase-accordion" id="vision-phase-details">
@@ -343,7 +372,12 @@
                     {% for t in resumen.tareas_proximas_vencer %}
                     <li>
                         <a href="{{ url_for('instructor.ver_entregas', tarea_id=t.id) }}"><strong>{{ t.titulo }}</strong></a>
-                        <span class="badge badge-secondary">Vence: {{ t.fecha_limite.strftime('%d/%m/%Y %H:%M') if t.fecha_limite else 'Sin fecha' }}</span>
+                        {% set dias_v = ((t.fecha_limite.date() - resumen.hoy).days) if (t.fecha_limite and resumen.hoy) else none %}
+                        {% if dias_v is none %}
+                        <span class="badge badge-secondary">Sin fecha</span>
+                        {% else %}
+                        <span class="badge {{ 'badge-danger' if dias_v <= 1 else ('badge-warning' if dias_v <= 3 else 'badge-secondary') }}" title="{{ t.fecha_limite.strftime('%d/%m/%Y %H:%M') }}">{% if dias_v <= 0 %}Vence hoy{% elif dias_v == 1 %}Vence mañana{% else %}Vence en {{ dias_v }} días{% endif %}</span>
+                        {% endif %}
                     </li>
                     {% endfor %}
                 </ul>
@@ -352,7 +386,7 @@
                 {% if resumen.ultimas_notas_observador %}
                 <strong class="sub-heading mt-3">Últimas notas en el observador</strong>
                 <ul class="recent-notes-list">
-                    {% for n in resumen.ultimas_notas_observador[:3] %}
+                    {% for n in resumen.ultimas_notas_observador[:3] if n.fecha %}
                     <li>
                         <span class="note-type-indicator note-{{ n.tipo }}"></span>
                         <div>

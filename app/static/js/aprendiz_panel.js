@@ -5,13 +5,14 @@
    <script type="application/json">; este archivo no depende de Jinja. */
 'use strict';
 
-const PESTANAS = ['resumen', 'evidencias', 'grupo', 'juicios', 'rendimiento', 'convivencia', 'perfil'];
+const PESTANAS = ['resumen', 'evidencias', 'juicios', 'convivencia', 'perfil'];
+const ALIAS_PESTANA = { grupo: 'evidencias', rendimiento: 'convivencia' };
 const PESTANA_POR_ANCLA = {
     '#tab-resumen': 'resumen', '#seccion-progreso': 'resumen',
     '#tab-evidencias': 'evidencias', '#seccion-tareas': 'evidencias',
-    '#tab-grupo': 'grupo', '#seccion-grupo-trabajo': 'grupo',
+    '#tab-grupo': 'evidencias', '#seccion-grupo-trabajo': 'evidencias',
     '#tab-juicios': 'juicios', '#seccion-juicios': 'juicios',
-    '#tab-rendimiento': 'rendimiento', '#seccion-ranking': 'rendimiento',
+    '#tab-rendimiento': 'convivencia', '#seccion-ranking': 'convivencia', '#seccion-curva-rendimiento': 'convivencia',
     '#tab-convivencia': 'convivencia', '#seccion-aseo': 'convivencia',
     '#tab-perfil': 'perfil', '#seccion-mi-perfil': 'perfil',
 };
@@ -19,10 +20,15 @@ const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', '
 const DIAS = ['lu', 'ma', 'mi', 'ju', 'vi', 'sá', 'do'];
 const CHIPS = { all: 'chip-count-all', pending: 'chip-count-pending', urgent: 'chip-count-urgent', extemp: 'chip-count-extemp', plan: 'chip-count-plan', delivered: 'chip-count-delivered' };
 
+function normalizarPestana(pestana) {
+    return ALIAS_PESTANA[pestana] || pestana;
+}
+
 /** Pestaña inicial: el ancla de la URL manda; si no hay, la última guardada; si no, el resumen. */
 function pestanaInicial(ancla, guardada) {
     if (PESTANA_POR_ANCLA[ancla]) return PESTANA_POR_ANCLA[ancla];
-    return PESTANAS.includes(guardada) ? guardada : 'resumen';
+    const destino = normalizarPestana(guardada);
+    return PESTANAS.includes(destino) ? destino : 'resumen';
 }
 
 /** Pestaña que contiene el destino de un ancla: el mapa fijo o la sección [data-learner-tab] que la envuelve. */
@@ -33,7 +39,7 @@ function pestanaDeAncla(ancla, doc) {
     try { id = decodeURIComponent(ancla.slice(1)); } catch (_) { return null; }
     const destino = doc.getElementById(id);
     const seccion = destino && destino.closest ? destino.closest('[data-learner-tab]') : null;
-    const pestana = seccion ? seccion.getAttribute('data-learner-tab') : null;
+    const pestana = normalizarPestana(seccion ? seccion.getAttribute('data-learner-tab') : null);
     return PESTANAS.includes(pestana) ? pestana : null;
 }
 
@@ -237,12 +243,13 @@ function initPanelAprendiz(doc = document, win = window) {
     const paneles = doc.querySelectorAll('[data-learner-tab]');
 
     function activarPestana(pestana, actualizarAncla = true) {
+        pestana = normalizarPestana(pestana);
         botonesTab.forEach(boton => {
             const activa = boton.dataset.tabTarget === pestana;
             boton.classList.toggle('is-active', activa);
             boton.setAttribute('aria-selected', activa ? 'true' : 'false');
         });
-        paneles.forEach(panel => panel.classList.toggle('tab-pane-active', panel.getAttribute('data-learner-tab') === pestana));
+        paneles.forEach(panel => panel.classList.toggle('tab-pane-active', normalizarPestana(panel.getAttribute('data-learner-tab')) === pestana));
         if (actualizarAncla && win.history.replaceState) win.history.replaceState(null, null, '#tab-' + pestana);
         try { win.localStorage.setItem(claveTab, pestana); } catch (_) { /* La pestaña funciona sin almacenamiento local. */ }
         if (raiz.classList.contains('is-cascade-mode')) {

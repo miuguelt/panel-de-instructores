@@ -105,9 +105,9 @@ test('el calendario conserva etiquetas y causales como texto sin ejecutar HTML',
 });
 
 test('el tema y la búsqueda del dashboard funcionan con almacenamiento bloqueado', async () => {
-    const tema = bloque('app/templates/base.html', 'function setTheme');
+    const tema = leer('app/static/js/base-runtime.js');
     const dashboard = bloque('app/templates/instructor/dashboard.html', "getElementById('view-mode-cards')");
-    paginas.set('/almacenamiento', pagina('<button id="view-mode-cards">Tarjetas</button><button id="view-mode-compact">Lista</button><div id="dashboard-cards-grid"><article class="card-ficha">Ficha ADSO</article></div><div id="dashboard-compact-view"><div class="compact-ficha-row">Ficha ADSO</div></div><input id="dashboard-ficha-search"><span id="dashboard-result-count"></span><button class="theme-dot" data-theme-btn="ocean" onclick="setTheme(\'ocean\')">Tema océano</button>', tema + dashboard));
+    paginas.set('/almacenamiento', pagina('<button id="view-mode-cards">Tarjetas</button><button id="view-mode-compact">Lista</button><div id="dashboard-cards-grid"><article class="card-ficha">Ficha ADSO</article></div><div id="dashboard-compact-view"><div class="compact-ficha-row">Ficha ADSO</div></div><input id="dashboard-ficha-search"><span id="dashboard-result-count"></span><button class="theme-dot" data-theme-btn="ocean" onclick="setTheme(\'ocean\')">Tema océano</button>', tema + '\n' + dashboard));
     const page = await browser.newPage(); const errores = [];
     page.on('pageerror', error => errores.push(error.message));
     await page.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Almacenamiento bloqueado', 'SecurityError'); } }));

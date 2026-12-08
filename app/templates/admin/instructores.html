@@ -64,20 +64,7 @@
                         <span>{{ inst.correo }}</span>
                     </td>
                     <td>
-                        {% if current_user.es_admin %}
-                        <form method="POST" action="{{ url_for('admin.cambiar_rol_instructor', instructor_id=inst.id) }}" class="form-inline-compacto">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <label for="rol_{{ inst.id }}" class="sr-only">Perfil de {{ inst.nombre }}</label>
-                            <select id="rol_{{ inst.id }}" name="rol" class="form-control form-control-sm">
-                                {% for clave, etiqueta in roles.items() %}
-                                <option value="{{ clave }}" {% if inst.rol == clave or (clave == 'colaborador' and inst.rol not in roles) %}selected{% endif %}>{{ etiqueta }}</option>
-                                {% endfor %}
-                            </select>
-                            <button type="submit" class="btn btn-sm btn-outline">Guardar</button>
-                        </form>
-                        {% else %}
-                        <span>{{ roles.get(inst.rol, 'Instructor') }}</span>
-                        {% endif %}
+                        <span class="badge badge-info">{{ roles.get(inst.rol, 'Instructor') }}</span>
                     </td>
                     <td>
                         {% if inst.equipo %}{{ inst.equipo.nombre }}{% else %}<span class="text-muted">Sin equipo</span>{% endif %}

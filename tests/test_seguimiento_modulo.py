@@ -13,7 +13,7 @@ from unittest.mock import patch
 from app import create_app, db
 from app.models import Aprendiz, Ficha, Instructor
 
-PESTANAS = ['Casos', 'Planes de mejoramiento', 'Novedades', 'Observador']
+PESTANAS = ['Riesgo hoy', 'Casos', 'Planes de mejoramiento', 'Novedades', 'Observador']
 
 
 class SeguimientoModuloTest(unittest.TestCase):
@@ -39,6 +39,7 @@ class SeguimientoModuloTest(unittest.TestCase):
             sesion['_fresh'] = True
         fid = self.ficha.id
         self.paginas = {
+            'Riesgo hoy': f'/instructor/fichas/{fid}/alertas',
             'Casos': f'/instructor/fichas/{fid}/casos-seguimiento',
             'Planes de mejoramiento': f'/instructor/fichas/{fid}/planes-mejoramiento',
             'Novedades': f'/instructor/fichas/{fid}/novedades-productiva',
@@ -61,7 +62,7 @@ class SeguimientoModuloTest(unittest.TestCase):
             with self.subTest(pestana=activa):
                 html = self.html(url)
                 h1 = re.search(r'<h1\b[^>]*>(.*?)</h1>', html, re.S).group(1)
-                self.assertEqual(' '.join(re.sub(r'<[^>]+>', ' ', h1).split()), 'Seguimiento')
+                self.assertEqual(' '.join(re.sub(r'<[^>]+>', ' ', h1).split()), 'Seguimiento y alertas')
                 nav = re.search(r'<nav class="seguimiento-pestanas"[\s\S]*?</nav>', html).group(0)
                 etiquetas = [' '.join(re.sub(r'<[^>]+>', ' ', t).split())
                              for t in re.findall(r'<a [^>]*class="seguimiento-pestana[^"]*"[^>]*>([\s\S]*?)</a>', nav)]
