@@ -2,12 +2,19 @@
 
 Consolida en un único punto de verdad (SSoT) el estado pedagógico, operativo,
 disciplinario y de asistencia de la ficha que el instructor está gestionando.
+
+Reglas de cálculo:
+- Las columnas de fecha se guardan en UTC; "hoy" es siempre el día en Colombia.
+- Con un corte seleccionado, asistencia, tareas y entregas se limitan a ese
+  corte. Juicios, alertas, planes y observador no tienen corte: cubren la ficha.
+- El cumplimiento de entregas cuenta pares únicos (tarea, aprendiz activo); los
+  reenvíos no suman y las tareas grupales solo esperan a sus integrantes.
 """
 
 from __future__ import annotations
 
-from datetime import datetime, date
-from typing import Any, Dict, List, Optional
+from datetime import datetime, timedelta
+from typing import Any, Dict, List, Optional, Set, Tuple
 from sqlalchemy import func, or_
 from sqlalchemy.orm import joinedload
 
@@ -21,6 +28,7 @@ from app.models.aseo import TurnoAseo
 from app.models.juicio import JuicioEvaluativo
 from app.models.observador import NotaObservador
 from app.services.cronograma import obtener_cronograma
+from app.services.estado_ficha import fecha_local
 from app.services.fases_dashboard import obtener_seguimiento_fases_dashboard
 from app.services.permisos import tareas_visibles
 from app.services.asistencia import contar_sesiones_registradas, resumen_asistencia_aprendiz
@@ -29,6 +37,10 @@ from app.services.emparejamiento_juicios import es_aprobado as juicio_aprobado
 
 
 ESTADOS_FALTA = ('FALTA', 'FALTA_JUSTIFICADA', 'EXCUSA_MEDICA')
+DIAS_HORIZONTE_VENCIMIENTOS = 15
+MAX_TAREAS_PROXIMAS = 5
+UMBRAL_TAREAS_ROJO = 3
+UMBRAL_TAREAS_AMARILLO = 1
 
 
 def _faltas_por_aprendiz(ficha_id: int, corte_id: Optional[int] = None) -> Dict[int, Dict[str, int]]:
@@ -71,23 +83,52 @@ def _ultima_entrega_por_aprendiz(tareas: List[Tarea]) -> Dict[tuple[int, int], E
     return ultimas
 
 
-def calcular_semaforo(ficha_id: int, aprendices: List[Aprendiz], config: ConfiguracionAlertas, ahora: Optional[datetime] = None, corte_id: Optional[int] = None):
-    """Calcula nivel de riesgo (verde/amarillo/rojo), faltas y tareas pendientes."""
-    ahora = ahora or datetime.utcnow()
+def _entregas_vigentes(
+    ficha_id: int, tareas: List[Tarea]
+) -> Tuple[Dict[tuple[int, int], Entrega], Dict[int, Set[int]]]:
+    """Última entrega por (tarea, aprendiz); en tareas grupales, la del grupo."""
+    ultimas = _ultima_entrega_por_aprendiz(tareas)
+    destinatarios_grupales, entregas_grupales = obtener_destinatarios_y_entregas_grupales(
+        ficha_id, [tarea.id for tarea in tareas]
+    )
+    ids_grupales = {tarea.id for tarea in tareas if tarea.es_grupal}
+    for clave in list(ultimas):
+        if clave[0] in ids_grupales:
+            ultimas.pop(clave)
+    ultimas.update(entregas_grupales)
+    return ultimas, destinatarios_grupales
+
+
+def _destinatarios(tarea: Tarea, ids_activos: Set[int], destinatarios_grupales: Dict[int, Set[int]]) -> Set[int]:
+    """Aprendices activos de quienes se espera entrega en la tarea."""
+    if tarea.es_grupal:
+        return destinatarios_grupales.get(tarea.id, set()) & ids_activos
+    return ids_activos
+
+
+def _nivel(valor: int, umbral_rojo: int, umbral_amarillo: int) -> str:
+    if valor >= umbral_rojo:
+        return 'rojo'
+    if valor >= umbral_amarillo:
+        return 'amarillo'
+    return 'verde'
+
+
+def _calcular_semaforo_detallado(
+    ficha_id: int,
+    aprendices: List[Aprendiz],
+    config: ConfiguracionAlertas,
+    ahora: datetime,
+    corte_id: Optional[int],
+):
+    """Semáforo más los insumos que la vista reutiliza para no repetir consultas."""
     total_sesiones = contar_sesiones_registradas(ficha_id, corte_id=corte_id)
     faltas = _faltas_por_aprendiz(ficha_id, corte_id=corte_id)
     tareas_ficha = tareas_visibles(ficha_id, corte_id=corte_id, ver_todas=True).all()
-    ultimas_entregas = _ultima_entrega_por_aprendiz(tareas_ficha)
-    destinatarios_grupales, entregas_grupales = (
-        obtener_destinatarios_y_entregas_grupales(
-            ficha_id, [tarea.id for tarea in tareas_ficha]
-        )
-    )
-    ids_grupales = {tarea.id for tarea in tareas_ficha if tarea.es_grupal}
-    for clave in list(ultimas_entregas):
-        if clave[0] in ids_grupales:
-            ultimas_entregas.pop(clave)
-    ultimas_entregas.update(entregas_grupales)
+    ultimas_entregas, destinatarios_grupales = _entregas_vigentes(ficha_id, tareas_ficha)
+
+    umbral_rojo = config.umbral_rojo if config and config.umbral_rojo is not None else 6
+    umbral_amarillo = config.umbral_amarillo if config and config.umbral_amarillo is not None else 3
 
     stats_map = {}
     for aprendiz in aprendices:
@@ -112,15 +153,20 @@ def calcular_semaforo(ficha_id: int, aprendices: List[Aprendiz], config: Configu
             elif not entrega and tarea.fecha_limite and tarea.fecha_limite < ahora:
                 tareas_pendientes += 1
 
-        umbral_rojo = config.umbral_rojo if config and config.umbral_rojo is not None else 6
-        umbral_amarillo = config.umbral_amarillo if config and config.umbral_amarillo is not None else 3
-
-        if faltas_no_justificadas >= umbral_rojo or tareas_pendientes >= 3:
+        nivel_asistencia = _nivel(faltas_no_justificadas, umbral_rojo, umbral_amarillo)
+        nivel_entregas = _nivel(tareas_pendientes, UMBRAL_TAREAS_ROJO, UMBRAL_TAREAS_AMARILLO)
+        niveles = {'asistencia': nivel_asistencia, 'entregas': nivel_entregas}
+        if 'rojo' in niveles.values():
             nivel = 'rojo'
-        elif faltas_no_justificadas >= umbral_amarillo or tareas_pendientes >= 1:
+        elif 'amarillo' in niveles.values():
             nivel = 'amarillo'
         else:
             nivel = 'verde'
+        # Motivos que activaron el semáforo, primero los que llegaron a rojo.
+        motivos = sorted(
+            (motivo for motivo, n in niveles.items() if n != 'verde'),
+            key=lambda motivo: (niveles[motivo] != 'rojo', motivo),
+        )
 
         stats_map[aprendiz.id] = {
             'faltas_no_justificadas': faltas_no_justificadas,
@@ -129,14 +175,86 @@ def calcular_semaforo(ficha_id: int, aprendices: List[Aprendiz], config: Configu
             'sesiones_cumplidas': asistencia['sesiones_cumplidas'],
             'tareas_pendientes': tareas_pendientes,
             'nivel': nivel,
+            'motivos': motivos,
         }
+    return stats_map, total_sesiones, tareas_ficha, ultimas_entregas, destinatarios_grupales
+
+
+def calcular_semaforo(ficha_id: int, aprendices: List[Aprendiz], config: ConfiguracionAlertas, ahora: Optional[datetime] = None, corte_id: Optional[int] = None):
+    """Calcula nivel de riesgo (verde/amarillo/rojo), motivos, faltas y tareas pendientes."""
+    stats_map, total_sesiones, *_ = _calcular_semaforo_detallado(
+        ficha_id, aprendices, config, ahora or datetime.utcnow(), corte_id
+    )
     return stats_map, total_sesiones
+
+
+def _cumplimiento_entregas(
+    tareas: List[Tarea],
+    ids_activos: Set[int],
+    ultimas_entregas: Dict[tuple[int, int], Entrega],
+    destinatarios_grupales: Dict[int, Set[int]],
+) -> Tuple[int, int, Optional[int]]:
+    """(recibidas, esperadas, porcentaje) sobre pares únicos (tarea, aprendiz activo)."""
+    esperadas = recibidas = 0
+    for tarea in tareas:
+        destinatarios = _destinatarios(tarea, ids_activos, destinatarios_grupales)
+        esperadas += len(destinatarios)
+        recibidas += sum(1 for aid in destinatarios if (tarea.id, aid) in ultimas_entregas)
+    # Sin tareas no hay cumplimiento que medir.
+    pct = round(recibidas / esperadas * 100) if esperadas else None
+    return recibidas, esperadas, pct
+
+
+def _consolidar_juicios(juicios, aprendices_activos: List[Aprendiz]) -> Dict[str, Any]:
+    """Totales, certificación, meta TyT y competencias críticas en una sola pasada."""
+    aprobados_total = 0
+    por_aprendiz: Dict[int, List[int]] = {}
+    comps_map: Dict[str, Dict[str, Any]] = {}
+    for j in juicios:
+        aprobado = juicio_aprobado(j.juicio)
+        aprobados_total += aprobado
+        conteo = por_aprendiz.setdefault(j.aprendiz_id, [0, 0])
+        conteo[0] += 1
+        conteo[1] += aprobado
+        nombre_c = (j.competencia or '').strip()
+        if nombre_c:
+            comp = comps_map.setdefault(nombre_c, {
+                'nombre': nombre_c,
+                'tipo': j.tipo_competencia or 'tecnica',
+                'total': 0,
+                'aprobados': 0,
+            })
+            comp['total'] += 1
+            comp['aprobados'] += aprobado
+
+    certificados = meta_tyt = 0
+    for ap in aprendices_activos:
+        total, aprobados = por_aprendiz.get(ap.id, (0, 0))
+        if total:
+            certificados += total == aprobados
+            meta_tyt += (aprobados / total) >= 0.7
+
+    for cdata in comps_map.values():
+        cdata['pct'] = round(cdata['aprobados'] / cdata['total'] * 100)
+        cdata['pendientes'] = cdata['total'] - cdata['aprobados']
+
+    total = len(juicios)
+    return {
+        'juicios_totales': total,
+        'juicios_aprobados': aprobados_total,
+        'pct_juicios': round(aprobados_total / total * 100) if total else 0,
+        'aprendices_certificados': certificados,
+        'aprendices_meta_tyt': meta_tyt,
+        'competencias_criticas': sorted(
+            comps_map.values(), key=lambda c: (c['pct'], -c['pendientes'])
+        )[:4],
+    }
 
 
 def obtener_resumen_ficha_360(ficha: Ficha, instructor_id: Optional[int] = None, ahora: Optional[datetime] = None, corte_id: Optional[int] = None) -> Dict[str, Any]:
     """Genera una visión consolidada y sin redundancias de lo que pasa en la ficha."""
-    ahora = ahora or datetime.utcnow()
-    hoy = ahora.date()
+    ahora = ahora or datetime.utcnow()  # UTC sin zona, como las columnas.
+    hoy = fecha_local(ahora)
 
     # 1. Cronograma y Fases formativas
     cronograma = obtener_cronograma(ficha)
@@ -159,12 +277,13 @@ def obtener_resumen_ficha_360(ficha: Ficha, instructor_id: Optional[int] = None,
         estados_distribucion[ap.estado] = estados_distribucion.get(ap.estado, 0) + 1
 
     aprendices_activos = [ap for ap in todos_aprendices if ap.en_formacion]
+    ids_activos = {ap.id for ap in aprendices_activos}
     total_activos = len(aprendices_activos)
     total_general = len(todos_aprendices)
 
     # 4. Semáforo y Aprendices en riesgo
-    stats_map, total_sesiones = calcular_semaforo(
-        ficha.id, aprendices_activos, config_alertas, ahora=ahora, corte_id=corte_id
+    stats_map, total_sesiones, todas_tareas, ultimas_entregas, destinatarios_grupales = (
+        _calcular_semaforo_detallado(ficha.id, aprendices_activos, config_alertas, ahora, corte_id)
     )
 
     aprendices_rojo = []
@@ -189,13 +308,7 @@ def obtener_resumen_ficha_360(ficha: Ficha, instructor_id: Optional[int] = None,
         if posibles_asistencias > 0 else None  # Sin sesiones no hay porcentaje que mostrar.
     )
 
-    # 6. Tareas y Entregas pendientes de calificación
-    tareas_query = Tarea.query.filter_by(ficha_id=ficha.id)
-    if corte_id is not None:
-        tareas_query = tareas_query.filter_by(corte_id=corte_id)
-    todas_tareas = tareas_query.order_by(Tarea.fecha_limite.desc(), Tarea.id.desc()).all()
-
-    # Entregas que necesitan atención del instructor (pendientes de calificar)
+    # 6. Entregas pendientes de calificación (del corte, de aprendices activos)
     entregas_pendientes_query = (
         Entrega.query
         .join(Tarea, Entrega.tarea_id == Tarea.id)
@@ -203,43 +316,36 @@ def obtener_resumen_ficha_360(ficha: Ficha, instructor_id: Optional[int] = None,
         .filter(
             Tarea.ficha_id == ficha.id,
             Tarea.modalidad == MODALIDAD_EVIDENCIA,
-            or_(Entrega.calificada == False, Entrega.estado_revision == 'pendiente'),
+            or_(Entrega.calificada == False, Entrega.estado_revision == 'pendiente'),  # noqa: E712
             Aprendiz.estado.in_(ESTADOS_EN_FORMACION),
         )
     )
-    num_entregas_pendientes = entregas_pendientes_query.count()
+    if corte_id is not None:
+        entregas_pendientes_query = entregas_pendientes_query.filter(Tarea.corte_id == corte_id)
     entregas_pendientes = (
         entregas_pendientes_query
         .options(joinedload(Entrega.tarea), joinedload(Entrega.aprendiz))
-        .order_by(Entrega.fecha_entrega.asc())
-        .limit(10)
+        .order_by(Entrega.fecha_entrega.asc(), Entrega.id.asc())
         .all()
     )
+    dias_espera = {
+        e.id: (hoy - fecha_local(e.fecha_entrega)).days
+        for e in entregas_pendientes if e.fecha_entrega
+    }
 
-    total_entregas_recibidas = (
-        Entrega.query
-        .join(Tarea, Entrega.tarea_id == Tarea.id)
-        .filter(Tarea.ficha_id == ficha.id)
-        .count()
-    )
-    entregas_esperadas = len(todas_tareas) * total_activos
-    pct_entregas_global = (
-        round((total_entregas_recibidas / entregas_esperadas * 100))
-        if entregas_esperadas > 0 else None  # Sin tareas no hay cumplimiento que medir.
+    total_entregas_recibidas, entregas_esperadas, pct_entregas_global = _cumplimiento_entregas(
+        todas_tareas, ids_activos, ultimas_entregas, destinatarios_grupales
     )
 
-    # Tareas próximas a vencer (en los próximos 15 días o futuras más cercanas)
-    tareas_proximas = (
-        Tarea.query.filter(
-            Tarea.ficha_id == ficha.id,
-            Tarea.fecha_limite >= ahora,
-        )
-        .order_by(Tarea.fecha_limite.asc())
-        .limit(5)
-        .all()
-    )
+    # Tareas que vencen en los próximos días (las más cercanas primero)
+    limite_vencimientos = ahora + timedelta(days=DIAS_HORIZONTE_VENCIMIENTOS)
+    tareas_proximas = sorted(
+        (t for t in todas_tareas if t.fecha_limite and ahora <= t.fecha_limite <= limite_vencimientos),
+        key=lambda t: (t.fecha_limite, t.id),
+    )[:MAX_TAREAS_PROXIMAS]
+    dias_para_vencer = {t.id: (fecha_local(t.fecha_limite) - hoy).days for t in tareas_proximas}
 
-    # 7. Alertas tempranas activas
+    # 7. Alertas tempranas activas (lista completa: las recomendaciones la filtran por tipo)
     alertas_activas = (
         Alerta.query.filter_by(ficha_id=ficha.id, estado='activa')
         .order_by(Alerta.fecha_generada.desc())
@@ -254,7 +360,7 @@ def obtener_resumen_ficha_360(ficha: Ficha, instructor_id: Optional[int] = None,
         .all()
     )
 
-    # 9. Turno de aseo de hoy
+    # 9. Turno de aseo de hoy (día en Colombia)
     turno_aseo_hoy = (
         TurnoAseo.query
         .options(joinedload(TurnoAseo.aprendiz_1), joinedload(TurnoAseo.aprendiz_2))
@@ -275,60 +381,8 @@ def obtener_resumen_ficha_360(ficha: Ficha, instructor_id: Optional[int] = None,
         .filter(Aprendiz.estado.in_(ESTADOS_EN_FORMACION))
         .all()
     )
-    juicios_totales = len(juicios)
-    juicios_aprobados = sum(
-        1 for j in juicios
-        if juicio_aprobado(j.juicio)
-    )
-    pct_juicios = round(juicios_aprobados / juicios_totales * 100) if juicios_totales > 0 else 0
-
-    # Certificación al 100% y meta TyT
-    juicios_por_aprendiz: Dict[int, Dict[str, int]] = {}
-    for j in juicios:
-        aid = j.aprendiz_id
-        if aid not in juicios_por_aprendiz:
-            juicios_por_aprendiz[aid] = {'total': 0, 'aprobados': 0}
-        juicios_por_aprendiz[aid]['total'] += 1
-        if juicio_aprobado(j.juicio):
-            juicios_por_aprendiz[aid]['aprobados'] += 1
-
-    aprendices_certificados = 0
-    aprendices_meta_tyt = 0
-    for ap in aprendices_activos:
-        d = juicios_por_aprendiz.get(ap.id)
-        if d and d['total'] > 0:
-            if d['total'] == d['aprobados']:
-                aprendices_certificados += 1
-            if (d['aprobados'] / d['total']) >= 0.7:
-                aprendices_meta_tyt += 1
-
-    # Competencias críticas (menor tasa de aprobación)
-    comps_map: Dict[str, Dict[str, Any]] = {}
-    for j in juicios:
-        nombre_c = (j.competencia or '').strip()
-        if not nombre_c:
-            continue
-        if nombre_c not in comps_map:
-            comps_map[nombre_c] = {
-                'nombre': nombre_c,
-                'tipo': j.tipo_competencia or 'tecnica',
-                'total': 0,
-                'aprobados': 0,
-            }
-        comps_map[nombre_c]['total'] += 1
-        if juicio_aprobado(j.juicio):
-            comps_map[nombre_c]['aprobados'] += 1
-
-    for cdata in comps_map.values():
-        t = cdata['total']
-        ap = cdata['aprobados']
-        cdata['pct'] = round(ap / t * 100) if t > 0 else 0
-        cdata['pendientes'] = t - ap
-
-    competencias_criticas = sorted(
-        comps_map.values(),
-        key=lambda c: (c['pct'], -c['pendientes'])
-    )[:4]
+    academico = _consolidar_juicios(juicios, aprendices_activos)
+    competencias_criticas = academico['competencias_criticas']
 
     # 11. Últimas notas registradas en observador
     ultimas_notas = (
@@ -345,6 +399,7 @@ def obtener_resumen_ficha_360(ficha: Ficha, instructor_id: Optional[int] = None,
         'cronograma': cronograma,
         'fases_data': fases_data,
         'config_alertas': config_alertas,
+        'corte_id': corte_id,
 
         # Aprendices
         'total_aprendices': total_activos,
@@ -357,7 +412,8 @@ def obtener_resumen_ficha_360(ficha: Ficha, instructor_id: Optional[int] = None,
         'aprendices_riesgo_amarillo': aprendices_amarillo,
         'aprendices_riesgo_verde': aprendices_verde,
         'entregas_pendientes': entregas_pendientes,
-        'num_entregas_pendientes': num_entregas_pendientes,
+        'num_entregas_pendientes': len(entregas_pendientes),
+        'dias_espera_entregas': dias_espera,
         'alertas_activas': alertas_activas,
         'planes_pendientes': planes_pendientes,
         'turno_aseo_hoy': turno_aseo_hoy,
@@ -372,23 +428,25 @@ def obtener_resumen_ficha_360(ficha: Ficha, instructor_id: Optional[int] = None,
         'tareas_totales': len(todas_tareas),
         'pct_entregas_global': pct_entregas_global,
         'total_entregas_recibidas': total_entregas_recibidas,
+        'entregas_esperadas': entregas_esperadas,
         'tareas_proximas_vencer': tareas_proximas,
+        'dias_para_vencer': dias_para_vencer,
 
         # KPIs Académicos (Juicios y RAPs)
-        'juicios_totales': juicios_totales,
-        'juicios_aprobados': juicios_aprobados,
-        'pct_juicios': pct_juicios,
-        'aprendices_certificados': aprendices_certificados,
-        'pct_certificados': round(aprendices_certificados / total_activos * 100) if total_activos else 0,
-        'aprendices_meta_tyt': aprendices_meta_tyt,
-        'pct_meta_tyt': round(aprendices_meta_tyt / total_activos * 100) if total_activos else 0,
+        'juicios_totales': academico['juicios_totales'],
+        'juicios_aprobados': academico['juicios_aprobados'],
+        'pct_juicios': academico['pct_juicios'],
+        'aprendices_certificados': academico['aprendices_certificados'],
+        'pct_certificados': round(academico['aprendices_certificados'] / total_activos * 100) if total_activos else 0,
+        'aprendices_meta_tyt': academico['aprendices_meta_tyt'],
+        'pct_meta_tyt': round(academico['aprendices_meta_tyt'] / total_activos * 100) if total_activos else 0,
         'competencias_criticas': competencias_criticas,
 
         # Observador reciente
         'ultimas_notas_observador': ultimas_notas,
     }
 
-    # 12. Motor de Recomendaciones Pedagógicas y Operativas
+    # 13. Motor de Recomendaciones Pedagógicas y Operativas
     from app.services.recomendaciones import obtener_recomendaciones_ficha
 
     contexto_recoms = {

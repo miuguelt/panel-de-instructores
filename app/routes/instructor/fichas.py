@@ -145,8 +145,15 @@ def vision_general(ficha_id):
         flash('Ficha no encontrada o sin permisos de acceso.', 'error')
         return redirect(url_for('instructor.fichas'))
 
+    # Sin parámetro: corte activo. Parámetro vacío: el instructor eligió
+    # "Todo el periodo lectivo", que no debe volver al corte activo.
     corte_id = request.args.get('corte_id', type=int)
-    corte_sel = corte_visible(ficha.id, corte_id) if corte_id else corte_actual(ficha.id)
+    if corte_id:
+        corte_sel = corte_visible(ficha.id, corte_id)
+    elif 'corte_id' in request.args:
+        corte_sel = None
+    else:
+        corte_sel = corte_actual(ficha.id)
 
     resumen = obtener_resumen_ficha_360(
         ficha,

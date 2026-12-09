@@ -605,3 +605,93 @@
     color: var(--text-muted);
     background: var(--bg-base);
 }
+
+/* Visión general: acción principal, alcance del corte, seguimiento y "hoy" en el cronograma. */
+.vision-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.corte-selector-form {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.corte-selector-form [hidden] { display: none; }
+
+.vision-corte-label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.vision-accion-principal {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+}
+
+.vision-alcance {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    max-inline-size: 72ch;
+    margin: 0 0 1rem;
+    padding: 0.625rem 0.875rem;
+    font-size: 0.9375rem;
+    color: var(--text-main);
+    background: var(--surface-data);
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-sm);
+}
+
+.vision-alcance .icon-sm { flex-shrink: 0; margin-block-start: 0.2rem; }
+
+.urgent-card-header h3.urgent-card-title {
+    margin: 0;
+    font-weight: 700;
+}
+
+.vision-card-body h4.sub-heading {
+    margin: 0 0 0.25rem;
+}
+
+.vision-seguimiento {
+    margin-block-start: 0.75rem;
+}
+
+.vision-seguimiento > summary {
+    min-block-size: var(--control-h-sm);
+    display: flex;
+    align-items: center;
+    font-weight: 600;
+    color: var(--accent-primary);
+    cursor: pointer;
+}
+
+.vision-timeline-hito.is-proximo { border-block-start-color: var(--accent-primary, currentColor); }
+.vision-timeline-faltan { font-size: 0.8125rem; font-weight: 600; color: var(--accent-primary); }
+
+.vision-detalle {
+    display: grid;
+    gap: 1rem;
+}
+
+.note-snippet {
+    max-inline-size: 65ch;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 40rem) {
+    .vision-header-actions,
+    .corte-selector-form {
+        inline-size: 100%;
+    }
+
+    .corte-selector-form select { flex: 1; min-inline-size: 0; }
+    .vision-accion-principal { inline-size: 100%; justify-content: center; }
+}

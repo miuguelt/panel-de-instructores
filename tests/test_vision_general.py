@@ -15,7 +15,10 @@ from app.models.alertas import Alerta, ConfiguracionAlertas, PlanMejoramiento
 from app.models.aseo import TurnoAseo
 from app.models.juicio import JuicioEvaluativo
 from app.models.observador import NotaObservador
-from app.services.resumen_ficha import obtener_resumen_ficha_360
+from app.services.estado_ficha import fecha_local
+from app.models.corte import Corte
+from app.models.grupo import Grupo
+from app.services.resumen_ficha import calcular_semaforo, obtener_resumen_ficha_360
 
 
 class VisionGeneralTestCase(unittest.TestCase):
@@ -135,10 +138,10 @@ class VisionGeneralTestCase(unittest.TestCase):
         )
         db.session.add_all([reg1, reg2])
 
-        # Turno de aseo de hoy
+        # Turno de aseo de hoy (día en Colombia, no en UTC)
         self.turno = TurnoAseo(
             ficha_id=self.ficha.id,
-            fecha=datetime.utcnow().date(),
+            fecha=fecha_local(datetime.utcnow()),
             aprendiz_1_id=self.ap1.id,
             aprendiz_2_id=self.ap2.id,
             estado='programado',
@@ -273,3 +276,275 @@ class VisionGeneralTestCase(unittest.TestCase):
         self.assertIn('ANÁLISIS', contenido.upper())
         self.assertIn('PLANEACIÓN', contenido.upper())
 
+    # ── Fase 1: datos correctos ────────────────────────────────────────────
+
+    def _corte(self, nombre='Corte 1', estado=None):
+        corte = Corte(ficha_id=self.ficha.id, instructor_id=self.instructor.id, nombre=nombre)
+        if estado:
+            corte.estado = estado
+        db.session.add(corte)
+        db.session.flush()
+        return corte
+
+    def test_hoy_es_el_dia_en_colombia_y_no_en_utc(self):
+        # 03:00 UTC del 9 de diciembre son las 22:00 del 8 en Bogotá.
+        resumen = obtener_resumen_ficha_360(self.ficha, ahora=datetime(2026, 12, 9, 3, 0))
+        self.assertEqual(resumen['hoy'], date(2026, 12, 8))
+
+    def test_turno_de_aseo_usa_el_dia_local(self):
+        self.turno.fecha = date(2026, 12, 8)
+        db.session.commit()
+        resumen = obtener_resumen_ficha_360(self.ficha, ahora=datetime(2026, 12, 9, 3, 0))
+        self.assertIsNotNone(resumen['turno_aseo_hoy'])
+
+    def test_dias_de_espera_y_de_vencimiento_en_dia_local(self):
+        ahora = datetime(2026, 12, 9, 3, 0)  # 8 de diciembre en Bogotá
+        self.entrega.fecha_entrega = datetime(2026, 12, 6, 15, 0)
+        self.tarea.fecha_limite = datetime(2026, 12, 10, 4, 0)  # 9 de diciembre en Bogotá
+        db.session.commit()
+        resumen = obtener_resumen_ficha_360(self.ficha, ahora=ahora)
+        self.assertEqual(resumen['dias_espera_entregas'][self.entrega.id], 2)
+        self.assertEqual(resumen['dias_para_vencer'][self.tarea.id], 1)
+
+    def test_cumplimiento_de_entregas_no_supera_el_cien_por_ciento(self):
+        # La entrega de un aprendiz cancelado no suma.
+        db.session.add_all([
+            Entrega(tarea_id=self.tarea.id, aprendiz_id=self.ap3.id, archivo_url='x.pdf'),
+            Entrega(tarea_id=self.tarea.id, aprendiz_id=self.ap2.id, archivo_url='y.pdf'),
+        ])
+        db.session.commit()
+        resumen = obtener_resumen_ficha_360(self.ficha)
+        self.assertEqual(resumen['total_entregas_recibidas'], 2)
+        self.assertEqual(resumen['entregas_esperadas'], 2)
+        self.assertEqual(resumen['pct_entregas_global'], 100)
+
+        # Con un corte sin entregas propias, las de otros periodos no cuentan.
+        corte = self._corte()
+        db.session.add(Tarea(
+            ficha_id=self.ficha.id, instructor_id=self.instructor.id, corte_id=corte.id,
+            titulo='Tarea nueva', modalidad=MODALIDAD_EVIDENCIA,
+        ))
+        db.session.commit()
+        del_corte = obtener_resumen_ficha_360(self.ficha, corte_id=corte.id)
+        self.assertEqual(del_corte['total_entregas_recibidas'], 0)
+        self.assertEqual(del_corte['pct_entregas_global'], 0)
+
+    def test_cumplimiento_de_entregas_parcial_y_sin_tareas(self):
+        resumen = obtener_resumen_ficha_360(self.ficha)
+        self.assertEqual((resumen['total_entregas_recibidas'], resumen['entregas_esperadas']), (1, 2))
+        self.assertEqual(resumen['pct_entregas_global'], 50)
+
+        Entrega.query.delete()
+        Tarea.query.delete()
+        db.session.commit()
+        resumen = obtener_resumen_ficha_360(self.ficha)
+        self.assertIsNone(resumen['pct_entregas_global'])
+        self.assertEqual(resumen['entregas_esperadas'], 0)
+
+    def test_corte_limita_entregas_pendientes_y_tareas(self):
+        corte = self._corte()
+        tarea_corte = Tarea(
+            ficha_id=self.ficha.id, instructor_id=self.instructor.id, corte_id=corte.id,
+            titulo='Tarea del corte', modalidad=MODALIDAD_EVIDENCIA,
+            fecha_limite=datetime.utcnow() + timedelta(days=2),
+        )
+        db.session.add(tarea_corte)
+        db.session.flush()
+        db.session.add(Entrega(tarea_id=tarea_corte.id, aprendiz_id=self.ap2.id, archivo_url='c.pdf'))
+        db.session.commit()
+
+        general = obtener_resumen_ficha_360(self.ficha)
+        self.assertEqual(general['num_entregas_pendientes'], 2)
+        self.assertEqual(general['tareas_totales'], 2)
+
+        del_corte = obtener_resumen_ficha_360(self.ficha, corte_id=corte.id)
+        self.assertEqual(del_corte['num_entregas_pendientes'], 1)
+        self.assertEqual(del_corte['entregas_pendientes'][0].tarea_id, tarea_corte.id)
+        self.assertEqual(del_corte['tareas_totales'], 1)
+        self.assertEqual([t.id for t in del_corte['tareas_proximas_vencer']], [tarea_corte.id])
+        self.assertEqual(del_corte['entregas_esperadas'], 2)
+        self.assertEqual(del_corte['total_entregas_recibidas'], 1)
+
+    def test_tareas_proximas_solo_dentro_de_quince_dias(self):
+        lejana = Tarea(
+            ficha_id=self.ficha.id, instructor_id=self.instructor.id, titulo='Lejana',
+            modalidad=MODALIDAD_EVIDENCIA, fecha_limite=datetime.utcnow() + timedelta(days=40),
+        )
+        vencida = Tarea(
+            ficha_id=self.ficha.id, instructor_id=self.instructor.id, titulo='Vencida',
+            modalidad=MODALIDAD_EVIDENCIA, fecha_limite=datetime.utcnow() - timedelta(days=1),
+        )
+        sin_fecha = Tarea(
+            ficha_id=self.ficha.id, instructor_id=self.instructor.id, titulo='Sin fecha',
+            modalidad=MODALIDAD_EVIDENCIA,
+        )
+        db.session.add_all([lejana, vencida, sin_fecha])
+        db.session.commit()
+        resumen = obtener_resumen_ficha_360(self.ficha)
+        self.assertEqual([t.id for t in resumen['tareas_proximas_vencer']], [self.tarea.id])
+
+    def test_motivos_del_semaforo(self):
+        config = ConfiguracionAlertas(ficha_id=self.ficha.id, umbral_rojo=1, umbral_amarillo=1)
+        stats, _ = calcular_semaforo(self.ficha.id, [self.ap1, self.ap2], config)
+        self.assertEqual(stats[self.ap1.id]['nivel'], 'rojo')
+        self.assertEqual(stats[self.ap1.id]['motivos'], ['asistencia'])
+        self.assertEqual(stats[self.ap2.id]['nivel'], 'verde')
+        self.assertEqual(stats[self.ap2.id]['motivos'], [])
+
+        db.session.add(Tarea(
+            ficha_id=self.ficha.id, instructor_id=self.instructor.id, titulo='Vencida',
+            modalidad=MODALIDAD_EVIDENCIA, fecha_limite=datetime.utcnow() - timedelta(days=1),
+        ))
+        db.session.commit()
+        stats, _ = calcular_semaforo(self.ficha.id, [self.ap1, self.ap2], config)
+        # El motivo que llegó a rojo va primero.
+        self.assertEqual(stats[self.ap1.id]['motivos'], ['asistencia', 'entregas'])
+        self.assertEqual(stats[self.ap2.id]['nivel'], 'amarillo')
+        self.assertEqual(stats[self.ap2.id]['motivos'], ['entregas'])
+
+    def test_motivo_entregas_en_rojo_precede_a_asistencia_en_amarillo(self):
+        config = ConfiguracionAlertas(ficha_id=self.ficha.id, umbral_rojo=5, umbral_amarillo=1)
+        for i in range(3):
+            db.session.add(Tarea(
+                ficha_id=self.ficha.id, instructor_id=self.instructor.id, titulo=f'Vencida {i}',
+                modalidad=MODALIDAD_EVIDENCIA, fecha_limite=datetime.utcnow() - timedelta(days=1),
+            ))
+        db.session.commit()
+        stats, _ = calcular_semaforo(self.ficha.id, [self.ap1], config)
+        self.assertEqual(stats[self.ap1.id]['nivel'], 'rojo')
+        self.assertEqual(stats[self.ap1.id]['motivos'], ['entregas', 'asistencia'])
+
+    # ── Fase 2: experiencia en la página ──────────────────────────────────
+
+    def test_accion_principal_prioriza_lo_urgente(self):
+        self._login()
+        contenido = self.client.get(f'/instructor/fichas/{self.ficha.id}').get_data(as_text=True)
+        self.assertIn('vision-accion-principal', contenido)
+        self.assertIn('Calificar 1 entrega', contenido)
+
+        db.session.add(ConfiguracionAlertas(ficha_id=self.ficha.id, umbral_rojo=1, umbral_amarillo=1))
+        db.session.commit()
+        contenido = self.client.get(f'/instructor/fichas/{self.ficha.id}').get_data(as_text=True)
+        self.assertIn('Revisar 1 aprendiz en riesgo', contenido)
+        self.assertIn('Inasistencia', contenido)
+
+    def test_accion_principal_sin_urgencias(self):
+        Entrega.query.delete()
+        db.session.commit()
+        self._login()
+        contenido = self.client.get(f'/instructor/fichas/{self.ficha.id}').get_data(as_text=True)
+        self.assertIn('Tomar asistencia', contenido)
+
+    def test_recomendacion_que_repite_el_semaforo_no_se_muestra(self):
+        db.session.add(ConfiguracionAlertas(ficha_id=self.ficha.id, umbral_rojo=1, umbral_amarillo=1))
+        db.session.commit()
+        resumen = obtener_resumen_ficha_360(self.ficha)
+        ids = [r.id for r in resumen['recomendaciones']]
+        self.assertIn(f'semaforo_rojo_ficha_{self.ficha.id}', ids)
+        self._login()
+        contenido = self.client.get(f'/instructor/fichas/{self.ficha.id}').get_data(as_text=True)
+        self.assertNotIn('en semáforo rojo', contenido)
+
+    def test_selector_de_corte_sin_javascript_en_linea(self):
+        self._corte()
+        db.session.commit()
+        self._login()
+        contenido = self.client.get(f'/instructor/fichas/{self.ficha.id}').get_data(as_text=True)
+        self.assertNotIn('onchange=', contenido)
+        self.assertIn('data-autosubmit', contenido)
+        self.assertIn('js/vision_general.js', contenido)
+
+    def test_todo_el_periodo_no_vuelve_al_corte_activo(self):
+        corte = self._corte()
+        db.session.commit()
+        self._login()
+        por_defecto = self.client.get(f'/instructor/fichas/{self.ficha.id}').get_data(as_text=True)
+        self.assertIn('cubren toda la ficha', por_defecto)
+        self.assertIn(f'value="{corte.id}" selected', por_defecto)
+
+        todo = self.client.get(f'/instructor/fichas/{self.ficha.id}?corte_id=').get_data(as_text=True)
+        self.assertNotIn('cubren toda la ficha', todo)
+        self.assertNotIn(f'value="{corte.id}" selected', todo)
+
+        elegido = self.client.get(f'/instructor/fichas/{self.ficha.id}?corte_id={corte.id}').get_data(as_text=True)
+        self.assertIn('cubren toda la ficha', elegido)
+
+    def test_aprendices_en_seguimiento_se_listan(self):
+        db.session.add(ConfiguracionAlertas(ficha_id=self.ficha.id, umbral_rojo=9, umbral_amarillo=1))
+        db.session.commit()
+        self._login()
+        contenido = self.client.get(f'/instructor/fichas/{self.ficha.id}').get_data(as_text=True)
+        self.assertIn('1 aprendiz en seguimiento', contenido)
+        self.assertIn('Perez, Juan', contenido)
+
+    def test_cronograma_marca_el_proximo_hito(self):
+        self._login()
+        contenido = self.client.get(f'/instructor/fichas/{self.ficha.id}').get_data(as_text=True)
+        self.assertEqual(contenido.count('aria-current="step"'), 1)
+        self.assertIn('vision-timeline-faltan', contenido)
+
+    def test_ficha_sin_aprendices_oculta_aseo_y_propone_cargarlos(self):
+        TurnoAseo.query.delete()
+        RegistroAsistencia.query.delete()
+        Entrega.query.delete()
+        JuicioEvaluativo.query.delete()
+        Alerta.query.delete()
+        Aprendiz.query.delete()
+        db.session.commit()
+        self._login()
+        res = self.client.get(f'/instructor/fichas/{self.ficha.id}')
+        self.assertEqual(res.status_code, 200)
+        contenido = res.get_data(as_text=True)
+        self.assertNotIn('Aseo de hoy', contenido)
+        self.assertIn('Cargar aprendices', contenido)
+        self.assertIn('Primeros pasos en esta ficha', contenido)
+
+    def test_jerarquia_de_encabezados(self):
+        self._login()
+        contenido = self.client.get(f'/instructor/fichas/{self.ficha.id}').get_data(as_text=True)
+        inicio = contenido.index('class="vision-general"')
+        cuerpo = contenido[inicio:]
+        self.assertIn('Detalle académico y operativo', cuerpo)
+        self.assertIn('<h3 class="urgent-card-title"', cuerpo)
+        self.assertNotIn('<strong class="urgent-card-title"', cuerpo)
+
+    def test_tarea_grupal_solo_espera_a_sus_integrantes(self):
+        grupo = Grupo(ficha_id=self.ficha.id, nombre='Equipo uno', activo=True)
+        db.session.add(grupo)
+        db.session.flush()
+        grupo.aprendices.append(self.ap1)
+        grupal = Tarea(
+            ficha_id=self.ficha.id, instructor_id=self.instructor.id, titulo='Proyecto grupal',
+            modalidad=MODALIDAD_EVIDENCIA, es_grupal=True,
+            fecha_limite=datetime.utcnow() - timedelta(days=1),
+        )
+        db.session.add(grupal)
+        db.session.flush()
+        grupal.grupos.append(grupo)
+        db.session.add(Entrega(tarea_id=grupal.id, aprendiz_id=self.ap1.id, grupo_id=grupo.id, archivo_url='g.pdf'))
+        db.session.commit()
+
+        resumen = obtener_resumen_ficha_360(self.ficha)
+        # Tarea individual: 2 esperadas, 1 recibida. Tarea grupal: solo ap1, recibida.
+        self.assertEqual(resumen['entregas_esperadas'], 3)
+        self.assertEqual(resumen['total_entregas_recibidas'], 2)
+        # ap2 no integra el grupo: la tarea grupal vencida no le cuenta como pendiente.
+        stats, _ = calcular_semaforo(self.ficha.id, [self.ap2], ConfiguracionAlertas(ficha_id=self.ficha.id))
+        self.assertEqual(stats[self.ap2.id]['tareas_pendientes'], 0)
+
+    def test_entrega_rechazada_cuenta_como_pendiente(self):
+        self.entrega.estado_revision = 'rechazada'
+        db.session.commit()
+        stats, _ = calcular_semaforo(self.ficha.id, [self.ap1], ConfiguracionAlertas(ficha_id=self.ficha.id))
+        self.assertEqual(stats[self.ap1.id]['tareas_pendientes'], 1)
+        self.assertIn('entregas', stats[self.ap1.id]['motivos'])
+
+    def test_juicio_sin_competencia_no_crea_competencia_critica(self):
+        db.session.add(JuicioEvaluativo(
+            ficha_id=self.ficha.id, aprendiz_id=self.ap2.id, competencia='  ',
+            resultado_aprendizaje='RAP 2', juicio='APROBADO', huella='huella-test-3',
+        ))
+        db.session.commit()
+        resumen = obtener_resumen_ficha_360(self.ficha)
+        self.assertEqual(resumen['juicios_totales'], 3)
+        self.assertEqual([c['nombre'] for c in resumen['competencias_criticas']], ['Construir algoritmos'])

@@ -24,6 +24,23 @@
 {% set tiene_fase_esperada = (fase_esperada and fase_esperada.nombre and fase_esperada.nombre not in ('Fechas pendientes', 'Sin definir')) %}
 {% set tiene_fase_real = (fase_real and fase_real.nombre and fase_real.nombre != 'Sin definir' and not (fase_real.resultados_total is defined and fase_real.resultados_total == 0)) %}
 {% set hito = viz_hito(crono) %}
+{% set n_rojo = resumen.aprendices_riesgo_rojo|length %}
+{% set n_amarillo = (resumen.aprendices_riesgo_amarillo or [])|length %}
+{% set n_verde = (resumen.aprendices_riesgo_verde or [])|length %}
+{% set n_entregas = resumen.num_entregas_pendientes %}
+{% set etiquetas_motivo = {'asistencia': 'Inasistencia', 'entregas': 'Entregas'} %}
+
+{#- Una sola acción principal: lo más urgente primero, la rutina diaria si no hay urgencias. -#}
+{% if n_rojo %}
+{% set accion_principal = ('Revisar ' ~ n_rojo ~ (' aprendiz en riesgo' if n_rojo == 1 else ' aprendices en riesgo'), url_for('instructor.alertas', ficha_id=ficha.id), 'alert-octagon') %}
+{% elif n_entregas %}
+{% set accion_principal = ('Calificar ' ~ n_entregas ~ (' entrega' if n_entregas == 1 else ' entregas'), url_for('instructor.tareas', ficha_id=ficha.id), 'inbox') %}
+{% elif resumen.total_aprendices %}
+{% set accion_principal = ('Tomar asistencia', url_for('instructor.asistencia', ficha_id=ficha.id), 'clipboard-check') %}
+{% else %}
+{% set accion_principal = ('Cargar aprendices', url_for('instructor.aprendices', ficha_id=ficha.id), 'user-plus') %}
+{% endif %}
+
 <div class="vision-general">
     <!-- 1. CABECERA: identidad, estado y una acción principal -->
     <header class="page-header vision-header">
@@ -40,15 +57,15 @@
                     {% if hito %}{{ semaforo(hito.estado, hito.texto) }}{% endif %}
                 </div>
                 <h1 class="vision-title">{{ ficha.nombre_programa|trim('.') }}</h1>
-                <p class="vision-meta-line">{{ resumen.total_aprendices }} activos{% if ficha.codigo_programa %} · Programa {{ ficha.codigo_programa }}{% endif %}{% if corte_actual %} · <span class="vision-corte-nota">Datos del corte {{ corte_actual.numero }}</span>{% endif %}</p>
+                <p class="vision-meta-line">{{ resumen.total_aprendices }} {{ 'aprendiz activo' if resumen.total_aprendices == 1 else 'aprendices activos' }}{% if ficha.codigo_programa %} · Programa {{ ficha.codigo_programa }}{% endif %}</p>
             </div>
         </div>
 
         <div class="vision-header-actions">
             {% if cortes %}
-            <form method="GET" action="{{ url_for('instructor.vision_general', ficha_id=ficha.id) }}" class="corte-selector-form">
-                <label for="corte_id" class="sr-only">Filtrar por corte</label>
-                <select name="corte_id" id="corte_id" class="form-select form-select-sm" onchange="this.form.submit()">
+            <form method="GET" action="{{ url_for('instructor.vision_general', ficha_id=ficha.id) }}" class="corte-selector-form" data-vision-corte>
+                <label for="corte_id" class="vision-corte-label">Periodo</label>
+                <select name="corte_id" id="corte_id" class="form-select form-select-sm" data-autosubmit>
                     <option value="">Todo el periodo lectivo</option>
                     {% for c in cortes %}
                     <option value="{{ c.id }}" {% if corte_actual and corte_actual.id == c.id %}selected{% endif %}>
@@ -56,15 +73,24 @@
                     </option>
                     {% endfor %}
                 </select>
+                <button type="submit" class="btn btn-sm btn-outline" data-autosubmit-boton>Aplicar</button>
             </form>
             {% endif %}
+            <a href="{{ accion_principal[1] }}" class="btn btn-primary vision-accion-principal">
+                <i data-lucide="{{ accion_principal[2] }}" class="icon-sm" aria-hidden="true"></i>
+                {{ accion_principal[0] }}
+            </a>
         </div>
     </header>
 
+    {% if corte_actual %}
+    <p class="vision-alcance" role="status">
+        <i data-lucide="filter" class="icon-sm" aria-hidden="true"></i>
+        <span>Asistencia, tareas y entregas corresponden al <strong>corte {{ corte_actual.numero }}</strong>. Juicios, alertas, planes y observador cubren toda la ficha.</span>
+    </p>
+    {% endif %}
+
     <!-- 2. ATENCIÓN INMEDIATA: lo que requiere acción hoy -->
-    {% set n_rojo = resumen.aprendices_riesgo_rojo|length %}
-    {% set n_amarillo = (resumen.aprendices_riesgo_amarillo or [])|length %}
-    {% set n_verde = (resumen.aprendices_riesgo_verde or [])|length %}
     <section class="urgent-panel" aria-labelledby="urgent-title">
         <h2 class="urgent-section-title" id="urgent-title">
             <i data-lucide="siren" class="icon-md" aria-hidden="true"></i> Atención inmediata
@@ -87,24 +113,28 @@
                     <a href="{{ url_for('planeacion.analisis', ficha_id=ficha.id) }}">
                         <i data-lucide="{{ 'check-circle-2' if paso_fechas else 'calendar' }}" class="icon-sm" aria-hidden="true"></i>
                         <span>1. Verificar fechas lectiva y productiva</span>
+                        {% if paso_fechas %}<span class="sr-only">(listo)</span>{% endif %}
                     </a>
                 </li>
                 <li class="onboarding-step{% if paso_aprendices %} is-done{% endif %}">
                     <a href="{{ url_for('instructor.aprendices', ficha_id=ficha.id) }}#herramientas-card">
                         <i data-lucide="{{ 'check-circle-2' if paso_aprendices else 'qr-code' }}" class="icon-sm" aria-hidden="true"></i>
                         <span>2. Cargar aprendices y compartir QR de acceso</span>
+                        {% if paso_aprendices %}<span class="sr-only">(listo)</span>{% endif %}
                     </a>
                 </li>
                 <li class="onboarding-step{% if paso_asistencia %} is-done{% endif %}">
                     <a href="{{ url_for('instructor.asistencia', ficha_id=ficha.id) }}">
                         <i data-lucide="{{ 'check-circle-2' if paso_asistencia else 'clipboard-check' }}" class="icon-sm" aria-hidden="true"></i>
                         <span>3. Registrar la primera sesión de asistencia</span>
+                        {% if paso_asistencia %}<span class="sr-only">(listo)</span>{% endif %}
                     </a>
                 </li>
                 <li class="onboarding-step{% if paso_documentos %} is-done{% endif %}">
                     <a href="{{ url_for('planeacion.analisis', ficha_id=ficha.id) }}#centro-carga">
                         <i data-lucide="{{ 'check-circle-2' if paso_documentos else 'upload' }}" class="icon-sm" aria-hidden="true"></i>
                         <span>4. Subir juicios y planeación pedagógica</span>
+                        {% if paso_documentos %}<span class="sr-only">(listo)</span>{% endif %}
                     </a>
                 </li>
             </ol>
@@ -113,11 +143,11 @@
 
         <div class="urgent-grid">
             <!-- Riesgo de los aprendices -->
-            <div class="urgent-card {% if n_rojo %}is-danger{% elif n_amarillo %}is-warning{% else %}is-ok{% endif %}">
+            <article class="urgent-card {% if n_rojo %}is-danger{% elif n_amarillo %}is-warning{% else %}is-ok{% endif %}" aria-labelledby="urgent-riesgo-title">
                 <div class="urgent-card-header">
                     <div class="urgent-card-icon" aria-hidden="true"><i data-lucide="alert-octagon" class="icon-md"></i></div>
                     <div>
-                        <strong class="urgent-card-title">Aprendices en riesgo alto</strong>
+                        <h3 class="urgent-card-title" id="urgent-riesgo-title">Aprendices en riesgo alto</h3>
                         <span class="urgent-card-count">{{ n_rojo }}</span>
                     </div>
                 </div>
@@ -126,54 +156,70 @@
                     {% if n_rojo %}
                     <ul class="urgent-list">
                         {% for item in resumen.aprendices_riesgo_rojo[:4] %}
+                        {% set faltas = item.stats.faltas_no_justificadas or 0 %}
+                        {% set pend = item.stats.tareas_pendientes or 0 %}
                         <li>
                             <a href="{{ url_for('instructor.historial_aprendiz', ficha_id=ficha.id, aprendiz_id=item.aprendiz.id) }}" class="urgent-link">
                                 <strong>{{ item.aprendiz.apellidos }}, {{ item.aprendiz.nombre }}</strong>
                             </a>
-                            {% set faltas = item.stats.faltas_no_justificadas or 0 %}
-                            {% set pend = item.stats.tareas_pendientes or 0 %}
                             <small class="urgent-meta">
-                                <span class="badge {{ 'badge-danger' if faltas >= pend else 'badge-warning' }}">{{ 'Inasistencia' if faltas >= pend else 'Entregas' }}</span>
+                                {% for motivo in item.stats.motivos or [] %}<span class="badge {{ 'badge-danger' if loop.first else 'badge-warning' }}">{{ etiquetas_motivo.get(motivo, motivo) }}</span>{% endfor %}
                                 {{ faltas }} {{ 'falla' if faltas == 1 else 'fallas' }} · {{ pend }} {{ 'tarea pendiente' if pend == 1 else 'tareas pendientes' }}
                             </small>
                         </li>
                         {% endfor %}
                         {% if n_rojo > 4 %}
-                        <li class="urgent-more"><a href="{{ url_for('instructor.alertas', ficha_id=ficha.id) }}">Ver {{ n_rojo - 4 }} aprendices más en riesgo</a></li>
+                        <li class="urgent-more"><a href="{{ url_for('instructor.alertas', ficha_id=ficha.id) }}">Ver {{ n_rojo - 4 }} {{ 'aprendiz más' if n_rojo - 4 == 1 else 'aprendices más' }} en riesgo</a></li>
                         {% endif %}
                     </ul>
                     {% else %}
                     <p class="urgent-desc text-success">Ningún aprendiz en riesgo alto por asistencia o entregas.</p>
                     {% endif %}
+                    {% if n_amarillo %}
+                    <details class="vision-seguimiento">
+                        <summary>{{ n_amarillo }} {{ 'aprendiz' if n_amarillo == 1 else 'aprendices' }} en seguimiento</summary>
+                        <ul class="urgent-list">
+                            {% for item in resumen.aprendices_riesgo_amarillo[:6] %}
+                            <li>
+                                <a href="{{ url_for('instructor.historial_aprendiz', ficha_id=ficha.id, aprendiz_id=item.aprendiz.id) }}" class="urgent-link">{{ item.aprendiz.apellidos }}, {{ item.aprendiz.nombre }}</a>
+                                <small class="urgent-meta">{% for motivo in item.stats.motivos or [] %}<span class="badge badge-warning">{{ etiquetas_motivo.get(motivo, motivo) }}</span>{% endfor %}</small>
+                            </li>
+                            {% endfor %}
+                            {% if n_amarillo > 6 %}
+                            <li class="urgent-more"><a href="{{ url_for('instructor.alertas', ficha_id=ficha.id) }}">Ver los {{ n_amarillo }} en el semáforo</a></li>
+                            {% endif %}
+                        </ul>
+                    </details>
+                    {% endif %}
                 </div>
                 <div class="urgent-card-footer">
                     <a href="{{ url_for('instructor.alertas', ficha_id=ficha.id) }}" class="urgent-action-btn">Ver semáforo completo &rarr;</a>
                 </div>
-            </div>
+            </article>
 
             <!-- Entregas por calificar -->
-            <div class="urgent-card {% if resumen.num_entregas_pendientes > 0 %}is-warning{% else %}is-ok{% endif %}">
+            <article class="urgent-card {% if n_entregas > 0 %}is-warning{% else %}is-ok{% endif %}" aria-labelledby="urgent-entregas-title">
                 <div class="urgent-card-header">
                     <div class="urgent-card-icon" aria-hidden="true"><i data-lucide="inbox" class="icon-md"></i></div>
                     <div>
-                        <strong class="urgent-card-title">Entregas por calificar</strong>
-                        <span class="urgent-card-count">{{ resumen.num_entregas_pendientes }}</span>
+                        <h3 class="urgent-card-title" id="urgent-entregas-title">Entregas por calificar</h3>
+                        <span class="urgent-card-count">{{ n_entregas }}</span>
                     </div>
                 </div>
                 <div class="urgent-card-body">
-                    {% if resumen.num_entregas_pendientes > 0 %}
+                    {% if n_entregas > 0 %}
                     <p class="urgent-desc">Las más antiguas primero:</p>
                     <ul class="urgent-list">
                         {% for ent in resumen.entregas_pendientes[:3] %}
+                        {% set espera = resumen.dias_espera_entregas.get(ent.id) %}
                         <li>
-                            <a href="{{ url_for('instructor.ver_entregas', tarea_id=ent.tarea_id) }}" class="urgent-link"><strong>{{ ent.tarea.titulo }}</strong></a>
-                            {% set espera = ((resumen.hoy - ent.fecha_entrega.date()).days) if (ent.fecha_entrega and resumen.hoy) else none %}
-                            <small class="urgent-meta">{% if ent.aprendiz %}{{ ent.aprendiz.nombre }} {{ ent.aprendiz.apellidos }}{% endif %}{% if ent.fecha_entrega %} · {{ ent.fecha_entrega.strftime('%d/%m') }}{% endif %}
-                                {% if espera is not none and espera > 7 %}<span class="badge badge-danger">{{ espera }} días esperando</span>{% elif espera is not none and espera > 0 %}<span class="badge badge-secondary">{{ espera }} {{ 'día' if espera == 1 else 'días' }}</span>{% endif %}</small>
+                            <a href="{{ url_for('instructor.ver_entregas', tarea_id=ent.tarea_id) }}" class="urgent-link"><strong>{{ ent.tarea.titulo|truncate(70) }}</strong></a>
+                            <small class="urgent-meta">{% if ent.aprendiz %}{{ ent.aprendiz.nombre }} {{ ent.aprendiz.apellidos }}{% endif %}
+                                {% if espera is not none and espera > 7 %}<span class="badge badge-danger">{{ espera }} días esperando</span>{% elif espera is not none and espera > 0 %}<span class="badge badge-secondary">{{ espera }} {{ 'día' if espera == 1 else 'días' }}</span>{% elif espera == 0 %}<span class="badge badge-secondary">Hoy</span>{% endif %}</small>
                         </li>
                         {% endfor %}
-                        {% if resumen.num_entregas_pendientes > 3 %}
-                        <li class="urgent-more"><a href="{{ url_for('instructor.tareas', ficha_id=ficha.id) }}">Ver {{ resumen.num_entregas_pendientes - 3 }} entregas más</a></li>
+                        {% if n_entregas > 3 %}
+                        <li class="urgent-more"><a href="{{ url_for('instructor.tareas', ficha_id=ficha.id) }}">Ver {{ n_entregas - 3 }} {{ 'entrega más' if n_entregas - 3 == 1 else 'entregas más' }}</a></li>
                         {% endif %}
                     </ul>
                     {% else %}
@@ -183,34 +229,34 @@
                 <div class="urgent-card-footer">
                     <a href="{{ url_for('instructor.tareas', ficha_id=ficha.id) }}" class="urgent-action-btn">Calificar entregas &rarr;</a>
                 </div>
-            </div>
+            </article>
 
             <!-- Alertas y planes de mejoramiento -->
             {% set n_alertas = resumen.alertas_activas|length %}
             {% set n_planes = resumen.planes_pendientes|length %}
-            <div class="urgent-card {% if n_alertas or n_planes %}is-warning{% else %}is-ok{% endif %}">
+            <article class="urgent-card {% if n_alertas or n_planes %}is-warning{% else %}is-ok{% endif %}" aria-labelledby="urgent-alertas-title">
                 <div class="urgent-card-header">
                     <div class="urgent-card-icon" aria-hidden="true"><i data-lucide="compass" class="icon-md"></i></div>
                     <div>
-                        <strong class="urgent-card-title">Alertas y planes abiertos</strong>
+                        <h3 class="urgent-card-title" id="urgent-alertas-title">Alertas y planes abiertos</h3>
                         <span class="urgent-card-count">{{ n_alertas + n_planes }}</span>
                     </div>
                 </div>
                 <div class="urgent-card-body">
-                    <p class="urgent-desc"><strong>{{ n_alertas }}</strong> alertas activas · <strong>{{ n_planes }}</strong> planes de mejoramiento abiertos</p>
+                    <p class="urgent-desc"><strong>{{ n_alertas }}</strong> {{ 'alerta activa' if n_alertas == 1 else 'alertas activas' }} · <strong>{{ n_planes }}</strong> {{ 'plan de mejoramiento abierto' if n_planes == 1 else 'planes de mejoramiento abiertos' }}</p>
                     {% if n_planes %}
                     <ul class="urgent-list">
                         {% for plan in resumen.planes_pendientes[:2] %}
                         <li>
                             <strong>{{ plan.aprendiz.nombre_completo if plan.aprendiz else 'Plan de la ficha' }}</strong>
-                            <small class="urgent-meta">{{ plan.actividades }}</small>
+                            <small class="urgent-meta" title="{{ plan.actividades }}">{{ (plan.actividades or '')|truncate(110) }}</small>
                         </li>
                         {% endfor %}
                     </ul>
                     {% elif n_alertas %}
                     <ul class="urgent-list">
                         {% for al in resumen.alertas_activas[:2] %}
-                        <li><small class="urgent-meta"><strong>{{ al.titulo }}</strong></small></li>
+                        <li><small class="urgent-meta"><strong>{{ al.titulo|truncate(90) }}</strong></small></li>
                         {% endfor %}
                     </ul>
                     {% else %}
@@ -221,20 +267,22 @@
                     <a href="{{ url_for('instructor.alertas', ficha_id=ficha.id) }}" class="urgent-action-btn">Alertas &rarr;</a>
                     <a href="{{ url_for('seguimiento.gestionar_planes', ficha_id=ficha.id) }}" class="urgent-action-btn">Planes &rarr;</a>
                 </div>
-            </div>
+            </article>
         </div>
 
+        {% if resumen.total_aprendices %}
         <p class="vision-aseo-hoy">
             <i data-lucide="sparkles" class="icon-sm" aria-hidden="true"></i>
             <strong>Aseo de hoy:</strong>
             {% if resumen.turno_aseo_hoy %}
-            {{ resumen.turno_aseo_hoy.aprendiz_1.nombre_completo }}{% if resumen.turno_aseo_hoy.completado_1 %} (cumplido){% endif %}
-            y {{ resumen.turno_aseo_hoy.aprendiz_2.nombre_completo }}{% if resumen.turno_aseo_hoy.completado_2 %} (cumplido){% endif %}.
+            {% set turno = resumen.turno_aseo_hoy %}
+            <span>{% if turno.aprendiz_1 %}{{ turno.aprendiz_1.nombre_completo }}{% if turno.completado_1 %} (cumplido){% endif %}{% endif %}{% if turno.aprendiz_1 and turno.aprendiz_2 %} y {% endif %}{% if turno.aprendiz_2 %}{{ turno.aprendiz_2.nombre_completo }}{% if turno.completado_2 %} (cumplido){% endif %}{% endif %}.</span>
             {% else %}
-            sin turno programado.
+            <span>sin turno programado.</span>
             {% endif %}
             <a href="{{ url_for('aseo.turnos', ficha_id=ficha.id) }}">Ver rol de aseo</a>
         </p>
+        {% endif %}
     </section>
 
     <!-- 3. SALUD DE LA FICHA: avance académico frente al tiempo y estado del grupo -->
@@ -253,9 +301,9 @@
         </div>
 
         <div class="viz-grid vision-health-grid">
-            {{ dona(resumen.pct_asistencia_global, 'Asistencia', detalle=(resumen.sesiones_asistencia_total ~ ' sesiones · ' ~ resumen.total_faltas_injustificadas ~ ' fallas sin justificar')) }}
-            {{ dona(resumen.pct_entregas_global, 'Entregas recibidas', estado=viz_estado(resumen.pct_entregas_global, verde=70, amarillo=50), detalle=(resumen.total_entregas_recibidas ~ ' de ' ~ resumen.tareas_totales ~ ' tareas')) }}
-            {{ dona(resumen.pct_meta_tyt if resumen.total_aprendices else none, 'Aprendices con meta TyT', estado='info', detalle=(resumen.aprendices_meta_tyt ~ ' de ' ~ resumen.total_aprendices ~ ' aprendices')) }}
+            {{ dona(resumen.pct_asistencia_global, 'Asistencia', detalle=(resumen.sesiones_asistencia_total ~ (' sesión' if resumen.sesiones_asistencia_total == 1 else ' sesiones') ~ ' · ' ~ resumen.total_faltas_injustificadas ~ (' falla sin justificar' if resumen.total_faltas_injustificadas == 1 else ' fallas sin justificar'))) }}
+            {{ dona(resumen.pct_entregas_global, 'Entregas recibidas', estado=viz_estado(resumen.pct_entregas_global, verde=70, amarillo=50), detalle=((resumen.total_entregas_recibidas ~ ' de ' ~ resumen.entregas_esperadas ~ ' entregas esperadas') if resumen.entregas_esperadas else 'Aún no hay tareas asignadas')) }}
+            {{ dona(resumen.pct_meta_tyt if resumen.juicios_totales else none, 'Aprendices con meta TyT', estado='info', detalle=((resumen.aprendices_meta_tyt ~ ' de ' ~ resumen.total_aprendices ~ ' aprendices') if resumen.juicios_totales else 'Requiere el reporte de juicios')) }}
         </div>
 
         {% set hitos = [
@@ -265,12 +313,17 @@
             ('Fin de la ficha', crono.fin_productiva),
         ] %}
         {% set hoy_vg = resumen.hoy %}
+        {% set ns = namespace(proximo_marcado=false) %}
         <ol class="vision-timeline" aria-label="Cronograma de la ficha">
             {% for etiqueta, fecha in hitos %}
             {% set f = fecha.date() if (fecha and fecha.date is defined and fecha.hour is defined) else fecha %}
-            <li class="vision-timeline-hito{% if f and hoy_vg and f <= hoy_vg %} is-pasado{% endif %}">
-                <span class="vision-timeline-k">{{ etiqueta }}</span>
+            {% set pasado = f and hoy_vg and f <= hoy_vg %}
+            {% set es_proximo = f and hoy_vg and not pasado and not ns.proximo_marcado %}
+            {% if es_proximo %}{% set ns.proximo_marcado = true %}{% endif %}
+            <li class="vision-timeline-hito{% if pasado %} is-pasado{% endif %}{% if es_proximo %} is-proximo{% endif %}"{% if es_proximo %} aria-current="step"{% endif %}>
+                <span class="vision-timeline-k">{{ etiqueta }}{% if pasado %}<span class="sr-only"> (cumplido)</span>{% endif %}</span>
                 <strong>{% if f %}{{ f.strftime('%d/%m/%Y') }}{% else %}Sin datos{% endif %}</strong>
+                {% if es_proximo %}{% set faltan = (f - hoy_vg).days %}<small class="vision-timeline-faltan">{{ 'Mañana' if faltan == 1 else ('Faltan ' ~ faltan ~ ' días') }}</small>{% endif %}
             </li>
             {% endfor %}
         </ol>
@@ -309,9 +362,11 @@
         {% endif %}
     </section>
 
-    <!-- 4. RECOMENDACIONES: las tres más importantes a la vista -->
-    {% if resumen.recomendaciones %}
-    {% set recs = resumen.recomendaciones %}
+    <!-- 4. RECOMENDACIONES: las tres más importantes a la vista.
+         Se omiten las que solo repiten lo que ya dice "Atención inmediata". -->
+    {% set recs_cubiertas = ['semaforo_rojo_ficha_' ~ ficha.id, 'entregas_pendientes_volumen_' ~ ficha.id] %}
+    {% set recs = (resumen.recomendaciones or [])|rejectattr('id', 'in', recs_cubiertas)|list %}
+    {% if recs %}
     <section class="card vision-recommendations-center" id="centro-recomendaciones" aria-labelledby="rec-center-title">
         <div class="vision-rec-header">
             <h2 id="rec-center-title">Recomendaciones</h2>
@@ -332,79 +387,87 @@
     {% endif %}
 
     <!-- 5. DETALLE: competencias que necesitan refuerzo y próximos vencimientos -->
-    <div class="vision-two-col">
-        <div class="card vision-detail-card">
-            <div class="vision-card-header">
-                <div class="vision-card-title-group">
-                    <span class="vision-card-icon" aria-hidden="true"><i data-lucide="bar-chart-3" class="icon-md"></i></span>
-                    <div>
-                        <h3 class="card-title">Competencias que requieren refuerzo</h3>
-                        <small class="text-muted">Menor aprobación en el reporte de juicios</small>
-                    </div>
-                </div>
-                <a href="{{ url_for('instructor.juicios', ficha_id=ficha.id) }}" class="btn btn-sm btn-outline">Ver todas</a>
-            </div>
-            <div class="vision-card-body vision-bars">
-                {% for comp in resumen.competencias_criticas[:3] %}
-                {{ barra(comp.pct, comp.nombre, meta=VIZ_META_TYT, estado=viz_estado(comp.pct, verde=70, amarillo=50),
-                         detalle=(comp.aprobados ~ ' de ' ~ comp.total ~ ' juicios aprobados · ' ~ comp.pendientes ~ ' pendientes')) }}
-                {% else %}
-                {{ vacio('Sin juicios registrados', 'Carga el reporte de juicios para ver qué competencias necesitan refuerzo.', url_for('instructor.juicios', ficha_id=ficha.id), 'Ir a juicios', 'graduation-cap') }}
-                {% endfor %}
-            </div>
-        </div>
-
-        <div class="card vision-detail-card">
-            <div class="vision-card-header">
-                <div class="vision-card-title-group">
-                    <span class="vision-card-icon" aria-hidden="true"><i data-lucide="calendar-clock" class="icon-md"></i></span>
-                    <div>
-                        <h3 class="card-title">Próximos vencimientos y bitácora</h3>
-                        <small class="text-muted">Tareas por vencer y últimas notas del observador</small>
-                    </div>
-                </div>
-                <a href="{{ url_for('instructor.observador', ficha_id=ficha.id) }}" class="btn btn-sm btn-outline">Observador</a>
-            </div>
-            <div class="vision-card-body">
-                {% if resumen.tareas_proximas_vencer %}
-                <strong class="sub-heading">Próximas tareas a vencer</strong>
-                <ul class="upcoming-tasks-list">
-                    {% for t in resumen.tareas_proximas_vencer %}
-                    <li>
-                        <a href="{{ url_for('instructor.ver_entregas', tarea_id=t.id) }}"><strong>{{ t.titulo }}</strong></a>
-                        {% set dias_v = ((t.fecha_limite.date() - resumen.hoy).days) if (t.fecha_limite and resumen.hoy) else none %}
-                        {% if dias_v is none %}
-                        <span class="badge badge-secondary">Sin fecha</span>
-                        {% else %}
-                        <span class="badge {{ 'badge-danger' if dias_v <= 1 else ('badge-warning' if dias_v <= 3 else 'badge-secondary') }}" title="{{ t.fecha_limite.strftime('%d/%m/%Y %H:%M') }}">{% if dias_v <= 0 %}Vence hoy{% elif dias_v == 1 %}Vence mañana{% else %}Vence en {{ dias_v }} días{% endif %}</span>
-                        {% endif %}
-                    </li>
-                    {% endfor %}
-                </ul>
-                {% endif %}
-
-                {% if resumen.ultimas_notas_observador %}
-                <strong class="sub-heading mt-3">Últimas notas en el observador</strong>
-                <ul class="recent-notes-list">
-                    {% for n in resumen.ultimas_notas_observador[:3] if n.fecha %}
-                    <li>
-                        <span class="note-type-indicator note-{{ n.tipo }}"></span>
+    <section class="vision-detalle" aria-labelledby="detalle-title">
+        <h2 class="vision-section-title" id="detalle-title"><i data-lucide="layers" class="icon-md" aria-hidden="true"></i> Detalle académico y operativo</h2>
+        <div class="vision-two-col">
+            <div class="card vision-detail-card">
+                <div class="vision-card-header">
+                    <div class="vision-card-title-group">
+                        <span class="vision-card-icon" aria-hidden="true"><i data-lucide="bar-chart-3" class="icon-md"></i></span>
                         <div>
-                            <small class="text-muted">{{ n.fecha.strftime('%d/%m/%Y') }} · {{ n.aprendiz.nombre_completo if n.aprendiz else 'Ficha' }}</small>
-                            <p class="note-snippet">{{ n.descripcion }}</p>
+                            <h3 class="card-title">Competencias que requieren refuerzo</h3>
+                            <small class="text-muted">Menor aprobación en el reporte de juicios</small>
                         </div>
-                    </li>
+                    </div>
+                    <a href="{{ url_for('instructor.juicios', ficha_id=ficha.id) }}" class="btn btn-sm btn-outline">Ver todas</a>
+                </div>
+                <div class="vision-card-body vision-bars">
+                    {% for comp in resumen.competencias_criticas[:3] %}
+                    {{ barra(comp.pct, comp.nombre, meta=VIZ_META_TYT, estado=viz_estado(comp.pct, verde=70, amarillo=50),
+                             detalle=(comp.aprobados ~ ' de ' ~ comp.total ~ ' juicios aprobados · ' ~ comp.pendientes ~ ' pendientes')) }}
+                    {% else %}
+                    {{ vacio('Sin juicios registrados', 'Carga el reporte de juicios para ver qué competencias necesitan refuerzo.', url_for('instructor.juicios', ficha_id=ficha.id), 'Ir a juicios', 'graduation-cap') }}
                     {% endfor %}
-                </ul>
-                {% endif %}
+                </div>
+            </div>
 
-                {% if not resumen.tareas_proximas_vencer and not resumen.ultimas_notas_observador %}
-                {{ vacio('Sin vencimientos próximos', 'No hay tareas por vencer ni notas recientes en la bitácora.', url_for('instructor.tareas', ficha_id=ficha.id), 'Crear tarea', 'calendar-check') }}
-                {% endif %}
+            <div class="card vision-detail-card">
+                <div class="vision-card-header">
+                    <div class="vision-card-title-group">
+                        <span class="vision-card-icon" aria-hidden="true"><i data-lucide="calendar-clock" class="icon-md"></i></span>
+                        <div>
+                            <h3 class="card-title">Próximos vencimientos y bitácora</h3>
+                            <small class="text-muted">Tareas que vencen en los próximos 15 días y últimas notas del observador</small>
+                        </div>
+                    </div>
+                    <a href="{{ url_for('instructor.observador', ficha_id=ficha.id) }}" class="btn btn-sm btn-outline">Observador</a>
+                </div>
+                <div class="vision-card-body">
+                    {% if resumen.tareas_proximas_vencer %}
+                    <h4 class="sub-heading">Próximas tareas a vencer</h4>
+                    <ul class="upcoming-tasks-list">
+                        {% for t in resumen.tareas_proximas_vencer %}
+                        {% set dias_v = resumen.dias_para_vencer.get(t.id) %}
+                        <li>
+                            <a href="{{ url_for('instructor.ver_entregas', tarea_id=t.id) }}"><strong>{{ t.titulo|truncate(70) }}</strong></a>
+                            {% if dias_v is none %}
+                            <span class="badge badge-secondary">Sin fecha</span>
+                            {% else %}
+                            <span class="badge {{ 'badge-danger' if dias_v <= 1 else ('badge-warning' if dias_v <= 3 else 'badge-secondary') }}">{% if dias_v <= 0 %}Vence hoy{% elif dias_v == 1 %}Vence mañana{% else %}Vence en {{ dias_v }} días{% endif %}</span>
+                            {% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+
+                    {% set notas = (resumen.ultimas_notas_observador or [])|selectattr('fecha')|list %}
+                    {% if notas %}
+                    <h4 class="sub-heading mt-3">Últimas notas en el observador</h4>
+                    <ul class="recent-notes-list">
+                        {% for n in notas[:3] %}
+                        <li>
+                            <span class="note-type-indicator note-{{ n.tipo }}" aria-hidden="true"></span>
+                            <div>
+                                <small class="text-muted">{{ n.fecha.strftime('%d/%m/%Y') }} · {{ n.aprendiz.nombre_completo if n.aprendiz else 'Ficha' }}</small>
+                                <p class="note-snippet" title="{{ n.descripcion }}">{{ (n.descripcion or '')|truncate(160) }}</p>
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+
+                    {% if not resumen.tareas_proximas_vencer and not notas %}
+                    {{ vacio('Sin vencimientos próximos', 'No hay tareas por vencer en los próximos 15 días ni notas recientes en la bitácora.', url_for('instructor.tareas', ficha_id=ficha.id), 'Crear tarea', 'calendar-check') }}
+                    {% endif %}
+                </div>
             </div>
         </div>
-    </div>
+    </section>
 </div>
 
 {% include 'instructor/_modal_raps_vencidos.html' with context %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/vision_general.js') }}" defer></script>
 {% endblock %}
