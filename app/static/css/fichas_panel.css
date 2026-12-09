@@ -683,7 +683,7 @@
 
 .note-snippet {
     max-inline-size: 65ch;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 
 @media (max-width: 40rem) {
