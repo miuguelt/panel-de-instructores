@@ -21,18 +21,28 @@
     return valor.toFixed(1) + ' ' + unidades[i];
   }
 
+  var EXCEL_MIME_ALIASES = new Set([
+    'application/vnd.ms-excel', 'application/msexcel', 'application/x-msexcel',
+    'application/x-ms-excel', 'application/x-excel', 'application/x-dos_ms_excel',
+    'application/xls', 'application/vnd.ms-office',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ]);
+
   function formatoAceptado(archivo, input) {
     var accept = (input.getAttribute('accept') || '').toLowerCase();
     if (!accept.trim()) return true;
-    var nombre = (archivo.name || '').toLowerCase();
-    var mime = (archivo.type || '').toLowerCase();
+    var nombre = (archivo.name || '').trim().toLowerCase();
+    var mime = (archivo.type || '').trim().toLowerCase();
     var formatos = accept.split(',');
+    var aceptaExcel = false;
     for (var i = 0; i < formatos.length; i += 1) {
       var formato = formatos[i].trim();
+      if (formato === '.xls' || formato === '.xlsx') aceptaExcel = true;
       if (formato.charAt(0) === '.' && nombre.endsWith(formato)) return true;
       if (formato.indexOf('/') !== -1 && mime &&
           (formato === mime || (formato.endsWith('/*') && mime.indexOf(formato.slice(0, -1)) === 0))) return true;
     }
+    if (aceptaExcel && mime && EXCEL_MIME_ALIASES.has(mime)) return true;
     return false;
   }
 
@@ -103,6 +113,7 @@
       aviso.appendChild(boton);
     }
     form.appendChild(aviso);
+    if (typeof aviso.scrollIntoView === 'function') aviso.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     aviso.focus();
   }
 
@@ -171,6 +182,7 @@
         return;
       }
       var xhr = new XMLHttpRequest();
+      var enviadoAlServidor = false;
       xhr.open(form.method || 'POST', form.action, true);
       xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
       xhr.timeout = 15 * 60 * 1000;
@@ -181,6 +193,7 @@
         ui.texto.textContent = 'Subiendo… ' + porcentaje + '% (' + formatearTamano(evt.loaded) + ' de ' + formatearTamano(evt.total) + ')';
       });
       xhr.upload.addEventListener('load', function () {
+        enviadoAlServidor = true;
         ui.relleno.style.width = '100%';
         ui.texto.textContent = 'Transferencia enviada. Esperando confirmación del servidor…';
       });
@@ -209,14 +222,12 @@
         fallar(errorHttp(xhr.status), xhr.status === 401);
       });
       xhr.addEventListener('error', function () {
-        fallar('Se perdió la conexión y no se confirmó la carga. Revisa si el archivo quedó registrado antes de volver a enviarlo.');
+        fallar(enviadoAlServidor
+          ? 'Se perdió la conexión y no se confirmó la carga. Revisa si el archivo quedó registrado antes de volver a enviarlo.'
+          : 'Se perdió la conexión antes de completar el envío. Verifica tu conexión antes de volver a enviarlo.');
       });
-      xhr.addEventListener('abort', function () {
-        fallar('La subida se canceló. Revisa si el archivo quedó registrado antes de volver a enviarlo.');
-      });
-      xhr.addEventListener('timeout', function () {
-        fallar('La subida tardó demasiado y no se confirmó el resultado. Revisa si el archivo quedó registrado antes de volver a enviarlo.');
-      });
+      xhr.addEventListener('abort', function () { fallar('La subida se canceló. Revisa si el archivo quedó registrado antes de volver a enviarlo.'); });
+      xhr.addEventListener('timeout', function () { fallar('La subida tardó demasiado y no se confirmó el resultado. Revisa si el archivo quedó registrado antes de volver a enviarlo.'); });
       xhr.send(datos);
     } catch (_error) {
       fallar('No se pudo iniciar la subida. Comprueba que el archivo siga disponible e inténtalo de nuevo.');

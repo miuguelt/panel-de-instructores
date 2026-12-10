@@ -9,6 +9,7 @@ function initImportStatus(doc = document, win = window) {
     let busy = false;
     let detenido = false;
     let temporizador;
+    let destinoFinal = null;
     const retry = doc.createElement('button');
     retry.id = 'import-status-retry'; retry.type = 'button'; retry.className = 'btn btn-outline';
     retry.textContent = 'Volver a consultar'; retry.hidden = true;
@@ -26,6 +27,10 @@ function initImportStatus(doc = document, win = window) {
     }
 
     function actualizarVista() {
+        if (destinoFinal) {
+            win.location.replace(destinoFinal);
+            return;
+        }
         const destino = new URL(win.location.href);
         destino.searchParams.delete('importacion_id');
         win.location.replace(destino.toString());
@@ -85,6 +90,7 @@ function initImportStatus(doc = document, win = window) {
             catch (_) { throw new Error('La respuesta del servidor no es válida.'); }
             if (!job || !['encolado', 'procesando', 'completado', 'error'].includes(job.estado)) throw new Error('La respuesta del servidor no es válida.');
             if (job.estado === 'completado') {
+                destinoFinal = job.redirect || (job.resultado && job.resultado.redirect) || null;
                 completar(job.resultado || {});
             } else if (job.estado === 'error') {
                 detenido = true;

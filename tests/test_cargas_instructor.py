@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.datastructures import FileStorage, MultiDict
 
 from app import db
+import worker
 from app.models import ArchivoFichaVersion, ImportacionJob, Tarea
 from app.models.material import MaterialFicha
 from app.models.archivo_ficha import TIPO_PLANEACION
@@ -353,3 +354,133 @@ def test_carga_unificada_excel_completa_codigo_programa_antes_de_validar_planeac
     db.session.refresh(contexto.ficha)
     assert contexto.ficha.codigo_programa == '228118'
     assert contexto.ficha.nombre_programa == 'Tecnólogo en Analisis y Desarrollo de Software'
+
+
+def test_planeacion_cargar_todo_asincrono_redirige_con_importacion_id(contexto):
+    contexto.ficha.codigo = '2672089'
+    contexto.ficha.codigo_ficha = '2672089'
+    db.session.commit()
+    contexto.app.config['IMPORTACIONES_ASINCRONAS'] = True
+    archivo = reportes.ImportacionFichaTestCase()._archivo()
+    with patch('app.services.carga_documentos.encolar_importacion'):
+        respuesta = contexto.cliente.post(
+            f'/instructor/fichas/{contexto.ficha.id}/planeacion/cargar-todo',
+            data={'archivo_juicios': (archivo.stream, 'reporte.xlsx')},
+            headers={'X-Requested-With': 'XMLHttpRequest'},
+        )
+    assert respuesta.status_code == 200
+    assert respuesta.json['ok'] is True
+    job = ImportacionJob.query.order_by(ImportacionJob.id.desc()).first()
+    assert job is not None
+    assert f'importacion_id={job.id}' in respuesta.json['redirect']
+
+
+def test_crear_version_reutilizada_recupera_archivo_faltante_y_limpia_error(contexto):
+    from app.models.archivo_ficha import TIPO_REPORTE_JUICIOS
+    from app.services.versiones_archivos import actualizar_estado
+
+    contenido = b'reporte-xls-de-prueba'
+    version = crear_version(
+        FileStorage(BytesIO(contenido), filename='reporte.xls'),
+        contexto.ficha.id,
+        contexto.instructor.id,
+        TIPO_REPORTE_JUICIOS,
+    )
+    actualizar_estado(version, 'error', detalle='Fallo transitorio')
+    db.session.commit()
+
+    ruta_original = Path(contexto.uploads.name) / version.ruta_archivo
+    ruta_original.unlink()
+    assert not ruta_original.exists()
+
+    reutilizada = crear_version(
+        FileStorage(BytesIO(contenido), filename='reporte.xls'),
+        contexto.ficha.id,
+        contexto.instructor.id,
+        TIPO_REPORTE_JUICIOS,
+        permitir_existente=True,
+    )
+    db.session.commit()
+    assert reutilizada.id == version.id
+    assert reutilizada.estado == 'pendiente'
+    assert reutilizada.detalle is None
+    assert (Path(contexto.uploads.name) / reutilizada.ruta_archivo).read_bytes() == contenido
+
+
+def test_worker_guarda_detalle_legible_y_recupera_trabajos_pendientes(contexto):
+    import json
+    from datetime import timedelta
+    from app.helpers import utc_now
+    from app.models.archivo_ficha import TIPO_REPORTE_JUICIOS
+
+    contexto.ficha.codigo = '2672089'
+    contexto.ficha.codigo_ficha = '2672089'
+    db.session.commit()
+
+    archivo = reportes.ImportacionFichaTestCase()._archivo()
+    version = crear_version(
+        archivo,
+        contexto.ficha.id,
+        contexto.instructor.id,
+        TIPO_REPORTE_JUICIOS,
+    )
+    ruta_abs = str(Path(contexto.uploads.name) / version.ruta_archivo)
+    job = ImportacionJob(
+        ficha_id=contexto.ficha.id,
+        instructor_id=contexto.instructor.id,
+        archivo_version_id=version.id,
+        archivo_path=ruta_abs,
+        nombre_archivo='reporte.xlsx',
+        estado='encolado',
+        creado_en=utc_now() - timedelta(minutes=2),
+    )
+    db.session.add(job)
+    db.session.commit()
+    job_id = job.id
+    version_id = version.id
+
+    with patch.object(worker, 'app', contexto.app), \
+         patch('app.services.resultados_persistidos.precargar_resultados_ficha'):
+        recuperados = worker._recuperar_importaciones_pendientes(antiguedad_encolado_seg=30)
+
+    assert recuperados == 1
+    db.session.expire_all()
+    job_fin = db.session.get(ImportacionJob, job_id)
+    version_fin = db.session.get(ArchivoFichaVersion, version_id)
+    assert job_fin.estado == 'completado'
+    datos_job = json.loads(job_fin.resultado)
+    assert 'resumen_modal' in datos_job
+    assert version_fin.estado == 'procesado'
+    assert not version_fin.detalle.startswith('{')
+    assert 'aprendices nuevos' in version_fin.detalle or 'juicios' in version_fin.detalle
+
+    # También valida que una ErrorImportacion en worker deja mensaje limpio sin prefijo de clase.
+    ver_bad = crear_version(
+        FileStorage(BytesIO(b'no-es-excel'), filename='malo.xlsx'),
+        contexto.ficha.id,
+        contexto.instructor.id,
+        TIPO_REPORTE_JUICIOS,
+    )
+    job_bad = ImportacionJob(
+        ficha_id=contexto.ficha.id,
+        instructor_id=contexto.instructor.id,
+        archivo_version_id=ver_bad.id,
+        archivo_path=str(Path(contexto.uploads.name) / ver_bad.ruta_archivo),
+        nombre_archivo='malo.xlsx',
+        estado='encolado',
+    )
+    db.session.add(job_bad)
+    db.session.commit()
+    job_bad_id = job_bad.id
+    ver_bad_id = ver_bad.id
+
+    with patch.object(worker, 'app', contexto.app):
+        worker._procesar(job_bad_id)
+
+    db.session.expire_all()
+    job_bad_fin = db.session.get(ImportacionJob, job_bad_id)
+    ver_bad_fin = db.session.get(ArchivoFichaVersion, ver_bad_id)
+    assert job_bad_fin.estado == 'error'
+    assert not job_bad_fin.error.startswith('ErrorImportacion:')
+    assert ver_bad_fin.estado == 'error'
+    assert ver_bad_fin.detalle == job_bad_fin.error

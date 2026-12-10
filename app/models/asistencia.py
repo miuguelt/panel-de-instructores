@@ -54,4 +54,7 @@ class RegistroAsistencia(db.Model):
 
     __table_args__ = (
         db.UniqueConstraint('sesion_id', 'aprendiz_id', name='uq_registro_sesion_aprendiz'),
+        # The unique constraint leads with sesion_id, so lookups by learner
+        # alone (panel, history, alerts) need their own index.
+        db.Index('ix_registros_asistencia_aprendiz', 'aprendiz_id'),
     )

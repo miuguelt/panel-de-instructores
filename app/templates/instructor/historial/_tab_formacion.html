@@ -1,0 +1,124 @@
+{% macro competency_group(tipo, title, icon) %}
+<section id="comp-{{ tipo }}" class="report-section report-competency-section">
+    <div class="report-section-heading">
+        <div>
+            <span class="report-eyebrow">{{ icon }} {{ tipo|capitalize }}</span>
+            <h3>{{ title }}</h3>
+        </div>
+        <div class="report-heading-meta">
+            <strong>{{ resumen_tipos[tipo].aprobados_raps }}/{{ resumen_tipos[tipo].total_raps }}</strong>
+            <span>RAPs aprobados · {{ resumen_tipos[tipo].pct_raps }}%</span>
+        </div>
+    </div>
+    {% if competencias_por_tipo[tipo] %}
+    <div class="report-competency-grid">
+        {% for comp in competencias_por_tipo[tipo] %}
+        <article class="report-competency-card">
+            <div class="report-competency-card__top">
+                <div>
+                    <span class="report-code">Competencia {{ loop.index }}</span>
+                    <h4>{{ comp.nombre }}</h4>
+                </div>
+                {{ status_badge('Completada' if comp.estado == 'completada' else ('En progreso' if comp.estado == 'en_progreso' else 'Pendiente'), 'success' if comp.estado == 'completada' else ('warning' if comp.estado == 'en_progreso' else 'neutral')) }}
+            </div>
+            <div class="report-meter report-meter--compact" aria-label="{{ comp.pct }} por ciento de avance">
+                <span class="report-meter__fill report-meter__fill--{{ 'success' if comp.estado == 'completada' else ('warning' if comp.estado == 'en_progreso' else 'neutral') }}" style="width: {{ comp.pct }}%"></span>
+            </div>
+            <div class="report-inline-stats">
+                <span><strong>{{ comp.aprobados_raps }}/{{ comp.total_raps }}</strong> RAPs</span>
+                <span>{{ comp.pct }}% avance</span>
+                <span>{% if comp.ultima_fecha %}Último: {{ comp.ultima_fecha.strftime('%d/%m/%Y') }}{% else %}Sin fecha{% endif %}</span>
+            </div>
+            <details class="report-details">
+                <summary>Ver resultados de aprendizaje <span>({{ comp.total_raps }})</span></summary>
+                <div class="report-rap-list">
+                    {% for rap in comp.raps %}
+                    <div class="report-rap-item report-rap-item--{{ 'success' if rap.aprobado else 'warning' }}">
+                        <div class="report-rap-item__head">
+                            {{ status_badge('Aprobado' if rap.aprobado else (rap.juicio or 'Por evaluar'), 'success' if rap.aprobado else 'warning') }}
+                            <time>{% if rap.fecha %}{{ rap.fecha.strftime('%d/%m/%Y') }}{% else %}Sin fecha{% endif %}</time>
+                        </div>
+                        <p>{{ rap.resultado }}</p>
+                        <small>Registró: {{ rap.instructor }}</small>
+                    </div>
+                    {% endfor %}
+                </div>
+            </details>
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="report-empty">No se registran competencias de este tipo para el aprendiz.</div>
+    {% endif %}
+</section>
+{% endmacro %}
+
+{# ==================== TAB 2: FORMACIÓN Y JUICIOS ==================== #}
+<section id="report-training" class="report-panel" role="tabpanel" hidden>
+    <section class="report-section report-section--intro">
+        <div class="report-section-heading">
+            <div>
+                <span class="report-eyebrow">Detalle curricular y oficial</span>
+                <h2>Formación, resultados de aprendizaje y juicios</h2>
+                <p>Cada competencia con sus RAPs y el registro histórico completo importado desde SOFIA Plus.</p>
+            </div>
+            <a href="{{ url_for('instructor.juicios', ficha_id=ficha.id) }}" class="btn btn-sm btn-outline no-print">Ir a juicios de la ficha →</a>
+        </div>
+        <div class="report-subnav no-print">
+            <a href="#comp-tecnica" class="report-chip">Técnicas ({{ resumen_tipos.tecnica.pct_raps }}%)</a>
+            <a href="#comp-transversal" class="report-chip">Transversales ({{ resumen_tipos.transversal.pct_raps }}%)</a>
+            <a href="#comp-ingles" class="report-chip">Inglés ({{ resumen_tipos.ingles.pct_raps }}%)</a>
+            <a href="#tabla-juicios-oficiales" class="report-chip">Tabla oficial SOFIA Plus ({{ juicios|length }})</a>
+        </div>
+    </section>
+    {{ competency_group('tecnica', 'Competencias técnicas del programa', '🛠️') }}
+    {{ competency_group('transversal', 'Competencias transversales', '💡') }}
+    {{ competency_group('ingles', 'Competencias de inglés', '🌐') }}
+
+    <section id="tabla-juicios-oficiales" class="report-section">
+        <div class="report-section-heading">
+            <div>
+                <span class="report-eyebrow">Fuente oficial</span>
+                <h3>Juicios evaluativos completos ({{ juicios|length }})</h3>
+            </div>
+        </div>
+        <div class="report-filter-bar no-print">
+            <label for="report-judgement-search">Buscar</label>
+            <input id="report-judgement-search" class="report-input" type="search" placeholder="Competencia, RAP o funcionario">
+            <label for="report-judgement-type">Tipo</label>
+            <select id="report-judgement-type" class="report-input">
+                <option value="">Todos</option>
+                <option value="tecnica">Técnica</option>
+                <option value="transversal">Transversal</option>
+                <option value="ingles">Inglés</option>
+            </select>
+            <label for="report-judgement-status">Estado</label>
+            <select id="report-judgement-status" class="report-input">
+                <option value="">Todos</option>
+                <option value="aprobado">Aprobado</option>
+                <option value="pendiente">Por evaluar / No aprobado</option>
+            </select>
+        </div>
+        <div class="report-table-wrap" style="margin-top: 1rem;">
+            <table class="report-table report-table--judgements" id="report-judgements-table">
+                <thead><tr><th>Fecha</th><th>Tipo</th><th>Competencia</th><th>Resultado de aprendizaje</th><th>Juicio</th><th>Registró</th><th>Fuente</th></tr></thead>
+                <tbody>
+                    {% for juicio in juicios %}
+                    {% set tipo_comp = juicio.tipo_competencia or (juicio.competencia | tipo_competencia) %}
+                    {% set es_aprobado = juicio.juicio|juicio_aprobado %}
+                    <tr data-tipo="{{ tipo_comp }}" data-estado="{{ 'aprobado' if es_aprobado else 'pendiente' }}">
+                        <td><strong>{{ juicio.fecha_juicio.strftime('%d/%m/%Y') if juicio.fecha_juicio else juicio.fecha_fuente_texto or '—' }}</strong></td>
+                        <td>{{ status_badge('Inglés' if tipo_comp == 'ingles' else ('Transversal' if tipo_comp == 'transversal' else 'Técnica'), 'info' if tipo_comp == 'ingles' else ('success' if tipo_comp == 'transversal' else 'accent')) }}</td>
+                        <td><strong>{{ juicio.competencia or 'Sin competencia' }}</strong></td>
+                        <td>{{ juicio.resultado_aprendizaje or 'Sin descripción de resultado' }}</td>
+                        <td>{{ status_badge('Aprobado' if es_aprobado else (juicio.juicio or 'Por evaluar'), 'success' if es_aprobado else 'warning') }}</td>
+                        <td>{{ juicio.funcionario_registro or 'Sin registro' }}</td>
+                        <td>{{ juicio.fuente_archivo or 'Importación oficial' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if not juicios %}<div class="report-empty">Aún no hay juicios evaluativos registrados para este aprendiz.</div>{% endif %}
+    </section>
+</section>

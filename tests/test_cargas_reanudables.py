@@ -182,3 +182,32 @@ def test_limpieza_no_borra_documentos_confirmados(caso):
     assert limpiar_cargas() == 1
     assert not (Path(caso.uploads.name) / '.cargas' / (identificador + '.part')).exists()
     assert caso.cliente.get('/cargas/' + identificador).status_code == 410
+
+
+def test_bloquear_con_espera_tolera_contencion_breve(caso):
+    import threading
+    import time
+    from app.services.cargas_bloqueos import bloquear
+
+    adquirido = threading.Event()
+    liberar = threading.Event()
+
+    def sostener_bloqueo():
+        with caso.app.app_context():
+            with bloquear('contencion-breve'):
+                adquirido.set()
+                liberar.wait(timeout=2.0)
+
+    hilo = threading.Thread(target=sostener_bloqueo)
+    hilo.start()
+    assert adquirido.wait(timeout=2.0)
+
+    def soltar_despues():
+        time.sleep(0.15)
+        liberar.set()
+
+    threading.Thread(target=soltar_despues).start()
+    with bloquear('contencion-breve', espera_segundos=1.5):
+        entro = True
+    hilo.join(timeout=2.0)
+    assert entro is True

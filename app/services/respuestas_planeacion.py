@@ -50,14 +50,17 @@ def es_xhr():
     return request.headers.get('X-Requested-With', '').lower() == 'xmlhttprequest'
 
 
-def respuesta_carga(ficha_id, ok, mensaje, status=200):
+def respuesta_carga(ficha_id, ok, mensaje, status=200, importacion_id=None):
     """Devuelve JSON para la subida con progreso y redirección para HTML plano."""
+    destino_params = {'ficha_id': ficha_id}
+    if ok and importacion_id:
+        destino_params['importacion_id'] = importacion_id
     if es_xhr():
         cuerpo = {'ok': ok, 'message': mensaje}
         if ok:
-            cuerpo['redirect'] = url_for('planeacion.analisis', ficha_id=ficha_id)
+            cuerpo['redirect'] = url_for('planeacion.analisis', **destino_params)
         return jsonify(cuerpo), status
-    return redirect(url_for('planeacion.analisis', ficha_id=ficha_id))
+    return redirect(url_for('planeacion.analisis', **destino_params))
 
 
 # Claves del panorama que consume la plantilla; la fábrica produce el vacío

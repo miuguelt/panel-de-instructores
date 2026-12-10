@@ -180,3 +180,16 @@ test('una sesión vencida, JSON ilegible y una consulta que tarda demasiado info
     assert.match(lento.mensaje.textContent, /tiempo de espera/i);
     assert.equal(lento.retry().disabled, false);
 });
+
+test('redirige al destino del trabajo cuando completar trae redirect de nueva ficha', async () => {
+    const estado = importador([{
+        estado: 'completado',
+        redirect: '/instructor/fichas/42/aprendices',
+        resultado: { nuevos: 10 },
+    }]);
+    await estado.api.ready;
+    const timer = [...estado.timers.values()].find(t => t.demora === 1200);
+    assert.ok(timer);
+    timer.callback();
+    assert.deepEqual(estado.urls, ['/instructor/fichas/42/aprendices']);
+});

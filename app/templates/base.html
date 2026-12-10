@@ -10,6 +10,9 @@
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
     <link rel="alternate icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
     <noscript></noscript>
+    {#- Same URL as folio_fonts.css (no ?v=) so the preload is reused instead of downloaded twice. -#}
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ url_for('static', filename='fonts/public-sans-latin.woff2', v=None) }}">
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ url_for('static', filename='fonts/bitter-latin.woff2', v=None) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/folio_fonts.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/folio_tokens.css') }}">

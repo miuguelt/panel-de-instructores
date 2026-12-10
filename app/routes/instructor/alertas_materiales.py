@@ -17,6 +17,7 @@ from app.models.aprendiz import Aprendiz
 from app.models.ficha import Ficha
 from app.models.material import MaterialFicha
 from app.services.alertas import actualizar_alertas_ficha
+from app.services.importacion_jobs import refrescar_indicadores_en_lectura
 from app.services.archivos import ArchivoService, ErrorArchivo, TiposCarpeta
 from app.navegacion import contar_alertas_activas
 from app.services.cronograma import obtener_cronograma
@@ -37,7 +38,9 @@ def alertas(ficha_id):
         flash('Ficha no encontrada.', 'error')
         return redirect(url_for('instructor.fichas'))
 
-    actualizar_alertas_ficha(ficha_id)
+    refrescar_indicadores_en_lectura(
+        ficha_id, ficha.instructor_id, calcular=lambda: actualizar_alertas_ficha(ficha_id)
+    )
     config = ConfiguracionAlertas.query.filter_by(ficha_id=ficha_id).first()
     if not config:
         config = ConfiguracionAlertas(ficha_id=ficha_id)

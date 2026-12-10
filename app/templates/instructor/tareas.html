@@ -342,7 +342,7 @@
     <p>Prueba cambiando el filtro rápido o limpiando la búsqueda.</p>
 </div>
 
-<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}" defer></script>
 <script>
     (function () {
         document.querySelectorAll('[data-form-tarea]').forEach(function (contenedor) {

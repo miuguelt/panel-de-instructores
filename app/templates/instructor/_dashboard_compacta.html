@@ -1,0 +1,77 @@
+{% from "instructor/_ficha_acciones.html" import acciones_ficha %}
+{% from "components/_viz.html" import semaforo %}
+<!-- Vista compacta: una fila por ficha con lo esencial -->
+<div class="dashboard-compact-view" id="dashboard-compact-view">
+    <div class="table-responsive">
+        <table class="dashboard-compact-table" aria-label="Lista compacta de fichas">
+            <thead>
+                <tr>
+                    <th scope="col">Ficha y programa</th>
+                    <th scope="col">Fase</th>
+                    <th scope="col">Pendientes</th>
+                    <th scope="col">Asistencia</th>
+                    <th scope="col">RAPs aprobados</th>
+                    <th scope="col">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ficha in activas %}
+                {% set cronograma = cronogramas[ficha.id] %}
+                {% set extra = estadisticas_extra.get(ficha.id, {}) %}
+                {% set fases_c = fases_fichas.get(ficha.id, {}) %}
+                {% set raps_c = fases_c.resumen_raps if (fases_c and fases_c.resumen_raps) else none %}
+                {% set pct_asis_c = viz_pct(extra.get('pct_asistencia')) %}
+                {% set pct_raps_c = viz_pct(raps_c.porcentaje_aprobados if (raps_c and raps_c.total) else (extra.get('pct_juicios') if extra.get('juicios_totales') else none)) %}
+                {% set hito_c = viz_hito(cronograma) %}
+                <tr class="compact-ficha-row" data-ficha-id="{{ ficha.id }}" data-ficha-codigo="{{ ficha.codigo }}" data-codigo="{{ ficha.codigo }}" data-nombre="{{ ficha.nombre_programa|lower }}" data-fase="{{ cronograma.fase if cronograma else 'pendiente' }}" draggable="true">
+                    <td>
+                        <div class="compact-ficha-title-wrap">
+                            <button type="button"
+                                    class="ficha-drag-handle ficha-drag-handle--compact"
+                                    data-ficha-drag-handle
+                                    aria-label="Reordenar ficha {{ ficha.codigo }}. Arrastra o usa las flechas o la tecla Inicio para moverla."
+                                    title="Arrastra para reordenar (teclado: flechas o Inicio)">
+                                <i data-lucide="grip-vertical" class="icon-sm" aria-hidden="true"></i>
+                            </button>
+                            <div class="compact-ficha-title">
+                                <strong><a href="{{ url_for('instructor.vision_general', ficha_id=ficha.id) }}" class="compact-ficha-link">Ficha {{ ficha.codigo }}</a></strong>
+                                <small>{{ ficha.nombre_programa }}</small>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="compact-cell-stack">
+                            {% if cronograma and cronograma.configurado %}
+                            <span class="badge badge-info">{{ cronograma.fase_label }}</span>
+                            {% if hito_c %}{{ semaforo(hito_c.estado, hito_c.texto) }}{% endif %}
+                            {% else %}
+                            <span class="badge badge-warning">Fechas pendientes</span>
+                            {% endif %}
+                        </div>
+                    </td>
+                    <td>
+                        <div class="compact-cell-stack">
+                            {% for p in viz_pendientes(extra) %}
+                            <a class="viz-pill viz-pill--{{ p.estado }}" href="{{ url_for(p.endpoint, ficha_id=ficha.id) }}">{{ p.texto }}</a>
+                            {% else %}
+                            {{ semaforo('success', 'Sin pendientes') }}
+                            {% endfor %}
+                        </div>
+                    </td>
+                    <td>
+                        <span class="viz-pill viz-pill--{{ viz_estado(pct_asis_c) }}">{% if pct_asis_c is none %}Sin datos{% else %}{{ pct_asis_c }}%{% endif %}</span>
+                    </td>
+                    <td>
+                        <span class="viz-pill viz-pill--{{ viz_estado(pct_raps_c, verde=70, amarillo=50) }}">{% if pct_raps_c is none %}Sin datos{% else %}{{ pct_raps_c }}%{% endif %}</span>
+                    </td>
+                    <td>
+                        <div class="compact-actions-row">
+                            {{ acciones_ficha('compact-acciones-' ~ ficha.id, ficha) }}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>

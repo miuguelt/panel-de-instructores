@@ -9,7 +9,7 @@ class ImportacionJob(db.Model):
     __tablename__ = 'importaciones_jobs'
 
     id = db.Column(db.Integer, primary_key=True)
-    ficha_id = db.Column(db.Integer, db.ForeignKey('fichas.id'), nullable=False, index=True)
+    ficha_id = db.Column(db.Integer, db.ForeignKey('fichas.id'), nullable=True, index=True)
     instructor_id = db.Column(db.Integer, db.ForeignKey('instructores.id'), nullable=False, index=True)
     tipo_trabajo = db.Column(
         db.String(30), nullable=False, default='importar_reporte',
@@ -32,3 +32,8 @@ class ImportacionJob(db.Model):
     instructor = db.relationship('Instructor', backref=db.backref('importaciones', lazy='dynamic'))
     aprendiz_administrativo = db.relationship('Aprendiz')
     archivo_version = db.relationship('ArchivoFichaVersion', backref=db.backref('importacion', uselist=False))
+
+    __table_args__ = (
+        # Coalescing lookup in importacion_jobs._encolar_trabajo_unico.
+        db.Index('ix_importaciones_jobs_ficha_tipo_estado', 'ficha_id', 'tipo_trabajo', 'estado'),
+    )

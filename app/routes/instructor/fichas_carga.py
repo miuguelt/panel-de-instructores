@@ -167,6 +167,29 @@ def cargar_excel(ficha_id):
     return redirect(url_for('instructor.aprendices', **parametros))
 
 
+def _serializar_estado_importacion(job, incluir_redirect=False):
+    resultado = None
+    if job.resultado:
+        try:
+            resultado = json.loads(job.resultado)
+        except (TypeError, ValueError):
+            resultado = job.resultado
+    datos = {
+        'id': job.id,
+        'ficha_id': job.ficha_id,
+        'estado': job.estado,
+        'resultado': resultado,
+        'error': job.error,
+        'creado_en': job.creado_en.isoformat() if job.creado_en else None,
+        'iniciado_en': job.iniciado_en.isoformat() if job.iniciado_en else None,
+        'terminado_en': job.terminado_en.isoformat() if job.terminado_en else None,
+    }
+    if incluir_redirect and job.estado == 'completado' and job.ficha_id:
+        destino = resultado.get('redirect') if isinstance(resultado, dict) else None
+        datos['redirect'] = destino or url_for('instructor.aprendices', ficha_id=job.ficha_id)
+    return datos
+
+
 @instructor_bp.route('/fichas/<int:ficha_id>/importaciones/<int:job_id>', methods=['GET'])
 @login_required
 def estado_importacion(ficha_id, job_id):
@@ -175,21 +198,25 @@ def estado_importacion(ficha_id, job_id):
     job = db.session.get(ImportacionJob, job_id)
     if not job or job.ficha_id != ficha_id or not puede_gestionar_ficha(ficha):
         return jsonify({'error': 'Importación no encontrada.'}), 404
-    resultado = None
-    if job.resultado:
-        try:
-            resultado = json.loads(job.resultado)
-        except (TypeError, ValueError):
-            resultado = job.resultado
-    return jsonify({
-        'id': job.id,
-        'estado': job.estado,
-        'resultado': resultado,
-        'error': job.error,
-        'creado_en': job.creado_en.isoformat() if job.creado_en else None,
-        'iniciado_en': job.iniciado_en.isoformat() if job.iniciado_en else None,
-        'terminado_en': job.terminado_en.isoformat() if job.terminado_en else None,
-    })
+    return jsonify(_serializar_estado_importacion(job))
+
+
+@instructor_bp.route('/importaciones/<int:job_id>', methods=['GET'])
+@login_required
+def estado_importacion_general(job_id):
+    """Estado consultable para importaciones iniciales sin ficha previa asignada."""
+    job = db.session.get(ImportacionJob, job_id)
+    if not job:
+        return jsonify({'error': 'Importación no encontrada.'}), 404
+    ficha = db.session.get(Ficha, job.ficha_id) if job.ficha_id else None
+    autorizado = (
+        job.instructor_id == current_user.id
+        or getattr(current_user, 'es_coordinacion', False)
+        or (ficha is not None and puede_gestionar_ficha(ficha))
+    )
+    if not autorizado:
+        return jsonify({'error': 'Importación no encontrada.'}), 404
+    return jsonify(_serializar_estado_importacion(job, incluir_redirect=True))
 
 
 @instructor_bp.route('/fichas/<int:ficha_id>/plantilla-excel')

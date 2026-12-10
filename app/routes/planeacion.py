@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
-from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, g, redirect, render_template, request, send_file, url_for
 from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
@@ -16,41 +14,37 @@ from app.models import (
     TIPO_PROGRAMA,
     TIPO_REPORTE_JUICIOS,
 )
-from app.services.archivos import ArchivoService, ErrorArchivo, resolver_archivo_subido
+from app.services.archivos import ArchivoService, resolver_archivo_subido
 from app.services.carga_documentos import procesar_carga_unificada
-from app.services.importacion_ficha import ErrorImportacion
-from app.services.importacion_jobs import encolar_recalculo_resumen
 from app.services.estado_ficha import fecha_local
+from app.services.importacion_jobs import encolar_recalculo_resumen, encolar_recuperacion_fuentes
 from app.services.panorama_planeacion import construir_panorama
-from app.services.planeacion import comparar_fuentes, parsear_planeacion
-from app.services.planeacion_publicacion import obtener_planeacion_vigente
-from app.services.programa_formacion import parsear_programa
-from app.services.resultados_persistidos import (
-    fecha_corte_bogota,
-    guardar_contenido_documento,
-    obtener_contenido_documento,
-    obtener_resultado_persistido,
+from app.services.planeacion import parsear_planeacion
+from app.services.planeacion_cargas import (
+    construir_zip_fuentes,
+    procesar_subida_documento_planeacion,
 )
+from app.services.planeacion_publicacion import obtener_planeacion_vigente
 from app.services.recuperacion_fuentes import recuperar_fuentes_ficha
 from app.services.recuperacion_planeacion import asegurar_version_planeacion
 from app.services.recuperacion_programa import asegurar_version_programa
 from app.services.respuestas_planeacion import (
-    es_xhr as _es_xhr,
+    contexto_panorama,
     ficha_autorizada as _ficha_autorizada,
     mensaje_recuperacion as _mensaje_recuperacion,
-    metadata_ficha as _metadata_ficha,
     programa_vigente as _programa_vigente,
-    contexto_panorama,
     respuesta_carga as _respuesta_carga,
 )
+from app.services.resultados_persistidos import (
+    fecha_corte_bogota,
+    obtener_contenido_documento,
+    obtener_resultado_persistido,
+)
 from app.services.versiones_archivos import (
-    actualizar_estado,
     asegurar_version_reporte,
-    crear_version,
     ultima_version,
     versiones_ficha,
 )
-
 
 planeacion_bp = Blueprint('planeacion', __name__)
 
@@ -93,9 +87,6 @@ def analisis(ficha_id):
         except (OSError, ValueError, KeyError) as exc:
             error_planeacion = f'No se pudo leer la última planeación: {exc}'
         except Exception:
-            # Un Excel válido no debe tumbar toda la pantalla por una celda
-            # inesperada o por una variación de datos importados. Se deja el
-            # detalle en logs y se conserva el historial descargable.
             current_app.logger.exception(
                 'Error inesperado al construir el análisis de la planeación de la ficha %s',
                 ficha_id,
@@ -115,8 +106,6 @@ def analisis(ficha_id):
         contenido_planeacion=contenido,
         version_planeacion=version_planeacion,
         version_reporte=version_reporte,
-        # Última carga de cada tipo sin importar su estado: la tarjeta de
-        # subida debe permitir descargar lo cargado aunque no se haya procesado.
         carga_planeacion=ultima_version(ficha_id, TIPO_PLANEACION),
         carga_reporte=ultima_version(ficha_id, TIPO_REPORTE_JUICIOS),
         carga_programa=ultima_version(ficha_id, TIPO_PROGRAMA),
@@ -140,68 +129,11 @@ def cargar_planeacion(ficha_id):
         mensaje = 'Selecciona la planeación pedagógica en formato .xlsx.'
         flash(mensaje, 'error')
         return _respuesta_carga(ficha_id, False, mensaje, status=422)
-
-    version = None
-    guardado_confirmado = False
-    try:
-        version = crear_version(archivo, ficha_id, current_user.id, TIPO_PLANEACION)
-        ruta = Path(current_app.config['UPLOAD_FOLDER']) / version.ruta_archivo
-        contenido = parsear_planeacion(ruta)
-        alineacion = comparar_fuentes(contenido['metadata'], _metadata_ficha(ficha))
-        motivos_alineacion = list(alineacion['motivos'])
-        if not alineacion['codigo_planeacion']:
-            motivos_alineacion.append('La planeación no contiene el código del programa.')
-        if not alineacion['codigo_ficha']:
-            motivos_alineacion.append(
-                f'La ficha {ficha.codigo} no tiene registrado el código del programa; complétalo antes de cargar la planeación.'
-            )
-        if motivos_alineacion:
-            raise ErrorImportacion(
-                f'Carga bloqueada para proteger los datos. La planeación pedagógica no '
-                f'corresponde a la ficha {ficha.codigo}: '
-                + ' '.join(motivos_alineacion)
-            )
-        guardar_contenido_documento(version, contenido, 'planeacion-v1')
-        actualizar_estado(version, 'procesado', metadata=contenido['metadata'])
-        db.session.commit()
-        guardado_confirmado = True
-        trabajo_resumen = encolar_recalculo_resumen(ficha.id, current_user.id)
-        mensaje = (
-            f'Planeación cargada como versión {version.version}. '
-            f'Se identificaron {contenido["resumen"]["resultados"]} resultados y '
-            f'{contenido["resumen"]["horas_total"]:g} horas planificadas.'
-        )
-        resumen_pendiente = trabajo_resumen is not None and trabajo_resumen.estado == 'error'
-        if resumen_pendiente:
-            mensaje += ' El archivo quedó guardado, pero los indicadores están pendientes porque no se pudo iniciar su actualización. Recargue la página más tarde o informe al administrador.'
-        flash(mensaje, 'warning' if resumen_pendiente else 'success')
-        return _respuesta_carga(ficha_id, True, mensaje)
-    except (ErrorArchivo, ErrorImportacion, ValueError, OSError) as exc:
-        db.session.rollback()
-        if guardado_confirmado:
-            mensaje = 'La planeación quedó guardada en el historial, pero no fue posible actualizar los indicadores. Recargue la página más tarde.'
-            flash(mensaje, 'warning')
-            return _respuesta_carga(ficha_id, True, mensaje)
-        if version and not guardado_confirmado:
-            ArchivoService.eliminar(version.ruta_archivo)
-        mensaje = f'No fue posible cargar la planeación: {exc}'
-        flash(mensaje, 'error')
-        return _respuesta_carga(ficha_id, False, mensaje, status=422)
-    except Exception:
-        db.session.rollback()
-        if guardado_confirmado:
-            mensaje = 'La planeación quedó guardada en el historial, pero no fue posible actualizar los indicadores. Recargue la página más tarde.'
-            flash(mensaje, 'warning')
-            return _respuesta_carga(ficha_id, True, mensaje)
-        if version and not guardado_confirmado:
-            ArchivoService.eliminar(version.ruta_archivo)
-        current_app.logger.exception('Error inesperado al cargar la planeación')
-        mensaje = (
-            'No fue posible cargar la planeación porque el servidor encontró un error. '
-            'El archivo no se agregó al historial; revisa el log y vuelve a intentarlo.'
-        )
-        flash(mensaje, 'error')
-        return _respuesta_carga(ficha_id, False, mensaje, status=500)
+    ok, categoria, mensaje, status = procesar_subida_documento_planeacion(
+        ficha, current_user.id, archivo, TIPO_PLANEACION, encolar_recalculo_fn=encolar_recalculo_resumen,
+    )
+    flash(mensaje, categoria)
+    return _respuesta_carga(ficha_id, ok, mensaje, status=status)
 
 
 @planeacion_bp.route('/fichas/<int:ficha_id>/planeacion/programa', methods=['POST'])
@@ -217,61 +149,11 @@ def cargar_programa(ficha_id):
         mensaje = 'Selecciona el Programa de Formación en formato .pdf.'
         flash(mensaje, 'error')
         return _respuesta_carga(ficha_id, False, mensaje, status=422)
-
-    version = None
-    guardado_confirmado = False
-    try:
-        version = crear_version(archivo, ficha_id, current_user.id, TIPO_PROGRAMA)
-        ruta = Path(current_app.config['UPLOAD_FOLDER']) / version.ruta_archivo
-        programa = parsear_programa(ruta)
-        alineacion = comparar_fuentes(programa['metadata'], _metadata_ficha(ficha))
-        if not alineacion['alineado']:
-            raise ErrorImportacion(
-                'Carga bloqueada para proteger los datos. El programa cargado no '
-                'corresponde al de la ficha: ' + ' '.join(alineacion['motivos'])
-            )
-        guardar_contenido_documento(version, programa, 'programa-v1')
-        actualizar_estado(version, 'procesado', metadata=programa['metadata'])
-        db.session.commit()
-        guardado_confirmado = True
-        trabajo_resumen = encolar_recalculo_resumen(ficha.id, current_user.id)
-        mensaje = (
-            f'Programa de formación cargado como versión {version.version}. '
-            f'Se leyeron {programa["resumen"]["competencias"]} competencias, '
-            f'{programa["resumen"]["resultados"]} resultados y '
-            f'{programa["resumen"]["horas_lectivas_declaradas"]:g} horas lectivas.'
-        )
-        resumen_pendiente = trabajo_resumen is not None and trabajo_resumen.estado == 'error'
-        if resumen_pendiente:
-            mensaje += ' El archivo quedó guardado, pero los indicadores están pendientes porque no se pudo iniciar su actualización. Recargue la página más tarde o informe al administrador.'
-        flash(mensaje, 'warning' if resumen_pendiente else 'success')
-        return _respuesta_carga(ficha_id, True, mensaje)
-    except (ErrorArchivo, ErrorImportacion, ValueError, OSError) as exc:
-        db.session.rollback()
-        if guardado_confirmado:
-            mensaje = 'El programa de formación quedó guardado en el historial, pero no fue posible actualizar los indicadores. Recargue la página más tarde.'
-            flash(mensaje, 'warning')
-            return _respuesta_carga(ficha_id, True, mensaje)
-        if version and not guardado_confirmado:
-            ArchivoService.eliminar(version.ruta_archivo)
-        mensaje = f'No fue posible cargar el programa de formación: {exc}'
-        flash(mensaje, 'error')
-        return _respuesta_carga(ficha_id, False, mensaje, status=422)
-    except Exception:
-        db.session.rollback()
-        if guardado_confirmado:
-            mensaje = 'El programa de formación quedó guardado en el historial, pero no fue posible actualizar los indicadores. Recargue la página más tarde.'
-            flash(mensaje, 'warning')
-            return _respuesta_carga(ficha_id, True, mensaje)
-        if version and not guardado_confirmado:
-            ArchivoService.eliminar(version.ruta_archivo)
-        current_app.logger.exception('Error inesperado al cargar el programa de formación')
-        mensaje = (
-            'No fue posible cargar el programa porque el servidor encontró un error. '
-            'El archivo no se agregó al historial; revisa el log y vuelve a intentarlo.'
-        )
-        flash(mensaje, 'error')
-        return _respuesta_carga(ficha_id, False, mensaje, status=500)
+    ok, categoria, mensaje, status = procesar_subida_documento_planeacion(
+        ficha, current_user.id, archivo, TIPO_PROGRAMA, encolar_recalculo_fn=encolar_recalculo_resumen,
+    )
+    flash(mensaje, categoria)
+    return _respuesta_carga(ficha_id, ok, mensaje, status=status)
 
 
 @planeacion_bp.route('/fichas/<int:ficha_id>/planeacion/cargar-todo', methods=['POST'])
@@ -284,8 +166,9 @@ def cargar_todo(ficha_id):
         return redirect(url_for('instructor.fichas'))
 
     ok, mensaje, status = procesar_carga_unificada(ficha, current_user.id, request.files)
+    job_id = g.pop('ultima_importacion_job_id', None)
     flash(mensaje, 'success' if ok else 'error')
-    return _respuesta_carga(ficha_id, ok, mensaje, status=status)
+    return _respuesta_carga(ficha_id, ok, mensaje, status=status, importacion_id=job_id)
 
 
 @planeacion_bp.route('/fichas/<int:ficha_id>/planeacion/descargar-todos')
@@ -297,51 +180,15 @@ def descargar_todos(ficha_id):
         flash('Ficha no encontrada.', 'error')
         return redirect(url_for('instructor.fichas'))
 
-    version_plan = ultima_version(ficha_id, TIPO_PLANEACION)
-    version_rep = ultima_version(ficha_id, TIPO_REPORTE_JUICIOS)
-    version_prog = ultima_version(ficha_id, TIPO_PROGRAMA)
-
-    docs = [v for v in (version_plan, version_rep, version_prog) if v]
-    if not docs:
-        flash('No hay archivos cargados para descargar en esta ficha.', 'warning')
+    buffer, detalle = construir_zip_fuentes(ficha)
+    if buffer is None:
+        if detalle == 'sin_docs':
+            flash('No hay archivos cargados para descargar en esta ficha.', 'warning')
+        else:
+            flash('No fue posible recuperar los archivos del almacenamiento. Revise las fuentes o vuelva a cargar los originales.', 'error')
         return redirect(url_for('planeacion.analisis', ficha_id=ficha_id))
 
-    import io
-    import zipfile
-
-    buffer = io.BytesIO()
-    incluidos = 0
-    faltantes = []
-    with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as zf:
-        for ver in docs:
-            try:
-                raiz, relativa, _ = resolver_archivo_subido(ver.ruta_archivo)
-                ruta_fisica = raiz / relativa
-                nombre_en_zip = secure_filename(ver.nombre_archivo) or ver.nombre_archivo
-                zf.write(ruta_fisica, arcname=nombre_en_zip)
-                incluidos += 1
-            except OSError:
-                faltantes.append(ver.nombre_archivo or f'Versión {ver.id}')
-                current_app.logger.warning('No se pudo incluir en ZIP la versión %s de la ficha %s', ver.id, ficha_id)
-        if incluidos and faltantes:
-            zf.writestr('AVISO_ARCHIVOS_FALTANTES.txt',
-                'Este paquete está incompleto. No fue posible recuperar estos archivos del almacenamiento:\n'
-                + '\n'.join(faltantes)
-                + '\n\nSolicite al administrador que revise el almacenamiento o vuelva a cargar los originales.\n')
-
-    if not incluidos:
-        flash('No fue posible recuperar los archivos del almacenamiento. Revise las fuentes o vuelva a cargar los originales.', 'error')
-        return redirect(url_for('planeacion.analisis', ficha_id=ficha_id))
-
-    buffer.seek(0)
-    nombre_zip = f'fuentes_ficha_{secure_filename(ficha.codigo or str(ficha.id))}.zip'
-    from flask import send_file
-    return send_file(
-        buffer,
-        mimetype='application/zip',
-        as_attachment=True,
-        download_name=nombre_zip,
-    )
+    return send_file(buffer, mimetype='application/zip', as_attachment=True, download_name=detalle)
 
 
 @planeacion_bp.route('/fichas/<int:ficha_id>/planeacion/archivos/<int:version_id>/descargar')
@@ -379,6 +226,15 @@ def recuperar_fuentes(ficha_id):
     if not ficha:
         flash('Ficha no encontrada.', 'error')
         return redirect(url_for('instructor.fichas'))
+
+    if current_app.config.get('IMPORTACIONES_ASINCRONAS'):
+        job = encolar_recuperacion_fuentes(ficha.id, current_user.id)
+        flash(
+            'Se inició la recuperación automática de fuentes en segundo plano. '
+            'La vista se actualizará al finalizar.',
+            'info',
+        )
+        return redirect(url_for('planeacion.analisis', ficha_id=ficha_id, importacion_id=job.id))
 
     res = recuperar_fuentes_ficha(ficha, current_user.id)
     msg = _mensaje_recuperacion(res)

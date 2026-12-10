@@ -11,19 +11,25 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.verificar_funciones_diff import (
+    TIEMPO_LIMITE_SEGUNDOS,
+    VARIABLE_TIEMPO,
     _resumen_pytest,
     cargar_llamadas,
     ejecutar_pruebas_relacionadas,
+    extraer_firmas_eliminadas_diff,
     extraer_funciones_nuevas_diff,
     funciones_sin_evidencia,
     fusionar_llamadas,
     main,
     motivos_evidencia_desactualizada,
     obtener_diff_git,
+    pruebas_fallidas_en_salida,
     refrescar_evidencia,
     refrescar_evidencia_completa,
     ruta_evidencia_por_defecto,
     seleccionar_pruebas,
+    separar_funciones_movidas,
+    tiempo_limite_por_defecto,
     verificar_cobertura_con_llamadas,
     verificar_pruebas_estaticas,
 )
@@ -67,6 +73,68 @@ class VerificarFuncionesDiffTestCase(unittest.TestCase):
         self.assertEqual(funciones[0]['nombre'], 'nueva_funcion')
         self.assertEqual(funciones[0]['archivo'], 'app/servicio.py')
         self.assertEqual(funciones[1]['nombre'], 'operacion_async')
+
+    def test_separar_funciones_movidas_excluye_refactor_y_conserva_nuevas(self):
+        diff_refactor = (
+            "diff --git a/app/services/alertas.py b/app/services/alertas.py\n"
+            "--- a/app/services/alertas.py\n"
+            "+++ b/app/services/alertas.py\n"
+            "@@ -10,4 +9,0 @@\n"
+            "-def evaluar_regla(ficha, regla):\n"
+            "-    return regla(ficha)\n"
+            "-def calcular(a, b):\n"
+            "-def viejo_nombre():\n"
+            "diff --git a/app/services/alertas_reglas.py b/app/services/alertas_reglas.py\n"
+            "new file mode 100644\n"
+            "--- /dev/null\n"
+            "+++ b/app/services/alertas_reglas.py\n"
+            "@@ -0,0 +1,6 @@\n"
+            "+def evaluar_regla(ficha, regla):\n"
+            "+    return regla(ficha)\n"
+            "+def calcular(a, b, c=0):\n"
+            "+def nombre_nuevo():\n"
+            "+def realmente_nueva():\n"
+        )
+        funciones = extraer_funciones_nuevas_diff(diff_refactor)
+        nuevas, movidas = separar_funciones_movidas(funciones, diff_refactor)
+
+        self.assertEqual([f['nombre'] for f in movidas], ['evaluar_regla'])
+        self.assertEqual(
+            [f['nombre'] for f in nuevas],
+            ['calcular', 'nombre_nuevo', 'realmente_nueva'],
+        )
+
+    def test_firmas_eliminadas_ignora_pruebas_y_archivos_borrados_fuera_de_fuente(self):
+        diff_texto = (
+            "--- a/tests/test_alertas.py\n"
+            "+++ b/tests/test_alertas.py\n"
+            "-def test_algo():\n"
+            "--- a/app/viejo.py\n"
+            "+++ /dev/null\n"
+            "-async def tarea(x):\n"
+            "-    return x\n"
+        )
+        self.assertEqual(extraer_firmas_eliminadas_diff(diff_texto), {'async def tarea(x):'})
+
+    def test_main_omite_funciones_movidas_sin_ejecutar_pytest(self):
+        diff_movido = (
+            "--- a/app/a.py\n"
+            "+++ b/app/a.py\n"
+            "-def mover():\n"
+            "--- /dev/null\n"
+            "+++ b/app/b.py\n"
+            "+def mover():\n"
+        )
+        salida = StringIO()
+        with patch('scripts.verificar_funciones_diff.obtener_diff_git', return_value=diff_movido), \
+                patch('scripts.verificar_funciones_diff.refrescar_evidencia_completa') as refrescar, \
+                redirect_stdout(salida):
+            codigo = main(['--cached', '--raiz', str(self.raiz)])
+
+        self.assertEqual(codigo, 0)
+        refrescar.assert_not_called()
+        self.assertIn('1 función(es) movida(s)', salida.getvalue())
+        self.assertIn('No se detectaron funciones nuevas', salida.getvalue())
 
     def test_verificar_cobertura_con_llamadas_detecta_aprobadas_y_faltantes(self):
         ruta_llamadas = self.raiz / 'calls.json'
@@ -502,6 +570,240 @@ class RefrescoEvidenciaTestCase(unittest.TestCase):
 
         self.assertEqual(codigo, 1)
         self.assertIn('REGLA 5.0 DE DEVBRAIN INCUMPLIDA', salida.getvalue())
+
+
+class CompuertaPorLotesTestCase(unittest.TestCase):
+    """Selección enfocada, lotes con fusión incremental y mensajes veraces."""
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.raiz = Path(self.temp_dir.name)
+        (self.raiz / 'app').mkdir()
+        (self.raiz / 'app' / 'foo.py').write_text('def nueva():\n    return 1\n', encoding='utf-8')
+        self.tests = self.raiz / 'tests'
+        self.tests.mkdir()
+        self.evidencia = self.raiz / 'test-results' / 'function-calls.json'
+        self.nueva = {'archivo': 'app/foo.py', 'nombre': 'nueva', 'linea_declaracion': 'def nueva():'}
+        self.otra = {'archivo': 'app/foo.py', 'nombre': 'otra', 'linea_declaracion': 'def otra():'}
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def _prueba(self, nombre, texto='def test_x():\n    assert True\n'):
+        (self.tests / nombre).write_text(texto, encoding='utf-8')
+        return f'tests/{nombre}'
+
+    def _ejecutor(self, cubre_por_archivo, codigos=None):
+        """Doble de pytest: registra qué lotes corrieron y escribe la evidencia de cada uno."""
+        lotes = []
+        codigos = list(codigos or [])
+
+        def falso(archivos, destino, raiz, tiempo_limite):
+            lotes.append({'archivos': list(archivos), 'tiempo_limite': tiempo_limite})
+            codigo = codigos.pop(0) if codigos else 0
+            if codigo is None:
+                return {'codigo': None, 'salida': '', 'segundos': 5.0,
+                        'error': f'tiempo agotado tras {tiempo_limite}s'}
+            nombres = [n for archivo in archivos for n in cubre_por_archivo.get(archivo, [])]
+            destino = Path(destino)
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            destino.write_text(json.dumps({'funciones': [
+                {'archivo': 'app/foo.py', 'nombre': n, 'linea_inicio': 1, 'pruebas': [f'{archivos[0]}::t']}
+                for n in nombres
+            ]}), encoding='utf-8')
+            salida = 'FAILED tests/test_b.py::test_rota - AssertionError' if codigo == 1 else ''
+            return {'codigo': codigo, 'salida': salida, 'segundos': 5.0, 'error': None}
+
+        return falso, lotes
+
+    def test_seleccion_prefiere_pruebas_que_nombran_la_funcion_sobre_el_prefijo(self):
+        por_nombre = self._prueba('test_servicios.py', 'from app.services.foo_vistas import nueva\n')
+        por_prefijo = self._prueba('test_foo_pesada.py')
+        funcion = {'archivo': 'app/services/foo_vistas.py', 'nombre': 'nueva',
+                   'linea_declaracion': 'def nueva():'}
+
+        self.assertEqual(seleccionar_pruebas([funcion], self.raiz), [por_nombre])
+
+        ampliada = seleccionar_pruebas([funcion], self.raiz, ampliar=True)
+        self.assertEqual(ampliada, [por_nombre, por_prefijo])
+
+    def test_seleccion_homonima_va_primero_y_sin_evidencia_fuerte_usa_el_prefijo(self):
+        homonima = self._prueba('test_foo_vistas.py')
+        por_prefijo = self._prueba('test_foo_extra.py')
+        funcion = {'archivo': 'app/services/foo_vistas.py', 'nombre': 'sin_referencias',
+                   'linea_declaracion': 'def sin_referencias():'}
+
+        self.assertEqual(seleccionar_pruebas([funcion], self.raiz), [homonima])
+        (self.tests / 'test_foo_vistas.py').unlink()
+        self.assertEqual(seleccionar_pruebas([funcion], self.raiz), [por_prefijo])
+
+    def test_lotes_se_detienen_al_cubrir_todas_las_funciones(self):
+        archivos = [self._prueba(f'test_nueva_{i}.py', 'nueva\n') for i in range(5)]
+        falso, lotes = self._ejecutor({archivos[0]: ['nueva']})
+
+        with patch('scripts.verificar_funciones_diff.ejecutar_pruebas_relacionadas', side_effect=falso):
+            resultado = refrescar_evidencia([self.nueva], self.raiz, self.evidencia, 100, tamano_lote=2)
+
+        self.assertEqual(resultado['estado'], 'actualizada')
+        self.assertEqual(len(lotes), 1, 'no debe correr más lotes cuando ya hay evidencia')
+        self.assertEqual(resultado['ejecutados'], archivos[:2])
+        self.assertEqual(funciones_sin_evidencia([self.nueva], self.evidencia), [])
+
+    def test_lote_agotado_conserva_la_evidencia_de_los_lotes_previos(self):
+        archivos = [self._prueba(f'test_{i}.py', 'nueva otra\n') for i in range(4)]
+        falso, lotes = self._ejecutor({archivos[0]: ['nueva']}, codigos=[0, None])
+
+        with patch('scripts.verificar_funciones_diff.ejecutar_pruebas_relacionadas', side_effect=falso):
+            resultado = refrescar_evidencia([self.nueva, self.otra], self.raiz, self.evidencia, 100, tamano_lote=2)
+
+        self.assertEqual(resultado['estado'], 'no_ejecutable')
+        self.assertIn('tiempo agotado', resultado['error'])
+        self.assertEqual(len(lotes), 2)
+        self.assertEqual(lotes[1]['tiempo_limite'], 95.0, 'cada lote recibe solo el tiempo restante')
+        self.assertEqual(
+            [f['nombre'] for f in funciones_sin_evidencia([self.nueva, self.otra], self.evidencia)],
+            ['otra'],
+        )
+        self.assertFalse((self.evidencia.parent / '.function-calls-fresco.json').exists())
+
+    def test_presupuesto_consumido_detiene_los_lotes_sin_llamar_a_pytest(self):
+        archivos = [self._prueba(f'test_{i}.py', 'otra\n') for i in range(4)]
+        falso, lotes = self._ejecutor({})
+
+        with patch('scripts.verificar_funciones_diff.ejecutar_pruebas_relacionadas', side_effect=falso):
+            resultado = refrescar_evidencia([self.otra], self.raiz, self.evidencia, 5, tamano_lote=2)
+
+        self.assertEqual(len(lotes), 1)
+        self.assertEqual(resultado['ejecutados'], archivos[:2])
+        self.assertEqual(resultado['estado'], 'no_ejecutable')
+        self.assertEqual(resultado['error'], 'tiempo agotado tras 5.0s')
+
+    def test_falla_de_pytest_fusiona_lo_aprobado_y_bloquea(self):
+        archivo = self._prueba('test_b.py', 'nueva\n')
+        falso, _ = self._ejecutor({archivo: ['nueva']}, codigos=[1])
+
+        with patch('scripts.verificar_funciones_diff.ejecutar_pruebas_relacionadas', side_effect=falso):
+            resultado = refrescar_evidencia([self.nueva], self.raiz, self.evidencia, 100)
+
+        self.assertEqual(resultado['estado'], 'pruebas_fallidas')
+        self.assertEqual(funciones_sin_evidencia([self.nueva], self.evidencia), [])
+
+    def test_temporal_bloqueado_no_impide_fusionar_la_evidencia(self):
+        archivo = self._prueba('test_b.py', 'nueva\n')
+        falso, _ = self._ejecutor({archivo: ['nueva']})
+
+        with patch('scripts.verificar_funciones_diff.ejecutar_pruebas_relacionadas', side_effect=falso), \
+             patch('scripts.verificar_funciones_diff.Path.unlink', side_effect=OSError('archivo en uso')):
+            resultado = refrescar_evidencia([self.nueva], self.raiz, self.evidencia, 100)
+
+        self.assertEqual(resultado['estado'], 'actualizada')
+        self.assertEqual(funciones_sin_evidencia([self.nueva], self.evidencia), [])
+
+    def test_pytest_sin_registro_se_reporta_como_no_ejecutable(self):
+        self._prueba('test_b.py', 'nueva\n')
+
+        def sin_registro(archivos, destino, raiz, tiempo_limite):
+            return {'codigo': 0, 'salida': '', 'segundos': 1.0, 'error': None}
+
+        with patch('scripts.verificar_funciones_diff.ejecutar_pruebas_relacionadas', side_effect=sin_registro):
+            resultado = refrescar_evidencia([self.nueva], self.raiz, self.evidencia, 100)
+
+        self.assertEqual(resultado['estado'], 'no_ejecutable')
+        self.assertIn('no generó el registro', resultado['error'])
+
+    def test_lote_sin_pruebas_recolectadas_sigue_con_el_siguiente(self):
+        archivos = [self._prueba(f'test_{i}.py', 'nueva\n') for i in range(2)]
+        falso, lotes = self._ejecutor({archivos[1]: ['nueva']}, codigos=[5, 0])
+
+        with patch('scripts.verificar_funciones_diff.ejecutar_pruebas_relacionadas', side_effect=falso):
+            resultado = refrescar_evidencia([self.nueva], self.raiz, self.evidencia, 100, tamano_lote=1)
+
+        self.assertEqual(len(lotes), 2)
+        self.assertEqual(resultado['estado'], 'actualizada')
+
+    def test_segunda_pasada_usa_solo_el_tiempo_restante(self):
+        recibidos = []
+
+        def falso(funciones, raiz, ruta, tiempo_limite, ampliar=False, excluir=()):
+            recibidos.append(tiempo_limite)
+            if not ampliar:
+                Path(ruta).parent.mkdir(parents=True, exist_ok=True)
+                Path(ruta).write_text(json.dumps({'funciones': []}), encoding='utf-8')
+            return {'estado': 'actualizada', 'archivos': ['tests/test_a.py'],
+                    'segundos': 70.0, 'salida': '', 'error': None}
+
+        with patch('scripts.verificar_funciones_diff.refrescar_evidencia', side_effect=falso):
+            pasos = refrescar_evidencia_completa([self.nueva], self.raiz, self.evidencia, 100)
+
+        self.assertEqual(len(pasos), 2)
+        self.assertEqual(recibidos, [100, 30.0])
+
+        recibidos.clear()
+        with patch('scripts.verificar_funciones_diff.refrescar_evidencia', side_effect=falso):
+            sin_tiempo = refrescar_evidencia_completa([self.nueva], self.raiz, self.evidencia, 70)
+        self.assertEqual(len(sin_tiempo), 1, 'sin presupuesto no se intenta la pasada ampliada')
+
+    def test_tiempo_limite_lee_la_variable_de_entorno(self):
+        self.assertEqual(tiempo_limite_por_defecto({}), TIEMPO_LIMITE_SEGUNDOS)
+        self.assertEqual(tiempo_limite_por_defecto({VARIABLE_TIEMPO: ' 900 '}), 900)
+        self.assertEqual(tiempo_limite_por_defecto({VARIABLE_TIEMPO: 'mucho'}), TIEMPO_LIMITE_SEGUNDOS)
+        self.assertEqual(tiempo_limite_por_defecto({VARIABLE_TIEMPO: '0'}), TIEMPO_LIMITE_SEGUNDOS)
+
+    def test_pruebas_fallidas_en_salida_extrae_nodeid_sin_repetir(self):
+        salida = (
+            'algo\n'
+            'FAILED tests/test_a.py::T::test_x - AssertionError: 405 != 302\n'
+            'SUBFAILED(ruta=\'/x\') tests/test_a.py::T::test_y - AssertionError\n'
+            'ERROR tests/test_b.py::test_z\n'
+            'FAILED tests/test_a.py::T::test_x - repetida\n'
+        )
+        self.assertEqual(pruebas_fallidas_en_salida(salida), [
+            'tests/test_a.py::T::test_x', 'tests/test_a.py::T::test_y', 'tests/test_b.py::test_z',
+        ])
+        self.assertEqual(pruebas_fallidas_en_salida(''), [])
+
+    def _main_con_registro_viejo(self, argumentos, ejecutor):
+        self.evidencia.parent.mkdir(parents=True)
+        self.evidencia.write_text(json.dumps({'funciones': []}), encoding='utf-8')
+        self._prueba('test_foo.py', 'nueva\n')
+        with patch('scripts.verificar_funciones_diff.obtener_diff_git', return_value=DIFF_NUEVA), \
+             patch('scripts.verificar_funciones_diff.ejecutar_pruebas_relacionadas', side_effect=ejecutor):
+            salida = StringIO()
+            with redirect_stdout(salida):
+                codigo = main(['--raiz', str(self.raiz), *argumentos])
+        return codigo, salida.getvalue()
+
+    def test_main_con_tiempo_agotado_explica_que_la_evidencia_no_esta_al_dia(self):
+        falso, lotes = self._ejecutor({}, codigos=[None])
+
+        codigo, salida = self._main_con_registro_viejo(['--tiempo-limite', '42'], falso)
+
+        self.assertEqual(codigo, 1)
+        self.assertEqual(lotes[0]['tiempo_limite'], 42)
+        self.assertIn('se juzga con la evidencia parcial', salida)
+        self.assertIn('La evidencia NO está actualizada (tiempo agotado tras 42.0s)', salida)
+        self.assertIn('--function-calls-json=test-results/function-calls.json', salida)
+        self.assertNotIn('Escribe inmediatamente', salida)
+
+    def test_main_con_pruebas_fallidas_lista_los_nodeid(self):
+        falso, _ = self._ejecutor({'tests/test_foo.py': ['nueva']}, codigos=[1])
+
+        with patch.dict(os.environ, {VARIABLE_TIEMPO: '77'}):
+            codigo, salida = self._main_con_registro_viejo([], falso)
+
+        self.assertEqual(codigo, 1)
+        self.assertIn('Pruebas fallidas:\n  - tests/test_b.py::test_rota', salida)
+        self.assertIn('Las pruebas relacionadas fallaron', salida)
+
+    def test_main_con_falla_sin_nodeid_no_imprime_lista_vacia(self):
+        def falla_sin_detalle(archivos, destino, raiz, tiempo_limite):
+            return {'codigo': 1, 'salida': 'error de importación', 'segundos': 1.0, 'error': None}
+
+        codigo, salida = self._main_con_registro_viejo([], falla_sin_detalle)
+
+        self.assertEqual(codigo, 1)
+        self.assertIn('error de importación', salida)
+        self.assertNotIn('Pruebas fallidas:', salida)
 
 
 if __name__ == '__main__':

@@ -177,5 +177,9 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/planeacion_carga.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/planeacion_catalogo.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/planeacion_modal.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/planeacion_graficos.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/planeacion.js') }}" defer></script>
 {% endblock %}

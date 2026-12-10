@@ -61,6 +61,24 @@ def crear_version(archivo, ficha_id, instructor_id, tipo, metadata=None, permiti
     if existente:
         if permitir_existente:
             archivo.stream.seek(0)
+            if not ArchivoService.existe(existente.ruta_archivo):
+                ruta = ArchivoService.guardar_crudo(
+                    archivo,
+                    carpeta=carpeta,
+                    nombre_archivo=nombre_disco,
+                )
+                existente.nombre_archivo = nombre_original
+                existente.ruta_archivo = f'{carpeta}/{nombre_disco}'
+                existente.tamano_bytes = Path(ruta).stat().st_size
+                if archivos_creados is not None:
+                    archivos_creados.append(existente.ruta_archivo)
+                archivo.stream.seek(0)
+            if existente.estado == 'error':
+                existente.estado = 'pendiente'
+                existente.detalle = None
+            if metadata is not None:
+                existente.metadata_json = json.dumps(metadata, ensure_ascii=False, default=str)
+            db.session.flush()
             return existente
         raise ArchivoDuplicado(
             f'Este archivo ya fue cargado como versión {existente.version}; '

@@ -1,0 +1,174 @@
+<section class="report-diagnosis report-diagnosis--{{ diagnostico_integral.nivel }}">
+    <div class="report-diagnosis__head">
+        <div>
+            <span class="report-eyebrow">Diagnóstico ejecutivo</span>
+            <h2>{{ diagnostico_integral.titulo }}</h2>
+        </div>
+        {% if curva_rendimiento.tiene_datos %}
+        <div class="report-diagnosis__badges">
+            {{ status_badge(curva_rendimiento.nivel_desempeno, 'success' if curva_rendimiento.supera_meta else 'warning') }}
+            {{ status_badge(diagnostico_integral.tendencia_icono ~ ' ' ~ (diagnostico_integral.tendencia|capitalize), 'info') }}
+        </div>
+        {% endif %}
+    </div>
+    <ul class="report-diagnosis__list">
+        {% for h in diagnostico_integral.hallazgos %}
+        <li>{{ h }}</li>
+        {% endfor %}
+    </ul>
+</section>
+
+<section class="report-charts-grid" aria-label="Gráficos de rendimiento del aprendiz">
+    <article class="report-section report-chart-card">
+        <div class="report-section-heading">
+            <div>
+                <span class="report-eyebrow">Trayectoria histórica</span>
+                <h3>Curva de rendimiento vs. meta y ficha</h3>
+            </div>
+            {% if graficos_historial.promedios_ficha.puntaje_total is not none %}
+            <span class="report-caption">Promedio ficha: {{ graficos_historial.promedios_ficha.puntaje_total }} pts</span>
+            {% endif %}
+        </div>
+        {% if graficos_historial.curva.disponible %}
+        <div class="report-chart-box"><canvas id="chart-curva-rendimiento" role="img" aria-label="Curva histórica de puntaje integral"></canvas></div>
+        {% else %}
+        <div class="report-empty">Aún no hay cortes históricos de puntaje guardados para graficar la curva.</div>
+        {% endif %}
+    </article>
+
+    <article class="report-section report-chart-card">
+        <div class="report-section-heading">
+            <div>
+                <span class="report-eyebrow">Comparativa 360°</span>
+                <h3>Pilares frente al promedio de la ficha</h3>
+            </div>
+        </div>
+        <div class="report-chart-box"><canvas id="chart-pilares-radar" role="img" aria-label="Radar comparativo de pilares frente a la ficha"></canvas></div>
+    </article>
+
+    <article class="report-section report-chart-card">
+        <div class="report-section-heading">
+            <div>
+                <span class="report-eyebrow">Tendencia de asistencia</span>
+                <h3>Distribución mensual de marcaciones</h3>
+            </div>
+        </div>
+        {% if graficos_historial.asistencia.disponible %}
+        <div class="report-chart-box"><canvas id="chart-asistencia-mensual" role="img" aria-label="Asistencia mensual desglosada"></canvas></div>
+        {% else %}
+        <div class="report-empty">Sin registros de asistencia suficientes para graficar tendencia mensual.</div>
+        {% endif %}
+    </article>
+
+    <article class="report-section report-chart-card">
+        <div class="report-section-heading">
+            <div>
+                <span class="report-eyebrow">Evidencias y competencias</span>
+                <h3>Estado de tareas y avance curricular</h3>
+            </div>
+        </div>
+        <div class="report-split-charts">
+            <div class="report-chart-mini">
+                <h4>Estado de tareas</h4>
+                {% if graficos_historial.tareas.disponible %}
+                <div class="report-chart-box report-chart-box--compact"><canvas id="chart-tareas-distribucion" role="img" aria-label="Distribución de estados de tareas"></canvas></div>
+                {% else %}
+                <div class="report-empty">Sin tareas asignadas.</div>
+                {% endif %}
+            </div>
+            <div class="report-chart-mini">
+                <h4>Avance por tipo de competencia</h4>
+                {% if graficos_historial.competencias.disponible %}
+                <div class="report-chart-box report-chart-box--compact"><canvas id="chart-competencias-tipo" role="img" aria-label="Porcentaje de RAPs por tipo de competencia"></canvas></div>
+                {% else %}
+                <div class="report-empty">Sin juicios cargados.</div>
+                {% endif %}
+            </div>
+        </div>
+    </article>
+</section>
+
+<div class="report-two-columns">
+    <article class="report-section">
+        <div class="report-section-heading"><div><span class="report-eyebrow">Distribución académica</span><h2>Avance por tipo de competencia</h2></div></div>
+        <div class="report-category-list">
+            {% for tipo, label, icon in [('tecnica', 'Técnicas', '🛠️'), ('transversal', 'Transversales', '💡'), ('ingles', 'Inglés', '🌐')] %}
+            <div class="report-category-row">
+                <div class="report-category-row__label"><span>{{ icon }}</span><strong>{{ label }}</strong><small>{{ resumen_tipos[tipo].completadas }}/{{ resumen_tipos[tipo].total }} competencias completas</small></div>
+                <div class="report-category-row__value"><strong>{{ resumen_tipos[tipo].pct_raps }}%</strong><span>{{ resumen_tipos[tipo].aprobados_raps }}/{{ resumen_tipos[tipo].total_raps }} RAPs</span></div>
+                <div class="report-meter"><span class="report-meter__fill report-meter__fill--{{ viz_estado(resumen_tipos[tipo].pct_raps) }}" style="width: {{ resumen_tipos[tipo].pct_raps }}%"></span></div>
+            </div>
+            {% endfor %}
+        </div>
+    </article>
+
+    <article class="report-section">
+        <div class="report-section-heading"><div><span class="report-eyebrow">Trazabilidad</span><h2>Actividad registrada</h2></div></div>
+        <dl class="report-facts-list">
+            <div><dt>Primera evaluación</dt><dd>{{ resumen_aprendiz_hist.primera_evaluacion.strftime('%d/%m/%Y') if resumen_aprendiz_hist.primera_evaluacion else 'Sin registro' }}</dd></div>
+            <div><dt>Última evaluación</dt><dd>{{ resumen_aprendiz_hist.ultima_evaluacion.strftime('%d/%m/%Y') if resumen_aprendiz_hist.ultima_evaluacion else 'Sin registro' }}</dd></div>
+            <div><dt>Última asistencia</dt><dd>{{ resumen_reporte.ultima_asistencia.strftime('%d/%m/%Y') if resumen_reporte.ultima_asistencia else 'Sin registro' }}</dd></div>
+            <div><dt>Última entrega</dt><dd>{{ resumen_reporte.ultima_entrega.strftime('%d/%m/%Y %H:%M') if resumen_reporte.ultima_entrega else 'Sin registro' }}</dd></div>
+            <div><dt>Competencias evaluadas</dt><dd>{{ resumen_aprendiz_hist.total_competencias }}</dd></div>
+            <div><dt>Personas registradoras</dt><dd>{{ resumen_aprendiz_hist.total_instructores }}</dd></div>
+        </dl>
+    </article>
+</div>
+
+<div class="report-two-columns">
+    <article class="report-section">
+        <div class="report-section-heading">
+            <div><span class="report-eyebrow">Trabajo colaborativo</span><h2>Equipos de trabajo</h2></div>
+            <a href="{{ url_for('grupos.listar_grupos', ficha_id=ficha.id) }}" class="btn btn-xs btn-outline no-print">Gestionar grupos</a>
+        </div>
+        {% if grupos_detalle %}
+        <div class="report-followup-list">
+            {% for g in grupos_detalle %}
+            <div class="report-followup-item">
+                <div class="report-followup-item__head">
+                    <div>
+                        <strong>{{ g.grupo.nombre }}</strong>
+                        <small>{{ g.total_integrantes }} integrante{% if g.total_integrantes != 1 %}s{% endif %}</small>
+                    </div>
+                    {{ status_badge('Equipo activo', 'success') }}
+                </div>
+                {% if g.companeros %}
+                <p>Compañeros: {{ g.companeros|map(attribute='nombre_completo')|join(', ') }}</p>
+                {% else %}
+                <p>Sin otros integrantes asignados.</p>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="report-empty">Este aprendiz no pertenece a ningún grupo de trabajo activo.</div>
+        {% endif %}
+    </article>
+
+    <article class="report-section">
+        <div class="report-section-heading"><div><span class="report-eyebrow">Reconocimientos</span><h2>Insignias y convivencia</h2></div></div>
+        {% if otorgamientos %}
+        <div class="report-awards-grid">
+            {% for item in otorgamientos %}
+            <div class="report-award"><span>{{ item.insignia.icono }}</span><strong>{{ item.insignia.nombre }}</strong><small>{{ item.fecha_obtencion.strftime('%d/%m/%Y') }}</small></div>
+            {% endfor %}
+        </div>
+        {% else %}<div class="report-empty">Aún no hay insignias otorgadas.</div>{% endif %}
+        <div class="report-callout report-callout--neutral">
+            <strong>Turnos de aseo cumplidos</strong>
+            <span>{{ aseo.contador.veces_aseo if aseo.contador else 0 }} · <a href="{{ url_for('aseo.turnos', ficha_id=ficha.id) }}">Ver turnos</a></span>
+        </div>
+    </article>
+</div>
+
+{% if timeline_aprendiz_hist %}
+<section class="report-section">
+    <div class="report-section-heading"><div><span class="report-eyebrow">Evolución</span><h2>Historial mensual de juicios</h2></div><span class="report-caption">Aprobados frente a resultados registrados</span></div>
+    <div class="report-timeline">
+        {% for mes, data in timeline_aprendiz_hist %}
+        {% set pct_mes = ((data.aprobados / data.total) * 100)|round|int if data.total else 0 %}
+        <div class="report-timeline-row"><time>{{ mes }}</time><div class="report-meter"><span class="report-meter__fill report-meter__fill--success" style="width: {{ pct_mes }}%"></span></div><strong>{{ data.aprobados }}/{{ data.total }}</strong><small>{{ pct_mes }}%</small></div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}

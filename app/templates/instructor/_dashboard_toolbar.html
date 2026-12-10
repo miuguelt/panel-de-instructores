@@ -1,0 +1,45 @@
+{% from "components/_viz.html" import kpi %}
+{% if resumen_hoy and resumen_hoy.activas %}
+<section class="dashboard-today" aria-labelledby="dashboard-today-title">
+    <h2 id="dashboard-today-title" class="dashboard-today-title">
+        Hoy en tus fichas
+        <small>{{ resumen_hoy.con_pendientes }} de {{ resumen_hoy.activas }} fichas con pendientes</small>
+    </h2>
+    <div class="viz-grid">
+        {{ kpi('Entregas por calificar', resumen_hoy.por_calificar, estado=('warning' if resumen_hoy.por_calificar else 'success'), icono='inbox') }}
+        {{ kpi('Alertas activas', resumen_hoy.alertas, estado=('danger' if resumen_hoy.alertas else 'success'), icono='alert-triangle') }}
+        {{ kpi('Cierres próximos', resumen_hoy.cierres_proximos, estado=('warning' if resumen_hoy.cierres_proximos else 'success'), detalle='en los próximos 45 días', icono='calendar-clock') }}
+    </div>
+</section>
+{% endif %}
+
+<!-- Herramientas: una sola búsqueda global y una vista persistente -->
+<div class="dashboard-toolbar">
+    <div class="dashboard-search-wrap" role="search">
+        <span class="dashboard-search-icon" aria-hidden="true"><i data-lucide="search" class="icon-sm"></i></span>
+        <input type="search" id="dashboard-ficha-search" class="dashboard-search-input" placeholder="Buscar por código de ficha o nombre del programa..." aria-label="Buscar fichas">
+        <button type="button" class="dashboard-search-clear" id="dashboard-search-clear" aria-label="Limpiar búsqueda" hidden>×</button>
+    </div>
+    <div class="view-switcher" role="group" aria-label="Modo de visualización">
+        <button type="button" class="view-switch-btn is-active" id="view-mode-cards" title="Vista en cuadrícula de tarjetas" aria-pressed="true">
+            <i data-lucide="layout-grid" class="icon-sm" aria-hidden="true"></i> <span>Tarjetas</span>
+        </button>
+        <button type="button" class="view-switch-btn" id="view-mode-compact" title="Vista compacta en lista" aria-pressed="false">
+            <i data-lucide="list" class="icon-sm" aria-hidden="true"></i> <span>Lista compacta</span>
+        </button>
+    </div>
+    <button type="button"
+            class="btn btn-sm btn-outline dashboard-order-reset"
+            id="dashboard-order-reset"
+            {% if not tiene_orden_personalizado %}hidden{% endif %}
+            title="Volver al orden automático por urgencia">
+        <i data-lucide="rotate-ccw" class="icon-sm" aria-hidden="true"></i> <span>Orden automático</span>
+    </button>
+    <span class="dashboard-result-count" id="dashboard-result-count" aria-live="polite"></span>
+</div>
+<p class="dashboard-order-status sr-only" id="dashboard-order-status" role="status" aria-live="polite"></p>
+
+<div class="dashboard-no-results" id="dashboard-no-results" hidden>
+    <strong>No encontramos fichas con esa búsqueda.</strong>
+    <button type="button" class="btn btn-sm btn-outline" id="dashboard-no-results-clear">Limpiar búsqueda</button>
+</div>

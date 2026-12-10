@@ -1,4 +1,6 @@
 """Gestión de fichas, importación del reporte y visión general."""
+from uuid import uuid4
+
 from flask import (
     current_app,
     flash,
@@ -9,17 +11,26 @@ from flask import (
     url_for,
 )
 from flask_login import current_user, login_required
+from werkzeug.utils import secure_filename
 
 import app.routes.instructor as _pkg
 from app import db
+from app.helpers import utc_now
 from app.models.archivo_ficha import (
     TIPO_REPORTE_JUICIOS,
 )
 from app.models.ficha import Ficha
-from app.services.archivos import ArchivoDuplicado, ArchivoService
+from app.models.importacion import ImportacionJob
+from app.services.archivos import ArchivoDuplicado, ArchivoService, ErrorArchivo
 from app.services.cortes import corte_actual, corte_visible, cortes_visibles
 from app.services.importacion_ficha import (
     ErrorImportacion,
+    leer_metadata_archivo,
+    resumen_importacion_texto,
+)
+from app.services.importacion_jobs import (
+    ColaImportacionesNoDisponible,
+    encolar_importacion,
 )
 from app.services.permisos import puede_gestionar_ficha
 from app.services.resumen_ficha import obtener_resumen_ficha_360
@@ -40,30 +51,7 @@ def fichas():
 
 
 def _resumen_importacion(resultado):
-    partes = []
-    if resultado.get('nuevos', 0):
-        partes.append(f"{resultado['nuevos']} aprendices nuevos")
-    if resultado.get('actualizados', 0):
-        partes.append(f"{resultado['actualizados']} aprendices actualizados")
-    if resultado.get('juicios_nuevos', 0):
-        partes.append(f"{resultado['juicios_nuevos']} juicios evaluativos incorporados")
-    if resultado.get('juicios_actualizados', 0):
-        partes.append(f"{resultado['juicios_actualizados']} juicios evaluativos actualizados")
-
-    repetidos = resultado.get('juicios_repetidos', 0)
-    if repetidos:
-        if not resultado.get('juicios_nuevos', 0) and not resultado.get('juicios_actualizados', 0):
-            partes.append(f"{repetidos} juicios evaluativos verificados y conservados al día")
-        else:
-            partes.append(f"{repetidos} juicios ya estaban en el historial")
-
-    sesiones = resultado.get('sesiones_creadas', 0)
-    if sesiones:
-        partes.append(f"{sesiones} sesiones de clase creadas automáticamente")
-
-    if not partes:
-        return "El archivo fue procesado correctamente."
-    return " · ".join(partes) + "."
+    return resumen_importacion_texto(resultado)
 
 
 @instructor_bp.route('/fichas/importar-reporte', methods=['POST'])
@@ -75,6 +63,52 @@ def importar_reporte_ficha():
         return redirect(url_for('instructor.fichas'))
 
     try:
+        if current_app.config.get('IMPORTACIONES_ASINCRONAS'):
+            metadata = leer_metadata_archivo(archivo)
+            if not metadata.get('codigo_ficha'):
+                raise ErrorImportacion('No se encontró “Ficha de Caracterización” en el reporte.')
+            if not metadata.get('nombre_programa'):
+                raise ErrorImportacion('No se encontró “Denominación” en el reporte.')
+
+            nombre_archivo = secure_filename(archivo.filename) or 'reporte.xls'
+            ruta = ArchivoService.guardar_crudo(
+                archivo,
+                carpeta='importaciones_nuevas',
+                nombre_archivo=f'{uuid4().hex}_{nombre_archivo}',
+            )
+            job = ImportacionJob(
+                ficha_id=None,
+                instructor_id=current_user.id,
+                tipo_trabajo='nueva_ficha',
+                archivo_path=ruta,
+                nombre_archivo=nombre_archivo,
+                estado='encolado',
+            )
+            db.session.add(job)
+            db.session.commit()
+            try:
+                encolar_importacion(job.id, current_app.config['IMPORT_QUEUE_NAME'])
+            except ColaImportacionesNoDisponible as exc:
+                db.session.rollback()
+                job = db.session.get(ImportacionJob, job.id)
+                if job:
+                    job.estado = 'error'
+                    job.error = 'No fue posible conectar con la cola de procesamiento.'
+                    job.terminado_en = utc_now()
+                    db.session.commit()
+                raise RuntimeError(
+                    'No fue posible poner la importación en cola. '
+                    'Revisa REDIS_URL y que el worker esté activo.'
+                ) from exc
+
+            flash(
+                f'Solicitud recibida correctamente (trabajo #{job.id}). '
+                'La ficha y sus juicios se están importando en segundo plano; '
+                'puedes seguir usando el panel.',
+                'success',
+            )
+            return redirect(url_for('instructor.dashboard', importacion_id=job.id))
+
         resultado = _pkg.importar_archivo(
             archivo,
             ficha_actual=None,
@@ -126,7 +160,7 @@ def importar_reporte_ficha():
         else:
             flash(mensaje, 'success')
         return redirect(url_for('instructor.aprendices', ficha_id=ficha.id))
-    except (ErrorImportacion, RuntimeError) as exc:
+    except (ErrorArchivo, ErrorImportacion, RuntimeError) as exc:
         db.session.rollback()
         flash(str(exc), 'error')
     except Exception:

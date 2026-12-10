@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from flask import current_app, g
+from flask import current_app, g, has_request_context
 from werkzeug.utils import secure_filename
 
 from app import db
@@ -54,6 +54,9 @@ def procesar_carga_unificada(ficha, instructor_id, archivos):
     Devuelve ``(ok, mensaje, status)``. Antes de confirmar se revierte la
     transacción y se limpian únicamente los archivos de esta solicitud.
     """
+    if has_request_context():
+        g.pop('ultima_importacion_job_id', None)
+
     archivo_planeacion = archivos.get('archivo_planeacion')
     archivo_juicios = (archivos.get('archivo_juicios') or archivos.get('archivo_reporte')
                        or archivos.get('archivo'))
@@ -143,6 +146,8 @@ def procesar_carga_unificada(ficha, instructor_id, archivos):
                     encolar_importacion(job.id, current_app.config['IMPORT_QUEUE_NAME'])
                     procesamiento_pendiente = False
                     reporte_en_worker = True
+                    if has_request_context():
+                        g.ultima_importacion_job_id = job.id
                     mensajes_exito.append(f'Reporte de juicios v{ver_rep.version} encolado (trabajo #{job.id})')
                 except ColaImportacionesNoDisponible:
                     job.estado = 'error'

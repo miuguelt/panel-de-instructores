@@ -119,9 +119,10 @@
                 <div class="pl-doc-meta-badge">
                     <div class="pl-doc-meta-info" title="{{ doc_reporte.nombre_archivo }}">
                         <strong class="pl-doc-meta-title">📋 {{ doc_reporte.nombre_archivo }}</strong>
+                        {% set detalle_legible = doc_reporte.detalle | detalle_archivo_legible %}
                         <small class="pl-doc-meta-sub">
                             v{{ doc_reporte.version }} · {{ (doc_reporte.tamano_bytes / 1024)|round(1) }} KB · {{ doc_reporte.creado_en.strftime('%d/%m/%Y') }}
-                            {%- if doc_reporte.detalle %} · {{ doc_reporte.detalle }}{% endif %}
+                            {%- if detalle_legible %} · {{ detalle_legible }}{% endif %}
                             {%- if doc_reporte.estado != 'procesado' %} · Estado: {{ doc_reporte.estado }}{% endif %}
                         </small>
                     </div>

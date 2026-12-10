@@ -1,6 +1,7 @@
 """Bloqueos de archivos entre procesos, compatibles con Windows y Linux."""
 
 import os
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -16,22 +17,28 @@ def directorio_privado():
 
 
 @contextmanager
-def bloquear(nombre):
+def bloquear(nombre, espera_segundos=0.0):
     ruta = directorio_privado() / (nombre + '.lock')
+    plazo = time.monotonic() + max(0.0, float(espera_segundos or 0.0))
     with open(ruta, 'a+b') as archivo:
-        try:
-            if os.fstat(archivo.fileno()).st_size == 0:
-                archivo.write(b'0')
-                archivo.flush()
-            archivo.seek(0)
-            if os.name == 'nt':
-                import msvcrt
-                msvcrt.locking(archivo.fileno(), msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(archivo, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError as exc:
-            raise ErrorCarga('carga_ocupada', 'La carga está atendiendo otra solicitud. Espere y vuelva a consultar.', 409) from exc
+        if os.fstat(archivo.fileno()).st_size == 0:
+            archivo.write(b'0')
+            archivo.flush()
+        while True:
+            try:
+                archivo.seek(0)
+                if os.name == 'nt':
+                    import msvcrt
+                    msvcrt.locking(archivo.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(archivo, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError as exc:
+                restante = plazo - time.monotonic()
+                if restante <= 0:
+                    raise ErrorCarga('carga_ocupada', 'La carga está atendiendo otra solicitud. Espere y vuelva a consultar.', 409) from exc
+                time.sleep(min(0.05, max(0.005, restante)))
         try:
             yield
         finally:

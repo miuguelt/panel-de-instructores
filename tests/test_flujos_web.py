@@ -30,7 +30,9 @@ from app.models import (
 )
 
 
-class FlujosWebTestCase(unittest.TestCase):
+class FlujosWebBase(unittest.TestCase):
+    """Escenario compartido sin pruebas propias: heredarlo no duplica la suite."""
+
     def setUp(self):
         self.uploads = tempfile.TemporaryDirectory()
         self.app = create_app({
@@ -145,6 +147,8 @@ class FlujosWebTestCase(unittest.TestCase):
             sesion['_user_id'] = str(instructor.id)
             sesion['_fresh'] = True
 
+
+class FlujosWebTestCase(FlujosWebBase):
     def test_paginas_principales_y_reportes_responden(self):
         with self.cliente.session_transaction() as sesion:
             sesion['aprendiz_documento'] = self.aprendiz.documento
@@ -301,11 +305,6 @@ class FlujosWebTestCase(unittest.TestCase):
 
     def test_entradas_invalidas_no_producen_error_500(self):
         solicitudes = (
-            ('/instructor/fichas', {
-                'codigo': '3000002',
-                'nombre_programa': 'Programa',
-                'fecha_inicio': 'fecha-invalida',
-            }),
             (f'/instructor/fichas/{self.ficha.id}/asistencia', {
                 'fecha': 'fecha-invalida',
             }),
@@ -362,13 +361,14 @@ class FlujosWebTestCase(unittest.TestCase):
         })
         self.assertIn('Asistencia guardada correctamente', respuesta.data.decode())
 
-    def test_instructor_ajeno_no_se_vincula_solo_con_el_codigo(self):
+    def test_post_fichas_no_permitido_ni_crea_vinculo(self):
+        # Las fichas solo se crean por importación: la ruta ya no acepta POST.
         self._autenticar(self.ajeno)
         respuesta = self.cliente.post('/instructor/fichas', data={
             'codigo': self.ficha.codigo,
             'nombre_programa': self.ficha.nombre_programa,
         })
-        self.assertEqual(respuesta.status_code, 302)
+        self.assertEqual(respuesta.status_code, 405)
         self.assertIsNone(FichaInstructor.query.filter_by(
             ficha_id=self.ficha.id,
             instructor_id=self.ajeno.id,

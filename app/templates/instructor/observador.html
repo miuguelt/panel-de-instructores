@@ -305,6 +305,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/seguimiento_pestanas.js') }}"></script>
-<script src="{{ url_for('static', filename='js/seguimiento.js') }}"></script>
+<script src="{{ url_for('static', filename='js/seguimiento_pestanas.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/seguimiento.js') }}" defer></script>
 {% endblock %}

@@ -1,0 +1,159 @@
+{# ==================== TAB 5: SEGUIMIENTO Y CONVIVENCIA ==================== #}
+<section id="report-followup" class="report-panel" role="tabpanel" hidden>
+    <section class="report-section report-section--intro">
+        <div class="report-section-heading">
+            <div>
+                <span class="report-eyebrow">Acompañamiento institucional</span>
+                <h2>Alertas, planes, observador y equipo docente</h2>
+                <p>Consulta las alertas activas, registra observaciones en el observador o crea un plan de mejoramiento sin salir del expediente.</p>
+            </div>
+            <div class="report-toolbar__actions no-print">
+                <a href="{{ url_for('seguimiento.casos_seguimiento', ficha_id=ficha.id) }}" class="btn btn-sm btn-outline">Casos de seguimiento →</a>
+                <a href="{{ url_for('instructor.alertas', ficha_id=ficha.id) }}" class="btn btn-sm btn-outline">Alertas de ficha</a>
+            </div>
+        </div>
+    </section>
+
+    <div class="report-stat-grid report-stat-grid--four">
+        <div class="report-stat report-stat--danger"><span>Alertas activas</span><strong>{{ seguimiento_resumen.alertas_activas }}</strong><small>{{ seguimiento_resumen.alertas_rojas }} de prioridad alta</small></div>
+        <div class="report-stat report-stat--info"><span>Alertas resueltas</span><strong>{{ seguimiento_resumen.alertas_resueltas }}</strong><small>{{ seguimiento_resumen.alertas_total }} históricas</small></div>
+        <div class="report-stat report-stat--warning"><span>Planes pendientes</span><strong>{{ seguimiento_resumen.planes_pendientes }}</strong><small>{{ seguimiento_resumen.planes_vencidos }} vencidos</small></div>
+        <div class="report-stat report-stat--success"><span>Planes cumplidos</span><strong>{{ seguimiento_resumen.planes_cumplidos }}</strong><small>{{ seguimiento_resumen.planes_total }} en total</small></div>
+    </div>
+
+    <div class="report-two-columns">
+        <section class="report-section">
+            <div class="report-section-heading">
+                <div><span class="report-eyebrow">Alertas</span><h2>Historial de alertas</h2></div>
+                <a href="{{ url_for('instructor.alertas', ficha_id=ficha.id) }}" class="btn btn-xs btn-outline no-print">Gestionar alertas</a>
+            </div>
+            {% if alertas_aprendiz %}
+            <div class="report-followup-list">
+                {% for alerta in alertas_aprendiz %}
+                <article class="report-followup-item">
+                    <div class="report-followup-item__head">
+                        <div><strong>{{ alerta.titulo }}</strong><small>{{ alerta.fecha_generada.strftime('%d/%m/%Y %H:%M') if alerta.fecha_generada else 'Sin fecha' }} · {{ alerta.tipo|capitalize }}</small></div>
+                        {{ status_badge(alerta.nivel|capitalize ~ ' · ' ~ alerta.estado|replace('_', ' ')|capitalize, 'danger' if alerta.nivel == 'roja' else ('warning' if alerta.nivel == 'amarilla' else 'neutral')) }}
+                    </div>
+                    <p>{{ alerta.mensaje }}</p>
+                    {% if alerta.observaciones %}<small><strong>Observación:</strong> {{ alerta.observaciones }}</small>{% endif %}
+                </article>
+                {% endfor %}
+            </div>
+            {% else %}<div class="report-empty">No hay alertas individuales registradas.</div>{% endif %}
+        </section>
+
+        <section class="report-section">
+            <div class="report-section-heading">
+                <div><span class="report-eyebrow">Planes de mejoramiento</span><h2>Compromisos y acciones</h2></div>
+                <a href="{{ url_for('seguimiento.gestionar_planes', ficha_id=ficha.id, aprendiz_id=aprendiz.id) }}" class="btn btn-xs btn-outline no-print">Ir a planes →</a>
+            </div>
+            <details class="report-inline-create no-print">
+                <summary>+ Crear plan de mejoramiento rápido</summary>
+                <form method="POST" action="{{ url_for('seguimiento.gestionar_planes', ficha_id=ficha.id) }}" class="report-inline-stack">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="aprendiz_id" value="{{ aprendiz.id }}">
+                    <input type="hidden" name="next" value="{{ url_actual }}#report-followup">
+                    <textarea name="actividades" class="report-input" rows="2" placeholder="Describe las actividades y evidencias del plan..." required></textarea>
+                    <div class="report-inline-row">
+                        <input type="date" name="fecha_limite" class="report-input" aria-label="Fecha límite del plan">
+                        <select name="tarea_id" class="report-input" aria-label="Vincular tarea opcional">
+                            <option value="">Sin tarea asociada</option>
+                            {% for item in tareas_estado %}
+                            <option value="{{ item.tarea.id }}">{{ item.tarea.titulo }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-xs btn-primary">Guardar plan</button>
+                    </div>
+                </form>
+            </details>
+            {% if planes_aprendiz %}
+            <div class="report-followup-list">
+                {% for plan in planes_aprendiz %}
+                <article class="report-followup-item">
+                    <div class="report-followup-item__head">
+                        <div>
+                            <strong>Plan creado el {{ plan.fecha_creacion.strftime('%d/%m/%Y') if plan.fecha_creacion else 'Sin fecha' }}</strong>
+                            <small>{% if plan.fecha_limite %}Límite: {{ plan.fecha_limite.strftime('%d/%m/%Y') }}{% else %}Sin fecha límite{% endif %}</small>
+                        </div>
+                        {{ status_badge(plan.estado|capitalize, 'success' if plan.estado == 'cumplido' else ('danger' if plan.estado == 'vencido' else 'warning')) }}
+                    </div>
+                    <p>{{ plan.actividades }}</p>
+                    {% if plan.observaciones_instructor %}<small><strong>Observación del instructor:</strong> {{ plan.observaciones_instructor }}</small>{% endif %}
+                    {% if plan.observaciones_aprendiz %}<small><strong>Observación del aprendiz:</strong> {{ plan.observaciones_aprendiz }}</small>{% endif %}
+                    <div class="report-task-actions no-print" style="margin-top: .5rem;">
+                        {% if plan.tarea_id %}
+                        <a href="{{ url_for('instructor.ver_entregas', tarea_id=plan.tarea_id, aprendiz_id=aprendiz.id) }}#entrega-aprendiz-{{ aprendiz.id }}" class="btn btn-xs btn-outline">Ver tarea asociada →</a>
+                        {% endif %}
+                        {% if plan.evidencia_url %}
+                        <a href="{{ url_for('instructor.descargar_evidencia_plan', plan_id=plan.id) }}" class="btn btn-xs btn-outline">Descargar evidencia</a>
+                        {% endif %}
+                    </div>
+                </article>
+                {% endfor %}
+            </div>
+            {% else %}<div class="report-empty">No hay planes de mejoramiento asociados.</div>{% endif %}
+        </section>
+    </div>
+
+    <section class="report-section">
+        <div class="report-section-heading">
+            <div><span class="report-eyebrow">Observador</span><h2>Bitácora de formación integral</h2></div>
+            <a href="{{ url_for('instructor.observador', ficha_id=ficha.id, aprendiz_id=aprendiz.id) }}" class="btn btn-sm btn-outline no-print">Abrir observador completo →</a>
+        </div>
+        <details class="report-inline-create no-print">
+            <summary>+ Registrar nota en el observador desde aquí</summary>
+            <form method="POST" action="{{ url_for('instructor.observador', ficha_id=ficha.id) }}" class="report-inline-stack">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="aprendiz_id" value="{{ aprendiz.id }}">
+                <input type="hidden" name="next" value="{{ url_actual }}#report-followup">
+                <div class="report-inline-row">
+                    <select name="tipo" class="report-input" aria-label="Tipo de observación">
+                        <option value="neutra">Nota de seguimiento</option>
+                        <option value="positiva">Reconocimiento positivo</option>
+                        <option value="negativa">Llamado de atención</option>
+                    </select>
+                    <select name="categoria" class="report-input" aria-label="Categoría">
+                        {% for clave, etiqueta in categorias_observador %}
+                        <option value="{{ clave }}">{{ etiqueta }}</option>
+                        {% endfor %}
+                    </select>
+                    <input type="date" name="fecha" class="report-input" value="{{ hoy.isoformat() }}" required>
+                </div>
+                <textarea name="descripcion" class="report-input" rows="2" placeholder="Hecho concreto, fecha o compromiso..." required></textarea>
+                <div><button type="submit" class="btn btn-xs btn-primary">Registrar nota</button></div>
+            </form>
+        </details>
+        {% if notas_observador %}
+        <div class="report-followup-list">
+            {% for nota in notas_observador %}
+            <article class="report-followup-item">
+                <div class="report-followup-item__head">
+                    <div><strong>{{ nota.etiqueta_categoria }}</strong><small>{{ nota.fecha.strftime('%d/%m/%Y') }} · Registró {{ nota.autor.nombre if nota.autor else 'instructor retirado' }}</small></div>
+                    {{ status_badge(nota.etiqueta_tipo, 'success' if nota.tipo == 'positiva' else ('danger' if nota.tipo == 'negativa' else 'neutral')) }}
+                </div>
+                <p>{{ nota.descripcion }}</p>
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}<div class="report-empty">Sin observaciones registradas para este aprendiz.</div>{% endif %}
+    </section>
+
+    <section class="report-section">
+        <div class="report-section-heading"><div><span class="report-eyebrow">Equipo que interviene</span><h2>Instructores registradores</h2></div></div>
+        {% if instructores_aprendiz_hist %}
+        <div class="report-instructor-grid">
+            {% for nombre, stats in instructores_aprendiz_hist.items() %}
+            <div class="report-instructor-card">
+                <strong>{{ nombre }}</strong>
+                <span>{{ stats.total }} juicios registrados</span>
+                <div class="report-instructor-card__footer">
+                    <small>{{ stats.aprobados }} aprobados · {{ stats.pendientes }} pendientes</small>
+                    {{ status_badge(stats.pct ~ '% aprobación', viz_estado(stats.pct)) }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}<div class="report-empty">No hay instructores registradores en los juicios.</div>{% endif %}
+    </section>
+</section>

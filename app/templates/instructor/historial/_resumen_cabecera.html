@@ -1,0 +1,93 @@
+<header class="report-hero">
+    <div class="report-identity">
+        <div class="report-avatar" aria-hidden="true">{{ aprendiz.nombre[:1] }}{{ aprendiz.apellidos[:1] }}</div>
+        <div>
+            <span class="report-eyebrow">Perfil e historial de seguimiento</span>
+            <h1>{{ aprendiz.nombre_completo }}</h1>
+            <div class="report-subtitle">{{ ficha.nombre_programa }}</div>
+            <div class="report-meta-list">
+                <span><strong>{{ aprendiz.tipo_documento or 'Documento' }}</strong> {{ aprendiz.documento }}</span>
+                {% if aprendiz.correo %}
+                <span><a href="mailto:{{ aprendiz.correo }}">{{ aprendiz.correo }}</a></span>
+                {% else %}
+                <span>Correo sin registrar</span>
+                {% endif %}
+                <span>Ficha <a href="{{ url_for('instructor.dashboard', ficha_id=ficha.id) }}">{{ ficha.codigo }}</a></span>
+                {% if aprendiz.rol_administrativo %}
+                <span>{{ status_badge('Aprendiz delegado', 'info') }}</span>
+                {% endif %}
+                {% for g in grupos_detalle %}
+                <span>Equipo: <a href="{{ url_for('grupos.listar_grupos', ficha_id=ficha.id) }}">{{ g.grupo.nombre }}</a></span>
+                {% endfor %}
+            </div>
+            <div class="report-hero__chips no-print">
+                {% if aprendiz.enlace_github %}
+                <a href="{{ aprendiz.enlace_github }}" target="_blank" rel="noopener noreferrer" class="report-chip report-chip--active">GitHub conectado ↗</a>
+                {% endif %}
+                {% if aprendiz.enlace_notion %}
+                <a href="{{ aprendiz.enlace_notion }}" target="_blank" rel="noopener noreferrer" class="report-chip report-chip--active">Notion conectado ↗</a>
+                {% endif %}
+                {% if not aprendiz.enlace_github and not aprendiz.enlace_notion %}
+                <a href="#portafolio-aprendiz" class="report-chip" data-jump-tab="report-summary" data-jump-target="portafolio-aprendiz">Portafolio sin enlazar</a>
+                {% endif %}
+                {% if otorgamientos %}
+                <span class="report-chip">{{ otorgamientos|length }} insignia{% if otorgamientos|length != 1 %}s{% endif %}</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="report-hero__side">
+        {{ status_badge(aprendiz.estado.replace('_', ' '), status_tone) }}
+        {% if ranking %}
+        <div class="report-ranking-chip">
+            <strong>#{{ ranking.posicion }}</strong>
+            <span>de {{ resumen_reporte.total_aprendices_ficha }} · {{ '%.1f'|format(ranking.puntaje_total) }} pts</span>
+        </div>
+        {% endif %}
+        <div class="report-hero__quick-actions no-print">
+            <a href="{{ url_for('instructor.observador', ficha_id=ficha.id, aprendiz_id=aprendiz.id) }}" class="btn btn-xs btn-outline">Observador</a>
+            <a href="{{ url_for('seguimiento.gestionar_planes', ficha_id=ficha.id, aprendiz_id=aprendiz.id) }}" class="btn btn-xs btn-outline">Crear plan</a>
+        </div>
+    </div>
+</header>
+
+<div class="report-context-grid">
+    <div><span>Código de programa</span><strong>{{ ficha.codigo_programa or 'No registrado' }}</strong></div>
+    <div><span>Inicio de ficha</span><strong>{{ ficha.fecha_inicio.strftime('%d/%m/%Y') if ficha.fecha_inicio else 'No registrado' }}</strong></div>
+    <div><span>Finalización estimada</span><strong>{{ ficha.fecha_fin.strftime('%d/%m/%Y') if ficha.fecha_fin else 'No registrada' }}</strong></div>
+    <div><span>Última actividad</span><strong>{{ resumen_reporte.ultima_actividad.strftime('%d/%m/%Y') if resumen_reporte.ultima_actividad else 'Sin registro' }}</strong></div>
+</div>
+
+{% if instructores|length > 1 %}
+<div class="report-notice">
+    <strong>Historial consolidado multi-instructor</strong>
+    <span>Este informe reúne registros de: {{ instructores|map(attribute='nombre')|join(', ') }}.</span>
+</div>
+{% endif %}
+
+<section class="report-kpi-grid" aria-label="Indicadores principales">
+    <button type="button" class="report-kpi report-kpi--{{ academic_tone }} report-kpi--interactive" data-jump-tab="report-training">
+        <span class="report-kpi__label">Avance académico</span>
+        <strong class="report-kpi__value">{{ stats_juicios.pct_total }}%</strong>
+        <span>{{ stats_juicios.aprobados }} de {{ stats_juicios.total }} RAPs aprobados</span>
+        <div class="report-meter"><span class="report-meter__fill report-meter__fill--{{ academic_tone }}" style="width: {{ stats_juicios.pct_total }}%"></span></div>
+    </button>
+    <button type="button" class="report-kpi report-kpi--{{ attendance_tone }} report-kpi--interactive" data-jump-tab="report-attendance">
+        <span class="report-kpi__label">Asistencia</span>
+        <strong class="report-kpi__value">{% if pct_asistencia is none %}Sin datos{% else %}{{ '%.0f'|format(pct_asistencia) }}%{% endif %}</strong>
+        <span>{{ estados_asistencia.ASISTE.count }} asistencias · {{ estados_asistencia.TARDANZA.count }} tardanzas</span>
+        <div class="report-meter"><span class="report-meter__fill report-meter__fill--{{ attendance_tone }}" style="width: {{ pct_asistencia or 0 }}%"></span></div>
+    </button>
+    <button type="button" class="report-kpi report-kpi--{{ task_tone }} report-kpi--interactive" data-jump-tab="report-tasks">
+        <span class="report-kpi__label">Entrega a tiempo</span>
+        <strong class="report-kpi__value">{{ tareas_resumen.pct_a_tiempo }}%</strong>
+        <span>{{ tareas_resumen.entregas }} entregas · {{ tareas_resumen.total }} tareas</span>
+        <div class="report-meter"><span class="report-meter__fill report-meter__fill--{{ task_tone }}" style="width: {{ tareas_resumen.pct_a_tiempo }}%"></span></div>
+    </button>
+    <article class="report-kpi report-kpi--{{ followup_tone }} report-kpi--interactive" data-jump-tab="report-followup" tabindex="0" role="button">
+        <span class="report-kpi__label">Seguimiento</span>
+        <strong class="report-kpi__value">{{ seguimiento_resumen.alertas_activas }}</strong>
+        <span>alertas activas · {{ seguimiento_resumen.planes_pendientes }} planes pendientes</span>
+        <div class="report-kpi__footer">{{ seguimiento_resumen.alertas_rojas }} de prioridad alta</div>
+    </article>
+</section>

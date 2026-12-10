@@ -246,6 +246,114 @@ class HistorialYPerfilIntegracionTest(unittest.TestCase):
         self.assertTrue(resp_obs.location.endswith(f'{url_hist}#report-followup'))
         self.assertEqual(NotaObservador.query.filter_by(aprendiz_id=self.aprendiz.id).count(), 1)
 
+    # ---- Calificación múltiple desde el historial ----
+    def _preparar_entregas_lote(self):
+        entrega_grupo = Entrega(
+            tarea_id=self.tarea_grp.id, aprendiz_id=self.aprendiz_2.id, grupo_id=self.grupo.id,
+            enlace_repositorio='https://github.com/alfa/arquitectura',
+        )
+        entrega_ajena = Entrega(
+            tarea_id=self.tarea_ind.id, aprendiz_id=self.aprendiz_2.id,
+            enlace_repositorio='https://github.com/mateo/api-rest',
+        )
+        db.session.add_all([entrega_grupo, entrega_ajena])
+        db.session.commit()
+        return entrega_grupo, entrega_ajena
+
+    def _url_lote(self):
+        return f'/instructor/fichas/{self.ficha.id}/aprendices/{self.aprendiz.id}/evaluar-evidencias'
+
+    def _url_historial(self):
+        return f'/instructor/fichas/{self.ficha.id}/aprendices/{self.aprendiz.id}/historial'
+
+    def test_historial_renderiza_controles_de_agrupacion_y_calificacion_multiple(self):
+        entrega_grupo, _ = self._preparar_entregas_lote()
+        html = self.client_inst.get(self._url_historial()).get_data(as_text=True)
+        self.assertIn('id="form-evaluar-evidencias"', html)
+        self.assertIn(f'action="{self._url_lote()}"', html)
+        self.assertIn('data-task-group-by', html)
+        self.assertIn('data-task-sort', html)
+        self.assertIn('data-task-view="lista"', html)
+        self.assertIn('js/historial_evidencias.js', html)
+        self.assertIn(f'data-entrega-id="{self.entrega.id}"', html)
+        self.assertIn(f'data-entrega-id="{entrega_grupo.id}"', html)
+        self.assertIn(f'name="calificacion_{entrega_grupo.id}"', html)
+        self.assertIn('La nota se aplica a todo el equipo «Escuadrón Alfa»', html)
+
+    def test_califica_varias_evidencias_individual_y_grupal_en_un_envio(self):
+        entrega_grupo, _ = self._preparar_entregas_lote()
+        resp = self.client_inst.post(self._url_lote(), data={
+            'entrega_ids': [str(self.entrega.id), str(entrega_grupo.id)],
+            f'calificacion_{self.entrega.id}': '4.5',
+            f'estado_revision_{self.entrega.id}': 'aprobada',
+            f'feedback_{self.entrega.id}': 'Buen manejo de rutas',
+            f'calificacion_{entrega_grupo.id}': '3.2',
+            f'estado_revision_{entrega_grupo.id}': 'rechazada',
+            f'feedback_{entrega_grupo.id}': 'Falta el diagrama',
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertTrue(resp.location.endswith(f'{self._url_historial()}#report-tasks'))
+        individual = db.session.get(Entrega, self.entrega.id)
+        grupal = db.session.get(Entrega, entrega_grupo.id)
+        self.assertEqual((individual.calificacion, individual.estado_revision, individual.feedback), ('4.5', 'aprobada', 'Buen manejo de rutas'))
+        self.assertEqual((grupal.calificacion, grupal.estado_revision, grupal.feedback), ('3.2', 'rechazada', 'Falta el diagrama'))
+        self.assertTrue(individual.calificada and grupal.calificada)
+        self.assertEqual(individual.revisada_por_id, self.instructor.id)
+        with self.client_inst.session_transaction() as s:
+            mensajes = [m for _c, m in s.get('_flashes', [])]
+        self.assertIn('Se calificaron 2 evidencia(s), 1 de ellas grupales.', mensajes)
+
+    def test_lote_rechaza_entrega_de_otro_aprendiz_sin_guardar_nada(self):
+        _, entrega_ajena = self._preparar_entregas_lote()
+        resp = self.client_inst.post(self._url_lote(), data={
+            'entrega_ids': [str(self.entrega.id), str(entrega_ajena.id)],
+            f'calificacion_{self.entrega.id}': '5',
+            f'calificacion_{entrega_ajena.id}': '5',
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertIsNone(db.session.get(Entrega, self.entrega.id).calificacion)
+        self.assertIsNone(db.session.get(Entrega, entrega_ajena.id).calificacion)
+
+    def test_lote_es_atomico_si_falta_una_nota(self):
+        entrega_grupo, _ = self._preparar_entregas_lote()
+        resp = self.client_inst.post(self._url_lote(), data={
+            'entrega_ids': [str(self.entrega.id), str(entrega_grupo.id)],
+            f'calificacion_{self.entrega.id}': '4.0',
+            f'calificacion_{entrega_grupo.id}': '  ',
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertIsNone(db.session.get(Entrega, self.entrega.id).calificacion)
+        with self.client_inst.session_transaction() as s:
+            mensajes = ' '.join(m for _c, m in s.get('_flashes', []))
+        self.assertIn('«Arquitectura Modular»: La nota es obligatoria.', mensajes)
+
+    def test_lote_sin_seleccion_y_entrega_inexistente(self):
+        resp = self.client_inst.post(self._url_lote(), data={})
+        self.assertTrue(resp.location.endswith('#report-tasks'))
+        with self.client_inst.session_transaction() as s:
+            mensajes = [m for _c, m in s.pop('_flashes', [])]
+        self.assertIn('Selecciona al menos una evidencia para calificar.', mensajes)
+        self.client_inst.post(self._url_lote(), data={'entrega_ids': ['999999'], 'calificacion_999999': '5'})
+        with self.client_inst.session_transaction() as s:
+            mensajes = ' '.join(m for _c, m in s.get('_flashes', []))
+        self.assertIn('No se guardó ningún cambio', mensajes)
+
+    def test_lote_niega_a_instructor_sin_acceso_a_la_ficha(self):
+        intruso = Instructor(nombre='Instructor Ajeno', correo='ajeno@sena.edu.co')
+        intruso.set_password(secrets.token_urlsafe(16))
+        db.session.add(intruso)
+        db.session.commit()
+        cliente = self.app.test_client()
+        with cliente.session_transaction() as s:
+            s['_user_id'] = str(intruso.id)
+            s['_fresh'] = True
+        resp = cliente.post(self._url_lote(), data={
+            'entrega_ids': [str(self.entrega.id)], f'calificacion_{self.entrega.id}': '5',
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertNotIn('#report-tasks', resp.location)
+        self.assertIsNone(db.session.get(Entrega, self.entrega.id).calificacion)
+
     def test_panel_aprendiz_mi_perfil_y_actualizacion_contacto(self):
         resp_panel = self.client_ap.get(f'/aprendiz/{self.ficha.id}/panel')
         self.assertEqual(resp_panel.status_code, 200)

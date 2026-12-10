@@ -13,6 +13,7 @@ después decide. La caché vieja ya no puede bloquear un commit por sí sola.
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -22,8 +23,22 @@ from pathlib import Path
 DIRECTORIOS_FUENTE = ('app', 'worker.py')
 RUTAS_EVIDENCIA = ('test-results/function-calls.json', 'test-results/calls.json')
 MAX_ARCHIVOS_PRUEBA = 24
-TIEMPO_LIMITE_SEGUNDOS = 900
+TAMANO_LOTE = 6
+TIEMPO_LIMITE_SEGUNDOS = 600
+VARIABLE_TIEMPO = 'DEVBRAIN_FUNCIONES_TIEMPO'
 TOLERANCIA_MTIME = 1.0
+COMANDO_EVIDENCIA_COMPLETA = (
+    'python -m pytest tests/ -q -p no:cacheprovider '
+    '--function-calls-json=test-results/function-calls.json'
+)
+
+
+def tiempo_limite_por_defecto(entorno=None):
+    """Presupuesto total de pytest: la variable de entorno manda si es un entero positivo."""
+    valor = (os.environ if entorno is None else entorno).get(VARIABLE_TIEMPO, '').strip()
+    if valor.isdigit() and int(valor) > 0:
+        return int(valor)
+    return TIEMPO_LIMITE_SEGUNDOS
 
 
 def obtener_diff_git(referencia=None, en_stage=False):
@@ -91,6 +106,47 @@ def extraer_funciones_nuevas_diff(diff_texto, directorios_fuente=DIRECTORIOS_FUE
     return funciones_nuevas
 
 
+def _es_archivo_fuente(ruta, directorios_fuente=DIRECTORIOS_FUENTE):
+    """Indica si una ruta del diff pertenece al código de producción vigilado."""
+    if not ruta or ruta.startswith(('tests/', 'migrations/')):
+        return False
+    return any(ruta.startswith(d + '/') or ruta == d for d in directorios_fuente)
+
+
+def extraer_firmas_eliminadas_diff(diff_texto, directorios_fuente=DIRECTORIOS_FUENTE):
+    """Devuelve las declaraciones ``def`` retiradas del código de producción en el diff."""
+    firmas = set()
+    es_fuente = False
+    for linea in diff_texto.splitlines():
+        if linea.startswith('--- '):
+            origen = linea[4:].strip().replace('\\', '/')
+            origen = origen[2:] if origen.startswith('a/') else origen
+            es_fuente = _es_archivo_fuente(origen, directorios_fuente)
+            continue
+        if linea.startswith('+++ '):
+            continue
+        if es_fuente and linea.startswith('-'):
+            contenido = linea[1:]
+            if re.match(r'^\s*(?:async\s+)?def\s+[a-zA-Z0-9_]+\s*\(', contenido):
+                firmas.add(contenido.strip())
+    return firmas
+
+
+def separar_funciones_movidas(funciones, diff_texto, directorios_fuente=DIRECTORIOS_FUENTE):
+    """Separa las funciones realmente nuevas de las que solo cambiaron de archivo.
+
+    Una función es "movida" cuando su declaración aparece idéntica (misma firma)
+    como retirada en otro punto del mismo diff: es un refactor de modularidad, no
+    código nuevo. Un cambio de nombre o de firma sigue contando como nuevo.
+    """
+    retiradas = extraer_firmas_eliminadas_diff(diff_texto, directorios_fuente)
+    nuevas, movidas = [], []
+    for item in funciones:
+        destino = movidas if item['linea_declaracion'] in retiradas else nuevas
+        destino.append(item)
+    return nuevas, movidas
+
+
 def cargar_llamadas(ruta):
     """Lee un registro de invocaciones tolerando archivos ausentes o corruptos."""
     try:
@@ -139,10 +195,13 @@ def ruta_evidencia_por_defecto(raiz):
 def seleccionar_pruebas(funciones, raiz, ampliar=False, excluir=()):
     """Elige los archivos de prueba que probablemente ejercitan las funciones del diff.
 
-    La primera pasada se limita a pruebas cuyo nombre corresponde al módulo o que
-    nombran la función. La pasada ampliada suma las que importan el módulo; se usa
-    solo cuando la primera no alcanzó a ejecutar alguna función, para no arrastrar
-    suites ajenas al cambio.
+    La primera pasada prefiere evidencia fuerte: la prueba homónima del módulo
+    (``test_<modulo>.py``) y las pruebas que nombran la función. Solo cuando una
+    función no tiene ninguna de las dos se recurre a coincidencias débiles por
+    prefijo (``test_aprendiz*`` para ``aprendiz_descargas``), que suelen ser suites
+    grandes y ajenas: antes llenaban los cupos y agotaban el tiempo límite.
+    La pasada ampliada suma las que importan el módulo; se usa solo cuando la
+    primera no alcanzó a ejecutar alguna función.
     """
     raiz = Path(raiz).resolve()
     directorio = raiz / 'tests'
@@ -164,6 +223,11 @@ def seleccionar_pruebas(funciones, raiz, ampliar=False, excluir=()):
             continue
 
     elegidos = {}
+
+    def elegir(archivo, prioridad):
+        if archivo not in elegidos or prioridad < elegidos[archivo]:
+            elegidos[archivo] = prioridad
+
     for item in funciones:
         ruta = item['archivo']
         if not ruta.endswith('.py'):
@@ -172,36 +236,27 @@ def seleccionar_pruebas(funciones, raiz, ampliar=False, excluir=()):
         modulo_clave = modulo.lower()
         partes = modulo.split('.')
         padre = '.'.join(partes[:-1]) or modulo
-        prefijo = partes[-1].split('_')[0]
+        mod_stem = partes[-1].lower()
+        prefijo = mod_stem.split('_')[0]
         patron_import = re.compile(rf'\bfrom\s+{re.escape(padre)}\s+import\b')
-        nombre = item['nombre'].lower()
-        patron_nombre = re.compile(rf'\b{re.escape(nombre)}\b')
+        patron_nombre = re.compile(rf'\b{re.escape(item["nombre"].lower())}\b')
 
-        coincidencias_modulo = []
+        fuertes, debiles = [], []
         for archivo, texto in textos.items():
             tallo = archivo.stem.lower()
-            mod_stem = partes[-1].lower()
-            es_directo = tallo == f'test_{mod_stem}' or tallo == f'test_{prefijo}'
-            coincide_prefijo = tallo.startswith(f'test_{prefijo}') or (len(mod_stem) >= 4 and mod_stem in tallo)
-            if es_directo or coincide_prefijo:
-                coincidencias_modulo.append((archivo, 0 if es_directo else 2))
+            if tallo == f'test_{mod_stem}':
+                fuertes.append((archivo, 0))
+            elif patron_nombre.search(texto):
+                fuertes.append((archivo, 1))
+            elif tallo.startswith(f'test_{prefijo}') or (len(mod_stem) >= 4 and mod_stem in tallo):
+                debiles.append((archivo, 2))
+            elif ampliar and (modulo_clave in texto or patron_import.search(texto)):
+                debiles.append((archivo, 3))
 
-        for archivo, prio in coincidencias_modulo:
-            if archivo not in elegidos or prio < elegidos[archivo]:
-                elegidos[archivo] = prio
-
-        # Si el módulo ya tiene pruebas directas o por prefijo y estamos en la
-        # primera pasada, no arrastramos suites ajenas por coincidencias léxicas.
-        if coincidencias_modulo and not ampliar:
-            continue
-
-        for archivo, texto in textos.items():
-            coincide_nombre = bool(patron_nombre.search(texto))
-            coincide_ampliado = bool(ampliar and (modulo_clave in texto or patron_import.search(texto)))
-            if coincide_nombre or coincide_ampliado:
-                prioridad = 1 if coincide_nombre else 3
-                if archivo not in elegidos or prioridad < elegidos[archivo]:
-                    elegidos[archivo] = prioridad
+        # Las coincidencias débiles solo entran si no hay evidencia fuerte, salvo
+        # en la pasada ampliada, que existe precisamente para buscar más lejos.
+        for archivo, prioridad in fuertes + (debiles if ampliar or not fuertes else []):
+            elegir(archivo, prioridad)
 
     ordenados = sorted(elegidos.keys(), key=lambda p: (elegidos[p], p.name))
     return [
@@ -313,29 +368,73 @@ def ejecutar_pruebas_relacionadas(archivos, destino, raiz, tiempo_limite=TIEMPO_
             'segundos': round(time.monotonic() - inicio, 1), 'error': None}
 
 
+def _fusionar_temporal(temporal, ruta_evidencia):
+    """Suma al registro las invocaciones de un lote y borra el temporal."""
+    temporal = Path(temporal)
+    if not temporal.exists():
+        return False
+    ruta_evidencia = Path(ruta_evidencia)
+    ruta_evidencia.parent.mkdir(parents=True, exist_ok=True)
+    fusionado = fusionar_llamadas(cargar_llamadas(ruta_evidencia), cargar_llamadas(temporal))
+    ruta_evidencia.write_text(json.dumps(fusionado, ensure_ascii=False, indent=2), encoding='utf-8')
+    try:
+        temporal.unlink()
+    except OSError:
+        pass
+    return True
+
+
 def refrescar_evidencia(funciones, raiz, ruta_evidencia, tiempo_limite=TIEMPO_LIMITE_SEGUNDOS,
-                        ampliar=False, excluir=()):
-    """Ejecuta las pruebas relacionadas y fusiona sus invocaciones en el registro."""
+                        ampliar=False, excluir=(), tamano_lote=TAMANO_LOTE):
+    """Ejecuta las pruebas relacionadas por lotes y fusiona sus invocaciones en el registro.
+
+    Cada lote se fusiona apenas termina, así un tiempo agotado no descarta lo ya
+    obtenido; la corrida se detiene en cuanto todas las funciones tienen evidencia.
+    Las invocaciones de pruebas aprobadas también se fusionan cuando otro test del
+    lote falla (el registro solo confirma pruebas aprobadas), pero se sigue
+    informando la falla para que bloquee.
+    """
     archivos = seleccionar_pruebas(funciones, raiz, ampliar=ampliar, excluir=excluir)
     if not archivos:
         return {'estado': 'sin_pruebas', 'archivos': [], 'salida': '', 'segundos': 0.0, 'error': None}
 
     ruta_evidencia = Path(ruta_evidencia)
     temporal = ruta_evidencia.parent / '.function-calls-fresco.json'
-    resultado = ejecutar_pruebas_relacionadas(archivos, temporal, raiz, tiempo_limite)
-    resultado['archivos'] = archivos
+    tamano_lote = max(1, int(tamano_lote))
+    respuesta = {'estado': 'sin_pruebas', 'archivos': archivos, 'ejecutados': [],
+                 'salida': '', 'segundos': 0.0, 'error': None, 'codigo': 5}
 
-    if resultado['codigo'] == 1:
-        respuesta = dict(resultado, estado='pruebas_fallidas')
-    elif resultado['codigo'] == 0 and temporal.exists():
-        ruta_evidencia.parent.mkdir(parents=True, exist_ok=True)
-        fusionado = fusionar_llamadas(cargar_llamadas(ruta_evidencia), cargar_llamadas(temporal))
-        ruta_evidencia.write_text(json.dumps(fusionado, ensure_ascii=False, indent=2), encoding='utf-8')
-        respuesta = dict(resultado, estado='actualizada')
-    elif resultado['codigo'] == 5:
-        respuesta = dict(resultado, estado='sin_pruebas')
-    else:
-        respuesta = dict(resultado, estado='no_ejecutable')
+    for inicio in range(0, len(archivos), tamano_lote):
+        restante = tiempo_limite - respuesta['segundos']
+        if restante <= 0:
+            respuesta.update(estado='no_ejecutable', codigo=None,
+                             error=f'tiempo agotado tras {round(respuesta["segundos"], 1)}s')
+            break
+        lote = archivos[inicio:inicio + tamano_lote]
+        resultado = ejecutar_pruebas_relacionadas(lote, temporal, raiz, restante)
+        respuesta['segundos'] = round(respuesta['segundos'] + (resultado.get('segundos') or 0.0), 1)
+        respuesta['ejecutados'].extend(lote)
+        respuesta['salida'] = resultado.get('salida') or ''
+        codigo = resultado.get('codigo')
+
+        if codigo in (0, 1):
+            fusionado = _fusionar_temporal(temporal, ruta_evidencia)
+            if codigo == 1:
+                respuesta.update(estado='pruebas_fallidas', codigo=1)
+                break
+            if not fusionado:
+                respuesta.update(estado='no_ejecutable', codigo=0,
+                                 error='pytest no generó el registro de invocaciones')
+                break
+            respuesta.update(estado='actualizada', codigo=0)
+            if not funciones_sin_evidencia(funciones, ruta_evidencia):
+                break
+        elif codigo == 5:
+            continue
+        else:
+            respuesta.update(estado='no_ejecutable', codigo=codigo,
+                             error=resultado.get('error') or f'pytest terminó con código {codigo}')
+            break
 
     try:
         temporal.unlink()
@@ -345,15 +444,19 @@ def refrescar_evidencia(funciones, raiz, ruta_evidencia, tiempo_limite=TIEMPO_LI
 
 
 def refrescar_evidencia_completa(funciones, raiz, ruta_evidencia, tiempo_limite=TIEMPO_LIMITE_SEGUNDOS):
-    """Refresca la evidencia y, si aún falta alguna función, amplía la búsqueda una vez."""
+    """Refresca la evidencia y, si aún falta alguna función, amplía la búsqueda una vez.
+
+    Ambas pasadas comparten el mismo presupuesto de tiempo.
+    """
     pasos = [refrescar_evidencia(funciones, raiz, ruta_evidencia, tiempo_limite)]
     if pasos[0]['estado'] != 'actualizada':
         return pasos
 
     pendientes = funciones_sin_evidencia(funciones, ruta_evidencia)
-    if pendientes:
+    restante = tiempo_limite - (pasos[0].get('segundos') or 0.0)
+    if pendientes and restante > 0:
         segundo = refrescar_evidencia(
-            pendientes, raiz, ruta_evidencia, tiempo_limite,
+            pendientes, raiz, ruta_evidencia, restante,
             ampliar=True, excluir=pasos[0]['archivos'],
         )
         pasos.append(segundo)
@@ -441,6 +544,16 @@ def _resumen_pytest(salida, maximo=12):
     return '\n'.join(lineas[-maximo:])
 
 
+def pruebas_fallidas_en_salida(salida):
+    """Extrae los nodeid que pytest reporta como FAILED o ERROR, sin repetirlos."""
+    vistos = []
+    for linea in (salida or '').splitlines():
+        coincidencia = re.match(r'^(?:SUB)?(?:FAILED|ERROR)(?:\([^)]*\))?\s+(\S+)', linea.strip())
+        if coincidencia and coincidencia.group(1) not in vistos:
+            vistos.append(coincidencia.group(1))
+    return vistos
+
+
 def main(argumentos=None):
     """Punto de entrada de línea de comandos."""
     parser = argparse.ArgumentParser(
@@ -472,19 +585,24 @@ def main(argumentos=None):
     parser.add_argument(
         '--tiempo-limite',
         type=int,
-        default=TIEMPO_LIMITE_SEGUNDOS,
-        help='Segundos máximos para la corrida focalizada de pytest.',
+        default=None,
+        help=(f'Segundos máximos para la corrida focalizada de pytest '
+              f'(por defecto {VARIABLE_TIEMPO} o {TIEMPO_LIMITE_SEGUNDOS}).'),
     )
 
     args = parser.parse_args(argumentos)
     raiz = Path(args.raiz).resolve()
+    tiempo_limite = args.tiempo_limite if args.tiempo_limite else tiempo_limite_por_defecto()
+    refresco_incompleto = None
 
     diff_texto = obtener_diff_git(referencia=args.commit, en_stage=args.cached)
     if not diff_texto:
         print('ℹ️ No se detectaron cambios en el diff especificado.')
         return 0
 
-    funciones = extraer_funciones_nuevas_diff(diff_texto)
+    funciones, movidas = separar_funciones_movidas(extraer_funciones_nuevas_diff(diff_texto), diff_texto)
+    if movidas:
+        print(f'ℹ️ {len(movidas)} función(es) movida(s) con la misma firma: se omiten (refactor, no código nuevo).')
     if not funciones:
         print('✅ No se detectaron funciones nuevas en el código de producción.')
         return 0
@@ -496,18 +614,24 @@ def main(argumentos=None):
         motivos = motivos_evidencia_desactualizada(funciones, ruta_llamadas, raiz)
         if motivos:
             print(f'🔄 El registro de ejecución no cubre este cambio: {motivos[0]}')
-            pasos = refrescar_evidencia_completa(funciones, raiz, ruta_llamadas, args.tiempo_limite)
+            pasos = refrescar_evidencia_completa(funciones, raiz, ruta_llamadas, tiempo_limite)
             for indice, paso in enumerate(pasos):
                 if paso['estado'] == 'actualizada':
                     detalle = ' (búsqueda ampliada)' if indice else ''
+                    ejecutados = len(paso.get('ejecutados') or paso['archivos'])
                     print(
-                        f"   {len(paso['archivos'])} archivo(s) de prueba ejecutados en "
+                        f"   {ejecutados} archivo(s) de prueba ejecutados en "
                         f"{paso['segundos']}s{detalle}."
                     )
                     if indice == 0:
                         print(f'   Registro actualizado en {ruta_llamadas.as_posix()}.')
                 elif paso['estado'] == 'pruebas_fallidas':
                     print(_resumen_pytest(paso['salida']))
+                    fallidas = pruebas_fallidas_en_salida(paso['salida'])
+                    if fallidas:
+                        print('\nPruebas fallidas:')
+                        for nodeid in fallidas:
+                            print(f'  - {nodeid}')
                     print('\n❌ Las pruebas relacionadas fallaron; no se puede certificar la Regla 5.0.')
                     print('👉 Corrige las pruebas antes de consolidar el cambio.')
                     return 1
@@ -515,8 +639,10 @@ def main(argumentos=None):
                     if indice == 0:
                         print('   No hay archivos de prueba relacionados; se verifica por referencias estáticas.')
                 else:
-                    detalle = paso.get('error') or f"pytest terminó con código {paso['codigo']}"
-                    print(f'   No se pudo ejecutar pytest ({detalle}); se verifica por referencias estáticas.')
+                    refresco_incompleto = paso.get('error') or f"pytest terminó con código {paso['codigo']}"
+                    respaldo = ('se juzga con la evidencia parcial' if ruta_llamadas.exists()
+                                else 'se verifica por referencias estáticas')
+                    print(f'   No se pudo ejecutar pytest por completo ({refresco_incompleto}); {respaldo}.')
 
     if ruta_llamadas.exists():
         verificacion = verificar_cobertura_con_llamadas(funciones, ruta_llamadas)
@@ -537,7 +663,17 @@ def main(argumentos=None):
         print(f'\n❌ REGLA 5.0 DE DEVBRAIN INCUMPLIDA: Se detectaron {len(faltantes)} función(es) sin prueba:')
         for item in faltantes:
             print(f"  - {item['archivo']}: {item['nombre']} -> '{item['linea_declaracion']}'")
-        print('\n👉 Escribe inmediatamente la prueba correspondiente con aserciones antes de consolidar el cambio.')
+        if refresco_incompleto:
+            print(
+                f'\n⚠️ La evidencia NO está actualizada ({refresco_incompleto}): algunas de estas '
+                'funciones pueden tener pruebas que no alcanzaron a ejecutarse.'
+            )
+            print(f'👉 Amplía el presupuesto con {VARIABLE_TIEMPO}=<segundos> o --tiempo-limite, '
+                  'o refresca la evidencia completa (igual que CI):')
+            print(f'   {COMANDO_EVIDENCIA_COMPLETA}')
+            print('   Si después siguen en la lista, escribe una prueba que invoque cada función por su nombre.')
+        else:
+            print('\n👉 Escribe inmediatamente la prueba correspondiente con aserciones antes de consolidar el cambio.')
         return 1
 
     print('\n✅ Calidad certificada: Todas las funciones nuevas cuentan con pruebas asociadas y aserciones.')

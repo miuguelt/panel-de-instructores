@@ -8,6 +8,7 @@ from app import db
 from app.models.ficha import Ficha
 from app.models.ficha_instructor import FichaInstructor
 from app.services.alertas import actualizar_alertas_ficha
+from app.services.evaluacion_evidencias import MAX_LONGITUD_CALIFICACION, validar_calificacion  # noqa: F401
 from app.services.aseo import ajustar_turno_por_asistencia  # noqa: F401 (los módulos lo usan vía _pkg)
 from app.services.importacion_ficha import importar_archivo  # noqa: F401 (los módulos lo usan vía _pkg)
 from app.services.ranking import actualizar_participacion_ficha
@@ -20,18 +21,12 @@ instructor_bp = Blueprint(
 )
 
 ESTADOS_FALTA = ('FALTA', 'FALTA_JUSTIFICADA', 'EXCUSA_MEDICA')
-MAX_LONGITUD_CALIFICACION = 10
 ZONA_HORARIA_BOGOTA = ZoneInfo('America/Bogota')
 
 
 def _validar_calificacion(valor, obligatoria=False):
     """Normaliza una nota y valida el límite definido por ``Entrega``."""
-    calificacion = (valor or '').strip()
-    if obligatoria and not calificacion:
-        return None, 'La nota es obligatoria.'
-    if len(calificacion) > MAX_LONGITUD_CALIFICACION:
-        return None, f'La nota no puede superar {MAX_LONGITUD_CALIFICACION} caracteres.'
-    return calificacion or None, None
+    return validar_calificacion(valor, obligatoria=obligatoria)
 
 
 def _actualizar_resumenes_despues_de_evaluar(ficha_id):

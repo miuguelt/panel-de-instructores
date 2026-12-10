@@ -1,0 +1,103 @@
+/* =========================================
+   HISTORIAL DEL APRENDIZ — tareas, evidencias y calificación múltiple
+   Complementa a historial_aprendiz.css; consume tokens de styles.css.
+========================================= */
+
+.report-task-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .65rem .9rem; margin-bottom: 1rem; padding: .75rem .85rem; background: var(--bg-surface); border: 1px solid var(--border-divider); border-radius: var(--radius-sm); }
+.report-task-toolbar__field { display: flex; flex-direction: column; gap: .25rem; min-width: 0; }
+.report-task-toolbar__field > span { color: var(--text-muted); font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; }
+.report-task-toolbar__field--search { flex: 1 1 220px; }
+.report-task-toolbar__field--search .report-input { width: 100%; }
+.report-task-toolbar__grade { margin-left: auto; }
+.report-segmented { display: inline-flex; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); overflow: hidden; }
+.report-segmented__btn { min-height: 2.25rem; padding: .4rem .8rem; background: var(--input-bg); border: 0; color: var(--text-main); font: inherit; font-size: .76rem; font-weight: 700; cursor: pointer; }
+.report-segmented__btn + .report-segmented__btn { border-left: 1px solid var(--border-subtle); }
+.report-segmented__btn.is-active { background: var(--accent-primary); color: var(--button-on-accent); }
+.report-segmented__btn:focus-visible, .report-task-group__head:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+.report-task-list { display: flex; flex-direction: column; gap: 1rem; }
+.report-task-group { border: 0; }
+.report-task-group__head { display: flex; align-items: center; gap: .5rem; padding: .35rem 0 .55rem; border-bottom: 1px solid var(--border-divider); color: var(--text-strong); font-size: .82rem; font-weight: 800; cursor: pointer; list-style: none; }
+.report-task-group__head::-webkit-details-marker { display: none; }
+.report-task-group__head::before { content: '▾'; color: var(--text-muted); transition: transform .15s ease; }
+.report-task-group:not([open]) > .report-task-group__head::before { transform: rotate(-90deg); }
+.report-task-group__items { margin-top: .75rem; }
+.report-task-group__items, .report-task-list:not(:has(> .report-task-group)) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); align-items: start; gap: .8rem; }
+.report-task-list[data-view="lista"] .report-task-group__items, .report-task-list[data-view="lista"]:not(:has(> .report-task-group)) { grid-template-columns: 1fr; gap: .55rem; }
+
+.report-task-card { display: flex; flex-direction: column; gap: .55rem; min-width: 0; border-left: 4px solid var(--border-subtle); transition: border-color .15s ease, box-shadow .15s ease; }
+.report-task-card[hidden], .report-task-select[hidden], .report-task-grade[hidden], .report-bulk-bar[hidden], .report-bulk-bar__error[hidden] { display: none !important; }
+.report-task-card--success { border-left-color: var(--success); }
+.report-task-card--warning { border-left-color: var(--warning); }
+.report-task-card--danger { border-left-color: var(--danger); }
+.report-task-card.is-selected { border-color: var(--accent-primary); box-shadow: 0 0 0 2px var(--accent-primary); }
+.report-task-card__head { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; }
+.report-task-card__head .report-code { flex: 1 1 auto; min-width: 0; }
+.report-task-card h3 { margin: 0; font-size: .95rem; line-height: 1.3; }
+.report-task-link { color: var(--text-strong); text-decoration: none; }
+.report-task-link:hover { color: var(--accent-primary); text-decoration: underline; }
+.report-task-card__desc { margin: 0; color: var(--text-main); font-size: .8rem; line-height: 1.45; }
+.report-task-badges { display: flex; flex-wrap: wrap; gap: .35rem; }
+.report-task-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: auto; padding-top: .2rem; }
+.report-task-card__facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; margin: 0; }
+.report-task-card__facts div { min-width: 0; padding: .4rem .45rem; background: var(--bg-card); border: 1px solid var(--border-divider); border-radius: var(--radius-sm); }
+.report-task-card__facts dt { color: var(--text-muted); font-size: .62rem; font-weight: 800; text-transform: uppercase; }
+.report-task-card__facts dd { margin: .15rem 0 0; color: var(--text-strong); font-size: .72rem; font-weight: 700; overflow-wrap: break-word; }
+.report-task-grade-value { color: var(--accent-primary) !important; font-size: .9rem !important; }
+.report-task-list[data-view="tarjetas"] .report-task-card__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.report-task-list[data-view="lista"] .report-task-card { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.4fr) auto; grid-template-areas: "head facts actions" "title facts actions" "feedback feedback feedback" "grade grade grade"; align-items: center; gap: .35rem 1rem; padding: .7rem .85rem; }
+.report-task-list[data-view="lista"] .report-task-card__head { grid-area: head; }
+.report-task-list[data-view="lista"] .report-task-card h3 { grid-area: title; font-size: .88rem; }
+.report-task-list[data-view="lista"] .report-task-card__desc { display: none; }
+.report-task-list[data-view="lista"] .report-task-card__facts { grid-area: facts; }
+.report-task-list[data-view="lista"] .report-task-actions { grid-area: actions; margin: 0; padding: 0; justify-content: flex-end; }
+.report-task-list[data-view="lista"] .report-feedback { grid-area: feedback; }
+.report-task-list[data-view="lista"] .report-task-grade { grid-area: grade; }
+
+.report-task-select { display: inline-flex; align-items: center; }
+.report-task-select input { width: 1.15rem; height: 1.15rem; accent-color: var(--accent-primary); cursor: pointer; }
+.report-task-grade { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: .5rem; margin: 0; padding: .7rem; background: var(--bg-card); border: 1px dashed var(--accent-primary); border-radius: var(--radius-sm); }
+.report-task-grade label { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+.report-task-grade label > span { color: var(--text-muted); font-size: .66rem; font-weight: 800; text-transform: uppercase; }
+.report-task-grade .report-input { width: 100%; }
+.report-task-grade__wide, .report-task-grade__warn { grid-column: 1 / -1; }
+.report-task-grade__warn { margin: 0; color: var(--text-strong); font-size: .74rem; font-weight: 700; }
+.report-task-grade textarea { resize: vertical; }
+
+.report-bulk-bar { position: sticky; bottom: .75rem; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1rem; margin-top: 1rem; padding: .8rem 1rem; background: var(--bg-card); border: 1px solid var(--accent-primary); border-radius: var(--radius-sm); box-shadow: var(--shadow-lg); }
+.report-bulk-bar__status { display: flex; flex-direction: column; gap: .15rem; }
+.report-bulk-bar__status strong { color: var(--text-strong); font-size: .85rem; }
+.report-bulk-bar__links { display: flex; flex-wrap: wrap; gap: .25rem; }
+.report-bulk-bar__common { flex: 1 1 420px; min-width: 0; }
+.report-bulk-bar__common > summary { color: var(--accent-primary); font-size: .78rem; font-weight: 800; cursor: pointer; }
+.report-bulk-bar__common-fields { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; }
+.report-bulk-bar__common[open] > summary + .report-bulk-bar__common-fields { margin-top: .45rem; }
+.report-bulk-bar__common .report-input { flex: 0 1 140px; }
+@media (min-width: 761px) {
+    .report-bulk-bar__common > summary { display: none; }
+    .report-bulk-bar__common[open] > summary + .report-bulk-bar__common-fields { margin-top: 0; }
+}
+.report-bulk-bar__common .report-bulk-bar__feedback { flex: 1 1 200px; }
+.report-bulk-bar__actions { display: flex; gap: .45rem; margin-left: auto; }
+.report-bulk-bar__error { flex-basis: 100%; margin: 0; color: var(--danger); font-size: .78rem; font-weight: 700; }
+.report-feedback { grid-column: 1 / -1; display: flex; flex-direction: column; gap: .25rem; padding: .7rem .8rem; background: var(--bg-card); border-left: 3px solid var(--info); border-radius: var(--radius-sm); }
+.report-feedback strong { color: var(--text-strong); font-size: .75rem; } .report-feedback span { color: var(--text-main); font-size: .78rem; }
+
+@media (max-width: 760px) {
+    .report-task-card__facts, .report-task-list[data-view="tarjetas"] .report-task-card__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .report-task-list[data-view="lista"] .report-task-card { grid-template-columns: 1fr; grid-template-areas: "head" "title" "facts" "actions" "feedback" "grade"; }
+    .report-task-list[data-view="lista"] .report-task-actions { justify-content: flex-start; }
+    .report-task-toolbar__grade, .report-bulk-bar__actions { margin-left: 0; }
+    .report-task-grade { grid-template-columns: 1fr; }
+    .report-bulk-bar { bottom: .5rem; gap: .4rem .6rem; padding: .6rem .7rem; }
+    .report-bulk-bar__status { flex: 1 1 100%; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+    .report-bulk-bar__common { flex-basis: 100%; }
+    .report-bulk-bar__common-fields .report-input, .report-bulk-bar__common-fields .btn { flex: 1 1 100%; }
+    .report-bulk-bar__actions { flex: 1 1 100%; justify-content: flex-end; }
+}
+@media print {
+    .report-task-card { break-inside: avoid; }
+    .report-task-group__items { display: block; }
+    .report-task-group__items > .report-task-card { margin-bottom: .5rem; }
+}

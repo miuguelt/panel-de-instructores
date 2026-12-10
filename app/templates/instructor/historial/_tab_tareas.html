@@ -1,0 +1,193 @@
+{# ==================== TAB 4: TAREAS Y EVIDENCIAS ==================== #}
+<section id="report-tasks" class="report-panel" role="tabpanel" hidden>
+    {% set todas_tareas = tareas_estado + tareas_grupales %}
+    {% set calificables = todas_tareas|selectattr('puede_gestionar')|selectattr('entrega')|list %}
+    <section class="report-section report-section--intro">
+        <div class="report-section-heading">
+            <div>
+                <span class="report-eyebrow">Evidencias de aprendizaje</span>
+                <h2>Tareas, entregas y revisión directa</h2>
+                <p>Agrupa y ordena las tareas como prefieras, revisa cada evidencia y califica varias a la vez sin salir del expediente.</p>
+            </div>
+            <a href="{{ url_for('instructor.tareas', ficha_id=ficha.id) }}" class="btn btn-sm btn-outline no-print">Ir al tablero de tareas →</a>
+        </div>
+        <div class="report-subnav no-print" role="group" aria-label="Filtrar tareas por estado">
+            <button type="button" class="report-chip is-active" data-task-filter="todas" aria-pressed="true">Todas <span data-task-count="todas">({{ todas_tareas|length }})</span></button>
+            <button type="button" class="report-chip" data-task-filter="pendientes" aria-pressed="false">Pendientes / ajustes <span data-task-count="pendientes">({{ todas_tareas|selectattr('estado', 'in', ['pendiente', 'vencida', 'correccion'])|list|length }})</span></button>
+            <button type="button" class="report-chip" data-task-filter="entregadas" aria-pressed="false">Entregadas <span data-task-count="entregadas">({{ todas_tareas|selectattr('estado', 'in', ['entregada', 'retraso'])|list|length }})</span></button>
+            <button type="button" class="report-chip" data-task-filter="sin-calificar" aria-pressed="false">Por calificar <span data-task-count="sin-calificar">({{ calificables|rejectattr('entrega.calificada')|list|length }})</span></button>
+            {% if tareas_grupales %}
+            <button type="button" class="report-chip" data-task-filter="grupales" aria-pressed="false">Grupales <span data-task-count="grupales">({{ tareas_grupales|length }})</span></button>
+            {% endif %}
+        </div>
+    </section>
+
+    <div class="report-stat-grid report-stat-grid--five">
+        <div class="report-stat"><span>Asignadas</span><strong>{{ tareas_resumen.total }}</strong><small>actividades individuales</small></div>
+        <div class="report-stat report-stat--success"><span>Entregadas</span><strong>{{ tareas_resumen.entregas }}</strong><small>{{ tareas_resumen.pct_entrega }}% del total</small></div>
+        <div class="report-stat report-stat--info"><span>A tiempo</span><strong>{{ tareas_resumen.a_tiempo }}</strong><small>{{ tareas_resumen.pct_a_tiempo }}% del total</small></div>
+        <div class="report-stat report-stat--warning"><span>Pendientes</span><strong>{{ tareas_resumen.pendientes + tareas_resumen.vencidas }}</strong><small>pendientes o vencidas</small></div>
+        <div class="report-stat report-stat--accent"><span>Promedio</span><strong>{{ tareas_resumen.promedio if tareas_resumen.promedio is not none else '—' }}</strong><small>{{ tareas_resumen.calificadas }} calificadas</small></div>
+    </div>
+
+    <section class="report-section" data-task-board>
+        <div class="report-section-heading"><div><span class="report-eyebrow">Actividades individuales y grupales</span><h2>Estado y acciones por tarea</h2></div></div>
+        {% if todas_tareas %}
+        <div class="report-task-toolbar no-print" role="group" aria-label="Organizar tareas">
+            <label class="report-task-toolbar__field report-task-toolbar__field--search">
+                <span>Buscar</span>
+                <input type="search" class="report-input" data-task-search placeholder="Título de la tarea…" autocomplete="off">
+            </label>
+            <label class="report-task-toolbar__field">
+                <span>Agrupar por</span>
+                <select class="report-input" data-task-group-by>
+                    <option value="estado">Estado</option>
+                    <option value="corte">Trimestre o corte</option>
+                    <option value="tipo">Individual o grupal</option>
+                    <option value="mes">Mes de la fecha límite</option>
+                    <option value="ninguno">Sin agrupar</option>
+                </select>
+            </label>
+            <label class="report-task-toolbar__field">
+                <span>Ordenar por</span>
+                <select class="report-input" data-task-sort>
+                    <option value="limite-asc">Fecha límite: más antigua primero</option>
+                    <option value="limite-desc">Fecha límite: más reciente primero</option>
+                    <option value="titulo">Título (A-Z)</option>
+                    <option value="nota-desc">Calificación: mayor primero</option>
+                    <option value="nota-asc">Calificación: menor primero</option>
+                </select>
+            </label>
+            <div class="report-task-toolbar__field">
+                <span id="report-task-view-label">Vista</span>
+                <div class="report-segmented" role="group" aria-labelledby="report-task-view-label">
+                    <button type="button" class="report-segmented__btn is-active" data-task-view="tarjetas" aria-pressed="true">Tarjetas</button>
+                    <button type="button" class="report-segmented__btn" data-task-view="lista" aria-pressed="false">Lista</button>
+                </div>
+            </div>
+            {% if calificables %}
+            <button type="button" class="btn btn-sm btn-primary report-task-toolbar__grade" data-grade-toggle aria-pressed="false">Calificar varias</button>
+            {% endif %}
+        </div>
+
+        <div class="report-task-list" data-task-list data-view="tarjetas">
+            {% for item in todas_tareas %}
+            {% set task_label = {'entregada': 'Entregada a tiempo', 'retraso': 'Entregada con retraso', 'pendiente': 'Pendiente', 'vencida': 'Vencida', 'correccion': 'En corrección'}.get(item.estado, item.estado) %}
+            {% set task_tone_item = 'success' if item.estado == 'entregada' else ('danger' if item.estado in ('retraso', 'vencida') else ('warning' if item.estado in ('pendiente', 'correccion') else 'neutral')) %}
+            {% set url_revisar = url_for('instructor.ver_entregas', tarea_id=item.tarea.id) ~ ('#entrega-grupo-' ~ item.grupo.id if item.es_grupal and item.grupo else '') %}
+            {% if not item.es_grupal %}
+                {% set url_revisar = url_for('instructor.ver_entregas', tarea_id=item.tarea.id, aprendiz_id=aprendiz.id) ~ '#entrega-aprendiz-' ~ aprendiz.id %}
+            {% endif %}
+            {% set calificable = item.puede_gestionar and item.entrega %}
+            {% set ent = item.entrega %}
+            <article class="report-task-card report-task-card--{{ task_tone_item }}" data-task-card
+                data-task-estado="{{ item.estado }}"
+                data-task-grupal="{{ 'true' if item.es_grupal else 'false' }}"
+                data-task-titulo="{{ item.tarea.titulo }}"
+                data-task-corte="{{ item.tarea.corte.id if item.tarea.corte else '' }}"
+                data-task-corte-nombre="{{ item.tarea.corte.nombre if item.tarea.corte else '' }}"
+                data-task-limite="{{ item.limite_efectivo.isoformat() if item.limite_efectivo else '' }}"
+                data-task-nota="{{ ent.calificacion if ent and ent.calificacion else '' }}"
+                data-task-calificada="{{ 'true' if ent and ent.calificada else 'false' }}"
+                data-task-orden="{{ loop.index0 }}"
+                {% if calificable %}data-entrega-id="{{ ent.id }}"{% endif %}>
+                <header class="report-task-card__head">
+                    {% if calificable %}
+                    <label class="report-task-select no-print" hidden data-grade-only>
+                        <input type="checkbox" name="entrega_ids" value="{{ ent.id }}" form="form-evaluar-evidencias" data-grade-check>
+                        <span class="sr-only">Seleccionar «{{ item.tarea.titulo }}» para calificar</span>
+                    </label>
+                    {% endif %}
+                    <span class="report-code">
+                        {% if item.es_grupal %}Trabajo grupal · {{ item.grupo.nombre }}{% else %}Actividad individual{% endif %}
+                        {% if item.tarea.corte %} · {{ item.tarea.corte.nombre }}{% endif %}
+                    </span>
+                    <div class="report-task-badges">
+                        {{ status_badge(task_label, task_tone_item) }}
+                        {% if item.prorroga %}{{ status_badge('Prórroga activa', 'info') }}{% endif %}
+                        {% if item.plan %}{{ status_badge('Plan asociado', 'warning') }}{% endif %}
+                    </div>
+                </header>
+                <h3><a href="{{ url_revisar }}" class="report-task-link">{{ item.tarea.titulo }}</a></h3>
+                <p class="report-task-card__desc">{{ item.tarea.descripcion or 'Sin descripción registrada.' }}</p>
+                <dl class="report-task-card__facts">
+                    <div><dt>Fecha límite</dt><dd>{{ item.limite_efectivo.strftime('%d/%m/%Y %H:%M') if item.limite_efectivo else 'Sin fecha' }}</dd></div>
+                    <div><dt>Entrega</dt><dd>{{ ent.fecha_entrega.strftime('%d/%m/%Y %H:%M') if ent and ent.fecha_entrega else 'No entregada' }}</dd></div>
+                    <div><dt>Calificación</dt><dd class="{{ 'report-task-grade-value' if ent and ent.calificacion else '' }}">{{ ent.calificacion if ent and ent.calificacion else 'Sin calificar' }}</dd></div>
+                    <div><dt>Evidencia</dt><dd>{% if ent and ent.archivo_url %}Archivo cargado{% elif ent and ent.enlace_repositorio %}Enlace registrado{% else %}Sin archivo{% endif %}</dd></div>
+                </dl>
+                {% if ent and ent.feedback %}<div class="report-feedback"><strong>Retroalimentación</strong><span>{{ ent.feedback }}</span></div>{% endif %}
+                <div class="report-task-actions no-print">
+                    <a href="{{ url_revisar }}" class="btn btn-xs btn-outline">Revisar en la tarea →</a>
+                    {% if ent and ent.archivo_url %}
+                    <a href="{{ url_for('instructor.descargar_archivo_entrega', entrega_id=ent.id) }}" class="btn btn-xs btn-outline">Descargar evidencia</a>
+                    {% endif %}
+                    {% if ent and ent.enlace_repositorio and ent.enlace_repositorio.strip() %}
+                    {% set repo_link = ent.enlace_repositorio.strip() %}
+                    <a href="{{ repo_link if repo_link.startswith('http') else 'https://' ~ repo_link }}" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-outline">Abrir enlace ↗</a>
+                    {% endif %}
+                    {% if not item.es_grupal %}
+                    <a href="{{ url_for('seguimiento.gestionar_planes', ficha_id=ficha.id, aprendiz_id=aprendiz.id, tarea_id=item.tarea.id) }}" class="btn btn-xs btn-ghost">Plan de mejoramiento</a>
+                    {% endif %}
+                    {% if calificable %}
+                    <button type="button" class="btn btn-xs btn-primary" data-grade-one>{{ 'Editar nota' if ent.calificada else 'Calificar' }}</button>
+                    {% endif %}
+                </div>
+                {% if calificable %}
+                <fieldset class="report-task-grade no-print" hidden data-grade-only data-grade-fields>
+                    <legend class="sr-only">Calificación de «{{ item.tarea.titulo }}»</legend>
+                    {% if item.es_grupal %}
+                    <p class="report-task-grade__warn">La nota se aplica a todo el equipo «{{ item.grupo.nombre }}».</p>
+                    {% endif %}
+                    <label><span>Nota</span>
+                        <input type="text" name="calificacion_{{ ent.id }}" form="form-evaluar-evidencias" class="report-input" maxlength="10" placeholder="Ej. 4.5 o A" value="{{ ent.calificacion or '' }}" data-grade-input="calificacion" disabled>
+                    </label>
+                    <label><span>Estado</span>
+                        <select name="estado_revision_{{ ent.id }}" form="form-evaluar-evidencias" class="report-input" data-grade-input="estado_revision" disabled>
+                            <option value="aprobada" {% if ent.estado_revision != 'rechazada' %}selected{% endif %}>Aprobada</option>
+                            <option value="rechazada" {% if ent.estado_revision == 'rechazada' %}selected{% endif %}>Requiere ajustes</option>
+                        </select>
+                    </label>
+                    <label class="report-task-grade__wide"><span>Retroalimentación</span>
+                        <textarea name="feedback_{{ ent.id }}" form="form-evaluar-evidencias" class="report-input" rows="2" maxlength="500" placeholder="Retroalimentación breve" data-grade-input="feedback" disabled>{{ ent.feedback or '' }}</textarea>
+                    </label>
+                </fieldset>
+                {% endif %}
+            </article>
+            {% endfor %}
+        </div>
+        <div class="report-empty" data-task-empty hidden>Ninguna tarea coincide con el filtro o la búsqueda.</div>
+
+        {% if calificables %}
+        <form id="form-evaluar-evidencias" method="POST" action="{{ url_for('instructor.evaluar_evidencias_aprendiz', ficha_id=ficha.id, aprendiz_id=aprendiz.id) }}" class="report-bulk-bar no-print" hidden data-grade-bar>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="report-bulk-bar__status">
+                <strong aria-live="polite" data-grade-count>0 seleccionadas</strong>
+                <div class="report-bulk-bar__links">
+                    <button type="button" class="btn btn-xs btn-ghost" data-grade-select-pending>Seleccionar visibles sin calificar</button>
+                    <button type="button" class="btn btn-xs btn-ghost" data-grade-clear>Limpiar selección</button>
+                </div>
+            </div>
+            <details class="report-bulk-bar__common" data-grade-common-panel>
+                <summary>Valores comunes</summary>
+                <div class="report-bulk-bar__common-fields" role="group" aria-label="Valores comunes para las evidencias seleccionadas">
+                    <input type="text" class="report-input" maxlength="10" placeholder="Nota común" aria-label="Nota común" data-grade-common="calificacion">
+                    <select class="report-input" aria-label="Estado común" data-grade-common="estado_revision">
+                    <option value="">Estado (sin cambio)</option>
+                    <option value="aprobada">Aprobada</option>
+                    <option value="rechazada">Requiere ajustes</option>
+                </select>
+                    <input type="text" class="report-input report-bulk-bar__feedback" maxlength="500" placeholder="Retroalimentación común (opcional)" aria-label="Retroalimentación común" data-grade-common="feedback">
+                <button type="button" class="btn btn-sm btn-outline" data-grade-apply>Aplicar a seleccionadas</button>
+                </div>
+            </details>
+            <div class="report-bulk-bar__actions">
+                <button type="button" class="btn btn-sm btn-ghost" data-grade-cancel>Cancelar</button>
+                <button type="submit" class="btn btn-sm btn-primary" data-grade-submit disabled>Guardar calificaciones</button>
+            </div>
+            <p class="report-bulk-bar__error" role="alert" data-grade-error hidden></p>
+        </form>
+        {% endif %}
+        {% else %}<div class="report-empty">No hay tareas asignadas en esta ficha.</div>{% endif %}
+    </section>
+</section>

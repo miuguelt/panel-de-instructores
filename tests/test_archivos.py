@@ -312,7 +312,24 @@ class ArchivosTestCase(unittest.TestCase):
             mimetype_de('xlsx'),
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         )
+        self.assertEqual(mimetype_de('xls'), 'application/vnd.ms-excel')
         self.assertEqual(mimetype_de('desconocida'), 'application/octet-stream')
+
+    def test_validar_mime_acepta_alias_de_windows_y_office(self):
+        from werkzeug.datastructures import FileStorage
+
+        casos = [
+            ('reporte.xls', 'application/x-excel', b''),
+            ('reporte.xls', 'application/msexcel', b''),
+            ('reporte.xls', 'application/vnd.ms-office', b''),
+            ('planeacion.xlsx', 'application/vnd.ms-office', b''),
+            ('programa.pdf', 'application/x-pdf', b''),
+            ('evidencia.rar', 'application/x-rar', b''),
+        ]
+        for nombre, mime, datos in casos:
+            archivo = FileStorage(stream=BytesIO(datos), filename=nombre, content_type=mime)
+            ext = nombre.rsplit('.', 1)[-1]
+            ArchivoService.validar_mime(archivo, ext)
 
     def test_health_reporta_el_estado_del_volumen(self):
         datos = self.cliente.get('/health?uploads=1').get_json()

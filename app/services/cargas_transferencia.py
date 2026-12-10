@@ -65,7 +65,7 @@ def iniciar_carga(datos, clave=None):
     if clave is not None and (not isinstance(clave, str) or not re.fullmatch(r'[a-zA-Z0-9_-]{1,150}', clave)):
         raise ErrorCarga('clave_invalida', 'La identificación del intento de carga no es válida.')
     identificador = hashlib.sha256((propietario + ':' + clave).encode()).hexdigest()[:32] if clave else uuid4().hex
-    with bloquear('reservas'):
+    with bloquear('reservas', espera_segundos=2.0):
         ahora = utc_now()
         existente = db.session.get(CargaArchivo, identificador, populate_existing=True)
         if existente:

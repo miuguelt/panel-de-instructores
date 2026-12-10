@@ -565,6 +565,53 @@ class ImportacionFichaTestCase(unittest.TestCase):
         self.assertEqual(modal['aprendices_pendientes'][0]['documento'], '102')
         self.assertEqual(modal['aprendices_pendientes'][0]['pendientes'], 1)
 
+    def test_resumen_importacion_texto_y_formatear_detalle_archivo(self):
+        from app.services.importacion_ficha import formatear_detalle_archivo, resumen_importacion_texto
+
+        resumen = resumen_importacion_texto({
+            'nuevos': 2,
+            'juicios_nuevos': 5,
+            'juicios_repetidos': 10,
+        })
+        self.assertEqual(
+            resumen,
+            '2 aprendices nuevos · 5 juicios evaluativos incorporados · 10 juicios ya estaban en el historial.',
+        )
+        json_legado = (
+            '{"nuevos": 0, "actualizados": 0, "juicios_nuevos": 0, '
+            '"juicios_actualizados": 0, "juicios_repetidos": 2025, "sesiones_creadas": 0, '
+            '"resumen_modal": {"aprendices_pendientes": [{"documento": "123"}]}}'
+        )
+        self.assertEqual(
+            formatear_detalle_archivo(json_legado),
+            '2025 juicios evaluativos verificados y conservados al día.',
+        )
+        self.assertEqual(formatear_detalle_archivo('Carga manual verificada'), 'Carga manual verificada')
+        self.assertEqual(formatear_detalle_archivo(''), '')
+
+    def test_encabezado_nombres_plural_y_reporte_html_xls(self):
+        html = (
+            '<html><body><table>'
+            f'<tr><td>Ficha de Caracterización:</td><td>{self.ficha.codigo}</td></tr>'
+            f'<tr><td>Código:</td><td>{self.ficha.codigo_programa or "228118"}</td></tr>'
+            f'<tr><td>Denominación:</td><td>{self.ficha.nombre_programa}</td></tr>'
+            '<tr><th>Tipo de Documento</th><th>Número de Documento</th><th>Nombres</th>'
+            '<th>Apellidos</th><th>Estado</th><th>Competencia</th>'
+            '<th>Resultado de Aprendizaje</th><th>Juicio de Evaluación</th>'
+            '<th>Fecha y Hora del Juicio Evaluativo</th><th>Funcionario</th></tr>'
+            '<tr><td>CC</td><td>1099001122</td><td>Laura</td><td>Martínez</td>'
+            '<td>EN FORMACION</td><td>Comp 1</td><td>RAP 1</td><td>APROBADO</td>'
+            '<td>20/04/2026 10:00</td><td>CC 123 - Docente</td></tr>'
+            '</table></body></html>'
+        ).encode('utf-8')
+        archivo = FileStorage(stream=BytesIO(html), filename='Reporte_HTML.xls')
+        resultado = importar_archivo(archivo, self.ficha, self.a.id)
+        db.session.commit()
+        self.assertEqual(resultado['nuevos'], 1)
+        self.assertEqual(resultado['juicios_nuevos'], 1)
+        aprendiz = Aprendiz.query.filter_by(documento='1099001122', ficha_id=self.ficha.id).one()
+        self.assertEqual(aprendiz.nombre, 'Laura')
+
 
 if __name__ == '__main__':
     unittest.main()

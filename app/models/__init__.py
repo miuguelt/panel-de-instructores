@@ -34,6 +34,7 @@ from app.models.aseo import (
     TurnoAseo,
 )
 from app.models.material import MaterialFicha
+from app.models.correo_pendiente import CorreoPendiente
 from app.models.importacion import ImportacionJob
 from app.models.carga import CargaArchivo, EnvioCarga
 from app.models.archivo_ficha import (
@@ -79,7 +80,7 @@ __all__ = [
     'FichaInstructor', 'JuicioEvaluativo', 'JuicioEvaluativoInstructor',
     'FichaCompetenciaSeleccionada', 'FichaCompetenciaProgramacion',
     'ConfiguracionAseo', 'ContadorAseo', 'TurnoAseo', 'IntercambioAseo',
-    'MaterialFicha', 'ImportacionJob', 'ArchivoFichaVersion', 'CargaArchivo', 'EnvioCarga',
+    'MaterialFicha', 'CorreoPendiente', 'ImportacionJob', 'ArchivoFichaVersion', 'CargaArchivo', 'EnvioCarga',
     'TIPO_PLANEACION', 'TIPO_REPORTE_JUICIOS', 'TIPO_PROGRAMA', 'ETIQUETAS_TIPO', 'NotaObservador',
     'ResultadoCalculadoFicha',
     'ActaFicha',

@@ -1,6 +1,7 @@
 from flask import Blueprint, abort, render_template, request, redirect, url_for, flash, current_app
 from flask_login import login_required, current_user
 from sqlalchemy import func
+from sqlalchemy.orm import selectinload
 from sqlalchemy.exc import SQLAlchemyError
 from app import db
 from app.models.ficha import Ficha
@@ -27,7 +28,13 @@ def listar_grupos(ficha_id):
         abort(404)
 
     # Obtener grupos activos
-    grupos = Grupo.query.filter_by(ficha_id=ficha_id, activo=True).order_by(Grupo.creado_en.desc()).all()
+    # selectinload: la plantilla recorre grupo.aprendices de cada tarjeta.
+    grupos = (
+        Grupo.query.options(selectinload(Grupo.aprendices))
+        .filter_by(ficha_id=ficha_id, activo=True)
+        .order_by(Grupo.creado_en.desc())
+        .all()
+    )
     
     # Aprendices disponibles para agrupar
     aprendices = (

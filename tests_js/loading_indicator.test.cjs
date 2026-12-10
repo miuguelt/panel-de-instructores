@@ -3,6 +3,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 
+const setTimeoutOriginal = global.setTimeout;
+const clearTimeoutOriginal = global.clearTimeout;
+test.after(() => {
+    global.setTimeout = setTimeoutOriginal;
+    global.clearTimeout = clearTimeoutOriginal;
+});
+
 const loadingScriptPath = path.resolve(__dirname, '../app/static/js/loading-indicator.js');
 const baseTemplatePath = path.resolve(__dirname, '../app/templates/base.html');
 const loadingStylesPath = path.resolve(__dirname, '../app/static/css/loading-indicator.css');
@@ -47,13 +54,35 @@ function crearEntorno(readyState = 'interactive') {
         }
     };
 
+    const temporizadores = new Map();
+    let siguienteId = 1;
+    let ahora = 0;
+    const reloj = {
+        pendientes() { return temporizadores.size; },
+        avanzar(ms) {
+            ahora += ms;
+            for (const [id, temporizador] of [...temporizadores]) {
+                if (temporizador.vence <= ahora && temporizadores.has(id)) {
+                    temporizadores.delete(id);
+                    temporizador.callback();
+                }
+            }
+        }
+    };
+
     global.document = document;
     global.window = window;
     global.URL = URL;
     global.queueMicrotask = queueMicrotask;
+    global.setTimeout = (callback, ms) => {
+        const id = siguienteId++;
+        temporizadores.set(id, { callback, vence: ahora + ms });
+        return id;
+    };
+    global.clearTimeout = (id) => { temporizadores.delete(id); };
     delete require.cache[require.resolve(loadingScriptPath)];
     require(loadingScriptPath);
-    return { document, window, indicador, body };
+    return { document, window, indicador, body, reloj };
 }
 
 function crearEnlace(href, opciones = {}) {
@@ -128,7 +157,7 @@ test('el indicador se oculta cuando termina la carga inicial del documento', () 
     assert.equal(entorno.body.getAttribute('aria-busy'), 'false');
 });
 
-test('muestra y bloquea la interfaz al abrir una ruta interna', async () => {
+test('muestra y bloquea la interfaz solo si la ruta interna tarda en abrir', async () => {
     const entorno = crearEntorno();
     const evento = {
         target: objetivo(crearEnlace('/instructor/fichas')),
@@ -139,6 +168,10 @@ test('muestra y bloquea la interfaz al abrir una ruta interna', async () => {
     entorno.document.emitir('click', evento);
     await vaciarMicrotareas();
 
+    assert.equal(entorno.indicador.hidden, true, 'una navegación rápida no debe bloquear la pantalla');
+    entorno.reloj.avanzar(1199);
+    assert.equal(entorno.indicador.hidden, true);
+    entorno.reloj.avanzar(1);
     assert.equal(entorno.indicador.hidden, false);
     assert.equal(entorno.indicador.getAttribute('aria-hidden'), 'false');
     assert.equal(entorno.body.getAttribute('aria-busy'), 'true');
@@ -182,6 +215,7 @@ test('no bloquea interacciones que no navegan dentro de la aplicación', async (
             defaultPrevented: caso.defaultPrevented ?? false
         });
         await vaciarMicrotareas();
+        entorno.reloj.avanzar(5000);
         assert.equal(entorno.indicador.hidden, true);
     }
 });
@@ -197,8 +231,57 @@ test('muestra el indicador al enviar formularios de la aplicación', async () =>
     entorno.document.emitir('submit', { target: objetivo(null, formulario), defaultPrevented: false });
     await vaciarMicrotareas();
 
+    assert.equal(entorno.indicador.hidden, true);
+    entorno.reloj.avanzar(600);
     assert.equal(entorno.indicador.hidden, false);
     assert.equal(entorno.body.getAttribute('aria-busy'), 'true');
+});
+
+test('muestra el indicador de inmediato en formularios marcados como largos', async () => {
+    const entorno = crearEntorno();
+    const formulario = {
+        target: '',
+        getAttribute(nombre) {
+            if (nombre === 'method') return 'post';
+            if (nombre === 'data-loading') return 'inmediato';
+            return null;
+        },
+        hasAttribute() { return false; }
+    };
+
+    entorno.document.emitir('submit', { target: objetivo(null, formulario), defaultPrevented: false });
+    await vaciarMicrotareas();
+
+    assert.equal(entorno.indicador.hidden, false);
+});
+
+test('cancela el indicador pendiente cuando la página se descarga antes del retardo', async () => {
+    const entorno = crearEntorno();
+    entorno.document.emitir('click', {
+        target: objetivo(crearEnlace('/instructor/fichas')), button: 0, defaultPrevented: false
+    });
+    await vaciarMicrotareas();
+    assert.equal(entorno.reloj.pendientes(), 1);
+
+    entorno.window.emitir('pagehide');
+    assert.equal(entorno.reloj.pendientes(), 0);
+    entorno.reloj.avanzar(5000);
+    assert.equal(entorno.indicador.hidden, true);
+});
+
+test('no duplica temporizadores con clics repetidos', async () => {
+    const entorno = crearEntorno();
+    const evento = () => ({
+        target: objetivo(crearEnlace('/instructor/fichas')), button: 0, defaultPrevented: false
+    });
+    entorno.document.emitir('click', evento());
+    entorno.document.emitir('click', evento());
+    await vaciarMicrotareas();
+    assert.equal(entorno.reloj.pendientes(), 1);
+    entorno.reloj.avanzar(1200);
+    entorno.document.emitir('click', evento());
+    await vaciarMicrotareas();
+    assert.equal(entorno.reloj.pendientes(), 0, 'con el indicador visible no se programa otro');
 });
 
 test('ignora envíos cancelados, de diálogo y dirigidos a otra pestaña', async () => {
@@ -229,6 +312,7 @@ test('ignora envíos cancelados, de diálogo y dirigidos a otra pestaña', async
             defaultPrevented: caso.defaultPrevented
         });
         await vaciarMicrotareas();
+        entorno.reloj.avanzar(5000);
         assert.equal(entorno.indicador.hidden, true);
     }
 });
@@ -254,6 +338,8 @@ test('mantiene el indicador durante solicitudes simultáneas de HTMX', async () 
     entorno.document.emitir('htmx:beforeRequest', { defaultPrevented: false });
     entorno.document.emitir('htmx:beforeRequest', { defaultPrevented: false });
     await vaciarMicrotareas();
+    assert.equal(entorno.indicador.hidden, true);
+    entorno.reloj.avanzar(600);
     assert.equal(entorno.indicador.hidden, false);
 
     entorno.document.emitir('htmx:afterRequest');
@@ -275,6 +361,7 @@ test('limpia la carga al cancelar HTMX y al volver a la página', async () => {
         target: objetivo(crearEnlace('/instructor/fichas')), button: 0, defaultPrevented: false
     });
     await vaciarMicrotareas();
+    entorno.reloj.avanzar(1200);
     assert.equal(entorno.indicador.hidden, false);
     entorno.window.emitir('pageshow');
     assert.equal(entorno.indicador.hidden, true);

@@ -17,9 +17,9 @@ const pagina = `<!doctype html><html lang="es-CO"><meta charset="utf-8"><title>C
 </form><script>window.ADSO_MAX_UPLOAD_BYTES=1000;window.ADSO_MAX_REQUEST_BYTES=1500;</script><script src="/uploads.js"></script></html>`;
 
 function paginaPlaneacion() {
-    // Ejecutar el controlador vigente de planeacion.js conserva la regresión entre ambos listeners.
-    const plantilla = fs.readFileSync(path.resolve(__dirname, '../app/static/js/planeacion.js'), 'utf8');
-    const controlador = plantilla.slice(plantilla.indexOf('// 2. Drag & Drop'), plantilla.indexOf('// 3. Catálogo'));
+    // Ejecutar el controlador vigente de planeacion_carga.js conserva la regresión entre ambos listeners.
+    const controlador = fs.readFileSync(path.resolve(__dirname, '../app/static/js/planeacion_carga.js'), 'utf8')
+        + '\nif (window.PlaneacionCarga) window.PlaneacionCarga.initCargaUnificada();';
     return pagina.replace('<form method=', '<form id="form-carga-unificada" method=')
         .replace('<label>Archivo <input name="archivo" type="file" accept=".zip,application/zip" required></label>',
             '<div class="pl-dropzone" data-input-target="input-planeacion"><span class="pl-dropzone-text">Seleccione la planeación</span>' +

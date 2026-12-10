@@ -37,6 +37,7 @@ from app.services.alertas import (
     vencer_planes_pendientes,
 )
 from app.services.debido_proceso import ETIQUETAS_FASE, ReglaDebidoProceso
+from app.services.importacion_jobs import refrescar_indicadores_en_lectura
 from app.services.permisos import aprendiz_de_sesion, puede_gestionar_ficha
 from app.services.seguimiento_casos import (
     DECISIONES_COMITE,
@@ -121,7 +122,9 @@ def casos_seguimiento(ficha_id):
     if not ficha:
         flash('Ficha no encontrada.', 'error')
         return redirect(url_for('instructor.fichas'))
-    actualizar_alertas_ficha(ficha_id)
+    refrescar_indicadores_en_lectura(
+        ficha_id, ficha.instructor_id, calcular=lambda: actualizar_alertas_ficha(ficha_id)
+    )
     vencer_planes_pendientes(ficha_id=ficha_id)
     asegurar_resumen_semanal(ficha)
     ahora = datetime.utcnow()

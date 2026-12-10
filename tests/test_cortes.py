@@ -2,10 +2,10 @@ from datetime import date
 
 from app import db
 from app.models import Corte, FichaInstructor, SesionAsistencia, Tarea
-from tests.test_flujos_web import FlujosWebTestCase
+from tests.test_flujos_web import FlujosWebBase
 
 
-class CortesWebTestCase(FlujosWebTestCase):
+class CortesWebTestCase(FlujosWebBase):
     def _crear_corte(self, nombre, compartido=True):
         datos = {
             'nombre_corte': nombre,

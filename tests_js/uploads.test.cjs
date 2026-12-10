@@ -279,3 +279,22 @@ test('el flujo reanudable admite el límite por archivo y conserva los campos y 
     assert.equal(form.botones[0].disabled, false);
     assert.match(form.querySelector('.upload-error').textContent, /avance/);
 });
+
+test('acepta alias MIME de Excel de Windows y distingue fallo de red antes vs después de upload.load', () => {
+    const e = entorno();
+    const formExcel = e.formulario(
+        [{ name: 'reporte.xls', size: 120, type: 'application/x-excel' }],
+        '.xls,.xlsx,application/vnd.ms-excel'
+    );
+    assert.equal(e.enviar(formExcel).defaultPrevented, true);
+    assert.equal(formExcel.querySelector('.upload-error'), null);
+    e.solicitudes.at(-1).emitir('error');
+    assert.match(formExcel.querySelector('.upload-error').textContent, /antes de completar el envío.*antes de volver/);
+
+    const formPostLoad = e.formulario([{ name: 'reporte.xls', size: 120, type: 'application/vnd.ms-excel' }], '.xls,.xlsx');
+    e.enviar(formPostLoad);
+    const xhr = e.solicitudes.at(-1);
+    xhr.upload.emitir('load');
+    xhr.emitir('error');
+    assert.match(formPostLoad.querySelector('.upload-error').textContent, /no se confirmó la carga.*antes de volver/);
+});

@@ -5,9 +5,10 @@
     display: grid;
     place-items: center;
     padding: 1rem;
+    /* A plain translucent backdrop: blur over the whole viewport is expensive
+       to paint and made every slow navigation feel heavier. */
     background: var(--modal-backdrop, rgba(15, 23, 42, 0.55));
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
+    animation: app-loading-fade-in 0.18s ease-out;
 }
 
 .app-loading-overlay[hidden] {
@@ -58,7 +59,13 @@
     to { transform: rotate(360deg); }
 }
 
+@keyframes app-loading-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+    .app-loading-overlay,
     .app-loading-spinner {
         animation: none;
     }

@@ -6,8 +6,6 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/fichas_panel.css') }}">
 {% endblock %}
 
-{% from "instructor/_ficha_acciones.html" import acciones_ficha %}
-{% from "components/_viz.html" import kpi, semaforo %}
 {% from "components/_modal_cargar_reporte.html" import modal_cargar_reporte %}
 {% block content %}
 <div class="dashboard">
@@ -21,6 +19,15 @@
         </button>
     </section>
 
+    {% set importacion_id = request.args.get('importacion_id')|int %}
+    {% if importacion_id %}
+    <div class="card" id="import-status" data-status-url="{{ url_for('instructor.estado_importacion_general', job_id=importacion_id) }}" aria-busy="true" style="margin-bottom: 1.25rem;">
+        <strong>Solicitud recibida: importación de ficha en segundo plano</strong>
+        <p id="import-status-message" class="text-muted" role="status" aria-live="polite">El reporte fue recibido y está en cola (trabajo #{{ importacion_id }}). El sistema abrirá la ficha automáticamente cuando termine.</p>
+    </div>
+    <script src="{{ url_for('static', filename='js/importaciones.js') }}" defer></script>
+    {% endif %}
+
     {% if fichas %}
     {% set activas = [] %}
     {% set terminadas = [] %}
@@ -32,50 +39,7 @@
         {% endif %}
     {% endfor %}
 
-    {% if resumen_hoy and resumen_hoy.activas %}
-    <section class="dashboard-today" aria-labelledby="dashboard-today-title">
-        <h2 id="dashboard-today-title" class="dashboard-today-title">
-            Hoy en tus fichas
-            <small>{{ resumen_hoy.con_pendientes }} de {{ resumen_hoy.activas }} fichas con pendientes</small>
-        </h2>
-        <div class="viz-grid">
-            {{ kpi('Entregas por calificar', resumen_hoy.por_calificar, estado=('warning' if resumen_hoy.por_calificar else 'success'), icono='inbox') }}
-            {{ kpi('Alertas activas', resumen_hoy.alertas, estado=('danger' if resumen_hoy.alertas else 'success'), icono='alert-triangle') }}
-            {{ kpi('Cierres próximos', resumen_hoy.cierres_proximos, estado=('warning' if resumen_hoy.cierres_proximos else 'success'), detalle='en los próximos 45 días', icono='calendar-clock') }}
-        </div>
-    </section>
-    {% endif %}
-
-    <!-- Herramientas: una sola búsqueda global y una vista persistente -->
-    <div class="dashboard-toolbar">
-        <div class="dashboard-search-wrap" role="search">
-            <span class="dashboard-search-icon" aria-hidden="true"><i data-lucide="search" class="icon-sm"></i></span>
-            <input type="search" id="dashboard-ficha-search" class="dashboard-search-input" placeholder="Buscar por código de ficha o nombre del programa..." aria-label="Buscar fichas">
-            <button type="button" class="dashboard-search-clear" id="dashboard-search-clear" aria-label="Limpiar búsqueda" hidden>×</button>
-        </div>
-        <div class="view-switcher" role="group" aria-label="Modo de visualización">
-            <button type="button" class="view-switch-btn is-active" id="view-mode-cards" title="Vista en cuadrícula de tarjetas" aria-pressed="true">
-                <i data-lucide="layout-grid" class="icon-sm" aria-hidden="true"></i> <span>Tarjetas</span>
-            </button>
-            <button type="button" class="view-switch-btn" id="view-mode-compact" title="Vista compacta en lista" aria-pressed="false">
-                <i data-lucide="list" class="icon-sm" aria-hidden="true"></i> <span>Lista compacta</span>
-            </button>
-        </div>
-        <button type="button"
-                class="btn btn-sm btn-outline dashboard-order-reset"
-                id="dashboard-order-reset"
-                {% if not tiene_orden_personalizado %}hidden{% endif %}
-                title="Volver al orden automático por urgencia">
-            <i data-lucide="rotate-ccw" class="icon-sm" aria-hidden="true"></i> <span>Orden automático</span>
-        </button>
-        <span class="dashboard-result-count" id="dashboard-result-count" aria-live="polite"></span>
-    </div>
-    <p class="dashboard-order-status sr-only" id="dashboard-order-status" role="status" aria-live="polite"></p>
-
-    <div class="dashboard-no-results" id="dashboard-no-results" hidden>
-        <strong>No encontramos fichas con esa búsqueda.</strong>
-        <button type="button" class="btn btn-sm btn-outline" id="dashboard-no-results-clear">Limpiar búsqueda</button>
-    </div>
+    {% include 'instructor/_dashboard_toolbar.html' %}
 
     {% if activas %}
     <div class="dashboard-cards" id="dashboard-cards-grid" data-orden-url="{{ url_for('instructor.guardar_orden_fichas') }}">
@@ -105,81 +69,7 @@
     </details>
     {% endif %}
 
-    <!-- Vista compacta: una fila por ficha con lo esencial -->
-    <div class="dashboard-compact-view" id="dashboard-compact-view">
-        <div class="table-responsive">
-            <table class="dashboard-compact-table" aria-label="Lista compacta de fichas">
-                <thead>
-                    <tr>
-                        <th scope="col">Ficha y programa</th>
-                        <th scope="col">Fase</th>
-                        <th scope="col">Pendientes</th>
-                        <th scope="col">Asistencia</th>
-                        <th scope="col">RAPs aprobados</th>
-                        <th scope="col">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for ficha in activas %}
-                    {% set cronograma = cronogramas[ficha.id] %}
-                    {% set extra = estadisticas_extra.get(ficha.id, {}) %}
-                    {% set fases_c = fases_fichas.get(ficha.id, {}) %}
-                    {% set raps_c = fases_c.resumen_raps if (fases_c and fases_c.resumen_raps) else none %}
-                    {% set pct_asis_c = viz_pct(extra.get('pct_asistencia')) %}
-                    {% set pct_raps_c = viz_pct(raps_c.porcentaje_aprobados if (raps_c and raps_c.total) else (extra.get('pct_juicios') if extra.get('juicios_totales') else none)) %}
-                    {% set hito_c = viz_hito(cronograma) %}
-                    <tr class="compact-ficha-row" data-ficha-id="{{ ficha.id }}" data-ficha-codigo="{{ ficha.codigo }}" data-codigo="{{ ficha.codigo }}" data-nombre="{{ ficha.nombre_programa|lower }}" data-fase="{{ cronograma.fase if cronograma else 'pendiente' }}" draggable="true">
-                        <td>
-                            <div class="compact-ficha-title-wrap">
-                                <button type="button"
-                                        class="ficha-drag-handle ficha-drag-handle--compact"
-                                        data-ficha-drag-handle
-                                        aria-label="Reordenar ficha {{ ficha.codigo }}. Arrastra o usa las flechas o la tecla Inicio para moverla."
-                                        title="Arrastra para reordenar (teclado: flechas o Inicio)">
-                                    <i data-lucide="grip-vertical" class="icon-sm" aria-hidden="true"></i>
-                                </button>
-                                <div class="compact-ficha-title">
-                                    <strong><a href="{{ url_for('instructor.vision_general', ficha_id=ficha.id) }}" class="compact-ficha-link">Ficha {{ ficha.codigo }}</a></strong>
-                                    <small>{{ ficha.nombre_programa }}</small>
-                                </div>
-                            </div>
-                        </td>
-                        <td>
-                            <div class="compact-cell-stack">
-                                {% if cronograma and cronograma.configurado %}
-                                <span class="badge badge-info">{{ cronograma.fase_label }}</span>
-                                {% if hito_c %}{{ semaforo(hito_c.estado, hito_c.texto) }}{% endif %}
-                                {% else %}
-                                <span class="badge badge-warning">Fechas pendientes</span>
-                                {% endif %}
-                            </div>
-                        </td>
-                        <td>
-                            <div class="compact-cell-stack">
-                                {% for p in viz_pendientes(extra) %}
-                                <a class="viz-pill viz-pill--{{ p.estado }}" href="{{ url_for(p.endpoint, ficha_id=ficha.id) }}">{{ p.texto }}</a>
-                                {% else %}
-                                {{ semaforo('success', 'Sin pendientes') }}
-                                {% endfor %}
-                            </div>
-                        </td>
-                        <td>
-                            <span class="viz-pill viz-pill--{{ viz_estado(pct_asis_c) }}">{% if pct_asis_c is none %}Sin datos{% else %}{{ pct_asis_c }}%{% endif %}</span>
-                        </td>
-                        <td>
-                            <span class="viz-pill viz-pill--{{ viz_estado(pct_raps_c, verde=70, amarillo=50) }}">{% if pct_raps_c is none %}Sin datos{% else %}{{ pct_raps_c }}%{% endif %}</span>
-                        </td>
-                        <td>
-                            <div class="compact-actions-row">
-                                {{ acciones_ficha('compact-acciones-' ~ ficha.id, ficha) }}
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
+    {% include 'instructor/_dashboard_compacta.html' %}
 
     {% else %}
     <div class="empty-state">
@@ -195,7 +85,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/dashboard_orden.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dashboard_orden.js') }}" defer></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     // «Importar ficha» abre el diálogo; el enlace #nueva-ficha también lo abre.

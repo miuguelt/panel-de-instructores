@@ -21,6 +21,7 @@ from app.services.ranking import (
     guardar_snapshot,
     obtener_configuracion,
 )
+from app.services.importacion_jobs import refrescar_indicadores_en_lectura
 from app.services.permisos import puede_administrar_corte, puede_gestionar_ficha
 from app.services.cortes import (
     cambiar_estado_corte,
@@ -87,7 +88,15 @@ def ranking(ficha_id):
         return redirect(url_for('ranking.ranking', ficha_id=ficha_id))
     corte_id = corte.id if corte else None
 
-    actualizar_participacion_ficha(ficha_id, corte_id=corte_id)
+    if corte_id is None:
+        # The worker refreshes the general ranking snapshot and badges; the
+        # table below is computed live, so the view does not wait for it.
+        refrescar_indicadores_en_lectura(
+            ficha_id, ficha.instructor_id,
+            calcular=lambda: actualizar_participacion_ficha(ficha_id, corte_id=None),
+        )
+    else:
+        actualizar_participacion_ficha(ficha_id, corte_id=corte_id)
     filas, config = calcular_ranking(
         ficha_id, periodo=_periodo(), corte_id=corte_id
     )

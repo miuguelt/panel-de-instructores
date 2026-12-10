@@ -10247,23 +10247,34 @@ input[type="radio"] {
 }
 
 /* Transiciones fluidas de página y animaciones aceleradas por GPU */
+/* La transición entre documentos la resuelve el navegador con un cruce
+   breve. No se anima `main` en cada carga: ese "parpadeo" hacía sentir
+   lenta cualquier navegación. */
 @view-transition {
     navigation: auto;
 }
 
-main#contenido-principal {
-    animation: fadeInPage 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 0.16s;
 }
 
-@keyframes fadeInPage {
-    from {
-        opacity: 0.88;
-        transform: translateY(3px);
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation: none;
     }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
+}
+
+/* Lucide replaces each <i data-lucide> with an <svg> after the deferred script
+   runs. Reserving a box beforehand keeps text and buttons from jumping when the
+   icons appear. :where() keeps specificity at zero so any contextual size wins. */
+:where(i[data-lucide]) {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    flex: 0 0 auto;
+    vertical-align: -0.125em;
 }
 
 /* Optimización de presupuesto de renderizado (content-visibility) para listas largas */
