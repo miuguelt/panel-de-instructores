@@ -22,6 +22,7 @@ from app.models.archivo_ficha import (
 from app.models.ficha import Ficha
 from app.models.importacion import ImportacionJob
 from app.services.archivos import ArchivoDuplicado, ArchivoService, ErrorArchivo
+from app.services.asistencia import serie_asistencia
 from app.services.cortes import corte_actual, corte_visible, cortes_visibles
 from app.services.importacion_ficha import (
     ErrorImportacion,
@@ -195,9 +196,14 @@ def vision_general(ficha_id):
         corte_id=corte_sel.id if corte_sel else None,
     )
     cortes = cortes_visibles(ficha.id)
+    tendencia_asistencia = [
+        punto['pct'] for punto in serie_asistencia(ficha.id, limite=10,
+                                                   corte_id=corte_sel.id if corte_sel else None)
+    ]
 
     return render_template(
         'vision_general.html',
+        tendencia_asistencia=tendencia_asistencia,
         ficha=ficha,
         resumen=resumen,
         fases_data=resumen.get('fases_data') if resumen else None,

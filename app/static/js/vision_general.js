@@ -1,5 +1,6 @@
 /* Visión general de la ficha: el selector de corte aplica el filtro al cambiar.
- * Sin JavaScript queda visible el botón "Aplicar"; con él, el botón sobra. */
+ * Sin JavaScript queda visible el botón "Aplicar"; con él, el botón sobra.
+ * Las tarjetas con data-abrir-modal abren el diálogo indicado (p. ej. RAPs vencidos). */
 (function (global) {
     'use strict';
 
@@ -26,15 +27,36 @@
         return formularios.length;
     }
 
+    function iniciarAbrirModal(raiz, ventana) {
+        var botones = raiz.querySelectorAll('[data-abrir-modal]');
+        Array.prototype.forEach.call(botones, function (boton) {
+            boton.addEventListener('click', function () {
+                var id = boton.getAttribute('data-abrir-modal');
+                if (ventana && typeof ventana.abrirModal === 'function') {
+                    ventana.abrirModal(id);
+                    return;
+                }
+                var dialogo = raiz.getElementById(id);
+                if (dialogo && typeof dialogo.showModal === 'function') dialogo.showModal();
+            });
+        });
+        return botones.length;
+    }
+
+    function iniciar(doc) {
+        iniciarSelectorCorte(doc);
+        iniciarAbrirModal(doc, global);
+    }
+
     if (typeof module !== 'undefined' && module.exports) {
-        module.exports = { iniciarSelectorCorte: iniciarSelectorCorte };
+        module.exports = { iniciarSelectorCorte: iniciarSelectorCorte, iniciarAbrirModal: iniciarAbrirModal };
         return;
     }
 
     var doc = global.document;
     if (doc.readyState === 'loading') {
-        doc.addEventListener('DOMContentLoaded', function () { iniciarSelectorCorte(doc); });
+        doc.addEventListener('DOMContentLoaded', function () { iniciar(doc); });
     } else {
-        iniciarSelectorCorte(doc);
+        iniciar(doc);
     }
 }(typeof window !== 'undefined' ? window : globalThis));

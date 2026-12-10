@@ -2,11 +2,13 @@
 
 import re
 import unittest
+from datetime import date, datetime, timedelta
 
 from flask import render_template_string
 
 from app import create_app
 from app.services import visualizacion as viz
+from app.tyt.calculo import _tiempo
 
 
 class EstadoPorUmbralTest(unittest.TestCase):
@@ -276,6 +278,53 @@ class MacrosTest(unittest.TestCase):
     def test_sin_colores_literales(self):
         html = self.render('{{ barra(10, "x", meta=70) }}{{ dona(10, "x") }}{{ apilada([("a", 1, "danger")], "x") }}')
         self.assertIsNone(re.search(r'#[0-9a-fA-F]{3,6}\b', html))
+
+
+class LineaTiempoTest(unittest.TestCase):
+    """Diagrama de tiempos: posiciones puras y el mismo hito del 70 % que Saber TyT."""
+
+    CRONO = {'configurado': True, 'inicio_lectiva': date(2026, 1, 1), 'fin_lectiva': date(2026, 4, 10),
+             'inicio_productiva': date(2026, 4, 11), 'fin_productiva': date(2026, 4, 10) + timedelta(days=100)}
+
+    def test_tramos_hito_y_hoy(self):
+        hoy = date(2026, 2, 15)
+        linea = viz.linea_tiempo(self.CRONO, hoy)
+        tiempo = _tiempo(date(2026, 1, 1), date(2026, 4, 10), hoy)
+        self.assertEqual(linea['dias_lectiva'], 100)
+        self.assertEqual(linea['dias_productiva'], 100)
+        self.assertEqual(linea['pct_lectiva'], 50.0)
+        self.assertEqual(linea['pct_productiva'], 50.0)
+        self.assertEqual(linea['fecha_hito'], tiempo['fecha_hito'])
+        self.assertEqual(linea['fecha_hito'], date(2026, 3, 11))
+        self.assertEqual(linea['pos_hito'], 34.5)
+        self.assertEqual(linea['pos_hoy'], 22.5)
+        self.assertEqual(linea['dias_hito'], tiempo['dias_faltantes'])
+        self.assertEqual(linea['pct_tiempo_lectiva'], tiempo['porcentaje'])
+        self.assertFalse(linea['hito_alcanzado'])
+        self.assertFalse(linea['antes_de_iniciar'])
+        self.assertFalse(linea['finalizada'])
+
+    def test_acepta_fechas_con_hora(self):
+        crono = dict(self.CRONO, inicio_lectiva=datetime(2026, 1, 1, 8, 0))
+        linea = viz.linea_tiempo(crono, datetime(2026, 2, 15, 12, 0))
+        self.assertEqual(linea['pos_hoy'], 22.5)
+
+    def test_antes_de_iniciar_y_despues_de_cerrar_no_marca_hoy(self):
+        antes = viz.linea_tiempo(self.CRONO, date(2025, 12, 1))
+        self.assertIsNone(antes['pos_hoy'])
+        self.assertTrue(antes['antes_de_iniciar'])
+        despues = viz.linea_tiempo(self.CRONO, date(2027, 1, 1))
+        self.assertIsNone(despues['pos_hoy'])
+        self.assertTrue(despues['finalizada'])
+        self.assertTrue(despues['hito_alcanzado'])
+
+    def test_sin_fechas_no_inventa_el_diagrama(self):
+        self.assertIsNone(viz.linea_tiempo(None, date(2026, 1, 1)))
+        self.assertIsNone(viz.linea_tiempo({'configurado': False}, date(2026, 1, 1)))
+        self.assertIsNone(viz.linea_tiempo(self.CRONO, None))
+        self.assertIsNone(viz.linea_tiempo(dict(self.CRONO, fin_lectiva=None), date(2026, 1, 1)))
+        invertido = dict(self.CRONO, fin_productiva=date(2026, 4, 10))
+        self.assertIsNone(viz.linea_tiempo(invertido, date(2026, 1, 1)))
 
 
 if __name__ == '__main__':

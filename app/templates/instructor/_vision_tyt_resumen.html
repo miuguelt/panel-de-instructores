@@ -1,0 +1,43 @@
+{#- Resumen compacto del seguimiento Saber TyT. El detalle por aprendiz vive en tyt.detalle.
+    Requiere: ficha. Usa el global progreso_tyt (con caché por snapshot). -#}
+{% from 'tyt/_barra.html' import barra as barra_tyt %}
+{% from 'components/_viz.html' import vacio %}
+{% set tyt = progreso_tyt(ficha) %}
+<section class="vision-tyt" aria-labelledby="vision-tyt-title">
+    <div class="vision-tyt-head">
+        <h2 class="vision-section-title" id="vision-tyt-title"><i data-lucide="graduation-cap" class="icon-md" aria-hidden="true"></i> Seguimiento Saber <abbr title="Pruebas Saber TyT para técnicos y tecnólogos">TyT</abbr></h2>
+        <a class="btn btn-sm btn-outline" href="{{ url_for('tyt.detalle', ficha_id=ficha.id) }}">Ver cuánto le falta a cada aprendiz &rarr;</a>
+    </div>
+
+    {% if not tyt or tyt.error %}
+    {{ vacio('No pudimos consultar el progreso TyT', 'Vuelve a cargar la página para consultar los resultados actualizados.', url_for('instructor.vision_general', ficha_id=ficha.id), 'Reintentar', 'refresh-cw') }}
+    {% elif tyt.promedio_aprobados is none %}
+    {{ vacio('Sin resultados para calcular el avance TyT', 'Importa el reporte de juicios evaluativos para conocer la brecha de cada aprendiz.', url_for('instructor.juicios', ficha_id=ficha.id), 'Ir a juicios', 'graduation-cap') }}
+    {% else %}
+    <div class="vision-tyt-body">
+        <div class="vision-tyt-barra">
+            {{ barra_tyt('Resultados aprobados · promedio del grupo', tyt.promedio_aprobados) }}
+        </div>
+        <ul class="vision-tyt-facts" role="list">
+            <li class="tyt-fact-item tyt-fact-item--warning">
+                <div class="tyt-fact-text">
+                    <strong>{{ tyt.pendientes_evaluacion }}</strong>
+                    <span>{{ 'aprendiz por llegar' if tyt.pendientes_evaluacion == 1 else 'aprendices por llegar' }} al 70 % evaluado</span>
+                </div>
+            </li>
+            <li class="tyt-fact-item tyt-fact-item--info">
+                <div class="tyt-fact-text">
+                    <strong>{{ tyt.pendientes_aprobacion }}</strong>
+                    <span>{{ 'aprendiz por llegar' if tyt.pendientes_aprobacion == 1 else 'aprendices por llegar' }} al 70 % aprobado</span>
+                </div>
+            </li>
+            <li class="tyt-fact-item tyt-fact-item--target">
+                <div class="tyt-fact-text">
+                    <strong>{{ tyt.meta_resultados }} <small class="tyt-fact-denom">/ {{ tyt.total_resultados }}</small></strong>
+                    <span>Meta individual de resultados (70 % mínimo)</span>
+                </div>
+            </li>
+        </ul>
+    </div>
+    {% endif %}
+</section>

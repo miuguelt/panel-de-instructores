@@ -359,14 +359,6 @@
     gap: 1rem;
 }
 
-.vision-health-main {
-    display: grid;
-    gap: 0.625rem;
-    padding: 1rem;
-    background: var(--surface-data);
-    border: 1px solid var(--border-divider);
-    border-radius: var(--radius-md);
-}
 
 .vision-health-note {
     align-self: center;
@@ -374,17 +366,7 @@
     color: var(--text-muted);
 }
 
-.vision-health-grid {
-    align-items: center;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-}
 
-.vision-health-stack {
-    display: grid;
-    gap: 0.5rem;
-    grid-column: span 2;
-    min-inline-size: 0;
-}
 
 .vision-aseo-hoy {
     display: flex;
@@ -427,12 +409,6 @@
 .vision-bars {
     display: grid;
     gap: 0.875rem;
-}
-
-@media (max-width: 40rem) {
-    .vision-health-stack {
-        grid-column: auto;
-    }
 }
 
 /* La regla genérica de inputs (input:not(...)) es más específica que
@@ -694,4 +670,370 @@
 
     .corte-selector-form select { flex: 1; min-inline-size: 0; }
     .vision-accion-principal { inline-size: 100%; justify-content: center; }
+}
+
+/* =====================================================================
+   Visión general: datos generales, diagrama de tiempos, indicadores y TyT.
+   Tarjetas pequeñas con borde (mismo lenguaje visual que Saber TyT).
+   ===================================================================== */
+
+.vision-datos,
+.vision-tyt {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.vision-subtitle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    font-size: 1rem;
+    color: var(--text-strong);
+}
+
+.vision-datos-grid,
+.vision-indicadores,
+.vision-tyt-facts {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* Seis datos: 2 columnas en móvil, 3 en tableta y 6 en escritorio, sin huérfanos. */
+.vision-datos-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 40rem) {
+    .vision-datos-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (min-width: 72rem) {
+    .vision-datos-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+.vision-datos-grid > li,
+.vision-indicadores > li {
+    display: flex;
+    min-inline-size: 0;
+}
+
+.vision-dato {
+    --vision-tono: var(--border-divider);
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-inline-size: 0;
+    padding: 0.75rem 0.875rem;
+    color: var(--text-main);
+    text-decoration: none;
+    background: var(--surface-data);
+    border: 1px solid var(--border-divider);
+    border-inline-start: 4px solid var(--vision-tono);
+    border-radius: var(--radius-sm);
+}
+
+.vision-dato--info { --vision-tono: var(--info); }
+.vision-dato--success { --vision-tono: var(--success); }
+.vision-dato--warning { --vision-tono: var(--warning); }
+.vision-dato--danger { --vision-tono: var(--danger); }
+.vision-dato--target { --vision-tono: var(--accent-primary); }
+.vision-dato--neutral { --vision-tono: var(--text-muted); }
+
+.vision-dato-k {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.vision-dato-v {
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--text-strong);
+}
+
+.vision-dato-v small {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.vision-dato-d {
+    font-size: 0.8125rem;
+    color: var(--text-muted);
+    overflow-wrap: break-word;
+}
+
+/* Tarjetas que navegan: borde y sombra al pasar o enfocar, nunca solo color. */
+a.vision-dato,
+.vision-indicador {
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+a.vision-dato:hover,
+.vision-indicador:hover {
+    border-color: var(--accent-primary);
+    box-shadow: var(--shadow-sm, 0 1px 3px rgb(0 0 0 / 0.12));
+}
+
+a.vision-dato:focus-visible,
+.vision-indicador:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
+/* Diagrama de tiempos */
+.vision-tiempos {
+    display: grid;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--surface-data);
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-md);
+}
+
+.vision-tiempos-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.vision-tiempos-eje {
+    margin: 0;
+    padding-block: 1.5rem 0;
+}
+
+.vision-tiempos-track {
+    position: relative;
+    display: flex;
+    block-size: 2.25rem;
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-sm);
+}
+
+.vision-tiempos-seg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 var(--viz-value);
+    min-inline-size: 0;
+    overflow: hidden;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.vision-tiempos-seg.is-lectiva {
+    color: var(--text-strong);
+    background: color-mix(in srgb, var(--info) 22%, transparent);
+    border-start-start-radius: inherit;
+    border-end-start-radius: inherit;
+}
+
+.vision-tiempos-seg.is-productiva {
+    color: var(--text-strong);
+    background: color-mix(in srgb, var(--success) 22%, transparent);
+    border-inline-start: 2px solid var(--surface-data);
+    border-start-end-radius: inherit;
+    border-end-end-radius: inherit;
+}
+
+.vision-tiempos-seg > span {
+    overflow: hidden;
+    padding-inline: 0.375rem;
+    text-overflow: ellipsis;
+}
+
+.vision-tiempos-marca {
+    position: absolute;
+    inset-block: -0.375rem;
+    inset-inline-start: var(--marker-position);
+    inline-size: 0;
+    border-inline-start: 2px dashed var(--accent-primary);
+}
+
+.vision-tiempos-marca > span {
+    position: absolute;
+    inset-block-end: 100%;
+    inset-inline-start: 0;
+    translate: -50% 0;
+    padding: 0 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--accent-primary);
+    background: var(--surface-data);
+    border: 1px solid currentColor;
+    border-radius: 999px;
+}
+
+.vision-tiempos-marca.is-alcanzado { border-inline-start-color: var(--success); }
+.vision-tiempos-marca.is-alcanzado > span { color: var(--success); }
+
+.vision-tiempos-marca.is-hoy {
+    border-inline-start: 3px solid var(--text-strong);
+}
+
+.vision-tiempos-marca.is-hoy > span {
+    inset-block: 100% auto;
+    color: var(--text-strong);
+}
+
+.vision-tiempos-leyenda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    margin-block-start: 1.75rem;
+    font-size: 0.8125rem;
+    color: var(--text-muted);
+}
+
+.vision-tiempos-leyenda > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.vision-tiempos-dot {
+    inline-size: 0.75rem;
+    block-size: 0.75rem;
+    border-radius: 3px;
+    border: 1px solid var(--border-divider);
+}
+
+.vision-tiempos-dot.is-lectiva { background: color-mix(in srgb, var(--info) 35%, transparent); }
+.vision-tiempos-dot.is-productiva { background: color-mix(in srgb, var(--success) 35%, transparent); }
+.vision-tiempos-dot.is-hito { border: 2px dashed var(--accent-primary); }
+.vision-tiempos-dot.is-hoy { inline-size: 3px; background: var(--text-strong); }
+
+.vision-tiempos-barras {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: 0.75rem;
+}
+
+.vision-tiempos-barra {
+    min-inline-size: 0;
+    padding: 0.75rem;
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-sm);
+}
+
+/* Los hitos del cronograma se leen como tarjetas con borde, como las fechas de TyT. */
+.vision-tiempos .vision-timeline {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    margin: 0;
+}
+
+.vision-tiempos .vision-timeline-hito {
+    border: 1px solid var(--border-divider);
+    border-block-start: 3px solid var(--border-divider);
+    border-radius: var(--radius-sm);
+    background: var(--bg-card, var(--surface-data));
+}
+
+.vision-tiempos .vision-timeline-hito.is-pasado { border-block-start-color: var(--success); }
+.vision-tiempos .vision-timeline-hito.is-proximo { border-block-start-color: var(--accent-primary); }
+.vision-tiempos .vision-timeline-hito.is-tyt { border-inline-start: 4px solid var(--accent-primary); }
+.vision-timeline-icon { color: var(--text-muted); }
+.vision-timeline-hito.is-pasado .vision-timeline-icon { color: var(--success); }
+
+/* Indicadores: tarjetas pequeñas que llevan a su módulo. */
+.vision-indicadores {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    grid-auto-flow: dense;
+}
+
+/* Asistencia (dona + tendencia) y estados SOFIA ocupan dos columnas cuando caben. */
+@media (min-width: 48rem) {
+    .vision-indicadores > .vision-indicadores-ancho {
+        grid-column: span 2;
+    }
+
+    .vision-indicador.vision-indicador--doble {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        column-gap: 1rem;
+    }
+
+    .vision-indicador--doble > .vision-indicador-ir {
+        grid-column: 1 / -1;
+    }
+}
+
+.vision-indicador {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-inline-size: 0;
+    padding: 0.875rem;
+    font: inherit;
+    text-align: start;
+    color: var(--text-main);
+    text-decoration: none;
+    background: var(--surface-data);
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+
+.vision-indicador .viz-kpi,
+.vision-indicador .viz-kpi:hover {
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    transform: none;
+}
+
+.vision-indicador-ir {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--accent-primary);
+}
+
+/* Resumen TyT */
+.vision-tyt {
+    padding: 1rem;
+    background: var(--surface-data);
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-md);
+}
+
+.vision-tyt-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.vision-tyt-body {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.vision-tyt-facts {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+@media (prefers-reduced-motion: reduce) {
+    a.vision-dato,
+    .vision-indicador {
+        transition: none;
+    }
 }

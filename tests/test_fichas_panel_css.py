@@ -55,5 +55,19 @@ class FichasPanelCssTestCase(unittest.TestCase):
         self.assertRegex(impar, r'grid-column\s*:\s*1\s*/\s*-1')
 
 
+    def test_vision_general_usa_tarjetas_con_borde(self):
+        for selector in ('.vision-dato', '.vision-tiempos', '.vision-indicador', '.vision-tyt'):
+            cuerpo = ' '.join(bloques(self.panel, selector))
+            self.assertRegex(cuerpo, r'border\s*:\s*1px solid', selector)
+        self.assertRegex(' '.join(bloques(self.panel, '.vision-dato')), r'border-inline-start\s*:\s*4px')
+
+    def test_tarjetas_que_navegan_tienen_foco_visible(self):
+        cuerpo = ' '.join(bloques(self.panel, '.vision-indicador:focus-visible'))
+        self.assertRegex(cuerpo, r'outline\s*:')
+
+    def test_marcas_del_diagrama_se_posicionan_con_variables(self):
+        self.assertIn('var(--marker-position)', ' '.join(bloques(self.panel, '.vision-tiempos-marca')))
+        self.assertIn('var(--viz-value)', ' '.join(bloques(self.panel, '.vision-tiempos-seg')))
+
 if __name__ == '__main__':
     unittest.main()

@@ -11,6 +11,9 @@ Umbrales canónicos (porcentaje donde más es mejor):
 """
 
 import math
+from datetime import datetime
+
+from app.tyt.calculo import _tiempo
 
 UMBRAL_VERDE = 80
 UMBRAL_AMARILLO = 60
@@ -174,6 +177,48 @@ def hito_urgente(cronograma):
     return {'tipo': 'cierre', 'dias': cierre, 'estado': estado, 'texto': texto}
 
 
+def _como_fecha(valor):
+    return valor.date() if isinstance(valor, datetime) else valor
+
+
+def linea_tiempo(cronograma, hoy):
+    """Posiciones (en %) del diagrama de tiempos de la ficha.
+
+    El eje va del inicio de la etapa lectiva al fin de la ficha. El hito del
+    70 % usa la misma regla que Saber TyT (``app.tyt.calculo._tiempo``) para
+    que la fecha coincida en todas las pantallas. Devuelve None sin fechas.
+    """
+    if not cronograma or not cronograma.get('configurado') or not hoy:
+        return None
+    hoy = _como_fecha(hoy)
+    inicio, fin_lectiva, fin = (_como_fecha(cronograma.get(clave)) for clave in
+                                ('inicio_lectiva', 'fin_lectiva', 'fin_productiva'))
+    if not (inicio and fin_lectiva and fin) or not inicio <= fin_lectiva < fin:
+        return None
+    total = (fin - inicio).days + 1
+    dias_lectiva = (fin_lectiva - inicio).days + 1
+
+    def posicion(fecha):
+        return round(min(max((fecha - inicio).days / total * 100, 0.0), 100.0), 1)
+
+    tiempo = _tiempo(inicio, fin_lectiva, hoy)
+    pct_lectiva = round(dias_lectiva / total * 100, 1)
+    return {
+        'pct_lectiva': pct_lectiva,
+        'pct_productiva': round(100 - pct_lectiva, 1),
+        'dias_lectiva': dias_lectiva,
+        'dias_productiva': total - dias_lectiva,
+        'fecha_hito': tiempo['fecha_hito'],
+        'pos_hito': posicion(tiempo['fecha_hito']),
+        'hito_alcanzado': tiempo['alcanzado'],
+        'dias_hito': tiempo['dias_faltantes'],
+        'pct_tiempo_lectiva': tiempo['porcentaje'],
+        'pos_hoy': posicion(hoy) if inicio <= hoy <= fin else None,
+        'antes_de_iniciar': hoy < inicio,
+        'finalizada': hoy > fin,
+    }
+
+
 def brecha_texto(pct_raps, pct_tiempo):
     """Compara RAPs aprobados con el tiempo transcurrido en una frase corta."""
     raps, tiempo = _numero(pct_raps), _numero(pct_tiempo)
@@ -237,6 +282,7 @@ def registrar(app):
         'viz_arco': arco_dona,
         'viz_hito': hito_urgente,
         'viz_brecha': brecha_texto,
+        'viz_linea_tiempo': linea_tiempo,
         'viz_estados_aprendiz': items_estados_aprendiz,
         'VIZ_META_TYT': META_TYT,
     })

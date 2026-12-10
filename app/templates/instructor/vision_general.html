@@ -1,15 +1,17 @@
 {% extends "base.html" %}
 {% from 'components/_recomendacion_card.html' import render_card_recomendacion %}
-{% from 'components/_viz.html' import barra, dona, apilada, semaforo, kpi, vacio %}
+{% from 'components/_viz.html' import barra, dona, apilada, semaforo, kpi, sparkline, vacio %}
 {% block title %}Visión general - Ficha {{ ficha.codigo }} - SENA Control{% endblock %}
 
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/instructor_comunes.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/tyt.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/fichas_panel.css') }}">
 {% endblock %}
 
-{#- Orden de lectura: qué atender hoy → salud de la ficha → recomendaciones →
-    detalle académico y operativo. El menú de la ficha ya ofrece todos los
+{#- Orden de lectura: datos generales → qué atender hoy → salud de la ficha
+    (diagrama de tiempos e indicadores) → Saber TyT → recomendaciones →
+    detalle académico y operativo. Cada tarjeta lleva al módulo que la gestiona. El menú de la ficha ya ofrece todos los
     módulos, por eso esta página no los repite. -#}
 {% block content %}
 {% set crono = resumen.cronograma %}
@@ -24,6 +26,7 @@
 {% set tiene_fase_esperada = (fase_esperada and fase_esperada.nombre and fase_esperada.nombre not in ('Fechas pendientes', 'Sin definir')) %}
 {% set tiene_fase_real = (fase_real and fase_real.nombre and fase_real.nombre != 'Sin definir' and not (fase_real.resultados_total is defined and fase_real.resultados_total == 0)) %}
 {% set hito = viz_hito(crono) %}
+{% set linea = viz_linea_tiempo(crono, resumen.hoy) %}
 {% set n_rojo = resumen.aprendices_riesgo_rojo|length %}
 {% set n_amarillo = (resumen.aprendices_riesgo_amarillo or [])|length %}
 {% set n_verde = (resumen.aprendices_riesgo_verde or [])|length %}
@@ -89,6 +92,9 @@
         <span>Asistencia, tareas y entregas corresponden al <strong>corte {{ corte_actual.numero }}</strong>. Juicios, alertas, planes y observador cubren toda la ficha.</span>
     </p>
     {% endif %}
+
+    <!-- 1b. DATOS GENERALES: identidad, etapa y fechas clave en tarjetas -->
+    {% include 'instructor/_vision_datos_generales.html' with context %}
 
     <!-- 2. ATENCIÓN INMEDIATA: lo que requiere acción hoy -->
     <section class="urgent-panel" aria-labelledby="urgent-title">
@@ -289,50 +295,83 @@
     <section class="ficha-time-hero ficha-formation-hero vision-hero-block vision-health" aria-labelledby="salud-title">
         <h2 class="vision-section-title" id="salud-title"><i data-lucide="activity" class="icon-md" aria-hidden="true"></i> Salud de la ficha</h2>
 
-        <div class="vision-health-main">
-            {{ barra(pct_raps, 'RAPs aprobados', meta=VIZ_META_TYT, estado=(brecha.estado if brecha else none),
-                     comparar=pct_tiempo, comparar_label='Tiempo transcurrido',
-                     detalle=((resumen.juicios_aprobados ~ ' de ' ~ resumen.juicios_totales ~ ' RAPs asentados · ' ~ resumen.aprendices_certificados ~ ' aprendices al 100%') if resumen.juicios_totales else 'Carga el reporte de juicios para medir el avance')) }}
-            <p class="ficha-card-insight">
-                {% if brecha %}{{ semaforo(brecha.estado, brecha.texto) }}{% endif %}
-                {% if desfase > 0 %}{{ semaforo('warning', 'Retraso de ' ~ desfase ~ (' fase' if desfase == 1 else ' fases')) }}{% elif desfase == 0 and crono.configurado and tiene_fase_real %}{{ semaforo('success', 'Al día con el cronograma') }}{% endif %}
-                {% if not crono.dias_totales %}<span class="vision-health-note">Configura las fechas de inicio y fin de la ficha.</span>{% endif %}
-            </p>
-        </div>
+        <p class="ficha-card-insight vision-health-insight">
+            {% if brecha %}{{ semaforo(brecha.estado, brecha.texto) }}{% endif %}
+            {% if desfase > 0 %}{{ semaforo('warning', 'Retraso de ' ~ desfase ~ (' fase' if desfase == 1 else ' fases')) }}{% elif desfase == 0 and crono.configurado and tiene_fase_real %}{{ semaforo('success', 'Al día con el cronograma') }}{% endif %}
+            {% if not crono.dias_totales %}<span class="vision-health-note">Configura las fechas de inicio y fin de la ficha.</span>{% endif %}
+        </p>
 
-        <div class="viz-grid vision-health-grid">
-            {{ dona(resumen.pct_asistencia_global, 'Asistencia', detalle=(resumen.sesiones_asistencia_total ~ (' sesión' if resumen.sesiones_asistencia_total == 1 else ' sesiones') ~ ' · ' ~ resumen.total_faltas_injustificadas ~ (' falla sin justificar' if resumen.total_faltas_injustificadas == 1 else ' fallas sin justificar'))) }}
-            {{ dona(resumen.pct_entregas_global, 'Entregas recibidas', estado=viz_estado(resumen.pct_entregas_global, verde=70, amarillo=50), detalle=((resumen.total_entregas_recibidas ~ ' de ' ~ resumen.entregas_esperadas ~ ' entregas esperadas') if resumen.entregas_esperadas else 'Aún no hay tareas asignadas')) }}
-            {{ dona(resumen.pct_meta_tyt if resumen.juicios_totales else none, 'Aprendices con meta TyT', estado='info', detalle=((resumen.aprendices_meta_tyt ~ ' de ' ~ resumen.total_aprendices ~ ' aprendices') if resumen.juicios_totales else 'Requiere el reporte de juicios')) }}
-        </div>
+        {% include 'instructor/_vision_diagrama_tiempos.html' with context %}
 
-        {% set hitos = [
-            ('Inicio lectiva', crono.inicio_lectiva),
-            ('Fin lectiva', crono.fin_lectiva),
-            ('Inicio productiva', crono.inicio_productiva),
-            ('Fin de la ficha', crono.fin_productiva),
-        ] %}
-        {% set hoy_vg = resumen.hoy %}
-        {% set ns = namespace(proximo_marcado=false) %}
-        <ol class="vision-timeline" aria-label="Cronograma de la ficha">
-            {% for etiqueta, fecha in hitos %}
-            {% set f = fecha.date() if (fecha and fecha.date is defined and fecha.hour is defined) else fecha %}
-            {% set pasado = f and hoy_vg and f <= hoy_vg %}
-            {% set es_proximo = f and hoy_vg and not pasado and not ns.proximo_marcado %}
-            {% if es_proximo %}{% set ns.proximo_marcado = true %}{% endif %}
-            <li class="vision-timeline-hito{% if pasado %} is-pasado{% endif %}{% if es_proximo %} is-proximo{% endif %}"{% if es_proximo %} aria-current="step"{% endif %}>
-                <span class="vision-timeline-k">{{ etiqueta }}{% if pasado %}<span class="sr-only"> (cumplido)</span>{% endif %}</span>
-                <strong>{% if f %}{{ f.strftime('%d/%m/%Y') }}{% else %}Sin datos{% endif %}</strong>
-                {% if es_proximo %}{% set faltan = (f - hoy_vg).days %}<small class="vision-timeline-faltan">{{ 'Mañana' if faltan == 1 else ('Faltan ' ~ faltan ~ ' días') }}</small>{% endif %}
-            </li>
-            {% endfor %}
-        </ol>
         <p class="vision-fases-chips">
             <span class="badge badge-secondary">Fase esperada: {% if tiene_fase_esperada %}{{ fase_esperada.icono }} {{ fase_esperada.nombre|title }}{% else %}sin datos{% endif %}</span>
             <span class="badge badge-secondary">Fase real (RAPs): {% if tiene_fase_real %}{{ fase_real.icono }} {{ fase_real.nombre|title }}{% else %}sin datos{% endif %}</span>
             <span class="badge badge-secondary">Etapa productiva: {% if crono.meses_productiva %}{{ crono.meses_productiva }} meses{% else %}sin datos{% endif %}</span>
             {% if not tiene_fase_esperada or not tiene_fase_real %}<a href="{{ url_for('planeacion.analisis', ficha_id=ficha.id) }}" class="time-meta-link">Cargar planeación</a>{% endif %}
         </p>
+
+        {#- Indicadores: cada tarjeta lleva al módulo donde se gestiona el dato. -#}
+        {% set n_vencidos = ((fases_data.resumen_raps.raps_vencidos_pendientes if (fases_data and fases_data.resumen_raps is defined and fases_data.resumen_raps) else 0) or 0) %}
+        {% set n_proximas = (resumen.tareas_proximas_vencer or [])|length %}
+        <h3 class="vision-subtitle" id="indicadores-title"><i data-lucide="layout-grid" class="icon-sm" aria-hidden="true"></i> Indicadores de la ficha</h3>
+        <ul class="vision-indicadores" role="list" aria-labelledby="indicadores-title">
+            <li class="vision-indicadores-ancho">
+                <a class="vision-indicador vision-indicador--doble" href="{{ url_for('instructor.asistencia', ficha_id=ficha.id) }}">
+                    {{ dona(resumen.pct_asistencia_global, 'Asistencia', detalle=(resumen.sesiones_asistencia_total ~ (' sesión' if resumen.sesiones_asistencia_total == 1 else ' sesiones') ~ ' · ' ~ resumen.total_faltas_injustificadas ~ (' falla sin justificar' if resumen.total_faltas_injustificadas == 1 else ' fallas sin justificar'))) }}
+                    {{ sparkline(tendencia_asistencia or [], 'Tendencia de las últimas sesiones') }}
+                    <span class="vision-indicador-ir">Ir a asistencia <span aria-hidden="true">&rarr;</span></span>
+                </a>
+            </li>
+            <li>
+                <a class="vision-indicador" href="{{ url_for('instructor.tareas', ficha_id=ficha.id) }}">
+                    {{ dona(resumen.pct_entregas_global, 'Entregas recibidas', estado=viz_estado(resumen.pct_entregas_global, verde=70, amarillo=50), detalle=((resumen.total_entregas_recibidas ~ ' de ' ~ resumen.entregas_esperadas ~ ' entregas esperadas') if resumen.entregas_esperadas else 'Aún no hay tareas asignadas')) }}
+                    <span class="vision-indicador-ir">Ir a tareas <span aria-hidden="true">&rarr;</span></span>
+                </a>
+            </li>
+            <li>
+                <a class="vision-indicador" href="{{ url_for('tyt.detalle', ficha_id=ficha.id) }}">
+                    {{ dona(resumen.pct_meta_tyt if resumen.juicios_totales else none, 'Aprendices con meta TyT', estado='info', detalle=((resumen.aprendices_meta_tyt ~ ' de ' ~ resumen.total_aprendices ~ ' aprendices') if resumen.juicios_totales else 'Requiere el reporte de juicios')) }}
+                    <span class="vision-indicador-ir">Ir a Saber TyT <span aria-hidden="true">&rarr;</span></span>
+                </a>
+            </li>
+            <li>
+                <a class="vision-indicador" href="{{ url_for('instructor.juicios', ficha_id=ficha.id) }}">
+                    {{ kpi('Aprendices al 100 %', resumen.aprendices_certificados if resumen.juicios_totales else none, estado=('success' if resumen.aprendices_certificados else 'neutral'), detalle=((viz_pct(resumen.pct_certificados) ~ ' % del grupo con todos los RAPs aprobados') if resumen.juicios_totales else 'Requiere el reporte de juicios'), icono='award') }}
+                    <span class="vision-indicador-ir">Ir a juicios <span aria-hidden="true">&rarr;</span></span>
+                </a>
+            </li>
+            <li>
+                {% if n_vencidos %}
+                <button type="button" class="vision-indicador" data-abrir-modal="modal-raps-vencidos">
+                    {{ kpi('RAPs vencidos sin aprobar', n_vencidos, estado='danger', detalle='En fases cuyo plazo ya terminó', icono='alarm-clock') }}
+                    <span class="vision-indicador-ir">Ver el detalle <span aria-hidden="true">&rarr;</span></span>
+                </button>
+                {% else %}
+                <a class="vision-indicador" href="{{ url_for('planeacion.analisis', ficha_id=ficha.id) }}">
+                    {{ kpi('RAPs vencidos sin aprobar', 0 if tiene_fase_esperada else none, estado=('success' if tiene_fase_esperada else 'neutral'), detalle=('Ninguna fase cerrada con RAPs pendientes' if tiene_fase_esperada else 'Requiere la planeación de la ficha'), icono='alarm-clock') }}
+                    <span class="vision-indicador-ir">Ir a planeación <span aria-hidden="true">&rarr;</span></span>
+                </a>
+                {% endif %}
+            </li>
+            <li>
+                <a class="vision-indicador" href="{{ url_for('instructor.asistencia', ficha_id=ficha.id) }}">
+                    {{ kpi('Fallas sin justificar', resumen.total_faltas_injustificadas if resumen.sesiones_asistencia_total else none, estado=('warning' if resumen.total_faltas_injustificadas else ('success' if resumen.sesiones_asistencia_total else 'neutral')), detalle=('Suma del grupo en el periodo consultado' if resumen.sesiones_asistencia_total else 'Aún no hay sesiones registradas'), icono='user-x') }}
+                    <span class="vision-indicador-ir">Revisar asistencia <span aria-hidden="true">&rarr;</span></span>
+                </a>
+            </li>
+            <li>
+                <a class="vision-indicador" href="{{ url_for('instructor.tareas', ficha_id=ficha.id) }}">
+                    {{ kpi('Tareas por vencer', n_proximas, estado=('warning' if n_proximas else 'neutral'), detalle='En los próximos 15 días', icono='calendar-clock') }}
+                    <span class="vision-indicador-ir">Ir a tareas <span aria-hidden="true">&rarr;</span></span>
+                </a>
+            </li>
+            <li class="vision-indicadores-ancho">
+                <a class="vision-indicador" href="{{ url_for('instructor.aprendices', ficha_id=ficha.id) }}">
+                    {{ apilada(viz_estados_aprendiz(resumen.estados_distribucion), 'Aprendices por estado en SOFIA Plus') }}
+                    <span class="vision-indicador-ir">Ir a aprendices <span aria-hidden="true">&rarr;</span></span>
+                </a>
+            </li>
+        </ul>
 
         {% if fases_data and fases_data.disponible and (tiene_fase_esperada or tiene_fase_real) %}
         <details class="ficha-phase-details vision-phase-accordion" id="vision-phase-details">
@@ -361,6 +400,9 @@
         </details>
         {% endif %}
     </section>
+
+    <!-- 3b. SABER TyT: avance del grupo frente a la meta del 70 % -->
+    {% include 'instructor/_vision_tyt_resumen.html' with context %}
 
     <!-- 4. RECOMENDACIONES: las tres más importantes a la vista.
          Se omiten las que solo repiten lo que ya dice "Atención inmediata". -->

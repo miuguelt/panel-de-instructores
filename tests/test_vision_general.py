@@ -548,3 +548,98 @@ class VisionGeneralTestCase(unittest.TestCase):
         resumen = obtener_resumen_ficha_360(self.ficha)
         self.assertEqual(resumen['juicios_totales'], 3)
         self.assertEqual([c['nombre'] for c in resumen['competencias_criticas']], ['Construir algoritmos'])
+
+    # --- Panorama: datos generales, diagrama de tiempos, indicadores y Saber TyT ---
+
+    def _pagina(self):
+        self._login()
+        respuesta = self.client.get(f'/instructor/fichas/{self.ficha.id}')
+        self.assertEqual(respuesta.status_code, 200)
+        return respuesta.get_data(as_text=True)
+
+    def test_datos_generales_van_antes_de_la_atencion_inmediata(self):
+        from app.services.periodo_formacion import obtener_periodo_formacion
+        from app.tyt.calculo import _tiempo
+        contenido = self._pagina()
+        crono = obtener_periodo_formacion(self.ficha, hoy=fecha_local(datetime.now()))
+        hito = _tiempo(crono['inicio_lectiva'], crono['fin_lectiva'], fecha_local(datetime.now()))['fecha_hito']
+
+        datos = contenido.index('id="datos-generales-title"')
+        self.assertLess(contenido.index('</header>'), datos)
+        self.assertLess(datos, contenido.index('class="urgent-panel"'))
+        bloque = contenido[datos:contenido.index('class="urgent-panel"')]
+        self.assertIn('Aprendices activos', bloque)
+        self.assertIn('Hito 70 % Saber TyT', bloque)
+        self.assertIn(hito.strftime('%d/%m/%Y'), bloque)
+        self.assertIn(crono['fin_productiva'].strftime('%d/%m/%Y'), bloque)
+        self.assertIn(f'href="/instructor/fichas/{self.ficha.id}/aprendices"', bloque)
+
+    def test_diagrama_de_tiempos_incluye_el_hito_tyt(self):
+        from app.services.periodo_formacion import obtener_periodo_formacion
+        from app.tyt.calculo import _tiempo
+        hoy = fecha_local(datetime.now())
+        crono = obtener_periodo_formacion(self.ficha, hoy=hoy)
+        hito = _tiempo(crono['inicio_lectiva'], crono['fin_lectiva'], hoy)['fecha_hito']
+        contenido = self._pagina()
+        diagrama = contenido[contenido.index('class="vision-tiempos"'):contenido.index('id="indicadores-title"')]
+        self.assertIn('Diagrama de tiempos', diagrama)
+        self.assertIn('vision-tiempos-seg is-lectiva', diagrama)
+        self.assertIn('vision-tiempos-seg is-productiva', diagrama)
+        self.assertIn('vision-tiempos-marca is-hito', diagrama)
+        self.assertIn('Tiempo transcurrido de la etapa lectiva', diagrama)
+        self.assertRegex(diagrama, r'Hito 70 % TyT[^<]*(<span class="sr-only"> \(cumplido\)</span>)?</span>\s*<strong>'
+                         + hito.strftime('%d/%m/%Y'))
+
+    def test_indicadores_llevan_a_cada_modulo(self):
+        contenido = self._pagina()
+        inicio = contenido.index('class="vision-indicadores"')
+        indicadores = contenido[inicio:contenido.index('</ul>', inicio)]
+        fid = self.ficha.id
+        for destino in (f'/instructor/fichas/{fid}/asistencia', f'/instructor/fichas/{fid}/tareas',
+                        f'/instructor/fichas/{fid}/seguimiento-tyt', f'/instructor/fichas/{fid}/juicios',
+                        f'/instructor/fichas/{fid}/aprendices'):
+            self.assertIn(f'href="{destino}', indicadores, destino)
+        self.assertIn('Aprendices por estado en SOFIA Plus', indicadores)
+        self.assertIn('Tendencia de las últimas sesiones', indicadores)
+
+    def test_raps_vencidos_abren_el_detalle(self):
+        from unittest.mock import patch
+        fases = {'disponible': False, 'desfase_fases': 0, 'fase_esperada': None, 'fase_real': None,
+                 'resumen_raps': {'raps_vencidos_pendientes': 3, 'raps_vencidos_detalle': []}}
+        with patch('app.services.resumen_ficha.obtener_seguimiento_fases_dashboard', return_value=fases):
+            contenido = self._pagina()
+        self.assertRegex(contenido, r'<button type="button" class="vision-indicador" data-abrir-modal="modal-raps-vencidos">')
+        self.assertIn('RAPs vencidos sin aprobar', contenido)
+
+    def test_resumen_tyt_con_juicios(self):
+        contenido = self._pagina()
+        tyt = contenido[contenido.index('id="vision-tyt-title"'):]
+        self.assertIn('Resultados aprobados · promedio del grupo', tyt)
+        self.assertIn('al 70 % aprobado', tyt)
+        self.assertIn(f'href="/instructor/fichas/{self.ficha.id}/seguimiento-tyt"', tyt)
+
+    def test_resumen_tyt_sin_juicios_propone_cargarlos(self):
+        JuicioEvaluativo.query.delete()
+        db.session.commit()
+        tyt = self._pagina()
+        tyt = tyt[tyt.index('id="vision-tyt-title"'):]
+        self.assertIn('Sin resultados para calcular el avance TyT', tyt)
+        self.assertIn(f'href="/instructor/fichas/{self.ficha.id}/juicios"', tyt)
+
+    def test_resumen_tyt_con_error_ofrece_reintentar(self):
+        from unittest.mock import patch
+        with patch('app.tyt.vistas._obtener_seguimiento_solicitud', side_effect=RuntimeError('caida')):
+            contenido = self._pagina()
+        tyt = contenido[contenido.index('id="vision-tyt-title"'):]
+        self.assertIn('No pudimos consultar el progreso TyT', tyt)
+
+    def test_ficha_sin_fechas_no_inventa_el_diagrama(self):
+        self.ficha.fecha_inicio = None
+        self.ficha.fecha_fin = None
+        db.session.commit()
+        contenido = self._pagina()
+        datos = contenido[contenido.index('id="datos-generales-title"'):contenido.index('class="urgent-panel"')]
+        self.assertGreaterEqual(datos.count('Sin datos'), 3)
+        self.assertIn('Fechas pendientes', datos)
+        self.assertNotIn('vision-tiempos-track', contenido)
+        self.assertIn('Configura las fechas de inicio y fin de la ficha para calcular el hito del 70 %', contenido)

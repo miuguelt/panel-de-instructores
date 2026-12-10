@@ -1,0 +1,72 @@
+{#- Datos generales de la ficha en tarjetas pequeñas con borde; las que tienen módulo son enlaces.
+    Requiere: ficha, resumen, crono, linea (viz_linea_tiempo), corte_actual. -#}
+{% set total_general = resumen.total_aprendices_general or resumen.total_aprendices %}
+{% set fuera = (total_general - resumen.total_aprendices) if total_general else 0 %}
+<section class="vision-datos" aria-labelledby="datos-generales-title">
+    <h2 class="vision-section-title" id="datos-generales-title"><i data-lucide="info" class="icon-md" aria-hidden="true"></i> Datos generales</h2>
+    <ul class="vision-datos-grid" role="list">
+        <li>
+        <a class="vision-dato vision-dato--info" href="{{ url_for('instructor.aprendices', ficha_id=ficha.id) }}">
+            <span class="vision-dato-k"><i data-lucide="users" class="icon-sm" aria-hidden="true"></i> Aprendices activos</span>
+            <span class="vision-dato-v">{{ resumen.total_aprendices }}{% if total_general %} <small>de {{ total_general }}</small>{% endif %}</span>
+            <span class="vision-dato-d">{% if fuera > 0 %}{{ fuera }} fuera de formación (retiros o cancelados){% elif resumen.total_aprendices %}Todos en formación{% else %}Carga el reporte de aprendices{% endif %}</span>
+        </a>
+        </li>
+
+        <li>
+        <a class="vision-dato vision-dato--{{ 'success' if crono.fase == 'productiva' else ('info' if crono.configurado else 'warning') }}" href="{{ url_for('planeacion.analisis', ficha_id=ficha.id) }}">
+            <span class="vision-dato-k"><i data-lucide="flag" class="icon-sm" aria-hidden="true"></i> Etapa actual</span>
+            <span class="vision-dato-v">{{ crono.fase_label }}</span>
+            <span class="vision-dato-d">{% if crono.configurado %}{{ viz_pct(crono.porcentaje) }} % de la etapa lectiva transcurrido{% else %}Configura las fechas de la ficha{% endif %}</span>
+        </a>
+        </li>
+
+        <li>
+        <a class="vision-dato vision-dato--{{ 'success' if (linea and linea.hito_alcanzado) else 'target' }}" href="{{ url_for('tyt.detalle', ficha_id=ficha.id) }}">
+            <span class="vision-dato-k"><i data-lucide="target" class="icon-sm" aria-hidden="true"></i> Hito 70 % Saber TyT</span>
+            {% if linea %}
+            <span class="vision-dato-v"><time datetime="{{ linea.fecha_hito.isoformat() }}">{{ linea.fecha_hito.strftime('%d/%m/%Y') }}</time></span>
+            <span class="vision-dato-d">{% if linea.hito_alcanzado %}Hito alcanzado{% elif linea.dias_hito == 1 %}Falta 1 día{% else %}Faltan {{ linea.dias_hito }} días{% endif %}</span>
+            {% else %}
+            <span class="vision-dato-v">Sin datos</span>
+            <span class="vision-dato-d">Requiere las fechas de la ficha</span>
+            {% endif %}
+        </a>
+        </li>
+
+        <li>
+        <div class="vision-dato vision-dato--{{ hito.estado if (hito and hito.tipo == 'cierre') else 'neutral' }}">
+            <span class="vision-dato-k"><i data-lucide="calendar-check" class="icon-sm" aria-hidden="true"></i> Cierre de la ficha</span>
+            {% if linea %}
+            <span class="vision-dato-v"><time datetime="{{ crono.fin_productiva.isoformat() }}">{{ crono.fin_productiva.strftime('%d/%m/%Y') }}</time></span>
+            <span class="vision-dato-d">{% if linea.finalizada %}Ficha finalizada{% elif crono.dias_cierre_ficha == 0 %}Cierra hoy{% else %}Faltan {{ crono.dias_cierre_ficha }} días{% endif %}</span>
+            {% else %}
+            <span class="vision-dato-v">Sin datos</span>
+            <span class="vision-dato-d">Requiere las fechas de la ficha</span>
+            {% endif %}
+        </div>
+        </li>
+
+        <li>
+        <div class="vision-dato vision-dato--neutral">
+            <span class="vision-dato-k"><i data-lucide="hourglass" class="icon-sm" aria-hidden="true"></i> Duración</span>
+            {% if linea %}
+            {% set meses_lectiva = (linea.dias_lectiva / 30.44)|round(1) %}
+            <span class="vision-dato-v">{{ ('%g'|format(meses_lectiva)).replace('.', ',') }} <small>meses lectiva</small></span>
+            <span class="vision-dato-d">Más {{ crono.meses_productiva }} {{ 'mes' if crono.meses_productiva == 1 else 'meses' }} de etapa productiva</span>
+            {% else %}
+            <span class="vision-dato-v">Sin datos</span>
+            <span class="vision-dato-d">Requiere las fechas de la ficha</span>
+            {% endif %}
+        </div>
+        </li>
+
+        <li>
+        <div class="vision-dato vision-dato--neutral">
+            <span class="vision-dato-k"><i data-lucide="filter" class="icon-sm" aria-hidden="true"></i> Periodo consultado</span>
+            <span class="vision-dato-v">{% if corte_actual %}Corte {{ corte_actual.numero }}{% else %}Todo el periodo{% endif %}</span>
+            <span class="vision-dato-d">{% if corte_actual %}{{ corte_actual.nombre or 'Corte activo' }}{% else %}Sin filtrar por corte{% endif %}</span>
+        </div>
+        </li>
+    </ul>
+</section>

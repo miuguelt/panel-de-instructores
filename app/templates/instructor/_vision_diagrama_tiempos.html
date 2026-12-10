@@ -1,0 +1,71 @@
+{#- Diagrama de tiempos de la ficha, con el hito del 70 % de Saber TyT.
+    Va dentro de la sección «Salud de la ficha»: no abre otra <section>.
+    Requiere: ficha, resumen, crono, linea (viz_linea_tiempo), pct_raps, pct_tiempo, brecha. -#}
+{% from 'tyt/_barra.html' import barra as barra_tyt %}
+{% from 'components/_viz.html' import barra %}
+<div class="vision-tiempos" role="group" aria-labelledby="tiempos-title">
+    <div class="vision-tiempos-head">
+        <h3 class="vision-subtitle" id="tiempos-title"><i data-lucide="gantt-chart" class="icon-sm" aria-hidden="true"></i> Diagrama de tiempos</h3>
+        <span class="tyt-eyebrow-pill">Saber <abbr title="Pruebas Saber TyT para técnicos y tecnólogos">TyT</abbr> · hito del 70 %</span>
+    </div>
+
+    {% if linea %}
+    {% set texto_hoy = ('Hoy ' ~ viz_pct(linea.pos_hoy) ~ ' % del tiempo total') if linea.pos_hoy is not none else ('La ficha aún no inicia' if linea.antes_de_iniciar else 'La ficha ya finalizó') %}
+    <figure class="vision-tiempos-eje">
+        <div class="vision-tiempos-track" role="img"
+             aria-label="Etapa lectiva {{ viz_pct(linea.pct_lectiva) }} % y etapa productiva {{ viz_pct(linea.pct_productiva) }} % del tiempo total. Hito del 70 % lectivo el {{ linea.fecha_hito.strftime('%d/%m/%Y') }}. {{ texto_hoy }}.">
+            <span class="vision-tiempos-seg is-lectiva" style="--viz-value: {{ linea.pct_lectiva }}%"><span>Etapa lectiva</span></span>
+            <span class="vision-tiempos-seg is-productiva" style="--viz-value: {{ linea.pct_productiva }}%"><span>Etapa productiva</span></span>
+            <span class="vision-tiempos-marca is-hito{% if linea.hito_alcanzado %} is-alcanzado{% endif %}" style="--marker-position: {{ linea.pos_hito }}%"><span>Meta 70 %</span></span>
+            {% if linea.pos_hoy is not none %}
+            <span class="vision-tiempos-marca is-hoy" style="--marker-position: {{ linea.pos_hoy }}%"><span>Hoy</span></span>
+            {% endif %}
+        </div>
+        <figcaption class="vision-tiempos-leyenda">
+            <span><span class="vision-tiempos-dot is-lectiva" aria-hidden="true"></span>Lectiva</span>
+            <span><span class="vision-tiempos-dot is-productiva" aria-hidden="true"></span>Productiva</span>
+            <span><span class="vision-tiempos-dot is-hito" aria-hidden="true"></span>Hito 70 % TyT</span>
+            <span><span class="vision-tiempos-dot is-hoy" aria-hidden="true"></span>{{ texto_hoy }}</span>
+        </figcaption>
+    </figure>
+    {% endif %}
+
+    <div class="vision-tiempos-barras">
+        <div class="vision-tiempos-barra">
+            {% if linea and linea.pct_tiempo_lectiva is not none %}
+            {{ barra_tyt('Tiempo transcurrido de la etapa lectiva', linea.pct_tiempo_lectiva, 'tiempo') }}
+            {% else %}
+            <p class="vision-health-note">Configura las fechas de inicio y fin de la ficha para calcular el hito del 70 %.</p>
+            {% endif %}
+        </div>
+        <div class="vision-tiempos-barra">
+            {{ barra(pct_raps, 'RAPs aprobados', meta=VIZ_META_TYT, estado=(brecha.estado if brecha else none),
+                     comparar=pct_tiempo, comparar_label='Tiempo transcurrido',
+                     detalle=((resumen.juicios_aprobados ~ ' de ' ~ resumen.juicios_totales ~ ' RAPs asentados · ' ~ resumen.aprendices_certificados ~ ' aprendices al 100%') if resumen.juicios_totales else 'Carga el reporte de juicios para medir el avance')) }}
+        </div>
+    </div>
+
+    {% set hitos = [
+        ('Inicio lectiva', crono.inicio_lectiva, 'calendar'),
+        ('Hito 70 % TyT', linea.fecha_hito if linea else none, 'target'),
+        ('Fin lectiva', crono.fin_lectiva, 'calendar-x'),
+        ('Inicio productiva', crono.inicio_productiva, 'briefcase'),
+        ('Fin de la ficha', crono.fin_productiva, 'flag'),
+    ] %}
+    {% set hoy_vg = resumen.hoy %}
+    {% set ns = namespace(proximo_marcado=false) %}
+    <ol class="vision-timeline" aria-label="Cronograma de la ficha">
+        {% for etiqueta, fecha, icono in hitos %}
+        {% set f = fecha.date() if (fecha and fecha.date is defined and fecha.hour is defined) else fecha %}
+        {% set pasado = f and hoy_vg and f <= hoy_vg %}
+        {% set es_proximo = f and hoy_vg and not pasado and not ns.proximo_marcado %}
+        {% if es_proximo %}{% set ns.proximo_marcado = true %}{% endif %}
+        <li class="vision-timeline-hito{% if pasado %} is-pasado{% endif %}{% if es_proximo %} is-proximo{% endif %}{% if icono == 'target' %} is-tyt{% endif %}"{% if es_proximo %} aria-current="step"{% endif %}>
+            <i data-lucide="{{ 'check-circle-2' if pasado else icono }}" class="icon-sm vision-timeline-icon" aria-hidden="true"></i>
+            <span class="vision-timeline-k">{{ etiqueta }}{% if pasado %}<span class="sr-only"> (cumplido)</span>{% endif %}</span>
+            <strong>{% if f %}{{ f.strftime('%d/%m/%Y') }}{% else %}Sin datos{% endif %}</strong>
+            {% if es_proximo %}{% set faltan = (f - hoy_vg).days %}<small class="vision-timeline-faltan">{{ 'Mañana' if faltan == 1 else ('Faltan ' ~ faltan ~ ' días') }}</small>{% endif %}
+        </li>
+        {% endfor %}
+    </ol>
+</div>

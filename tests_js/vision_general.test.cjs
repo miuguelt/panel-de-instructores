@@ -81,3 +81,45 @@ test('sin selector no oculta el botón ni registra envíos', () => {
 test('sin formularios devuelve cero', () => {
     assert.equal(iniciarSelectorCorte(raizCon([])), 0);
 });
+
+const { iniciarAbrirModal } = require('../app/static/js/vision_general.js');
+
+function raizConBotones(botones, dialogo) {
+    return {
+        querySelectorAll(consulta) {
+            assert.equal(consulta, '[data-abrir-modal]');
+            return botones;
+        },
+        getElementById(id) { return id === 'modal-raps-vencidos' ? dialogo : null; },
+    };
+}
+
+function botonModal(id) {
+    const boton = new Nodo();
+    boton.getAttribute = (nombre) => (nombre === 'data-abrir-modal' ? id : null);
+    return boton;
+}
+
+test('la tarjeta abre el diálogo con la función global abrirModal', () => {
+    const boton = botonModal('modal-raps-vencidos');
+    const abiertos = [];
+    const total = iniciarAbrirModal(raizConBotones([boton], null), { abrirModal: (id) => abiertos.push(id) });
+    assert.equal(total, 1);
+    boton.emitir('click');
+    assert.deepEqual(abiertos, ['modal-raps-vencidos']);
+});
+
+test('sin abrirModal usa showModal del diálogo nativo', () => {
+    const boton = botonModal('modal-raps-vencidos');
+    const dialogo = { abierto: false, showModal() { this.abierto = true; } };
+    iniciarAbrirModal(raizConBotones([boton], dialogo), {});
+    boton.emitir('click');
+    assert.equal(dialogo.abierto, true);
+});
+
+test('un id sin diálogo no falla y sin botones no registra nada', () => {
+    const boton = botonModal('otro');
+    iniciarAbrirModal(raizConBotones([boton], null), null);
+    assert.doesNotThrow(() => boton.emitir('click'));
+    assert.equal(iniciarAbrirModal(raizConBotones([], null), null), 0);
+});
