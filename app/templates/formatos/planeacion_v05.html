@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Planeación Pedagógica GFPI-F-134 V05 - Ficha {{ ficha.codigo }} - SENA Control{% endblock %}
+{% block title %}Planeación pedagógica GFPI-F-134 V05 - Ficha {{ ficha.codigo }} - SENA Control{% endblock %}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/instructor_comunes.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/formatos.css') }}">
@@ -13,7 +13,7 @@
         <span class="eyebrow">Ficha {{ ficha.codigo }} · GFPI-F-134 Versión 05 · {{ enc.regional_centro }}</span>
         <h1>
             <i data-lucide="file-spreadsheet" class="icon-lg" aria-hidden="true"></i>
-            Planeación Pedagógica (GFPI-F-134 V05)
+            Planeación pedagógica (GFPI-F-134 V05)
         </h1>
         <p class="text-muted">
             {% if registro %}

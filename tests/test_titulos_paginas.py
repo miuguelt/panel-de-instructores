@@ -14,7 +14,7 @@ PLANTILLAS = Path(__file__).resolve().parents[1] / 'app' / 'templates'
 EMOJI = re.compile('[\U0001F300-\U0001FAFF☀-➿⬀-⯿]')
 H1 = re.compile(r'<h1\b[^>]*>(.*?)</h1>', re.S)
 # Palabras que pueden ir con mayúscula dentro de un título (siglas y nombres propios).
-PERMITIDAS = {'SENA', 'TyT', 'RAP', 'RAPs', 'SOFIA', 'Plus', 'GFPI-F-134', 'GitHub', 'Notion', 'Saber'}
+PERMITIDAS = {'SENA', 'TyT', 'RAP', 'RAPs', 'SOFIA', 'Plus', 'GFPI-F-134', 'V05', 'GitHub', 'Notion', 'Saber'}
 # Nombre del producto: se escribe como marca.
 NOMBRE_PRODUCTO = 'SENA Control Académico'
 

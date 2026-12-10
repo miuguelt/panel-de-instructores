@@ -133,7 +133,7 @@ def procesar_recuperacion_fuentes(job):
     _ejecutar_job_simple(job, 'Falló la recuperación de fuentes de la ficha %s', _run)
 
 
-def _procesar_importacion_excel(flask_app, job, job_id):
+def _procesar_importacion_excel(flask_app, job, job_id, alertas_fn=None, ranking_fn=None):
     archivo_path = job.archivo_path
     job.estado = 'procesando'
     job.iniciado_en = utc_now()
@@ -166,8 +166,8 @@ def _procesar_importacion_excel(flask_app, job, job_id):
 
         advertencias = []
         for nombre, actualizar in (
-            ('alertas', actualizar_alertas_ficha),
-            ('ranking', actualizar_participacion_ficha),
+            ('alertas', alertas_fn or actualizar_alertas_ficha),
+            ('ranking', ranking_fn or actualizar_participacion_ficha),
         ):
             try:
                 actualizar(ficha.id)
@@ -244,4 +244,4 @@ def procesar_job(flask_app, job_id, alertas_fn=None, ranking_fn=None):
         if job.tipo_trabajo == 'recuperar_fuentes':
             procesar_recuperacion_fuentes(job)
             return
-        _procesar_importacion_excel(flask_app, job, job_id)
+        _procesar_importacion_excel(flask_app, job, job_id, alertas_fn=alertas_fn, ranking_fn=ranking_fn)

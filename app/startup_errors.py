@@ -154,6 +154,6 @@ def registrar_rutas_base_y_errores(app, db, inventario_uploads_fn, secret_key_ep
         return render_template(
             'errors/error.html',
             codigo=500,
-            titulo='Ocurrió un problema inesperado',
-            mensaje='Intenta nuevamente en unos momentos.',
+            titulo='Error interno del servidor',
+            mensaje='Ocurrió un problema inesperado al procesar la solicitud.',
         ), 500

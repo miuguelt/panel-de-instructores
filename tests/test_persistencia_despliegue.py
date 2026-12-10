@@ -151,12 +151,19 @@ class PersistenciaDespliegueTestCase(unittest.TestCase):
         self.assertIn('WEB_PUSH_ENABLED=false', ejemplo)
         self.assertIn('VAPID_PRIVATE_KEY=<CLAVE_PRIVADA_VAPID>', ejemplo)
 
-    def test_servicio_web_publica_puerto_8009_y_configura_puerto_traefik(self):
+    def test_servicio_web_expone_puerto_8009_y_configura_puerto_traefik(self):
+        # Traefik (Coolify) llega al contenedor por la red interna: basta con
+        # exponer 8009. Publicarlo en el host puede chocar con otros servicios.
         app_block = self.servicios['app']
         self.assertIn(
-            '- "${PORT:-8009}:8009"',
+            'expose:\n      - "8009"',
             app_block,
-            'El servicio web debe mapear el puerto 8009 para responder solicitudes directas.',
+            'El servicio web debe exponer el puerto 8009 a la red de Traefik.',
+        )
+        self.assertNotIn(
+            '"${PORT:-8009}:8009"',
+            app_block,
+            'El puerto no se publica en el host; el tráfico entra por Traefik.',
         )
         self.assertIn(
             '- "traefik.http.services.app.loadbalancer.server.port=8009"',

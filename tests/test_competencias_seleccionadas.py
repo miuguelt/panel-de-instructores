@@ -225,17 +225,20 @@ class CompetenciasSeleccionadasTestCase(unittest.TestCase):
         self.assertEqual(det['evaluador'], 'Instructor Demo')
 
     def test_estilos_sin_will_change_en_contenido_principal(self):
-        # Verificar que el CSS de main#contenido-principal no tenga will-change: transform
-        import os
-        css_path = os.path.join(self.app.root_path, 'static', 'css', 'styles.css')
-        with open(css_path, 'r', encoding='utf-8') as f:
-            css = f.read()
+        # will-change, transform o una animación con transform en el <main> crean un
+        # bloque contenedor y los modales position: fixed quedan recortados dentro.
+        import re
+        from pathlib import Path
 
-        # En main#contenido-principal no debe estar will-change que rompa modales fixed
-        idx = css.find('main#contenido-principal')
-        self.assertNotEqual(idx, -1)
-        bloque = css[idx:idx+150]
-        self.assertNotIn('will-change', bloque)
+        prohibidas = re.compile(r'(?<![\w-])(will-change|transform|animation)\s*:')
+        infractoras = []
+        for hoja in sorted((Path(self.app.root_path) / 'static' / 'css').glob('*.css')):
+            css = re.sub(r'/\*.*?\*/', '', hoja.read_text(encoding='utf-8'), flags=re.S)
+            for selector, cuerpo in re.findall(r'([^{}]+)\{([^{}]*)\}', css):
+                if 'contenido-principal' in selector and prohibidas.search(cuerpo):
+                    infractoras.append(f'{hoja.name}: {selector.strip()}')
+
+        self.assertEqual(infractoras, [])
 
 
 if __name__ == '__main__':
