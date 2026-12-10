@@ -239,16 +239,45 @@
     box-sizing: border-box;
 }
 
+/* Caja fija 3:1 igual al lienzo normalizado (900×300): todas las firmas miden lo mismo. */
 .firma-thumb {
     display: block;
-    max-width: 130px;
-    max-height: 56px;
+    width: 150px;
+    max-width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 1;
     object-fit: contain;
-    margin-bottom: 0.35rem;
-    padding: 0.2rem;
-    border: 1px solid var(--border-divider);
-    border-radius: var(--radius-sm);
+    margin: 0 auto 0.35rem;
+    padding: 0.15rem 0.35rem;
+    border: 0;
+    border-bottom: 1px solid var(--text-strong);
+    border-radius: 0;
     background: #fff;
+    box-sizing: border-box;
+}
+
+.firma-preview {
+    display: grid;
+    justify-items: center;
+    gap: 0.2rem;
+    margin-top: 0.35rem;
+}
+
+.firma-preview canvas.firma-thumb {
+    background: #fff;
+    border: 1px dashed var(--border-divider);
+    border-bottom: 1px solid var(--text-strong);
+}
+
+.firma-preview__nota {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.firma-preview__error {
+    font-size: 0.78rem;
+    color: var(--danger, #b42318);
+    margin-top: 0.25rem;
 }
 
 .anexos-img-grid {

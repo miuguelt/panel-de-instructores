@@ -193,7 +193,14 @@ def test_ciclo_completo_tres_actas_firmas_anexos_y_descarga_separada(entorno_act
         assert actas['cierre'].numero_acta == '03'
         assert 'ANÁLISIS' in actas['inicio'].desarrollo
         assert 'Trimestre 1' in actas['avance'].titulo_reunion
-        assert any(a['nombre'] == 'Laura Gómez' for a in actas['cierre'].datos_dict.get('tabla_aprendices_cierre', []))
+        assert any(
+            a['nombre'] == 'Laura Gómez'
+            for grupo in actas['cierre'].datos_dict.get('aprendices_por_estado', [])
+            for a in grupo['aprendices']
+        )
+        assert actas['inicio'].datos_dict.get('resumen_estados')
+        assert 'aprendices_por_estado' not in actas['inicio'].datos_dict
+        assert actas['avance'].datos_dict.get('aprendices_por_estado')
 
         inicio_id = actas['inicio'].id
         avance_id = actas['avance'].id
@@ -264,6 +271,10 @@ def test_ciclo_completo_tres_actas_firmas_anexos_y_descarga_separada(entorno_act
     resp_img = client.get(f'/instructor/fichas/{ficha.id}/formatos/actas/{inicio_id}/imagen?ruta={ruta_firma}')
     assert resp_img.status_code == 200
     assert resp_img.data.startswith(b'\x89PNG')
+    from PIL import Image
+    with Image.open(io.BytesIO(resp_img.data)) as firma_img:
+        assert firma_img.size == (900, 300)
+        assert firma_img.mode == 'RGBA'
     resp_img_anexo = client.get(f'/instructor/fichas/{ficha.id}/formatos/actas/{inicio_id}/imagen?ruta={ruta_anexo}')
     assert resp_img_anexo.status_code == 200
 
@@ -401,7 +412,7 @@ def test_vistas_borrador_errores_y_respaldo_descarga(entorno_actas):
         content_type='multipart/form-data',
         follow_redirects=True,
     )
-    assert 'Solo se permiten imágenes PNG o JPG' in resp_txt.get_data(as_text=True)
+    assert 'Formato de imagen no permitido' in resp_txt.get_data(as_text=True)
 
     # Aprobar, borrar archivo físico en disco y verificar respaldo determinista de descarga
     client.post(f'/instructor/fichas/{ficha2_id}/formatos/actas/{acta_id}/aprobar')
@@ -499,14 +510,15 @@ def test_modal_datos_reunion_trazabilidad_y_subgrupos_actas(entorno_actas):
         assert '2. Aprendices matriculados a la fecha' in avance.desarrollo
         assert '3. Disponibilidad de ambientes, equipos, modalidad y materiales' in avance.desarrollo
         assert '4. Análisis de juicios evaluativos y detalle de competencias' in avance.desarrollo
-        assert avance.datos_dict.get('plantilla_modelo_version') == 3
+        assert avance.datos_dict.get('plantilla_modelo_version') == 4
         assert avance.datos_dict.get('docx_layout_version') == 3
         assert len(avance.datos_dict.get('tabla_fases') or []) >= 2
         assert len(avance.datos_dict.get('tabla_competencias') or []) == 2
         assert len(inicio.datos_dict.get('resumen_alistamiento') or []) >= 4
         assert len(avance.datos_dict.get('resumen_indicadores') or []) >= 4
         assert len(cierre.datos_dict.get('resumen_cierre') or []) == 4
-        assert len(cierre.datos_dict.get('tabla_aprendices_cierre') or []) == 2
+        assert sum(g['cantidad'] for g in cierre.datos_dict.get('aprendices_por_estado') or []) == 2
+        assert cierre.datos_dict['resumen_estados'][-1] == {'estado': 'Total', 'cantidad': '2', 'porcentaje': '100 %'}
         assert 'Siendo las 11:15 del 15/05/2026' in avance.conclusiones
 
         for acta_chk in (inicio, avance, cierre):
@@ -527,7 +539,9 @@ def test_modal_datos_reunion_trazabilidad_y_subgrupos_actas(entorno_actas):
     for aid, titulo_subtabla in (
         (inicio.id, 'Resumen ejecutivo del alistamiento inicial:'),
         (avance.id, 'Indicadores clave de seguimiento académico:'),
-        (cierre.id, 'Estado final detallado de aprendices de la ficha:'),
+        (cierre.id, 'Resumen de aprendices por estado:'),
+        (avance.id, 'En formación (1 aprendiz):'),
+        (cierre.id, 'Cancelado (1 aprendiz):'),
     ):
         resp_prev = client.get(f'/instructor/fichas/{ficha_id}/formatos/actas/{aid}')
         assert resp_prev.status_code == 200
@@ -543,7 +557,9 @@ def test_modal_datos_reunion_trazabilidad_y_subgrupos_actas(entorno_actas):
     celda_des_inicio = doc_inicio.tables[0].rows[7].cells[0]
     texto_desarrollo = celda_des_inicio.text
     assert 'Condiciones verificadas de alistamiento:' not in texto_desarrollo
-    assert len(celda_des_inicio.tables) == 2
+    # Resumen de alistamiento + resumen por estado + fases.
+    assert len(celda_des_inicio.tables) == 3
+    assert 'Resumen de aprendices por estado:' in texto_desarrollo
 
 
 def test_actualizacion_automatica_borrador_antiguo_y_regeneracion(entorno_actas):
@@ -588,7 +604,7 @@ def test_actualizacion_automatica_borrador_antiguo_y_regeneracion(entorno_actas)
 
     with app.app_context():
         actualizada = db.session.get(ActaFicha, acta_id)
-        assert actualizada.datos_dict.get('plantilla_modelo_version') == 3
+        assert actualizada.datos_dict.get('plantilla_modelo_version') == 4
         assert actualizada.datos_dict.get('docx_layout_version') == 3
         assert len(actualizada.datos_dict.get('tabla_competencias') or []) == 2
 
@@ -620,7 +636,8 @@ def test_cierre_sin_juicios_y_grupos_vacios(entorno_actas):
         borrador = construir_borrador_prellenado(ficha_vacia, 'cierre', hoy=date(2026, 12, 5))
         assert 'Sin competencias registradas' in borrador['desarrollo']
         assert 'Sin aprendices registrados' in borrador['desarrollo']
-        assert borrador['datos_especificos']['tabla_aprendices_cierre'] == []
+        assert borrador['datos_especificos']['aprendices_por_estado'] == []
+        assert borrador['datos_especificos']['resumen_estados'] == []
         assert len(borrador['datos_especificos']['resumen_cierre']) == 4
 
 
@@ -689,3 +706,70 @@ def test_regeneracion_automatica_acta_aprobada_con_layout_antiguo(entorno_actas)
         assert refrescada.datos_dict.get('docx_layout_version') == 3
         assert refrescada.archivo_docx_hash != 'hash_viejo'
         assert refrescada.titulo_reunion == 'ACTA APROBADA HEREDADA'
+
+
+def _firma_con_fondo(formato: str) -> io.BytesIO:
+    from PIL import Image, ImageDraw
+    img = Image.new('RGB', (640, 480), 'white')
+    ImageDraw.Draw(img).line((80, 260, 520, 220), fill=(10, 20, 90), width=10)
+    buf = io.BytesIO()
+    img.save(buf, format=formato)
+    buf.seek(0)
+    return buf
+
+
+def test_firma_webp_se_normaliza_y_firma_invalida_se_rechaza(entorno_actas):
+    """Una firma WEBP con fondo blanco se guarda como PNG 900×300 transparente; un falso PNG se rechaza."""
+    from PIL import Image
+
+    app = entorno_actas['app']
+    ficha = entorno_actas['ficha']
+    client = app.test_client()
+    _iniciar_sesion(client, entorno_actas['inst'].correo)
+
+    client.post(f'/instructor/fichas/{ficha.id}/formatos/actas/nueva/inicio', data={})
+    with app.app_context():
+        acta_id = ActaFicha.query.filter_by(ficha_id=ficha.id, tipo='inicio').one().id
+
+    asistentes = json.dumps([
+        {'nombre': 'Miguel Tejedor', 'dependencia': 'INSTRUCTOR', 'aprueba': 'SI', 'observacion': 'OK', 'firma_texto': ''},
+    ])
+    resp = client.post(
+        f'/instructor/fichas/{ficha.id}/formatos/actas/{acta_id}',
+        data={
+            'accion': 'guardar',
+            'compromisos_json': '[]',
+            'asistentes_json': asistentes,
+            'anexos_imagenes_json': '[]',
+            'asistente_firma_0': (_firma_con_fondo('WEBP'), 'firma_movil.webp'),
+        },
+        content_type='multipart/form-data',
+        follow_redirects=True,
+    )
+    assert 'Borrador guardado correctamente' in resp.get_data(as_text=True)
+
+    with app.app_context():
+        acta = db.session.get(ActaFicha, acta_id)
+        ruta = acta.asistentes[0]['firma_imagen_ruta']
+        assert ruta.endswith('.png')
+        from pathlib import Path
+        with Image.open(Path(app.config['UPLOAD_FOLDER']) / ruta) as img:
+            assert img.size == (900, 300)
+            assert img.getpixel((0, 0))[3] == 0
+            assert img.getpixel((450, 150))[3] == 255
+
+    resp_falsa = client.post(
+        f'/instructor/fichas/{ficha.id}/formatos/actas/{acta_id}',
+        data={
+            'accion': 'guardar',
+            'compromisos_json': '[]',
+            'asistentes_json': asistentes,
+            'anexos_imagenes_json': '[]',
+            'asistente_firma_0': (io.BytesIO(b'no soy una imagen'), 'firma.png'),
+        },
+        content_type='multipart/form-data',
+        follow_redirects=True,
+    )
+    assert 'no es una imagen válida' in resp_falsa.get_data(as_text=True)
+    with app.app_context():
+        assert db.session.get(ActaFicha, acta_id).asistentes[0]['firma_imagen_ruta'] == ruta

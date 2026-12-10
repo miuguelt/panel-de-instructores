@@ -12,6 +12,7 @@ from app.models.archivo_ficha import (
     TIPO_PROGRAMA,
 )
 from app.models.juicio import JuicioEvaluativo
+from app.services.actas_aprendices import agrupar_por_estado, resumen_por_estado
 from app.services.actas_consultas import (
     asistentes_base,
     construir_tabla_competencias,
@@ -37,40 +38,16 @@ def _datos_reunion_defecto(hoy, datos_reunion: dict[str, Any] | None) -> dict[st
     }
 
 
-def _construir_tabla_aprendices_cierre(
-    sin_pendientes: list,
-    con_pendientes: list,
-    con_novedad: list,
-    pendientes_por_ap: dict[int, int],
-) -> list[dict[str, str]]:
-    """Arma las filas consolidadas del estado final de aprendices en tres grupos ordenados."""
-    filas: list[dict[str, str]] = []
-    for a in sin_pendientes:
-        tipo_doc = getattr(a, 'tipo_documento', None) or 'CC'
-        filas.append({
-            'nombre': a.nombre_completo,
-            'documento': f'{tipo_doc} {a.documento}',
-            'estado': etiqueta_estado(a.estado),
-            'observacion': 'Al día; sin RAPs pendientes para etapa productiva.',
-        })
-    for a in con_pendientes:
-        pend = pendientes_por_ap.get(a.id, 0)
-        tipo_doc = getattr(a, 'tipo_documento', None) or 'CC'
-        filas.append({
-            'nombre': a.nombre_completo,
-            'documento': f'{tipo_doc} {a.documento}',
-            'estado': etiqueta_estado(a.estado),
-            'observacion': f'{pluralizar(pend, "RAP pendiente", "RAPs pendientes")} por evaluar o registrar.',
-        })
-    for a in con_novedad:
-        tipo_doc = getattr(a, 'tipo_documento', None) or 'CC'
-        filas.append({
-            'nombre': a.nombre_completo,
-            'documento': f'{tipo_doc} {a.documento}',
-            'estado': etiqueta_estado(a.estado),
-            'observacion': 'Novedad académica, retiro, cancelación o traslado registrado.',
-        })
-    return filas
+def _observacion_cierre(pendientes_por_ap: dict[int, int]):
+    """Observación de cierre por aprendiz: novedad, RAPs pendientes o al día."""
+    def _obs(aprendiz) -> str:
+        if not aprendiz.en_formacion:
+            return 'Novedad académica, retiro, cancelación o traslado registrado.'
+        pend = pendientes_por_ap.get(aprendiz.id, 0)
+        if pend:
+            return f'{pluralizar(pend, "RAP pendiente", "RAPs pendientes")} por evaluar o registrar.'
+        return 'Al día; sin RAPs pendientes para etapa productiva.'
+    return _obs
 
 
 def prellenar_cierre(
@@ -135,11 +112,11 @@ def prellenar_cierre(
     else:
         lines.append('• Sin competencias registradas: no se encontraron juicios cargados en el sistema a la fecha del cierre.')
 
-    resumen_estados = ', '.join(f'{k}: {v}' for k, v in sorted(estados.items())) if estados else 'Sin registros'
+    texto_estados = ', '.join(f'{k}: {v}' for k, v in sorted(estados.items())) if estados else 'Sin registros'
     lines.append('3. Estado final de aprendices, novedades académicas y etapa productiva:')
     if aprendices:
         lines.append(
-            f'De {pluralizar(len(aprendices), "aprendiz registrado", "aprendices registrados")} en la ficha ({resumen_estados}), '
+            f'De {pluralizar(len(aprendices), "aprendiz registrado", "aprendices registrados")} en la ficha ({texto_estados}), '
             f'se consolida el cierre académico en tres grupos: '
             f'{pluralizar(len(sin_pendientes), "aprendiz sin RAPs pendientes", "aprendices sin RAPs pendientes")}, '
             f'{pluralizar(len(con_pendientes), "aprendiz con RAPs pendientes por evaluar", "aprendices con RAPs pendientes por evaluar")} y '
@@ -155,9 +132,8 @@ def prellenar_cierre(
         for r in productiva_rem[:15]:
             lines.append(f'  - {r["nombre"]} — {r["documento"]}: {r["motivo"]}')
 
-    tabla_aprendices_cierre = _construir_tabla_aprendices_cierre(
-        sin_pendientes, con_pendientes, con_novedad, pendientes_por_ap
-    )
+    aprendices_por_estado = agrupar_por_estado(aprendices, _observacion_cierre(pendientes_por_ap))
+    resumen_estados = resumen_por_estado(aprendices_por_estado)
 
     resumen_cierre = [
         {
@@ -233,7 +209,7 @@ def prellenar_cierre(
         'conclusiones': '\n'.join(conclusiones),
         'anexos_texto': 'Reporte oficial de juicios evaluativos descargado de SENA SOFIA Plus y listado final de aprendices.',
         'datos_especificos': {
-            'plantilla_modelo_version': 3,
+            'plantilla_modelo_version': 4,
             'docx_layout_version': 3,
             'modalidad': modalidad,
             'pct_global': pct_global,
@@ -243,7 +219,8 @@ def prellenar_cierre(
             'aprendices_con_pendientes': len(con_pendientes),
             'resumen_cierre': resumen_cierre,
             'tabla_competencias': tabla_competencias,
-            'tabla_aprendices_cierre': tabla_aprendices_cierre,
+            'resumen_estados': resumen_estados,
+            'aprendices_por_estado': aprendices_por_estado,
             'compromisos': compromisos,
             'asistentes': asistentes_base(instructores),
             'anexos_imagenes': [],

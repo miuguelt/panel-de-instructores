@@ -429,3 +429,75 @@ def test_microtablas_avance_cierre_y_subincisos_lista():
     assert p_sub_b.alignment == WD_ALIGN_PARAGRAPH.JUSTIFY
     agenda_ps = [p for p in tabla.rows[4].cells[0].paragraphs if p.text.strip()]
     assert any(p.text.startswith('◦ ') for p in agenda_ps)
+
+
+def _acta_con_firmas(rutas_firma: list[str]) -> SimpleNamespace:
+    return SimpleNamespace(
+        tipo='avance',
+        numero_acta='09',
+        titulo_reunion='SEGUIMIENTO',
+        ciudad='Vélez, Santander',
+        fecha_reunion=date(2026, 12, 3),
+        hora_inicio='08:00',
+        hora_fin='10:00',
+        lugar_enlace='Ambiente 201',
+        direccion_regional_centro='Regional Santander / CGAO',
+        agenda='1. Seguimiento',
+        objetivos='1. Revisar',
+        desarrollo='1. Avance:\nTexto\n2. Aprendices:\nTexto',
+        conclusiones='Listo.',
+        anexos_texto='',
+        datos_dict={
+            'resumen_estados': [{'estado': 'En formación', 'cantidad': '1', 'porcentaje': '100 %'}],
+            'aprendices_por_estado': [
+                {'estado': 'En formación', 'cantidad': 1, 'aprendices': [
+                    {'nombre': 'Laura Gómez', 'documento': 'CC 1', 'observacion': 'Al día.'},
+                ]},
+            ],
+        },
+        compromisos=[],
+        asistentes=[
+            {'nombre': f'P{i}', 'dependencia': 'SENA', 'aprueba': 'SI', 'observacion': '', 'firma_texto': '',
+             'firma_imagen_ruta': ruta}
+            for i, ruta in enumerate(rutas_firma)
+        ],
+        anexos_imagenes=[],
+    )
+
+
+def test_firmas_de_cualquier_tamano_se_insertan_con_el_mismo_ancho_fijo(tmp_path):
+    from docx.shared import Inches
+
+    from app.services.actas_docx import ALTO_FIRMA_IN, ANCHO_FIRMA_IN
+
+    ancha = tmp_path / 'ancha.png'
+    Image.new('RGB', (1600, 200), 'white').save(ancha)
+    with Image.open(ancha) as img:
+        img.paste((10, 10, 60), (100, 80, 1500, 120))
+        img.save(ancha)
+    cuadrada = _crear_png(tmp_path / 'cuadrada.png', tamano=(400, 400))
+    blanca = tmp_path / 'blanca.png'
+    Image.new('RGB', (200, 100), 'white').save(blanca)
+
+    rutas = {'ancha.png': ancha, 'cuadrada.png': cuadrada, 'blanca.png': blanca}
+    contenido, _ = generar_docx_acta(
+        _acta_con_firmas(list(rutas)),
+        resolver_ruta_imagen=lambda rel: rutas.get(rel),
+    )
+    doc = docx.Document(io.BytesIO(contenido))
+    anchos = [shape.width for shape in doc.inline_shapes]
+    altos = [shape.height for shape in doc.inline_shapes]
+    assert ANCHO_FIRMA_IN / ALTO_FIRMA_IN == pytest.approx(3)
+    # Firmas normalizadas: mismo ancho y proporción 3:1.
+    assert anchos[:2] == [Inches(ANCHO_FIRMA_IN), Inches(ANCHO_FIRMA_IN)]
+    assert altos[0] == pytest.approx(Inches(ALTO_FIRMA_IN), rel=0.01)
+    # Una imagen sin trazo no se puede normalizar: se conserva el respaldo histórico.
+    assert len(anchos) == 3
+    assert anchos[2] <= Inches(1.15)
+
+    celda = doc.tables[0].rows[7].cells[0]
+    assert 'Resumen de aprendices por estado:' in celda.text
+    assert 'En formación (1 aprendiz):' in celda.text
+    assert len(celda.tables) == 2
+    assert celda.tables[1].rows[0].cells[0].text == 'No.'
+    assert celda.tables[1].rows[1].cells[1].text == 'Laura Gómez'

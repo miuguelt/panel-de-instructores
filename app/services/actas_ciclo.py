@@ -294,7 +294,7 @@ def eliminar_borrador_acta(acta: ActaFicha) -> None:
     db.session.commit()
 
 
-MODELO_PLANTILLA_ACTUAL = 3
+MODELO_PLANTILLA_ACTUAL = 4
 DOCX_LAYOUT_VERSION_ACTUAL = 3
 
 

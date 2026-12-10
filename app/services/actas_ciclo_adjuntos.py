@@ -8,29 +8,64 @@ from typing import Any
 
 from werkzeug.datastructures import FileStorage
 
+from app.services.actas_firmas import (
+    FORMATOS_IMAGEN_ACTA,
+    MAX_BYTES_FIRMA,
+    normalizar_firma,
+    normalizar_imagen_anexo,
+    validar_nombre_imagen,
+)
 from app.services.archivos import (
     ArchivoService,
-    ErrorArchivo,
     TiposCarpeta,
     resolver_archivo_subido,
 )
 
-EXTENSIONES_IMAGEN_ACTA = {'png', 'jpg', 'jpeg'}
+EXTENSIONES_IMAGEN_ACTA = set(FORMATOS_IMAGEN_ACTA)
+
+
+def _leer_contenido(archivo: FileStorage) -> bytes:
+    """Lee el archivo subido completo sin exceder el límite de imágenes de actas."""
+    stream = archivo.stream
+    try:
+        stream.seek(0)
+    except (AttributeError, OSError):
+        pass
+    return stream.read(MAX_BYTES_FIRMA + 1)
+
+
+def _nombre_png(nombre_original: str, respaldo: str) -> str:
+    """Nombre de descarga legible con la extensión real del archivo guardado."""
+    base = (nombre_original or '').rsplit('.', 1)[0].strip() or respaldo
+    return base
+
+
+def _guardar_firma_acta(archivo: FileStorage, ficha_id: int) -> dict[str, str]:
+    """Normaliza la firma (recorte, fondo transparente, lienzo 3:1) y la guarda como PNG."""
+    nombre_original = archivo.filename or 'firma.png'
+    validar_nombre_imagen(nombre_original)
+    contenido = normalizar_firma(_leer_contenido(archivo))
+    res = ArchivoService.guardar_bytes(
+        contenido=contenido,
+        nombre_archivo_original=f"{_nombre_png(nombre_original, 'firma')}.png",
+        carpeta=TiposCarpeta.ACTAS,
+        subcarpeta=f'ficha_{ficha_id}/firmas',
+    )
+    return {'ruta': res.url, 'nombre_original': nombre_original}
 
 
 def _guardar_imagen_acta(archivo: FileStorage, ficha_id: int, subgrupo: str) -> dict[str, str]:
-    """Valida que el adjunto sea PNG/JPG y lo guarda en UPLOAD_FOLDER/actas/."""
-    ext = ArchivoService.validar_extension(archivo)
-    if ext not in EXTENSIONES_IMAGEN_ACTA:
-        raise ErrorArchivo('Solo se permiten imágenes PNG o JPG para firmas y capturas.')
-    res = ArchivoService.guardar(
-        archivo=archivo,
+    """Valida un anexo gráfico en cualquier formato admitido y lo guarda en UPLOAD_FOLDER/actas/."""
+    nombre_original = archivo.filename or 'anexo.png'
+    validar_nombre_imagen(nombre_original)
+    contenido, ext = normalizar_imagen_anexo(_leer_contenido(archivo))
+    res = ArchivoService.guardar_bytes(
+        contenido=contenido,
+        nombre_archivo_original=f"{_nombre_png(nombre_original, 'anexo')}.{ext}",
         carpeta=TiposCarpeta.ACTAS,
         subcarpeta=f'ficha_{ficha_id}/{subgrupo}',
-        check_mime=True,
-        check_magic=True,
     )
-    return {'ruta': res.url, 'nombre_original': res.nombre_original}
+    return {'ruta': res.url, 'nombre_original': nombre_original}
 
 
 def _resolver_firma_fila(
@@ -51,7 +86,7 @@ def _resolver_firma_fila(
 
     archivo = files_map.get(f'{prefijo_campo}_{idx}')
     if archivo and getattr(archivo, 'filename', ''):
-        guardado = _guardar_imagen_acta(archivo, ficha_id, 'firmas')
+        guardado = _guardar_firma_acta(archivo, ficha_id)
         ruta_actual = guardado['ruta']
     return ruta_actual
 

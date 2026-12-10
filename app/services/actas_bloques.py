@@ -5,16 +5,23 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from app.services.actas_redaccion import pluralizar
+
 _RE_SECCION_N1 = re.compile(r'^(\d+)\.\s+.+$')
 
 ORDEN_SUBTABLAS = (
     'resumen_alistamiento',
     'resumen_indicadores',
     'resumen_cierre',
+    'resumen_estados',
     'tabla_fases',
     'tabla_competencias',
+    'aprendices_por_estado',
     'tabla_aprendices_cierre',
 )
+
+# Claves que se expanden en una subtabla por grupo (p. ej., un estado de aprendiz).
+CLAVES_EXPANDIBLES = frozenset({'aprendices_por_estado'})
 
 ESPEC_SUBTABLAS: dict[str, dict[str, Any]] = {
     'resumen_alistamiento': {
@@ -40,6 +47,22 @@ ESPEC_SUBTABLAS: dict[str, dict[str, Any]] = {
         'center_cols': (1,),
         'justify_cols': (2,),
         'bold_cols': (0,),
+    },
+    'resumen_estados': {
+        'titulo': 'Resumen de aprendices por estado:',
+        'encabezados': ['Estado', 'Cantidad', '% del total'],
+        'col_widths_in': [3.22, 1.40, 1.60],
+        'center_cols': (1, 2),
+        'justify_cols': (),
+        'bold_cols': (0,),
+    },
+    'aprendices_por_estado': {
+        'titulo': 'Aprendices por estado:',
+        'encabezados': ['No.', 'Aprendiz', 'Documento', 'Observación'],
+        'col_widths_in': [0.45, 2.30, 1.30, 2.17],
+        'center_cols': (0, 2),
+        'justify_cols': (3,),
+        'bold_cols': (1,),
     },
     'tabla_fases': {
         'titulo': 'Duraciones establecidas por fases del proyecto formativo:',
@@ -69,16 +92,17 @@ ESPEC_SUBTABLAS: dict[str, dict[str, Any]] = {
 
 ANCLAJES_SUBTABLAS: dict[str, dict[str, tuple[str, ...]]] = {
     'inicio': {
-        '2': ('resumen_alistamiento',),
+        '2': ('resumen_alistamiento', 'resumen_estados'),
         '3': ('tabla_fases',),
     },
     'avance': {
         '1': ('resumen_indicadores',),
+        '2': ('resumen_estados', 'aprendices_por_estado'),
         '4': ('tabla_fases', 'tabla_competencias'),
     },
     'cierre': {
         '2': ('tabla_competencias',),
-        '3': ('resumen_cierre', 'tabla_aprendices_cierre'),
+        '3': ('resumen_cierre', 'resumen_estados', 'aprendices_por_estado', 'tabla_aprendices_cierre'),
     },
 }
 
@@ -109,6 +133,15 @@ def extraer_filas_subtabla(clave: str, datos: dict[str, Any]) -> list[list[str]]
                 str(item.get('grupo') or ''),
                 str(item.get('cantidad') or '0'),
                 str(item.get('detalle') or ''),
+            ]
+            for item in crudo
+        ]
+    if clave == 'resumen_estados':
+        return [
+            [
+                str(item.get('estado') or ''),
+                str(item.get('cantidad') or '0'),
+                str(item.get('porcentaje') or ''),
             ]
             for item in crudo
         ]
@@ -145,6 +178,46 @@ def extraer_filas_subtabla(clave: str, datos: dict[str, Any]) -> list[list[str]]
     return []
 
 
+def _bloques_de_clave(clave: str, datos: dict[str, Any]) -> list[dict[str, Any]]:
+    """Genera los bloques de subtabla de una clave; las expandibles dan uno por grupo."""
+    if clave not in CLAVES_EXPANDIBLES:
+        filas = extraer_filas_subtabla(clave, datos)
+        if not filas:
+            return []
+        return [{'tipo': 'subtabla', 'clave': clave, 'spec': ESPEC_SUBTABLAS[clave], 'filas': filas}]
+
+    crudo = datos.get(clave) if isinstance(datos, dict) else None
+    if not isinstance(crudo, list):
+        return []
+    bloques: list[dict[str, Any]] = []
+    for grupo in crudo:
+        if not isinstance(grupo, dict):
+            continue
+        miembros = grupo.get('aprendices')
+        if not isinstance(miembros, list) or not miembros:
+            continue
+        estado = str(grupo.get('estado') or 'Sin estado registrado')
+        spec = dict(ESPEC_SUBTABLAS[clave])
+        spec['titulo'] = f'{estado} ({pluralizar(len(miembros), "aprendiz", "aprendices")}):'
+        bloques.append({
+            'tipo': 'subtabla',
+            'clave': clave,
+            'grupo': estado,
+            'spec': spec,
+            'filas': [
+                [
+                    str(idx),
+                    str(m.get('nombre') or ''),
+                    str(m.get('documento') or ''),
+                    str(m.get('observacion') or ''),
+                ]
+                for idx, m in enumerate(miembros, 1)
+                if isinstance(m, dict)
+            ],
+        })
+    return bloques
+
+
 def _dividir_secciones(texto_desarrollo: str) -> list[tuple[str | None, list[str]]]:
     """Agrupa las líneas no vacías del desarrollo por encabezado numerado de nivel 1."""
     secciones: list[tuple[str | None, list[str]]] = []
@@ -178,8 +251,8 @@ def planificar_bloques_desarrollo(
 ) -> list[dict[str, Any]]:
     """Planifica la secuencia ordenada de bloques de texto, extras y subtablas para DOCX y HTML."""
     datos_dict = datos if isinstance(datos, dict) else {}
-    filas_por_clave = {
-        clave: extraer_filas_subtabla(clave, datos_dict)
+    bloques_por_clave = {
+        clave: _bloques_de_clave(clave, datos_dict)
         for clave in ORDEN_SUBTABLAS
     }
     anclajes = ANCLAJES_SUBTABLAS.get(tipo, {})
@@ -195,15 +268,10 @@ def planificar_bloques_desarrollo(
         })
         if sec_id and sec_id in anclajes:
             for clave in anclajes[sec_id]:
-                filas = filas_por_clave.get(clave) or []
-                if filas and clave not in usadas:
+                propios = bloques_por_clave.get(clave) or []
+                if propios and clave not in usadas:
                     usadas.add(clave)
-                    bloques.append({
-                        'tipo': 'subtabla',
-                        'clave': clave,
-                        'spec': ESPEC_SUBTABLAS[clave],
-                        'filas': filas,
-                    })
+                    bloques.extend(propios)
 
     if extras_inicio:
         bloques.append({
@@ -214,21 +282,17 @@ def planificar_bloques_desarrollo(
     for clave in ORDEN_SUBTABLAS:
         if clave in usadas:
             continue
-        filas = filas_por_clave.get(clave) or []
-        if filas:
+        propios = bloques_por_clave.get(clave) or []
+        if propios:
             usadas.add(clave)
-            bloques.append({
-                'tipo': 'subtabla',
-                'clave': clave,
-                'spec': ESPEC_SUBTABLAS[clave],
-                'filas': filas,
-            })
+            bloques.extend(propios)
 
     return bloques
 
 
 __all__ = [
     'ANCLAJES_SUBTABLAS',
+    'CLAVES_EXPANDIBLES',
     'ESPEC_SUBTABLAS',
     'ORDEN_SUBTABLAS',
     'extraer_filas_subtabla',

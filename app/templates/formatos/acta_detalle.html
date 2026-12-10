@@ -229,8 +229,8 @@
                     <input id="nuevo_anexo_titulo_0" name="nuevo_anexo_titulo" type="text" placeholder="Ej. Captura de asistencia virtual">
                 </div>
                 <div class="acta-field">
-                    <label for="nuevos_anexos_imagen_0">Subir imagen PNG o JPG</label>
-                    <input id="nuevos_anexos_imagen_0" name="nuevos_anexos_imagen" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg">
+                    <label for="nuevos_anexos_imagen_0">Subir imagen (PNG, JPG, WEBP, GIF, BMP o TIFF)</label>
+                    <input id="nuevos_anexos_imagen_0" name="nuevos_anexos_imagen" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,image/png,image/jpeg,image/webp,image/gif,image/bmp,image/tiff">
                 </div>
             </div>
             <button type="button" class="btn btn-sm btn-outline" id="btn-agregar-anexo-img" style="margin-top: 0.75rem;">
@@ -550,6 +550,7 @@
     </div>
 </section>
 
+<script src="{{ url_for('static', filename='js/actas_firmas.js') }}"></script>
 <script>
 (function () {
     const tabEdicion = document.getElementById('tab-edicion');
@@ -640,9 +641,14 @@
             const inpFile = document.createElement('input');
             inpFile.type = 'file';
             inpFile.name = 'compromiso_firma_' + idx;
-            inpFile.accept = '.png,.jpg,.jpeg,image/png,image/jpeg';
+            inpFile.accept = ActasFirmas.ACEPTA;
             inpFile.style.marginTop = '0.35rem';
-            tdFirma.appendChild(inpFile);
+            inpFile.setAttribute('aria-label', 'Subir imagen de firma del compromiso');
+            const previa = document.createElement('div');
+            previa.className = 'firma-preview';
+            previa.setAttribute('aria-live', 'polite');
+            tdFirma.append(inpFile, previa);
+            ActasFirmas.montarVistaPrevia(inpFile, previa);
 
             const tdDel = document.createElement('td');
             const btnDel = document.createElement('button');
@@ -718,9 +724,14 @@
             const inpFile = document.createElement('input');
             inpFile.type = 'file';
             inpFile.name = 'asistente_firma_' + idx;
-            inpFile.accept = '.png,.jpg,.jpeg,image/png,image/jpeg';
+            inpFile.accept = ActasFirmas.ACEPTA;
             inpFile.style.marginTop = '0.35rem';
-            tdFirma.appendChild(inpFile);
+            inpFile.setAttribute('aria-label', 'Subir imagen de firma del asistente');
+            const previa = document.createElement('div');
+            previa.className = 'firma-preview';
+            previa.setAttribute('aria-live', 'polite');
+            tdFirma.append(inpFile, previa);
+            ActasFirmas.montarVistaPrevia(inpFile, previa);
 
             const tdDel = document.createElement('td');
             const btnDel = document.createElement('button');
@@ -786,8 +797,8 @@
 
         const fFile = document.createElement('div');
         fFile.className = 'acta-field';
-        fFile.innerHTML = `<label for="nuevos_anexos_imagen_${idNum}">Subir imagen PNG o JPG</label>
-                           <input id="nuevos_anexos_imagen_${idNum}" name="nuevos_anexos_imagen" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg">`;
+        fFile.innerHTML = `<label for="nuevos_anexos_imagen_${idNum}">Subir imagen (PNG, JPG, WEBP, GIF, BMP o TIFF)</label>
+                           <input id="nuevos_anexos_imagen_${idNum}" name="nuevos_anexos_imagen" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,image/png,image/jpeg,image/webp,image/gif,image/bmp,image/tiff">`;
 
         cont.append(fTit, fFile);
     });

@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from collections import Counter
 from typing import Any
 
 from app.models.alertas import Alerta, PlanMejoramiento
-from app.models.aprendiz import ESTADOS_EN_FORMACION, etiqueta_estado
+from app.models.aprendiz import ESTADOS_EN_FORMACION
 from app.models.archivo_ficha import (
     ArchivoFichaVersion,
     TIPO_PLANEACION,
@@ -14,6 +13,7 @@ from app.models.archivo_ficha import (
     TIPO_REPORTE_JUICIOS,
 )
 from app.models.juicio import JuicioEvaluativo
+from app.services.actas_aprendices import agrupar_por_estado, resumen_por_estado
 from app.services.actas_consultas import (
     asistentes_base,
     construir_tabla_competencias,
@@ -24,7 +24,20 @@ from app.services.actas_datos_cierre import _datos_reunion_defecto, prellenar_ci
 from app.services.actas_redaccion import concordar, pluralizar
 from app.services.analisis_juicios_ficha import analizar_juicios_ficha
 from app.services.analisis_planeacion import construir_analisis
+from app.services.cierre_lectivo import cargar_pendientes
 from app.services.novedades import aplazamiento_vigente, cargar_datos_ficha
+
+
+def _observacion_avance(pendientes_por_ap: dict[int, int]):
+    """Observación de seguimiento por aprendiz: RAPs pendientes o al día."""
+    def _obs(aprendiz) -> str:
+        if not aprendiz.en_formacion:
+            return 'Sin seguimiento académico activo por su estado.'
+        pend = pendientes_por_ap.get(aprendiz.id, 0)
+        if pend:
+            return f'{pluralizar(pend, "RAP pendiente", "RAPs pendientes")} por evaluar.'
+        return 'Al día con los RAPs registrados.'
+    return _obs
 
 
 def prellenar_avance(
@@ -87,8 +100,10 @@ def prellenar_avance(
     planes_pendientes = PlanMejoramiento.query.filter_by(ficha_id=ficha.id, estado='pendiente').count()
     aplazamientos = sum(1 for lista in novedades.values() if aplazamiento_vigente(lista, hoy))
 
-    estados = Counter(etiqueta_estado(a.estado) for a in aprendices)
     en_formacion = sum(1 for a in aprendices if a.estado in ESTADOS_EN_FORMACION)
+    pendientes_por_ap = cargar_pendientes(ficha.id, [a.id for a in aprendices])
+    aprendices_por_estado = agrupar_por_estado(aprendices, _observacion_avance(pendientes_por_ap))
+    resumen_estados = resumen_por_estado(aprendices_por_estado)
 
     pct_tiempo = periodo.get('porcentaje', 0) if periodo.get('configurado') else 0
     pct_raps = stats.get('pct_global', 0)
@@ -142,9 +157,10 @@ def prellenar_avance(
         f'• Población total registrada: {pluralizar(len(aprendices), "aprendiz", "aprendices")}, de los cuales '
         f'{en_formacion} {concordar(en_formacion, "permanece", "permanecen")} en formación activa.'
     )
-    if estados:
-        for est, cant in sorted(estados.items()):
-            lines.append(f'  - {est}: {pluralizar(cant, "aprendiz", "aprendices")}')
+    if aprendices_por_estado:
+        lines.append(
+            '• El resumen por estado y el listado de aprendices agrupado por estado se presentan en las tablas adjuntas.'
+        )
     lines.append(
         '• Alertas y debido proceso: '
         f'{pluralizar(alertas_activas, "alerta temprana activa", "alertas tempranas activas")}, '
@@ -260,7 +276,7 @@ def prellenar_avance(
         ),
         'anexos_texto': 'Reporte oficial de juicios evaluativos, consolidado de seguimiento de aprendices y planeación pedagógica vigente.',
         'datos_especificos': {
-            'plantilla_modelo_version': 3,
+            'plantilla_modelo_version': 4,
             'docx_layout_version': 3,
             'periodo_label': etiqueta_corte,
             'codigo_proyecto': codigo_proyecto,
@@ -275,6 +291,8 @@ def prellenar_avance(
             'resumen_indicadores': resumen_indicadores,
             'tabla_fases': tabla_fases,
             'tabla_competencias': tabla_competencias,
+            'resumen_estados': resumen_estados,
+            'aprendices_por_estado': aprendices_por_estado,
             'compromisos': compromisos,
             'asistentes': asistentes_base(instructores),
             'anexos_imagenes': [],

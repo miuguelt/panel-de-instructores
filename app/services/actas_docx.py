@@ -13,6 +13,7 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 from app.models.acta import TIPO_ACTA_INICIO
 from app.services.actas_bloques import planificar_bloques_desarrollo
+from app.services.actas_firmas import ErrorFirma, normalizar_firma
 from app.services.actas_docx_texto import (
     _agregar_bloque_rico,
     _agregar_texto,
@@ -30,6 +31,11 @@ from app.services.actas_docx_xml import (
     _mantener_fila_con_siguiente,
     _marcar_fila_sin_corte,
 )
+
+
+# Tamaño fijo de firma en el DOCX (proporción 3:1 del lienzo normalizado).
+ANCHO_FIRMA_IN = 1.35
+ALTO_FIRMA_IN = 0.45
 
 
 def ruta_plantilla_gor_f_084() -> Path:
@@ -128,7 +134,24 @@ def _renderizar_fila_firma(cell_firma, firma_txt: str, ruta_firma: str, resolver
     if resolver_ruta_imagen and ruta_firma:
         ruta_abs = resolver_ruta_imagen(ruta_firma)
         if ruta_abs:
-            _insertar_imagen_en_celda(cell_firma, ruta_abs, max_width_in=1.15, max_height_in=0.55)
+            firma_uniforme = _firma_normalizada(ruta_abs)
+            if firma_uniforme is not None:
+                _insertar_imagen_en_celda(
+                    cell_firma,
+                    firma_uniforme,
+                    max_width_in=ANCHO_FIRMA_IN,
+                    max_height_in=ALTO_FIRMA_IN,
+                )
+            else:
+                _insertar_imagen_en_celda(cell_firma, ruta_abs, max_width_in=1.15, max_height_in=0.55)
+
+
+def _firma_normalizada(ruta_abs: Path) -> io.BytesIO | None:
+    """Recorta y centra firmas antiguas en el lienzo 3:1 para que todas midan igual."""
+    try:
+        return io.BytesIO(normalizar_firma(Path(ruta_abs).read_bytes()))
+    except (ErrorFirma, OSError):
+        return None
 
 
 def _normalizar_alturas_fijas(tabla) -> None:

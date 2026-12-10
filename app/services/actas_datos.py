@@ -13,6 +13,7 @@ from app.models.acta import (
 from app.models.aprendiz import Aprendiz
 from app.models.archivo_ficha import ArchivoFichaVersion, TIPO_PLANEACION
 from app.models.corte import Corte
+from app.services.actas_aprendices import agrupar_por_estado, resumen_por_estado
 from app.services.actas_consultas import (
     asistentes_base,
     competencias_y_fases_planeacion,
@@ -176,7 +177,7 @@ def _prellenar_inicio(ficha, periodo, aprendices, instructores, datos_reunion: d
         ),
         'anexos_texto': 'Listado oficial de aprendices matriculados y planeación pedagógica de la ficha.',
         'datos_especificos': {
-            'plantilla_modelo_version': 3,
+            'plantilla_modelo_version': 4,
             'docx_layout_version': 3,
             'codigo_proyecto': codigo_proyecto,
             'modalidad': modalidad,
@@ -185,6 +186,7 @@ def _prellenar_inicio(ficha, periodo, aprendices, instructores, datos_reunion: d
             'perfil_instructores': perfil_instructores,
             'horas_planeacion': horas_total,
             'resumen_alistamiento': resumen_alistamiento,
+            'resumen_estados': resumen_por_estado(agrupar_por_estado(aprendices)),
             'fases': fases,
             'tabla_fases': tabla_fases,
             'competencias': competencias,

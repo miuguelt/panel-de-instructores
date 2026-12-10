@@ -226,15 +226,19 @@ def _agregar_tabla_embebida(
 
 def _insertar_imagen_en_celda(
     cell,
-    ruta_imagen: Path,
+    ruta_imagen: Path | io.BytesIO,
     *,
     max_width_in: float,
     max_height_in: float | None = None,
 ) -> bool:
-    """Inserta una imagen PNG/JPG en una celda respetando dimensiones seguras."""
-    if not ruta_imagen or not ruta_imagen.is_file():
+    """Inserta una imagen (ruta o bytes en memoria) en una celda respetando dimensiones seguras."""
+    if not ruta_imagen:
+        return False
+    if isinstance(ruta_imagen, Path) and not ruta_imagen.is_file():
         return False
     try:
+        if isinstance(ruta_imagen, io.BytesIO):
+            ruta_imagen.seek(0)
         with Image.open(ruta_imagen) as img:
             ancho_px, alto_px = img.size
             if ancho_px <= 0 or alto_px <= 0:
