@@ -16,6 +16,7 @@ from scripts.verificar_funciones_diff import (
     VARIABLE_TIEMPO,
     _resumen_pytest,
     cargar_llamadas,
+    declara_marcador_slow,
     ejecutar_pruebas_relacionadas,
     extraer_firmas_eliminadas_diff,
     extraer_funciones_nuevas_diff,
@@ -403,6 +404,67 @@ class RefrescoEvidenciaTestCase(unittest.TestCase):
         self.assertEqual(mock_run.call_args[1]['cwd'], str(self.raiz))
         self.assertEqual(resultado['codigo'], 0)
         self.assertTrue(destino.parent.exists())
+
+    def test_ejecutar_pruebas_relacionadas_excluye_slow_si_esta_declarado(self):
+        (self.raiz / 'pytest.ini').write_text(
+            '[pytest]\nmarkers =\n    slow: prueba lenta\n', encoding='utf-8'
+        )
+        destino = self.raiz / 'test-results' / 'fresco.json'
+        with patch('scripts.verificar_funciones_diff.subprocess.run') as mock_run:
+            mock_run.return_value.returncode = 0
+            mock_run.return_value.stdout = 'ok'
+            mock_run.return_value.stderr = ''
+            ejecutar_pruebas_relacionadas(['tests/test_foo.py'], destino, self.raiz, 60)
+
+        comando = mock_run.call_args[0][0]
+        self.assertEqual(comando[-3:-1], ['-m', 'not slow'])
+
+    def test_ejecutar_pruebas_relacionadas_no_excluye_slow_sin_declaracion(self):
+        destino = self.raiz / 'test-results' / 'fresco.json'
+        with patch('scripts.verificar_funciones_diff.subprocess.run') as mock_run:
+            mock_run.return_value.returncode = 0
+            mock_run.return_value.stdout = 'ok'
+            mock_run.return_value.stderr = ''
+            ejecutar_pruebas_relacionadas(['tests/test_foo.py'], destino, self.raiz, 60)
+
+        self.assertNotIn('not slow', mock_run.call_args[0][0])
+
+    def test_declara_marcador_slow_lee_ini_y_toml(self):
+        self.assertFalse(declara_marcador_slow(self.raiz))
+        (self.raiz / 'pytest.ini').write_text(
+            '[pytest]\nmarkers =\n    slow: lenta\n', encoding='utf-8'
+        )
+        self.assertTrue(declara_marcador_slow(self.raiz))
+
+    def test_declara_marcador_slow_detecta_pyproject(self):
+        (self.raiz / 'pyproject.toml').write_text(
+            '[tool.pytest.ini_options]\nmarkers = [\n  "slow: lenta",\n]\n', encoding='utf-8'
+        )
+        self.assertTrue(declara_marcador_slow(self.raiz))
+
+    def test_ejecutar_pruebas_relacionadas_usa_xdist_con_varios_archivos(self):
+        destino = self.raiz / 'test-results' / 'fresco.json'
+        archivos = [f'tests/test_{i}.py' for i in range(4)]
+        with patch('scripts.verificar_funciones_diff._tiene_xdist', return_value=True), \
+                patch('scripts.verificar_funciones_diff.subprocess.run') as mock_run:
+            mock_run.return_value.returncode = 0
+            mock_run.return_value.stdout = 'ok'
+            mock_run.return_value.stderr = ''
+            ejecutar_pruebas_relacionadas(archivos, destino, self.raiz, 60)
+
+        self.assertEqual(mock_run.call_args[0][0][-3:-1], ['-n', '4'])
+
+    def test_ejecutar_pruebas_relacionadas_no_usa_xdist_sin_libreria(self):
+        destino = self.raiz / 'test-results' / 'fresco.json'
+        archivos = [f'tests/test_{i}.py' for i in range(4)]
+        with patch('scripts.verificar_funciones_diff._tiene_xdist', return_value=False), \
+                patch('scripts.verificar_funciones_diff.subprocess.run') as mock_run:
+            mock_run.return_value.returncode = 0
+            mock_run.return_value.stdout = 'ok'
+            mock_run.return_value.stderr = ''
+            ejecutar_pruebas_relacionadas(archivos, destino, self.raiz, 60)
+
+        self.assertNotIn('-n', mock_run.call_args[0][0])
 
     def test_ejecutar_pruebas_relacionadas_reporta_tiempo_agotado(self):
         destino = self.raiz / 'test-results' / 'fresco.json'

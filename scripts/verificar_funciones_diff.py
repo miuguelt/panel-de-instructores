@@ -30,6 +30,13 @@ TAMANO_LOTE = 6
 TIEMPO_LIMITE_SEGUNDOS = 600
 VARIABLE_TIEMPO = 'DEVBRAIN_FUNCIONES_TIEMPO'
 TOLERANCIA_MTIME = 1.0
+# El carril local excluye las pruebas `slow`: una sola transferencia de 2 GiB
+# costaba ~60 s por commit. Siguen cubiertas por el CI y por la corrida nocturna.
+CONFIGURACIONES_PYTEST = ('pytest.ini', 'pyproject.toml', 'setup.cfg', 'tox.ini')
+# Serial, la suite de `panel de instructores` tarda ~20 min; con xdist, ~2 min.
+# Los lotes pequeños no compensan el arranque de workers.
+PARALELISMO_MINIMO_ARCHIVOS = 4
+PARALELISMO_WORKERS = 4
 COMANDO_EVIDENCIA_COMPLETA = (
     'python -m pytest tests/ -q -p no:cacheprovider '
     '--function-calls-json=test-results/function-calls.json'
@@ -384,15 +391,63 @@ def _resolver_python_pruebas(raiz):
     return sys.executable
 
 
+def declara_marcador_slow(raiz):
+    """True si el proyecto declara el marcador `slow` en su configuración de pytest.
+
+    Sin esa declaración, `-m "not slow"` falla cuando la configuración usa
+    --strict-markers; por eso la exclusión solo se aplica cuando existe.
+    """
+    for nombre in CONFIGURACIONES_PYTEST:
+        ruta = Path(raiz) / nombre
+        if not ruta.is_file():
+            continue
+        try:
+            texto = ruta.read_text(encoding='utf-8', errors='replace')
+        except OSError:
+            continue
+        for linea in texto.splitlines():
+            limpia = linea.strip()
+            # pytest.ini, setup.cfg y tox.ini: `slow: descripción`.
+            if re.match(r'^"?slow\s*:', limpia):
+                return True
+            # pyproject.toml: `markers = ["slow: descripción", ...]`.
+            if 'markers' in limpia and re.search(r'slow\s*:', limpia):
+                return True
+    return False
+
+
+_XDSIT_CACHE = {}
+
+
+def _tiene_xdist(python):
+    """True si el intérprete de pruebas trae pytest-xdist instalado (se consulta una vez)."""
+    if python in _XDSIT_CACHE:
+        return _XDSIT_CACHE[python]
+    try:
+        disponible = subprocess.run(
+            [python, '-c', 'import xdist'],
+            capture_output=True, text=True, timeout=30, check=False,
+        ).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        disponible = False
+    _XDSIT_CACHE[python] = disponible
+    return disponible
+
+
 def ejecutar_pruebas_relacionadas(archivos, destino, raiz, tiempo_limite=TIEMPO_LIMITE_SEGUNDOS):
     """Corre pytest sobre los archivos elegidos registrando las invocaciones reales."""
     destino = Path(destino)
     destino.parent.mkdir(parents=True, exist_ok=True)
+    python = _resolver_python_pruebas(raiz)
     comando = [
-        _resolver_python_pruebas(raiz), '-m', 'pytest', *archivos,
+        python, '-m', 'pytest', *archivos,
         '-q', '-p', 'no:cacheprovider', '-o', 'addopts=',
         f'--function-calls-json={destino}',
     ]
+    if declara_marcador_slow(raiz):
+        comando[-1:-1] = ['-m', 'not slow']
+    if len(archivos) >= PARALELISMO_MINIMO_ARCHIVOS and _tiene_xdist(python):
+        comando[-1:-1] = ['-n', str(PARALELISMO_WORKERS)]
 
     inicio = time.monotonic()
     try:
