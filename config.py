@@ -205,6 +205,14 @@ class Config:
     # auto_reload obliga a Jinja a hacer un stat() por plantilla heredada en
     # cada render. En local se mantiene activo para no reiniciar al editar.
     TEMPLATES_AUTO_RELOAD = os.getenv('FLASK_ENV') != 'production'
+    # Método de hash de contraseñas. None conserva el valor por defecto de
+    # Werkzeug (scrypt). La suite lo baja a un pbkdf2 barato porque crea miles
+    # de cuentas; en producción la variable se ignora para no debilitar el hash.
+    PASSWORD_HASH_METHOD = (
+        (os.getenv('PASSWORD_HASH_METHOD') or '').strip() or None
+        if os.getenv('FLASK_ENV') != 'production'
+        else None
+    )
     # Politica por defecto para send_file/send_from_directory (uploads,
     # reportes generados): sin cache. Subir la caducidad aqui tambien alargaria
     # la de los archivos subidos y los reportes descargables. Los archivos de

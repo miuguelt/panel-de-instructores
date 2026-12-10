@@ -3,6 +3,7 @@ import os
 
 from flask import Flask
 from flask_limiter import Limiter
+from jinja2 import BytecodeCache
 from flask_limiter.util import get_remote_address
 from flask_login import LoginManager
 from flask_migrate import Migrate
@@ -30,6 +31,24 @@ from config import Config, SECRET_KEY_IS_EPHEMERAL
 
 log = logging.getLogger(__name__)
 
+
+class CachePlantillasMemoria(BytecodeCache):
+    """Comparte el bytecode de Jinja entre apps de prueba del mismo proceso."""
+
+    def __init__(self):
+        self.datos = {}
+
+    def load_bytecode(self, bucket):
+        codigo = self.datos.get(bucket.key)
+        if codigo is not None:
+            bucket.bytecode_from_string(codigo)
+
+    def dump_bytecode(self, bucket):
+        self.datos[bucket.key] = bucket.bytecode_to_string()
+
+
+_CACHE_PLANTILLAS_PRUEBAS = CachePlantillasMemoria()
+
 db = SQLAlchemy()
 login_manager = LoginManager()
 migrate = Migrate()
@@ -45,6 +64,10 @@ def create_app(test_config=None):
     app.config.from_object(Config)
     if test_config:
         app.config.update(test_config)
+    if app.config.get('TESTING'):
+        # Cada prueba crea su propia app; sin caché compartida, Jinja recompila
+        # cada plantilla (100-180 ms por página). La caché vive solo en memoria.
+        app.jinja_options = {**app.jinja_options, 'bytecode_cache': _CACHE_PLANTILLAS_PRUEBAS}
 
     app.add_template_filter(strip_document_id, 'strip_document_id')
 

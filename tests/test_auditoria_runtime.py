@@ -16,6 +16,7 @@ from app.models import Aprendiz, ArchivoFichaVersion, ImportacionJob, JuicioEval
 from tests import test_importacion_ficha as apoyo
 
 
+@pytest.mark.slow
 def test_configuracion_no_inventa_conexion_si_falta_variable():
     entorno = dict(os.environ, DATABASE_URL=' ', SECRET_KEY=secrets.token_hex(32))
     resultado = subprocess.run([sys.executable, '-c',
@@ -25,6 +26,7 @@ def test_configuracion_no_inventa_conexion_si_falta_variable():
     assert 'debe configurarse' in resultado.stderr
 
 
+@pytest.mark.slow
 def test_sesion_sin_clave_configurada_no_usa_una_clave_compartida():
     entorno = dict(os.environ, FLASK_ENV='development', SECRET_KEY='', DATABASE_URL='sqlite:///:memory:')
     codigo = 'import json, config; print(json.dumps({"efimera":config.SECRET_KEY_IS_EPHEMERAL,"longitud":len(config.Config.SECRET_KEY)}))'

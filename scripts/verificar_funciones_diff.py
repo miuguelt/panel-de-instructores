@@ -22,6 +22,9 @@ from pathlib import Path
 
 DIRECTORIOS_FUENTE = ('app', 'worker.py')
 RUTAS_EVIDENCIA = ('test-results/function-calls.json', 'test-results/calls.json')
+# FastVerify (gate de DevBrain) deja aquí las invocaciones de su corrida de
+# pytest; se reutilizan para no ejecutar las mismas pruebas dos veces por commit.
+RUTA_EVIDENCIA_GATE = 'test-results/function-calls.fastverify.json'
 MAX_ARCHIVOS_PRUEBA = 24
 TAMANO_LOTE = 6
 TIEMPO_LIMITE_SEGUNDOS = 600
@@ -78,6 +81,8 @@ def extraer_funciones_nuevas_diff(diff_texto, directorios_fuente=DIRECTORIOS_FUE
     funciones_nuevas = []
     archivo_actual = None
     es_fuente = False
+    clase_actual = None
+    patron_clase = re.compile(r'^class\s+([A-Za-z0-9_]+)\b')
 
     lineas = diff_texto.splitlines()
     for linea in lineas:
@@ -87,21 +92,35 @@ def extraer_funciones_nuevas_diff(diff_texto, directorios_fuente=DIRECTORIOS_FUE
                 archivo_actual.startswith(d + '/') or archivo_actual == d
                 for d in directorios_fuente
             ) and not archivo_actual.startswith('tests/') and not archivo_actual.startswith('migrations/')
+            clase_actual = None
             continue
 
         if not es_fuente or not archivo_actual:
             continue
 
+        if linea.startswith('@@'):
+            # Git pone en la cabecera del bloque la última línea sin sangría
+            # anterior: si es una clase, los métodos del bloque le pertenecen.
+            contexto = patron_clase.match(linea.split('@@')[-1].strip()) if linea.count('@@') >= 2 else None
+            clase_actual = contexto.group(1) if contexto else None
+            continue
+
         if linea.startswith('+') and not linea.startswith('+++'):
             contenido = linea[1:]
-            coincidencia = re.match(r'^\s*(?:async\s+)?def\s+([a-zA-Z0-9_]+)\s*\(', contenido)
+            if contenido and not contenido[0].isspace():
+                nueva_clase = patron_clase.match(contenido)
+                clase_actual = nueva_clase.group(1) if nueva_clase else None
+            coincidencia = re.match(r'^(\s*)(?:async\s+)?def\s+([a-zA-Z0-9_]+)\s*\(', contenido)
             if coincidencia:
-                nombre_funcion = coincidencia.group(1)
-                funciones_nuevas.append({
+                nombre_funcion = coincidencia.group(2)
+                funcion = {
                     'archivo': archivo_actual,
                     'nombre': nombre_funcion,
                     'linea_declaracion': contenido.strip(),
-                })
+                }
+                if coincidencia.group(1) and clase_actual:
+                    funcion['clase'] = clase_actual
+                funciones_nuevas.append(funcion)
 
     return funciones_nuevas
 
@@ -182,6 +201,32 @@ def fusionar_llamadas(previas, nuevas):
     }
 
 
+def funciones_probadas_por_gate(raiz):
+    """Claves (archivo, nombre) que la corrida reciente de FastVerify ejecutó con pruebas aprobadas."""
+    gate = Path(raiz) / RUTA_EVIDENCIA_GATE
+    if not gate.is_file():
+        return set()
+    generado = gate.stat().st_mtime
+    claves = set()
+    for entrada in cargar_llamadas(gate)['funciones']:
+        if not entrada.get('pruebas') or not entrada.get('archivo'):
+            continue
+        try:
+            fuente = (Path(raiz) / entrada['archivo']).stat().st_mtime
+        except OSError:
+            continue
+        # Un fuente editado después de la corrida del gate invalida esa evidencia.
+        if fuente <= generado + TOLERANCIA_MTIME:
+            claves.add((entrada['archivo'], entrada.get('nombre')))
+    return claves
+
+
+def incorporar_evidencia_gate(raiz, ruta_evidencia):
+    """Suma al registro la evidencia de FastVerify y borra el archivo temporal del gate."""
+    gate = Path(raiz) / RUTA_EVIDENCIA_GATE
+    return _fusionar_temporal(gate, ruta_evidencia) if gate.is_file() else False
+
+
 def ruta_evidencia_por_defecto(raiz):
     """Prefiere un registro existente y, si no hay ninguno, la ruta que escribe pytest."""
     raiz = Path(raiz)
@@ -239,7 +284,12 @@ def seleccionar_pruebas(funciones, raiz, ampliar=False, excluir=()):
         mod_stem = partes[-1].lower()
         prefijo = mod_stem.split('_')[0]
         patron_import = re.compile(rf'\bfrom\s+{re.escape(padre)}\s+import\b')
-        patron_nombre = re.compile(rf'\b{re.escape(item["nombre"].lower())}\b')
+        # Un método se prueba nombrando su clase; los especiales (__init__,
+        # __repr__...) casi nunca aparecen por su propio nombre en las pruebas.
+        nombres = [item['clase']] if item.get('clase') else []
+        if not (item['nombre'].startswith('__') and item['nombre'].endswith('__') and nombres):
+            nombres.append(item['nombre'])
+        patron_nombre = re.compile(r'\b(?:' + '|'.join(re.escape(n.lower()) for n in nombres) + r')\b')
 
         fuertes, debiles = [], []
         for archivo, texto in textos.items():
@@ -611,10 +661,17 @@ def main(argumentos=None):
     automatico = not args.sin_auto and not args.calls_json
 
     if automatico:
-        motivos = motivos_evidencia_desactualizada(funciones, ruta_llamadas, raiz)
+        # Lo que el gate acaba de ejecutar es evidencia fresca; el resto se
+        # juzga con las reglas de frescura de siempre antes de fusionar.
+        del_gate = funciones_probadas_por_gate(raiz)
+        pendientes = [f for f in funciones if (f['archivo'], f['nombre']) not in del_gate]
+        motivos = motivos_evidencia_desactualizada(pendientes, ruta_llamadas, raiz) if pendientes else []
+        if incorporar_evidencia_gate(raiz, ruta_llamadas) and len(pendientes) < len(funciones):
+            print(f'♻️ {len(funciones) - len(pendientes)} función(es) ya probadas por el gate en este commit; '
+                  'no se repiten sus pruebas.')
         if motivos:
             print(f'🔄 El registro de ejecución no cubre este cambio: {motivos[0]}')
-            pasos = refrescar_evidencia_completa(funciones, raiz, ruta_llamadas, tiempo_limite)
+            pasos = refrescar_evidencia_completa(pendientes, raiz, ruta_llamadas, tiempo_limite)
             for indice, paso in enumerate(pasos):
                 if paso['estado'] == 'actualizada':
                     detalle = ' (búsqueda ampliada)' if indice else ''

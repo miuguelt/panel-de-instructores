@@ -1,9 +1,14 @@
 name: DevBrain CD - Deploy Production (Panel de Instructores)
 
+# Los push a main ya corren la suite completa en ci.yml: el despliegue espera
+# ese resultado (workflow_run) en lugar de repetirla. Las etiquetas y el
+# disparo manual siguen validando la suite aquí mismo.
 on:
+  workflow_run:
+    workflows: ["DevBrain CI - GitFlow Continuous Integration (Panel de Instructores)"]
+    types: [completed]
+    branches: [main]
   push:
-    branches:
-      - main
     tags:
       - 'v*.*.*'
   workflow_dispatch:
@@ -15,6 +20,7 @@ concurrency:
 jobs:
   validate-suite:
     name: Validar Suite de Pruebas y Cobertura
+    if: github.event_name != 'workflow_run'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -34,7 +40,7 @@ jobs:
       - name: Install Dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pytest pytest-cov
+          pip install -r requirements-dev.txt
 
       - name: Run JavaScript Tests
         run: |
@@ -53,7 +59,7 @@ jobs:
           DATABASE_URL: "sqlite:///:memory:"
         run: |
           echo "Ejecutando pruebas de validación previas al despliegue..."
-          python -m pytest tests/ -v --tb=short --cov=app --cov=config --cov=worker --cov=wsgi --cov=seed_admin --cov-branch --cov-report=xml:coverage.xml --cov-fail-under=75 --function-calls-json=test-results/function-calls.json
+          python -m pytest tests/ -n auto --tb=short --cov=app --cov=config --cov=worker --cov=wsgi --cov=seed_admin --cov-branch --cov-report=xml:coverage.xml --cov-fail-under=75 --function-calls-json=test-results/function-calls.json
 
       - name: Verificar Cobertura de Funciones al 100%
         run: python scripts/check_function_coverage.py --source app --coverage-xml coverage.xml --calls-json test-results/function-calls.json --runtime-files config.py worker.py wsgi.py seed_admin.py
@@ -61,10 +67,17 @@ jobs:
   trigger-coolify:
     name: Desplegar a Producción en Coolify
     needs: [validate-suite]
+    if: >-
+      always() && (
+        (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+        (github.event_name != 'workflow_run' && needs.validate-suite.result == 'success')
+      )
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Disparar Webhook de Despliegue en Coolify
         env:
@@ -97,6 +110,6 @@ jobs:
         run: |
           echo "### 🚀 Resumen del Despliegue a Producción (Panel de Instructores)" >> $GITHUB_STEP_SUMMARY
           echo "- **Rama**: \`${{ github.ref }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Commit**: \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Commit**: \`${{ github.event.workflow_run.head_sha || github.sha }}\`" >> $GITHUB_STEP_SUMMARY
           echo "- **Disparado por**: \`${{ github.actor }}\`" >> $GITHUB_STEP_SUMMARY
           echo "- **Quality Gate**: Suite hermética de pruebas y cobertura aprobadas al 100%." >> $GITHUB_STEP_SUMMARY

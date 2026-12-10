@@ -1,4 +1,5 @@
 import sqlalchemy as sa
+from flask import current_app, has_app_context
 from flask_login import UserMixin
 from werkzeug.security import generate_password_hash, check_password_hash
 from app import db, login_manager
@@ -6,6 +7,14 @@ from app.helpers import utc_now
 
 ROLES = {'colaborador': 'Instructor', 'coordinacion': 'Coordinación', 'admin': 'Administrador'}
 ROLES_COORDINACION = {'coordinacion', 'admin'}
+
+
+def metodo_hash_password():
+    """Método configurado para generar hashes; None deja el de Werkzeug (scrypt)."""
+    if has_app_context():
+        return current_app.config.get('PASSWORD_HASH_METHOD')
+    from config import Config
+    return Config.PASSWORD_HASH_METHOD
 
 
 class Instructor(UserMixin, db.Model):
@@ -34,7 +43,9 @@ class Instructor(UserMixin, db.Model):
                                        lazy='dynamic', cascade='all, delete-orphan')
 
     def set_password(self, password):
-        self.password_hash = generate_password_hash(password)
+        metodo = metodo_hash_password()
+        self.password_hash = (generate_password_hash(password, method=metodo)
+                              if metodo else generate_password_hash(password))
 
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)

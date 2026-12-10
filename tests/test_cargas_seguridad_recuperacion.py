@@ -534,6 +534,7 @@ def test_generador_del_archivo_grande_produce_pdf_estructural_valido():
     assert lector.pages[0].extract_text() == ''
 
 
+@pytest.mark.slow
 def test_transfiere_dos_gib_reales_con_memoria_acotada_y_descarga_identica(caso, record_property):
     tamano = 2**31
     caso.app.config['CARGAS_BLOQUE_BYTES'] = 4 * 1024**2

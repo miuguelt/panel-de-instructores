@@ -16,6 +16,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+
+import pytest
 from unittest.mock import patch
 
 from flask import g
@@ -404,6 +406,7 @@ class AdversarialSecretKeyRuntimeTestCase(unittest.TestCase):
             clave_disco = f.read().strip()
         self.assertEqual(len(clave_disco), 128)
 
+    @pytest.mark.slow
     def test_proceso_real_arranque_sin_secret_key(self):
         """Ejecuta un subproceso Python real sin SECRET_KEY en el entorno para comprobar arranque limpio."""
         entorno = os.environ.copy()

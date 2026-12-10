@@ -3,8 +3,11 @@ import subprocess
 import sys
 import unittest
 
+import pytest
+
 
 class ConfigEnvironmentTestCase(unittest.TestCase):
+    @pytest.mark.slow
     def test_variables_opcionales_vacias_no_rompen_el_arranque(self):
         entorno = os.environ.copy()
         entorno.update({
@@ -72,6 +75,7 @@ class ConfigEnvironmentTestCase(unittest.TestCase):
         self.assertEqual(config._env_int('TEST_ENV_INT_VAL', 0, minimum=1, maximum=50), 25)
         os.environ.pop('TEST_ENV_INT_VAL', None)
 
+    @pytest.mark.slow
     def test_secret_key_efimera_en_produccion_con_insegura(self):
         entorno = os.environ.copy()
         entorno.update({

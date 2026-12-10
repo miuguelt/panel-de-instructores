@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.verificar_funciones_diff import (
+    RUTA_EVIDENCIA_GATE,
     TIEMPO_LIMITE_SEGUNDOS,
     VARIABLE_TIEMPO,
     _resumen_pytest,
@@ -19,7 +20,9 @@ from scripts.verificar_funciones_diff import (
     extraer_firmas_eliminadas_diff,
     extraer_funciones_nuevas_diff,
     funciones_sin_evidencia,
+    funciones_probadas_por_gate,
     fusionar_llamadas,
+    incorporar_evidencia_gate,
     main,
     motivos_evidencia_desactualizada,
     obtener_diff_git,
@@ -808,3 +811,111 @@ class CompuertaPorLotesTestCase(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class EvidenciaDelGateTestCase(unittest.TestCase):
+    """La corrida de FastVerify se reutiliza para no repetir pytest en el mismo commit."""
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.raiz = Path(self.temp_dir.name)
+        (self.raiz / 'app').mkdir()
+        self.fuente = self.raiz / 'app' / 'foo.py'
+        self.fuente.write_text('def nueva():\n    return 1\n', encoding='utf-8')
+        self.gate = self.raiz / RUTA_EVIDENCIA_GATE
+        self.evidencia = self.raiz / 'test-results' / 'function-calls.json'
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def _escribir_gate(self, pruebas=('tests/test_foo.py::test_nueva',)):
+        self.gate.parent.mkdir(parents=True, exist_ok=True)
+        self.gate.write_text(json.dumps({'pruebas_aprobadas': 1, 'funciones': [{
+            'archivo': 'app/foo.py', 'nombre': 'nueva', 'linea_inicio': 1, 'pruebas': list(pruebas),
+        }]}), encoding='utf-8')
+
+    def test_sin_archivo_del_gate_no_aporta_nada(self):
+        self.assertEqual(funciones_probadas_por_gate(self.raiz), set())
+        self.assertFalse(incorporar_evidencia_gate(self.raiz, self.evidencia))
+        self.assertFalse(self.evidencia.exists())
+
+    def test_reconoce_funciones_probadas_por_el_gate(self):
+        self._escribir_gate()
+        self.assertEqual(funciones_probadas_por_gate(self.raiz), {('app/foo.py', 'nueva')})
+
+    def test_ignora_entradas_sin_pruebas_o_sin_fuente(self):
+        self._escribir_gate(pruebas=())
+        self.assertEqual(funciones_probadas_por_gate(self.raiz), set())
+        self.fuente.unlink()
+        self._escribir_gate()
+        self.assertEqual(funciones_probadas_por_gate(self.raiz), set())
+
+    def test_fuente_editado_despues_del_gate_invalida_la_evidencia(self):
+        self._escribir_gate()
+        posterior = self.gate.stat().st_mtime + 60
+        os.utime(self.fuente, (posterior, posterior))
+        self.assertEqual(funciones_probadas_por_gate(self.raiz), set())
+
+    def test_incorporar_fusiona_y_consume_el_archivo_del_gate(self):
+        self._escribir_gate()
+        self.assertTrue(incorporar_evidencia_gate(self.raiz, self.evidencia))
+        self.assertFalse(self.gate.exists())
+        registro = cargar_llamadas(self.evidencia)
+        self.assertEqual(registro['funciones'][0]['pruebas'], ['tests/test_foo.py::test_nueva'])
+
+    def test_main_no_repite_pytest_si_el_gate_ya_probo_la_funcion(self):
+        self._escribir_gate()
+        with patch('scripts.verificar_funciones_diff.obtener_diff_git', return_value=DIFF_NUEVA), \
+             patch('scripts.verificar_funciones_diff.ejecutar_pruebas_relacionadas',
+                   side_effect=AssertionError('no debía volver a ejecutar pytest')):
+            salida = StringIO()
+            with redirect_stdout(salida):
+                codigo = main(['--raiz', str(self.raiz)])
+
+        self.assertEqual(codigo, 0)
+        self.assertIn('ya probadas por el gate', salida.getvalue())
+        self.assertFalse(self.gate.exists())
+
+
+class MetodosDeClaseTestCase(unittest.TestCase):
+    """Los métodos nuevos se buscan por su clase: __init__ no aparece por nombre en las pruebas."""
+
+    DIFF_CLASE_NUEVA = (
+        "diff --git a/app/cache.py b/app/cache.py\n"
+        "+++ b/app/cache.py\n"
+        "@@ -1,0 +2,8 @@ import os\n"
+        "+class CacheMemoria(Base):\n"
+        "+    def __init__(self):\n"
+        "+        self.datos = {}\n"
+        "+\n"
+        "+def suelta():\n"
+        "+    return 1\n"
+    )
+    DIFF_METODO_EN_CLASE_EXISTENTE = (
+        "diff --git a/app/cache.py b/app/cache.py\n"
+        "+++ b/app/cache.py\n"
+        "@@ -20,0 +21,2 @@ class CacheMemoria(Base):\n"
+        "+    def guardar(self):\n"
+        "+        return None\n"
+    )
+
+    def test_registra_la_clase_de_un_metodo_nuevo(self):
+        funciones = extraer_funciones_nuevas_diff(self.DIFF_CLASE_NUEVA)
+        self.assertEqual([(f['nombre'], f.get('clase')) for f in funciones],
+                         [('__init__', 'CacheMemoria'), ('suelta', None)])
+
+    def test_toma_la_clase_de_la_cabecera_del_bloque(self):
+        funciones = extraer_funciones_nuevas_diff(self.DIFF_METODO_EN_CLASE_EXISTENTE)
+        self.assertEqual(funciones[0]['clase'], 'CacheMemoria')
+
+    def test_selecciona_pruebas_que_nombran_la_clase_del_metodo(self):
+        with tempfile.TemporaryDirectory() as temporal:
+            raiz = Path(temporal)
+            (raiz / 'tests').mkdir()
+            (raiz / 'tests' / 'test_memoria.py').write_text(
+                'from app.cache import CacheMemoria\n\ndef test_x():\n    CacheMemoria()\n', encoding='utf-8')
+            (raiz / 'tests' / 'test_ajeno.py').write_text(
+                'class X:\n    def __init__(self):\n        pass\n', encoding='utf-8')
+            funciones = extraer_funciones_nuevas_diff(self.DIFF_CLASE_NUEVA)[:1]
+            self.assertEqual(seleccionar_pruebas(funciones, raiz), ['tests/test_memoria.py'])
+
