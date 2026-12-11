@@ -407,12 +407,11 @@ def escalar_alerta(ficha_id, alerta_id):
     alerta.estado = 'escalada_comite'
     alerta.fecha_escalada = datetime.utcnow()
     alerta.escalada_por = current_user.id
-    from app.routes.comite_remisiones_expediente import abrir_expediente_comite
-
     if not alerta.aprendiz_id:
         db.session.commit()
         flash('El caso quedó escalado al comité.', 'warning')
         return redirect(url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id))
+    from app.routes.comite_remisiones_expediente import abrir_expediente_comite
     return abrir_expediente_comite(ficha, alerta.aprendiz, 'El caso quedó escalado')
 
 
