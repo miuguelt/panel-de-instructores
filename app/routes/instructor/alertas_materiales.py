@@ -88,8 +88,10 @@ def alertas(ficha_id):
     alertas_cronograma = Alerta.query.filter_by(
         ficha_id=ficha_id, aprendiz_id=None, estado='activa'
     ).order_by(Alerta.fecha_generada.desc()).all()
+    from app.services.remisiones_comite import mapa_remisiones_activas
     return render_template('alertas.html', ficha=ficha, config=config,
                            config_comite=obtener_config_comite(ficha_id),
+                           remisiones_activas=mapa_remisiones_activas(ficha_id),
                            datos_alertas=datos_alertas,
                            alertas_cronograma=alertas_cronograma,
                            alertas_abiertas=contar_alertas_activas(ficha_id),

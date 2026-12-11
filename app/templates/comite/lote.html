@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Informe masivo a comité - {{ ficha.codigo }}{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/instructor_comunes.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/seguimiento.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/comite.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="page-title-cluster">
+        <span class="eyebrow">Ficha {{ ficha.codigo }} · {{ ficha.nombre_programa }}</span>
+        <h1><i data-lucide="users" class="icon-lg" aria-hidden="true"></i> Informe masivo a comité</h1>
+        <p class="text-muted">{{ remisiones|length }} aprendices en un mismo informe, ordenados alfabéticamente con sus causales.</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{{ url_for('comite_remision.ficha_comite', ficha_id=ficha.id) }}" class="btn btn-ghost btn-sm"><i data-lucide="arrow-left" class="icon-sm" aria-hidden="true"></i> Aprendices en comité</a>
+        <a href="{{ url_for('comite_remision.descargar_lote', lote_id=lote.id) }}" class="btn btn-outline btn-sm" data-descarga><i data-lucide="file-down" class="icon-sm" aria-hidden="true"></i> Formato consolidado (Word)</a>
+        <a href="{{ url_for('comite_remision.descargar_lote_zip', lote_id=lote.id) }}" class="btn btn-outline btn-sm" data-descarga><i data-lucide="archive" class="icon-sm" aria-hidden="true"></i> Formatos individuales (ZIP)</a>
+    </div>
+</div>
+
+<section class="card comite-bloque">
+    <h2 class="comite-bloque-titulo"><span class="comite-paso">1</span> Relato común</h2>
+    <form method="POST" action="{{ url_for('comite_remision.guardar_lote', lote_id=lote.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+            <label for="relato_comun">Introducción con los hechos comunes a todos los aprendices</label>
+            <textarea id="relato_comun" name="relato_comun" rows="5">{{ lote.relato_comun or '' }}</textarea>
+        </div>
+        <button type="submit" class="btn btn-outline btn-sm">Guardar relato común</button>
+    </form>
+</section>
+
+<section class="card comite-bloque">
+    <h2 class="comite-bloque-titulo"><span class="comite-paso">2</span> Revise a cada aprendiz</h2>
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Aprendices del informe masivo">
+        <table class="table">
+            <thead><tr><th>Aprendiz</th><th>Causales</th><th>Estado</th><th>Pendientes</th><th><span class="sr-only">Acción</span></th></tr></thead>
+            <tbody>
+                {% for r in remisiones %}
+                <tr>
+                    <td><strong>{{ r.aprendiz.nombre_completo }}</strong><br><span class="text-muted">{{ r.aprendiz.documento }}</span></td>
+                    <td>{% for c in r.causales %}{{ c.titulo }}{% if not loop.last %}; {% endif %}{% else %}<span class="text-muted">Sin causales</span>{% endfor %}</td>
+                    <td><span class="seg-pill comite-estado-{{ r.estado }}">{{ r.etiqueta_estado }}</span></td>
+                    <td>{% if problemas.get(r.id) %}<ul class="comite-pendientes">{% for p in problemas[r.id] %}<li>{{ p }}</li>{% endfor %}</ul>{% else %}<span class="text-muted">Listo</span>{% endif %}</td>
+                    <td><a href="{{ url_for('comite_remision.remision', remision_id=r.id) }}" class="btn btn-sm btn-outline">{{ 'Completar' if r.estado == 'borrador' else 'Ver' }}</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card comite-bloque">
+    <h2 class="comite-bloque-titulo"><span class="comite-paso">3</span> Radicar el informe masivo</h2>
+    <p class="text-muted">Se radican juntos todos los borradores completos, se genera un único formato consolidado y coordinación recibe la notificación de cada aprendiz.</p>
+    <form method="POST" action="{{ url_for('comite_remision.radicar_lote', lote_id=lote.id) }}" data-confirmar="Se radicarán todos los borradores del informe y empezarán los plazos del Art. 51. ¿Desea continuar?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-primary"{% if problemas.values()|select|list %} disabled aria-disabled="true"{% endif %}><i data-lucide="send" class="icon-sm" aria-hidden="true"></i> Radicar informe masivo</button>
+    </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/comite_remision.js') }}" defer></script>
+{% endblock %}

@@ -1,0 +1,119 @@
+{#- Acciones del comité sobre una remisión radicada: citación, decisión, salida y anulación.
+    Requiere: remision, decisiones, tipos_cierre, cierres_permitidos, volver ('' o 'coordinacion'). -#}
+<section class="card comite-bloque comite-acciones" aria-labelledby="acciones-titulo">
+    <h2 id="acciones-titulo" class="comite-bloque-titulo">Gestión del comité</h2>
+    <dl class="comite-resumen-estado">
+        <div><dt>Estado</dt><dd><span class="seg-pill comite-estado-{{ remision.estado }}">{{ remision.etiqueta_estado }}</span></dd></div>
+        {% if remision.fecha_informe %}<div><dt>Radicado</dt><dd>{{ remision.fecha_informe.strftime('%d/%m/%Y') }}</dd></div>{% endif %}
+        {% if remision.fecha_citacion %}<div><dt>Sesión</dt><dd>{{ remision.fecha_citacion.strftime('%d/%m/%Y') }}{% if remision.lugar_hora_sesion %} · {{ remision.lugar_hora_sesion }}{% endif %}</dd></div>{% endif %}
+        {% if remision.decision %}<div><dt>Decisión</dt><dd>{{ decisiones.get(remision.decision, remision.decision) }} (acta {{ remision.acta_numero }})</dd></div>{% endif %}
+        {% if remision.condiciones_salida %}<div><dt>Condiciones para salir</dt><dd>{{ remision.condiciones_salida }}{% if remision.fecha_limite_cumplimiento %} — hasta el {{ remision.fecha_limite_cumplimiento.strftime('%d/%m/%Y') }}{% endif %}</dd></div>{% endif %}
+        {% if remision.tipo_cierre %}<div><dt>Salida</dt><dd>{{ tipos_cierre.get(remision.tipo_cierre) }}. {{ remision.motivo_cierre }}</dd></div>{% endif %}
+    </dl>
+
+    {% if remision.estado in ('radicada', 'citada') %}
+    <details class="comite-accion"{% if remision.estado == 'radicada' %} open{% endif %}>
+        <summary>{{ 'Registrar citación al comité' if remision.estado == 'radicada' else 'Reprogramar la sesión' }}</summary>
+        <form method="POST" action="{{ url_for('comite_remision.citar', remision_id=remision.id) }}" class="comite-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="volver" value="{{ volver }}">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="fecha_citacion">Fecha de la sesión</label>
+                    <input type="date" id="fecha_citacion" name="fecha_citacion" required value="{{ remision.fecha_citacion.isoformat() if remision.fecha_citacion else '' }}">
+                </div>
+                <div class="form-group">
+                    <label for="lugar_hora">Lugar y hora</label>
+                    <input type="text" id="lugar_hora" name="lugar_hora" maxlength="200" placeholder="Ej.: Sala de juntas, 8:00 a. m., o enlace de la reunión" value="{{ remision.lugar_hora_sesion or '' }}">
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Guardar citación</button>
+        </form>
+    </details>
+    {% endif %}
+
+    {% if remision.estado in ('radicada', 'citada', 'decidida') %}
+    <details class="comite-accion"{% if remision.estado == 'citada' %} open{% endif %}>
+        <summary>Registrar decisión o recomendación del comité</summary>
+        <form method="POST" action="{{ url_for('comite_remision.decidir', remision_id=remision.id) }}" class="comite-form" data-comite-decision>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="volver" value="{{ volver }}">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="decision">Decisión</label>
+                    <select id="decision" name="decision" required>
+                        <option value="">Seleccione…</option>
+                        {% for clave, etiqueta in decisiones.items() %}
+                        <option value="{{ clave }}"{% if remision.decision == clave %} selected{% endif %}>{{ etiqueta }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="acta">Número del acta</label>
+                    <input type="text" id="acta" name="acta" maxlength="60" required value="{{ remision.acta_numero or '' }}">
+                </div>
+                <div class="form-group">
+                    <label for="fecha_decision">Fecha de la decisión</label>
+                    <input type="date" id="fecha_decision" name="fecha_decision" value="{{ (remision.fecha_decision or hoy).isoformat() }}">
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="detalle">Detalle de la recomendación</label>
+                <textarea id="detalle" name="detalle" rows="3">{{ remision.decision_detalle or '' }}</textarea>
+            </div>
+            <div class="form-row" data-solo-cumplimiento>
+                <div class="form-group">
+                    <label for="condiciones">Condiciones que debe cumplir el aprendiz para salir del comité</label>
+                    <textarea id="condiciones" name="condiciones" rows="3" placeholder="Ej.: entregar las evidencias de los RAP 2 y 3 y no registrar nuevas inasistencias injustificadas">{{ remision.condiciones_salida or '' }}</textarea>
+                </div>
+                <div class="form-group">
+                    <label for="fecha_limite">Fecha límite de cumplimiento</label>
+                    <input type="date" id="fecha_limite" name="fecha_limite" value="{{ remision.fecha_limite_cumplimiento.isoformat() if remision.fecha_limite_cumplimiento else '' }}">
+                </div>
+            </div>
+            <p class="text-muted comite-ayuda">Con plan concertado o condicionamiento, el aprendiz queda «en cumplimiento» hasta la fecha límite. El comité recomienda y la Subdirección del Centro decide (Arts. 48 y 49).</p>
+            <button type="submit" class="btn btn-primary btn-sm">Guardar decisión</button>
+        </form>
+    </details>
+    {% endif %}
+
+    {% if remision.activa %}
+    <details class="comite-accion"{% if remision.estado in ('en_cumplimiento', 'decidida') %} open{% endif %}>
+        <summary><i data-lucide="log-out" class="icon-sm" aria-hidden="true"></i> Sacar al aprendiz del comité</summary>
+        <form method="POST" action="{{ url_for('comite_remision.cerrar', remision_id=remision.id) }}" class="comite-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="volver" value="{{ volver }}">
+            <div class="form-group">
+                <label for="tipo_cierre">¿Cómo sale del comité?</label>
+                <select id="tipo_cierre" name="tipo_cierre" required>
+                    <option value="">Seleccione…</option>
+                    {% for clave, etiqueta in tipos_cierre.items() if clave in cierres_permitidos %}
+                    <option value="{{ clave }}">{{ etiqueta }}</option>
+                    {% endfor %}
+                </select>
+                {% if not remision.decision %}<p class="text-muted comite-ayuda">Sin decisión registrada solo procede el archivo o el cierre sin mérito (por ejemplo, si la situación se resolvió antes de la sesión).</p>{% endif %}
+            </div>
+            <div class="form-group">
+                <label for="motivo_cierre">Motivo y verificación</label>
+                <textarea id="motivo_cierre" name="motivo" rows="3" required minlength="15" placeholder="Describa qué se verificó: evidencias entregadas, acta, acto administrativo…"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Sacar del comité</button>
+        </form>
+    </details>
+    {% endif %}
+
+    {% if remision.estado == 'radicada' %}
+    <details class="comite-accion comite-accion-peligro">
+        <summary>Anular la remisión por error</summary>
+        <form method="POST" action="{{ url_for('comite_remision.anular', remision_id=remision.id) }}" class="comite-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="volver" value="{{ volver }}">
+            <div class="form-group">
+                <label for="motivo_anula">Motivo de la anulación</label>
+                <textarea id="motivo_anula" name="motivo" rows="2" required minlength="10"></textarea>
+            </div>
+            <button type="submit" class="btn btn-outline btn-sm">Anular remisión</button>
+        </form>
+    </details>
+    {% endif %}
+</section>

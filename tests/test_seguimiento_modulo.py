@@ -13,7 +13,7 @@ from unittest.mock import patch
 from app import create_app, db
 from app.models import Aprendiz, Ficha, Instructor
 
-PESTANAS = ['Riesgo hoy', 'Casos', 'Planes de mejoramiento', 'Novedades', 'Observador']
+PESTANAS = ['Riesgo hoy', 'Casos', 'Planes de mejoramiento', 'Novedades', 'Observador', 'Comité']
 
 
 class SeguimientoModuloTest(unittest.TestCase):
@@ -44,6 +44,7 @@ class SeguimientoModuloTest(unittest.TestCase):
             'Planes de mejoramiento': f'/instructor/fichas/{fid}/planes-mejoramiento',
             'Novedades': f'/instructor/fichas/{fid}/novedades-productiva',
             'Observador': f'/instructor/fichas/{fid}/observador',
+            'Comité': f'/instructor/fichas/{fid}/comite',
         }
 
     def tearDown(self):

@@ -211,6 +211,11 @@
                             Llamado escrito
                         </button>
                         <a href="{{ url_for('seguimiento.gestionar_planes', ficha_id=ficha.id, aprendiz_id=caso.aprendiz.id, alerta_id=caso.alertas[0].id) }}" class="btn btn-sm btn-outline">Plan de mejora</a>
+                        <form method="POST" action="{{ url_for('comite_remision.remitir', ficha_id=ficha.id) }}" class="case-card-header-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="aprendiz_id" value="{{ caso.aprendiz.id }}">
+                            <button type="submit" class="btn btn-sm btn-primary">Enviar a comité</button>
+                        </form>
                         <a href="{{ url_for('seguimiento.reporte_comite', ficha_id=ficha.id, aprendiz_id=caso.aprendiz.id) }}" class="btn btn-sm btn-outline" data-descarga>Borrador PDF</a>
                         <a href="{{ url_for('instructor.historial_aprendiz', ficha_id=ficha.id, aprendiz_id=caso.aprendiz.id) }}" class="btn btn-sm btn-ghost">Historial</a>
                     </div>

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Comité · {{ remision.aprendiz.nombre_completo }} - Coordinación{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/instructor_comunes.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/seguimiento.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/comite.css') }}">
+{% endblock %}
+
+{% block content %}
+{% set volver = 'coordinacion' %}
+<div class="page-header">
+    <div class="page-title-cluster">
+        <span class="eyebrow">Coordinación · Ficha {{ ficha.codigo }} · {{ ficha.nombre_programa }}</span>
+        <h1><i data-lucide="gavel" class="icon-lg" aria-hidden="true"></i> {{ remision.aprendiz.nombre_completo }}</h1>
+        <p class="comite-aprendiz">{{ remision.aprendiz.tipo_documento }} {{ remision.aprendiz.documento }}{% if remision.aprendiz.correo %} · {{ remision.aprendiz.correo }}{% endif %} · Remitido por {{ remision.autor.nombre if remision.autor else 'sin registro' }}</p>
+        {% if semaforo.texto %}<p class="comite-semaforo is-{{ semaforo.nivel }}">{{ semaforo.texto }}</p>{% endif %}
+    </div>
+    <div class="page-header-actions">
+        <a href="{{ url_for('coordinacion_comite.bandeja') }}" class="btn btn-ghost btn-sm"><i data-lucide="arrow-left" class="icon-sm" aria-hidden="true"></i> Bandeja</a>
+        <a href="{{ url_for('comite_remision.descargar', remision_id=remision.id) }}" class="btn btn-outline btn-sm" data-descarga><i data-lucide="file-down" class="icon-sm" aria-hidden="true"></i> Descargar formato (Word)</a>
+    </div>
+</div>
+{% if remision.documento_sha256 %}<p class="text-muted comite-ayuda">Huella SHA-256 del formato radicado: <code>{{ remision.documento_sha256 }}</code></p>{% endif %}
+
+<section class="card comite-bloque" aria-labelledby="fichas-titulo">
+    <h2 id="fichas-titulo" class="comite-bloque-titulo">Estado del aprendiz en cada una de sus fichas</h2>
+    <div class="table-responsive" tabindex="0" role="region" aria-labelledby="fichas-titulo">
+        <table class="table comite-tabla">
+            <thead><tr><th>Ficha</th><th>Estado</th><th>Asistencia</th><th>Faltas (seguidas)</th><th>Tareas incumplidas</th><th>Llamados</th><th>Planes vigentes / vencidos</th><th>Alertas abiertas</th><th>Remisiones</th></tr></thead>
+            <tbody>
+                {% for f in fichas_aprendiz %}
+                <tr{% if f.es_actual %} class="is-actual"{% endif %}>
+                    <td><strong>{{ f.ficha.codigo if f.ficha else '' }}</strong>{% if f.es_actual %} <span class="seg-pill">Esta remisión</span>{% endif %}<br><span class="text-muted">{{ f.ficha.nombre_programa if f.ficha else '' }}</span></td>
+                    <td>{{ f.estado }}</td>
+                    <td class="tabular-nums">{{ f.asistencia }} %</td>
+                    <td class="tabular-nums">{{ f.faltas }} ({{ f.consecutivas }})</td>
+                    <td class="tabular-nums">{{ f.tareas_incumplidas }}</td>
+                    <td class="tabular-nums">{{ f.llamados }}</td>
+                    <td class="tabular-nums">{{ f.planes_vigentes }} / {{ f.planes_vencidos }}</td>
+                    <td class="tabular-nums">{{ f.alertas_abiertas }}</td>
+                    <td class="tabular-nums">{{ f.remisiones }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<div class="comite-detalle-grid">
+    <div>
+        {% include 'comite/_expediente.html' %}
+    </div>
+    <aside>
+        {% include 'comite/_acciones_comite.html' %}
+        {% if plazos %}
+        <section class="card comite-bloque">
+            <h2 class="comite-bloque-titulo">Plazos del Art. 51</h2>
+            <ul class="comite-plazos">
+                <li>Radicación: <strong>{{ plazos.fecha_informe.strftime('%d/%m/%Y') }}</strong></li>
+                <li>Citación a más tardar: <strong>{{ plazos.citacion_limite.strftime('%d/%m/%Y') }}</strong></li>
+                <li>Sesión a más tardar: <strong>{{ plazos.sesion_limite.strftime('%d/%m/%Y') }}</strong></li>
+            </ul>
+            <p class="text-muted comite-ayuda">La Subdirección decide dentro de los 15 días hábiles siguientes a recibir el expediente (Art. 51, num. 4).</p>
+        </section>
+        {% endif %}
+    </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/comite_remision.js') }}" defer></script>
+{% endblock %}

@@ -82,6 +82,9 @@ class Alerta(db.Model):
     reabierta_en = db.Column(db.DateTime, nullable=True)
     reabierta_por = db.Column(db.Integer, db.ForeignKey('instructores.id'), nullable=True)
     motivo_reapertura = db.Column(db.Text, nullable=True)
+    # Remisión formal a comité que absorbió esta alerta (expediente con formato de queja).
+    remision_id = db.Column(db.Integer, db.ForeignKey('remisiones_comite.id', ondelete='SET NULL'),
+                            nullable=True, index=True)
 
     aprendiz = db.relationship('Aprendiz', backref=db.backref('alertas', lazy='dynamic'))
     ficha = db.relationship('Ficha', backref=db.backref('alertas', lazy='dynamic'))

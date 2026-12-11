@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+{% block title %}Comité · {{ remision.aprendiz.nombre_completo }} - {{ ficha.codigo }}{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/instructor_comunes.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/seguimiento.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/comite.css') }}">
+{% endblock %}
+
+{% block content %}
+{% set volver = 'coordinacion' if vista_coordinacion else '' %}
+<div class="page-header">
+    <div class="page-title-cluster">
+        <span class="eyebrow">Ficha {{ ficha.codigo }} · {{ ficha.nombre_programa }}</span>
+        <h1><i data-lucide="gavel" class="icon-lg" aria-hidden="true"></i> Remisión a comité</h1>
+        <p class="comite-aprendiz">{{ remision.aprendiz.nombre_completo }} · {{ remision.aprendiz.tipo_documento }} {{ remision.aprendiz.documento }}{% if remision.aprendiz.correo %} · {{ remision.aprendiz.correo }}{% endif %}</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{{ url_for('comite_remision.ficha_comite', ficha_id=ficha.id) }}" class="btn btn-ghost btn-sm"><i data-lucide="arrow-left" class="icon-sm" aria-hidden="true"></i> Aprendices en comité</a>
+        <a href="{{ url_for('comite_remision.descargar', remision_id=remision.id) }}" class="btn btn-outline btn-sm" data-descarga><i data-lucide="file-down" class="icon-sm" aria-hidden="true"></i> {{ 'Descargar borrador (Word)' if remision.estado == 'borrador' else 'Descargar formato radicado (Word)' }}</a>
+    </div>
+</div>
+
+<ol class="comite-ruta" aria-label="Etapas del proceso">
+    {% set orden = ['borrador', 'radicada', 'citada', 'decidida', 'cerrada'] %}
+    {% set actual = 'decidida' if remision.estado == 'en_cumplimiento' else remision.estado %}
+    {% for paso, etiqueta in [('borrador', 'Informe'), ('radicada', 'Radicado'), ('citada', 'Citación'), ('decidida', 'Decisión'), ('cerrada', 'Fuera del comité')] %}
+    <li class="comite-ruta-paso{% if actual in orden and orden.index(paso) < orden.index(actual) %} is-hecho{% elif paso == actual %} is-actual{% endif %}"{% if paso == actual %} aria-current="step"{% endif %}>{{ etiqueta }}</li>
+    {% endfor %}
+</ol>
+{% if remision.estado == 'anulada' %}<div class="alert-banner alert-yellow"><strong>Remisión anulada.</strong> {{ remision.motivo_cierre }}</div>{% endif %}
+{% if remision.lote %}<p class="text-muted">Hace parte de un <a href="{{ url_for('comite_remision.lote', lote_id=remision.lote_id) }}">informe masivo de la ficha</a>.</p>{% endif %}
+
+{% if remision.estado == 'borrador' %}
+{% include 'comite/_guia_proceso.html' %}
+
+<form method="POST" action="{{ url_for('comite_remision.guardar', remision_id=remision.id) }}" id="form-remision" class="comite-editor">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <section class="card comite-bloque" aria-labelledby="paso-1">
+        <h2 id="paso-1" class="comite-bloque-titulo"><span class="comite-paso">1</span> Causales detectadas en la plataforma</h2>
+        <p class="text-muted">{{ riesgo.texto }}. Marque las que hacen parte del informe; puede agregar una precisión a cada una.</p>
+        {% if detectadas %}
+        <ul class="comite-causales-lista">
+            {% for c in detectadas %}
+            <li class="comite-causal comite-madurez-{{ c.madurez.estado }}">
+                <label class="comite-causal-cabeza">
+                    <input type="checkbox" name="causal_auto" value="{{ c.clave }}"{% if c.clave in seleccion %} checked{% endif %}>
+                    <strong>{{ c.titulo }}</strong>
+                    <span class="seg-pill">{{ {'desercion': 'Deserción', 'academica': 'Académica', 'disciplinaria': 'Disciplinaria'}[c.tipo_falta] }}</span>
+                </label>
+                <p>{{ c.resumen }}</p>
+                <p class="comite-madurez" role="note">
+                    <i data-lucide="{{ 'alert-triangle' if c.madurez.estado == 'incompleto' else 'check-circle-2' }}" class="icon-sm" aria-hidden="true"></i>
+                    {{ c.madurez.mensaje }}
+                </p>
+                {% if c.evidencia.fechas or c.evidencia.detalle %}
+                <details class="comite-evidencia">
+                    <summary>Ver evidencia ({{ (c.evidencia.fechas or c.evidencia.detalle)|length }})</summary>
+                    {% if c.evidencia.fechas %}<p>{{ c.evidencia.fechas|join(', ') }}</p>{% endif %}
+                    {% if c.evidencia.detalle %}<ul>{% for linea in c.evidencia.detalle %}<li>{{ linea }}</li>{% endfor %}</ul>{% endif %}
+                </details>
+                {% endif %}
+                <details class="comite-evidencia">
+                    <summary>Fundamento normativo</summary>
+                    <ul class="comite-normas">
+                        {% for clave in c.fundamentos %}{% set f = fundamento_normativo(clave) %}
+                        <li>{% if f.url %}<a href="{{ f.url }}" target="_blank" rel="noopener">{{ f.referencia }}</a>{% else %}{{ f.referencia }}{% endif %}<br><span class="text-muted">{{ f.cita }}</span></li>
+                        {% endfor %}
+                    </ul>
+                </details>
+                <label class="sr-only" for="precision_{{ c.clave }}">Precisión del instructor para {{ c.titulo }}</label>
+                <textarea id="precision_{{ c.clave }}" name="precision_{{ c.clave }}" rows="2" placeholder="Precisión opcional: contexto, contactos intentados, compromisos incumplidos…">{{ precisiones.get(c.clave, '') }}</textarea>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <div class="empty-state comite-vacio">
+            <p><strong>La plataforma no detecta causales para este aprendiz.</strong> Si hay hechos que la plataforma no registra (fraude, convivencia, daños, uso indebido de plataformas…), agréguelos en el paso 2 con una descripción clara.</p>
+        </div>
+        {% endif %}
+    </section>
+
+    <section class="card comite-bloque" aria-labelledby="paso-2">
+        <h2 id="paso-2" class="comite-bloque-titulo"><span class="comite-paso">2</span> Causales adicionales del reglamento</h2>
+        <p class="text-muted">Para situaciones que no quedan en la plataforma. Describa hechos verificables: qué pasó, cuándo, dónde y quiénes lo presenciaron.</p>
+        <div class="comite-manuales" data-comite-manuales>
+            {% for m in manuales %}
+            <div class="comite-manual">
+                <div class="form-group">
+                    <label>Causal</label>
+                    <select name="manual_clave">
+                        <option value="">Quitar esta causal</option>
+                        {% for item in catalogo %}<option value="{{ item.clave }}"{% if item.clave == m.clave %} selected{% endif %}>{{ item.titulo }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Descripción de los hechos</label>
+                    <textarea name="manual_descripcion" rows="3" minlength="20">{{ m.descripcion_instructor or m.redaccion or '' }}</textarea>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        <template id="plantilla-manual">
+            <div class="comite-manual">
+                <div class="form-group">
+                    <label>Causal</label>
+                    <select name="manual_clave">
+                        <option value="">Seleccione una causal…</option>
+                        {% for item in catalogo %}<option value="{{ item.clave }}">{{ item.titulo }} ({{ item.calificacion }})</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Descripción de los hechos</label>
+                    <textarea name="manual_descripcion" rows="3" minlength="20" placeholder="Ej.: El 3 de noviembre de 2026, durante la evaluación del RAP 2, el aprendiz presentó un código idéntico al de otro compañero…"></textarea>
+                </div>
+            </div>
+        </template>
+        <button type="button" class="btn btn-outline btn-sm" data-agregar-manual><i data-lucide="plus" class="icon-sm" aria-hidden="true"></i> Agregar causal</button>
+    </section>
+
+    <section class="card comite-bloque" aria-labelledby="paso-3">
+        <h2 id="paso-3" class="comite-bloque-titulo"><span class="comite-paso">3</span> Circunstancias de tiempo, modo y lugar</h2>
+        <div class="form-group">
+            <label for="relato_hechos">Relato de los hechos</label>
+            <textarea id="relato_hechos" name="relato_hechos" rows="7" required data-relato>{{ remision.relato_hechos or '' }}</textarea>
+            {% if relato_sugerido %}
+            <button type="button" class="btn btn-ghost btn-sm" data-usar-sugerido data-texto="{{ relato_sugerido }}"><i data-lucide="wand-2" class="icon-sm" aria-hidden="true"></i> Usar el texto sugerido</button>
+            {% endif %}
+            <p class="text-muted comite-ayuda">Escriba hechos, fechas y lugares; evite juicios sobre la persona (presunción de inocencia, Art. 50). Las causales y la evidencia se agregan solas al formato.</p>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label for="tipo_falta">Tipo de falta</label>
+                <select id="tipo_falta" name="tipo_falta">
+                    {% for clave, etiqueta in tipos_falta.items() %}<option value="{{ clave }}"{% if remision.tipo_falta == clave %} selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="calificacion">Calificación provisional (Art. 42)</label>
+                <select id="calificacion" name="calificacion">
+                    {% for clave, etiqueta in calificaciones.items() %}<option value="{{ clave }}"{% if remision.calificacion_provisional == clave %} selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="lugar">Lugar del informe</label>
+                <input type="text" id="lugar" name="lugar" maxlength="120" placeholder="Ej.: Vélez" value="{{ remision.lugar or '' }}">
+            </div>
+        </div>
+        <div class="form-group">
+            <label for="soportes_texto">Otros soportes (uno por línea)</label>
+            <textarea id="soportes_texto" name="soportes_texto" rows="3" placeholder="Ej.: Correos enviados el 2 y el 9 de noviembre sin respuesta">{{ remision.soportes_texto or '' }}</textarea>
+        </div>
+    </section>
+
+    <div class="comite-barra-guardar">
+        <button type="submit" class="btn btn-primary"><i data-lucide="save" class="icon-sm" aria-hidden="true"></i> Guardar borrador</button>
+        <span class="text-muted">Guarde antes de agregar pantallazos o radicar.</span>
+    </div>
+</form>
+
+<section class="card comite-bloque" aria-labelledby="paso-4">
+    <h2 id="paso-4" class="comite-bloque-titulo"><span class="comite-paso">4</span> Pantallazos y enlaces de soporte</h2>
+    {% if remision.evidencias %}
+    <ul class="comite-galeria">
+        {% for e in remision.evidencias %}
+        <li class="comite-galeria-item">
+            {% if e.tipo == 'imagen' %}
+            <img src="{{ url_for('comite_remision.ver_evidencia', remision_id=remision.id, evidencia_id=e.id) }}" alt="{{ e.descripcion }}" loading="lazy">
+            {% else %}
+            <a href="{{ e.url }}" target="_blank" rel="noopener noreferrer" class="comite-enlace"><i data-lucide="link" class="icon-sm" aria-hidden="true"></i> {{ e.url }}</a>
+            {% endif %}
+            <p>{{ e.descripcion }}</p>
+            <form method="POST" action="{{ url_for('comite_remision.eliminar_evidencia', remision_id=remision.id, evidencia_id=e.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-ghost btn-sm" aria-label="Retirar el soporte {{ e.descripcion }}"><i data-lucide="trash-2" class="icon-sm" aria-hidden="true"></i> Retirar</button>
+            </form>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+    <div class="comite-soportes-forms">
+        <form method="POST" enctype="multipart/form-data" action="{{ url_for('comite_remision.subir_evidencia', remision_id=remision.id) }}" class="comite-form" data-pegar-pantallazo>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <h3 class="comite-subtitulo">Pantallazo</h3>
+            <div class="comite-zona-pegado" tabindex="0" role="button" aria-describedby="ayuda-pegado" data-zona-pegado>
+                <i data-lucide="clipboard-paste" class="icon-lg" aria-hidden="true"></i>
+                <span>Pegue aquí con Ctrl + V, arrastre la imagen o selecciónela</span>
+                <img alt="" hidden data-vista-previa>
+            </div>
+            <p id="ayuda-pegado" class="text-muted comite-ayuda">PNG, JPG, WEBP, GIF, BMP o TIFF; máximo 5 MB. Sirve para chats de WhatsApp, correos, la plataforma Zajuna o cualquier aplicación.</p>
+            <label class="sr-only" for="imagen">Archivo de imagen</label>
+            <input type="file" id="imagen" name="imagen" accept="image/*" data-entrada-imagen>
+            <div class="form-group">
+                <label for="descripcion_imagen">¿Qué muestra el pantallazo?</label>
+                <input type="text" id="descripcion_imagen" name="descripcion" required minlength="5" maxlength="300" placeholder="Ej.: Mensaje del 9 de noviembre sin respuesta del aprendiz">
+            </div>
+            <button type="submit" class="btn btn-outline btn-sm">Agregar pantallazo</button>
+        </form>
+        <form method="POST" action="{{ url_for('comite_remision.agregar_enlace', remision_id=remision.id) }}" class="comite-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <h3 class="comite-subtitulo">Enlace</h3>
+            <div class="form-group">
+                <label for="url_soporte">Dirección</label>
+                <input type="url" id="url_soporte" name="url" required placeholder="https://">
+            </div>
+            <div class="form-group">
+                <label for="descripcion_enlace">Descripción</label>
+                <input type="text" id="descripcion_enlace" name="descripcion" required minlength="5" maxlength="300">
+            </div>
+            <button type="submit" class="btn btn-outline btn-sm">Agregar enlace</button>
+        </form>
+    </div>
+</section>
+
+<section class="card comite-bloque" aria-labelledby="paso-5">
+    <h2 id="paso-5" class="comite-bloque-titulo"><span class="comite-paso">5</span> Revisar y radicar</h2>
+    <h3 class="comite-subtitulo">Medidas formativas registradas</h3>
+    {% if llamados or planes %}
+    <ul>
+        {% for l in llamados %}<li>Llamado {{ 'académico' if l.tipo == 'academico' else 'disciplinario' }} n.º {{ l.numero }} del {{ l.fecha.strftime('%d/%m/%Y') }}{% if l.descargos %} (con descargos){% endif %}</li>{% endfor %}
+        {% for p in planes %}<li>Plan de mejoramiento del {{ p.fecha_creacion.strftime('%d/%m/%Y') if p.fecha_creacion else '' }} — {{ p.estado }}</li>{% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-muted">No hay llamados de atención ni planes de mejoramiento registrados.</p>
+    {% endif %}
+    {% if problemas %}
+    <div class="alert-banner alert-yellow" role="status">
+        <strong>Antes de radicar:</strong>
+        <ul>{% for p in problemas %}<li>{{ p }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    <div class="comite-barra-guardar">
+        <form method="POST" action="{{ url_for('comite_remision.radicar', remision_id=remision.id) }}" data-confirmar="Al radicar se genera el formato definitivo, se notifica a coordinación y empiezan los plazos del Art. 51. ¿Desea continuar?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-primary"{% if problemas %} disabled aria-disabled="true"{% endif %}><i data-lucide="send" class="icon-sm" aria-hidden="true"></i> Radicar ante coordinación</button>
+        </form>
+        <details class="comite-accion comite-accion-peligro">
+            <summary>Descartar borrador</summary>
+            <form method="POST" action="{{ url_for('comite_remision.anular', remision_id=remision.id) }}" class="comite-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label for="motivo_descartar">Motivo</label>
+                <textarea id="motivo_descartar" name="motivo" rows="2" required minlength="10"></textarea>
+                <button type="submit" class="btn btn-outline btn-sm">Descartar</button>
+            </form>
+        </details>
+    </div>
+</section>
+
+{% else %}
+<div class="comite-detalle-grid">
+    <div>
+        {% include 'comite/_expediente.html' %}
+    </div>
+    <aside>
+        {% include 'comite/_acciones_comite.html' %}
+        {% if plazos %}
+        <section class="card comite-bloque">
+            <h2 class="comite-bloque-titulo">Plazos del Art. 51</h2>
+            <ul class="comite-plazos">
+                <li>Citación a más tardar: <strong>{{ plazos.citacion_limite.strftime('%d/%m/%Y') }}</strong></li>
+                <li>Sesión a más tardar: <strong>{{ plazos.sesion_limite.strftime('%d/%m/%Y') }}</strong></li>
+            </ul>
+        </section>
+        {% endif %}
+    </aside>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/comite_remision.js') }}" defer></script>
+{% endblock %}

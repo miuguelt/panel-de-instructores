@@ -1,0 +1,122 @@
+/* =====================================================================
+   COMITÉ DE EVALUACIÓN Y SEGUIMIENTO — remisión, expediente y coordinación
+   Usa los tokens del sistema (seguimiento.css / folio_tokens.css).
+   ===================================================================== */
+
+.comite-aprendiz { margin: 0.25rem 0 0; color: var(--text-muted); max-width: 72ch; }
+
+.comite-guia { padding: 0.85rem 1.1rem; margin-bottom: 1rem; }
+.comite-guia summary { cursor: pointer; font-weight: 600; display: flex; gap: 0.45rem; align-items: center; }
+.comite-guia-pasos { margin: 0.75rem 0 0; padding-left: 1.25rem; max-width: 80ch; line-height: 1.55; }
+.comite-guia-pasos li + li { margin-top: 0.45rem; }
+
+.comite-ruta {
+    list-style: none; display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0; margin: 0 0 1rem;
+}
+.comite-ruta-paso {
+    padding: 0.35rem 0.8rem; border-radius: 999px; border: 1px solid var(--border-divider);
+    color: var(--text-muted); font-size: 0.85rem; background: var(--surface-secondary);
+}
+.comite-ruta-paso.is-hecho { color: var(--success); border-color: var(--success); }
+.comite-ruta-paso.is-actual { color: var(--button-on-accent); background: var(--accent-primary); border-color: transparent; font-weight: 700; }
+
+.comite-bloque { padding: 1.1rem 1.25rem; margin-bottom: 1rem; }
+.comite-bloque-titulo { font-size: 1.1rem; margin: 0 0 0.6rem; display: flex; align-items: center; gap: 0.55rem; }
+.comite-subtitulo { font-size: 0.95rem; margin: 0.8rem 0 0.4rem; }
+.comite-paso {
+    display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem;
+    border-radius: 50%; background: var(--accent-primary); color: var(--button-on-accent); font-size: 0.85rem;
+}
+.comite-ayuda { font-size: 0.85rem; max-width: 75ch; }
+
+.comite-causales-lista { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; }
+.comite-causales-lista > li { padding: 0.8rem 0.9rem; border: 1px solid var(--border-divider); border-radius: var(--radius-md); background: var(--surface-card); }
+.comite-causal p { margin: 0.35rem 0; max-width: 80ch; }
+.comite-causal textarea { width: 100%; margin-top: 0.4rem; }
+.comite-causal-cabeza { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; cursor: pointer; }
+.comite-madurez { display: flex; gap: 0.4rem; align-items: flex-start; font-size: 0.88rem; }
+.comite-madurez-incompleto { border-left: 4px solid var(--warning); }
+.comite-madurez-incompleto .comite-madurez { color: var(--warning); }
+.comite-madurez-completo, .comite-madurez-no_aplica { border-left: 4px solid var(--success); }
+.comite-evidencia { margin-top: 0.35rem; font-size: 0.9rem; }
+.comite-evidencia summary { cursor: pointer; color: var(--accent-primary); }
+.comite-normas { padding-left: 1.1rem; }
+.comite-normas li + li { margin-top: 0.35rem; }
+
+.comite-manual { display: grid; grid-template-columns: minmax(min(100%, 14rem), 1fr) 2fr; gap: 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border-divider); }
+.comite-manual textarea, .comite-manual select { width: 100%; }
+
+.comite-barra-guardar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin: 0.5rem 0 1rem; }
+
+.comite-soportes-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; }
+.comite-form .form-group input, .comite-form .form-group textarea, .comite-form .form-group select { width: 100%; }
+.comite-zona-pegado {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem;
+    min-height: 8rem; padding: 1rem; border: 2px dashed var(--border-control); border-radius: var(--radius-md);
+    background: var(--surface-secondary); color: var(--text-muted); text-align: center; cursor: pointer;
+}
+.comite-zona-pegado:focus-visible, .comite-zona-pegado.arrastrando { border-color: var(--accent-primary); outline: none; background: var(--surface-selected); }
+.comite-zona-pegado img { max-width: 100%; max-height: 14rem; border-radius: var(--radius-sm); }
+.comite-zona-pegado.tiene-imagen span, .comite-zona-pegado.tiene-imagen i { display: none; }
+
+.comite-galeria { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: 0.8rem; }
+.comite-galeria-item { border: 1px solid var(--border-divider); border-radius: var(--radius-md); padding: 0.5rem; background: var(--surface-card); }
+.comite-galeria-item img { width: 100%; height: 9rem; object-fit: cover; border-radius: var(--radius-sm); }
+.comite-galeria-item p { font-size: 0.85rem; margin: 0.4rem 0; }
+.comite-enlace { overflow-wrap: break-word; display: inline-flex; gap: 0.3rem; }
+
+.comite-relato { max-width: 80ch; line-height: 1.6; white-space: normal; }
+
+.comite-detalle-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(min(100%, 18rem), 1fr); gap: 1rem; align-items: start; }
+@media (max-width: 960px) { .comite-detalle-grid { grid-template-columns: 1fr; } .comite-manual { grid-template-columns: 1fr; } }
+
+.comite-resumen-estado { display: grid; gap: 0.4rem; margin: 0 0 0.8rem; }
+.comite-resumen-estado div { display: grid; grid-template-columns: 9rem 1fr; gap: 0.5rem; }
+.comite-resumen-estado dt { color: var(--text-muted); font-size: 0.85rem; }
+.comite-resumen-estado dd { margin: 0; }
+.comite-resumen-estado .is-danger { color: var(--danger); font-weight: 700; }
+.comite-accion { border-top: 1px solid var(--border-divider); padding: 0.6rem 0; }
+.comite-accion summary { cursor: pointer; font-weight: 600; display: flex; gap: 0.4rem; align-items: center; }
+.comite-accion .comite-form { margin-top: 0.6rem; }
+.comite-accion-peligro summary { color: var(--danger); }
+
+.comite-estado-borrador { background: var(--surface-secondary); }
+.comite-estado-radicada, .comite-estado-citada { color: var(--info); border-color: var(--info); }
+.comite-estado-decidida, .comite-estado-en_cumplimiento { color: var(--warning); border-color: var(--warning); }
+.comite-estado-cerrada { color: var(--success); border-color: var(--success); }
+.comite-estado-anulada { color: var(--text-muted); text-decoration: line-through; }
+
+.comite-bitacora { list-style: none; padding: 0; margin: 0; border-left: 2px solid var(--border-divider); }
+.comite-bitacora li { padding: 0 0 0.75rem 0.9rem; position: relative; }
+.comite-bitacora li::before { content: ''; position: absolute; left: -0.36rem; top: 0.35rem; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--accent-primary); }
+.comite-bitacora time { display: block; font-size: 0.8rem; color: var(--text-muted); }
+.comite-bitacora p { margin: 0.2rem 0 0; font-size: 0.9rem; }
+
+.comite-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.comite-tarjeta { padding: 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.comite-tarjeta-cabeza { display: flex; justify-content: space-between; gap: 0.5rem; align-items: flex-start; }
+.comite-tarjeta-titulo { font-size: 1.05rem; margin: 0; }
+.comite-tarjeta-causales { margin: 0; padding-left: 1.1rem; font-size: 0.9rem; }
+
+.comite-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.comite-kpi { padding: 0.9rem 1rem; display: flex; flex-direction: column; text-decoration: none; color: var(--text-main); }
+.comite-kpi strong { font-size: 1.6rem; color: var(--text-strong); }
+.comite-kpi.is-danger strong { color: var(--danger); }
+.comite-filtros { padding: 1rem; margin-bottom: 1rem; display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; }
+.comite-filtros .form-row { flex: 1 1 100%; }
+.comite-check { display: inline-flex; gap: 0.4rem; align-items: center; }
+.comite-tabla td { vertical-align: top; }
+.comite-tabla tr.is-actual { background: var(--surface-selected); }
+.comite-tabla-acciones { white-space: nowrap; }
+.comite-semaforo { font-size: 0.85rem; font-weight: 600; }
+.comite-semaforo.is-danger { color: var(--danger); }
+.comite-semaforo.is-warning { color: var(--warning); }
+.comite-semaforo.is-info { color: var(--info); }
+.comite-semaforo.is-neutral { color: var(--text-muted); }
+.comite-pendientes { margin: 0; padding-left: 1rem; font-size: 0.85rem; color: var(--warning); }
+.comite-plazos { padding-left: 1.1rem; }
+
+/* Riesgo hoy: selección para informe masivo */
+.comite-seleccion { display: inline-flex; gap: 0.35rem; align-items: center; font-size: 0.85rem; }
+.comite-barra-masiva { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 0 0 1rem; }
+.comite-en-curso { font-size: 0.85rem; }

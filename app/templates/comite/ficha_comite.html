@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Comité - {{ ficha.codigo }} - SENA Control{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/instructor_comunes.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/seguimiento.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/comite.css') }}">
+{% endblock %}
+
+{% block content %}
+{% set seguimiento_activa = 'comite' %}
+{% include 'instructor/_seguimiento_pestanas.html' %}
+
+<div class="seg-action-bar">
+    <div class="estado-chips" role="group" aria-label="Filtrar remisiones">
+        {% for clave, etiqueta in [('activas', 'En comité'), ('borradores', 'Borradores'), ('cerradas', 'Fuera del comité')] %}
+        <a href="{{ url_for('comite_remision.ficha_comite', ficha_id=ficha.id, vista=clave) }}" class="estado-chip{% if vista == clave %} is-active{% endif %}"{% if vista == clave %} aria-current="true"{% endif %}>{{ etiqueta }} <span class="chip-count">{{ grupos[clave]|length }}</span></a>
+        {% endfor %}
+    </div>
+    <a href="{{ url_for('instructor.alertas', ficha_id=ficha.id) }}" class="btn btn-primary btn-sm"><i data-lucide="send" class="icon-sm" aria-hidden="true"></i> Enviar aprendices a comité</a>
+</div>
+
+{% include 'comite/_guia_proceso.html' %}
+
+{% set lista = grupos[vista] %}
+{% if lista %}
+<div class="comite-lista">
+    {% for r in lista %}
+    <article class="card comite-tarjeta comite-tarjeta-{{ r.estado }}">
+        <header class="comite-tarjeta-cabeza">
+            <div>
+                <h2 class="comite-tarjeta-titulo"><a href="{{ url_for('comite_remision.remision', remision_id=r.id) }}">{{ r.aprendiz.nombre_completo }}</a></h2>
+                <p class="text-muted">{{ r.aprendiz.tipo_documento }} {{ r.aprendiz.documento }} · {{ r.etiqueta_tipo_falta }} · {{ r.etiqueta_calificacion }}</p>
+            </div>
+            <span class="seg-pill comite-estado-{{ r.estado }}">{{ r.etiqueta_estado }}</span>
+        </header>
+        <ul class="comite-tarjeta-causales">
+            {% for c in r.causales %}<li>{{ c.titulo }}</li>{% else %}<li class="text-muted">Sin causales seleccionadas</li>{% endfor %}
+        </ul>
+        <dl class="comite-resumen-estado">
+            {% if r.fecha_informe %}<div><dt>Radicado</dt><dd>{{ r.fecha_informe.strftime('%d/%m/%Y') }}</dd></div>{% endif %}
+            {% if r.id in plazos and r.estado == 'radicada' %}<div><dt>Citar antes del</dt><dd{% if hoy > plazos[r.id].citacion_limite %} class="is-danger"{% endif %}>{{ plazos[r.id].citacion_limite.strftime('%d/%m/%Y') }}</dd></div>{% endif %}
+            {% if r.fecha_citacion %}<div><dt>Sesión</dt><dd>{{ r.fecha_citacion.strftime('%d/%m/%Y') }}</dd></div>{% endif %}
+            {% if r.decision %}<div><dt>Decisión</dt><dd>{{ decisiones.get(r.decision, r.decision) }}</dd></div>{% endif %}
+            {% if r.condiciones_salida %}<div><dt>Para salir</dt><dd>{{ r.condiciones_salida }}{% if r.fecha_limite_cumplimiento %} (hasta {{ r.fecha_limite_cumplimiento.strftime('%d/%m/%Y') }}){% endif %}</dd></div>{% endif %}
+            {% if r.tipo_cierre %}<div><dt>Salida</dt><dd>{{ r.motivo_cierre }}</dd></div>{% endif %}
+        </dl>
+        <div class="card-actions">
+            <a href="{{ url_for('comite_remision.remision', remision_id=r.id) }}" class="btn btn-sm {{ 'btn-primary' if r.estado == 'borrador' else 'btn-outline' }}">{{ 'Completar y radicar' if r.estado == 'borrador' else ('Gestionar y sacar del comité' if r.activa else 'Ver expediente') }}</a>
+            <a href="{{ url_for('comite_remision.descargar', remision_id=r.id) }}" class="btn btn-sm btn-ghost" data-descarga><i data-lucide="file-down" class="icon-sm" aria-hidden="true"></i> Formato</a>
+        </div>
+    </article>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+    <div class="empty-icon" aria-hidden="true"><i data-lucide="gavel" class="icon-lg"></i></div>
+    <h3>{{ {'activas': 'No hay aprendices en comité', 'borradores': 'No hay borradores pendientes', 'cerradas': 'Aún no hay casos cerrados'}[vista] }}</h3>
+    <p>Desde «Riesgo hoy» use el botón «Enviar a comité» en la tarjeta del aprendiz, o seleccione varios para un informe masivo.</p>
+</div>
+{% endif %}
+
+{% if lotes %}
+<section class="card comite-bloque">
+    <h2 class="comite-bloque-titulo">Informes masivos de la ficha</h2>
+    <ul class="comite-lotes">
+        {% for l in lotes %}
+        <li><a href="{{ url_for('comite_remision.lote', lote_id=l.id) }}">Informe del {{ l.creado_en|fecha_hora_colombia }}</a> · {{ l.remisiones|length }} aprendices</li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+{% endblock %}

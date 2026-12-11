@@ -1,4 +1,4 @@
-{#- Cabecera común del módulo «Seguimiento y alertas» (riesgo hoy, casos, planes, novedades y observador).
+{#- Cabecera común del módulo «Seguimiento y alertas» (riesgo hoy, casos, planes, novedades, observador y comité).
 
     Uso: {% set seguimiento_activa = 'casos' %}{% include 'instructor/_seguimiento_pestanas.html' %}
     Las cinco pantallas conservan sus direcciones; aquí se unifican el título, la navegación y los contadores.
@@ -10,6 +10,7 @@
     ('planes', 'Planes de mejoramiento', 'clipboard-list', url_for('seguimiento.gestionar_planes', ficha_id=ficha.id)),
     ('novedades', 'Novedades', 'briefcase', url_for('comite.novedades_productiva', ficha_id=ficha.id)),
     ('observador', 'Observador', 'book-open', url_for('instructor.observador', ficha_id=ficha.id)),
+    ('comite', 'Comité', 'gavel', url_for('comite_remision.ficha_comite', ficha_id=ficha.id)),
 ] %}
 <div class="page-header seguimiento-header">
     <div class="page-title-cluster">

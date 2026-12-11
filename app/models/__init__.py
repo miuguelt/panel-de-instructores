@@ -47,6 +47,9 @@ from app.models.archivo_ficha import (
 from app.models.observador import NotaObservador
 from app.models.novedades import EtapaProductiva, NovedadAprendiz, SeguimientoProductiva
 from app.models.resultado_calculado import ResultadoCalculadoFicha
+from app.models.comite import (
+    LoteRemision, RemisionCausal, RemisionComite, RemisionEvento, RemisionEvidencia,
+)
 from app.models.acta import (
     ActaFicha,
     ESTADO_ACTA_APROBADA,
@@ -83,6 +86,7 @@ __all__ = [
     'MaterialFicha', 'CorreoPendiente', 'ImportacionJob', 'ArchivoFichaVersion', 'CargaArchivo', 'EnvioCarga',
     'TIPO_PLANEACION', 'TIPO_REPORTE_JUICIOS', 'TIPO_PROGRAMA', 'ETIQUETAS_TIPO', 'NotaObservador',
     'ResultadoCalculadoFicha',
+    'LoteRemision', 'RemisionComite', 'RemisionCausal', 'RemisionEvidencia', 'RemisionEvento',
     'ActaFicha',
     'TIPO_ACTA_INICIO', 'TIPO_ACTA_AVANCE', 'TIPO_ACTA_CIERRE',
     'TIPOS_ACTA', 'ORDEN_TIPOS_ACTA', 'ESTADO_ACTA_BORRADOR',

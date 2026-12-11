@@ -28,6 +28,7 @@ class TiposCarpeta(str, Enum):
     PLANES_MEJORAMIENTO = 'planes_mejoramiento'
     JUSTIFICACIONES = 'justificaciones'
     ACTAS = 'actas'
+    COMITE = 'comite'
 
     def __str__(self) -> str:
         return self.value

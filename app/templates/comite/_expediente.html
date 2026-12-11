@@ -1,0 +1,79 @@
+{#- Expediente de solo lectura de una remisión: causales, relato, soportes, evidencias y bitácora.
+    Requiere: remision, fundamentos. -#}
+<section class="card comite-bloque" aria-labelledby="exp-causales">
+    <h2 id="exp-causales" class="comite-bloque-titulo">Causales de la remisión</h2>
+    <p class="text-muted">Tipo de falta: <strong>{{ remision.etiqueta_tipo_falta }}</strong> · Calificación provisional: <strong>{{ remision.etiqueta_calificacion }}</strong></p>
+    <ol class="comite-causales-lista">
+        {% for causal in remision.causales %}
+        <li class="comite-causal">
+            <div class="comite-causal-cabeza">
+                <strong>{{ causal.titulo }}</strong>
+                <span class="seg-pill {{ 'is-info' if causal.origen == 'manual' else '' }}">{{ 'Registrada por el instructor' if causal.origen == 'manual' else 'Detectada en la plataforma' }}</span>
+            </div>
+            {% if causal.redaccion %}<p>{{ causal.redaccion }}</p>{% endif %}
+            {% if causal.descripcion_instructor and causal.descripcion_instructor != causal.redaccion %}<p><em>Precisión del instructor:</em> {{ causal.descripcion_instructor }}</p>{% endif %}
+            {% set ev = causal.evidencia_json or {} %}
+            {% if ev.fechas or ev.detalle %}
+            <details class="comite-evidencia">
+                <summary>Ver evidencia registrada</summary>
+                {% if ev.fechas %}<p>Fechas: {{ ev.fechas|join(', ') }}</p>{% endif %}
+                {% if ev.detalle %}<ul>{% for linea in ev.detalle %}<li>{{ linea }}</li>{% endfor %}</ul>{% endif %}
+            </details>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ol>
+    <details class="comite-evidencia">
+        <summary>Normas presuntamente infringidas ({{ fundamentos|length }})</summary>
+        <ul class="comite-normas">
+            {% for f in fundamentos %}
+            <li>{% if f.url %}<a href="{{ f.url }}" target="_blank" rel="noopener">{{ f.referencia }}</a>{% else %}{{ f.referencia }}{% endif %}<br><span class="text-muted">{{ f.cita }}</span></li>
+            {% endfor %}
+        </ul>
+    </details>
+</section>
+
+<section class="card comite-bloque" aria-labelledby="exp-relato">
+    <h2 id="exp-relato" class="comite-bloque-titulo">Circunstancias de tiempo, modo y lugar</h2>
+    <div class="comite-relato">{{ (remision.relato_hechos or 'Sin relato registrado.')|e|replace('\n', '<br>'|safe) }}</div>
+    {% if remision.soportes_texto %}
+    <h3 class="comite-subtitulo">Soportes adicionales descritos</h3>
+    <div class="comite-relato">{{ remision.soportes_texto|e|replace('\n', '<br>'|safe) }}</div>
+    {% endif %}
+</section>
+
+<section class="card comite-bloque" aria-labelledby="exp-evidencias">
+    <h2 id="exp-evidencias" class="comite-bloque-titulo">Pantallazos y enlaces ({{ remision.evidencias|length }})</h2>
+    {% if remision.evidencias %}
+    <ul class="comite-galeria">
+        {% for e in remision.evidencias %}
+        <li class="comite-galeria-item">
+            {% if e.tipo == 'imagen' %}
+            <a href="{{ url_for('comite_remision.ver_evidencia', remision_id=remision.id, evidencia_id=e.id) }}" target="_blank" rel="noopener">
+                <img src="{{ url_for('comite_remision.ver_evidencia', remision_id=remision.id, evidencia_id=e.id) }}" alt="{{ e.descripcion }}" loading="lazy">
+            </a>
+            {% else %}
+            <a href="{{ e.url }}" target="_blank" rel="noopener noreferrer" class="comite-enlace"><i data-lucide="link" class="icon-sm" aria-hidden="true"></i> {{ e.url }}</a>
+            {% endif %}
+            <p>{{ e.descripcion }}</p>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-muted">No se adjuntaron pantallazos ni enlaces.</p>
+    {% endif %}
+</section>
+
+<section class="card comite-bloque" aria-labelledby="exp-bitacora">
+    <h2 id="exp-bitacora" class="comite-bloque-titulo">Bitácora del proceso</h2>
+    <ol class="comite-bitacora">
+        {% for ev in remision.eventos|reverse %}
+        <li>
+            <time datetime="{{ ev.fecha.isoformat() }}">{{ ev.fecha|fecha_hora_colombia }}</time>
+            <strong>{{ {'creada': 'Borrador creado', 'editada': 'Borrador actualizado', 'evidencia': 'Soporte agregado', 'evidencia_retirada': 'Soporte retirado', 'radicada': 'Informe radicado', 'citada': 'Citación registrada', 'decision': 'Decisión del comité', 'cerrada': 'Salida del comité', 'anulada': 'Remisión anulada'}.get(ev.accion, ev.accion) }}</strong>
+            {% if ev.actor %}<span class="text-muted">por {{ ev.actor.nombre }}</span>{% endif %}
+            {% if ev.nota %}<p>{{ ev.nota }}</p>{% endif %}
+        </li>
+        {% endfor %}
+    </ol>
+</section>

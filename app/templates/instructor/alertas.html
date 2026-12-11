@@ -2,6 +2,7 @@
 {% block title %}Alertas - {{ ficha.codigo }} - SENA Control{% endblock %}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/instructor_comunes.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/comite.css') }}">
 {% endblock %}
 
 {% block content %}
@@ -47,6 +48,13 @@
 <p class="alertas-resumen-nota">Combina faltas sin justificar y tareas atrasadas; los casos de mayor riesgo aparecen primero.</p>
 
 {% if datos_alertas %}
+<form method="POST" action="{{ url_for('comite_remision.remitir', ficha_id=ficha.id) }}" id="form-remitir-masivo" class="comite-barra-masiva">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-outline btn-sm" data-remitir-seleccion disabled aria-disabled="true">
+        <i data-lucide="users" class="icon-sm" aria-hidden="true"></i> <span data-texto-seleccion>Seleccione aprendices para un informe masivo</span>
+    </button>
+    <a href="{{ url_for('comite_remision.ficha_comite', ficha_id=ficha.id) }}" class="btn btn-ghost btn-sm"><i data-lucide="gavel" class="icon-sm" aria-hidden="true"></i> Aprendices en comité</a>
+</form>
 <div class="panoramica-grid alertas-grid">
     {% for d in datos_alertas %}
     <div class="card panoramica-card status-{{ d.nivel }} alertas-card" data-nivel="{{ d.nivel }}">
@@ -99,6 +107,17 @@
         {% endif %}
         <div class="card-actions alertas-card-actions">
             <a href="{{ url_for('instructor.historial_aprendiz', ficha_id=ficha.id, aprendiz_id=d.aprendiz.id) }}" class="btn btn-outline alertas-card-accion"><i data-lucide="history" class="icon-sm" aria-hidden="true"></i> Ver historial</a>
+            {% set remision_en_curso = remisiones_activas.get(d.aprendiz.id) if remisiones_activas is defined else none %}
+            {% if remision_en_curso %}
+            <a href="{{ url_for('comite_remision.remision', remision_id=remision_en_curso.id) }}" class="btn btn-ghost alertas-card-accion comite-en-curso"><i data-lucide="gavel" class="icon-sm" aria-hidden="true"></i> {{ remision_en_curso.etiqueta_estado }}</a>
+            {% else %}
+            <form method="POST" action="{{ url_for('comite_remision.remitir', ficha_id=ficha.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="aprendiz_id" value="{{ d.aprendiz.id }}">
+                <button type="submit" class="btn {{ 'btn-primary' if d.nivel == 'rojo' else 'btn-outline' }} alertas-card-accion"><i data-lucide="send" class="icon-sm" aria-hidden="true"></i> Enviar a comité</button>
+            </form>
+            <label class="comite-seleccion"><input type="checkbox" name="aprendiz_id" value="{{ d.aprendiz.id }}" form="form-remitir-masivo" data-seleccion-comite> Incluir en informe masivo</label>
+            {% endif %}
         </div>
     </div>
     {% endfor %}
@@ -191,4 +210,8 @@
         <button type="submit" class="btn btn-outline btn-sm"><i data-lucide="refresh-cw" class="icon-sm" aria-hidden="true"></i> Ejecutar la revisión automática ahora</button>
     </form>
 </details>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/comite_remision.js') }}" defer></script>
 {% endblock %}

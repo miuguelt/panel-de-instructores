@@ -122,7 +122,7 @@ class SeguimientoOperativoTest(unittest.TestCase):
     def test_contadores_y_badges_en_pestanas(self):
         self.assertEqual(
             contadores_seguimiento(self.ficha.id),
-            {'casos': 0, 'planes': 0, 'novedades': 0, 'observador': 0},
+            {'casos': 0, 'planes': 0, 'novedades': 0, 'observador': 0, 'comite': 0},
         )
         abrir_caso_manual(
             self.ficha, self.aprendiz_1, 'academica', 'amarilla',
@@ -145,7 +145,7 @@ class SeguimientoOperativoTest(unittest.TestCase):
 
         self.assertEqual(
             contadores_seguimiento(self.ficha.id),
-            {'casos': 1, 'planes': 1, 'novedades': 1, 'observador': 1},
+            {'casos': 1, 'planes': 1, 'novedades': 1, 'observador': 1, 'comite': 0},
         )
         with patch('app.routes.seguimiento.actualizar_alertas_ficha', create=True):
             html = self.cliente.get(

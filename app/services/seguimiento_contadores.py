@@ -9,7 +9,7 @@ log = logging.getLogger(__name__)
 
 def contadores_seguimiento(ficha_id):
     """Devuelve conteos operativos por pestaña sin romper el render si falla la consulta."""
-    ceros = {'casos': 0, 'planes': 0, 'novedades': 0, 'observador': 0}
+    ceros = {'casos': 0, 'planes': 0, 'novedades': 0, 'observador': 0, 'comite': 0}
     if not ficha_id:
         return ceros
     try:
@@ -62,7 +62,15 @@ def contadores_seguimiento(ficha_id):
             .scalar()
             or 0
         )
+        from app.models.comite import ESTADOS_ACTIVOS, RemisionComite
+        comite = int(
+            db.session.query(func.count(RemisionComite.id))
+            .filter(RemisionComite.ficha_id == ficha_id, RemisionComite.estado.in_(ESTADOS_ACTIVOS))
+            .scalar()
+            or 0
+        )
         return {
+            'comite': comite,
             'casos': casos,
             'planes': planes,
             'novedades': novedades_pend + etapas_sin_aval,

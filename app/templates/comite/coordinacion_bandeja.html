@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Comité de evaluación y seguimiento - Coordinación{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/instructor_comunes.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/seguimiento.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/comite.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="page-title-cluster">
+        <span class="eyebrow">Coordinación académica · todo el centro</span>
+        <h1><i data-lucide="gavel" class="icon-lg" aria-hidden="true"></i> Comité de evaluación y seguimiento</h1>
+    </div>
+    <div class="page-header-actions">
+        <a href="{{ url_for('comite.normativa') }}" class="btn btn-ghost btn-sm"><i data-lucide="book-marked" class="icon-sm" aria-hidden="true"></i> Normativa SENA</a>
+    </div>
+</div>
+
+<div class="comite-kpis" role="list" aria-label="Indicadores del comité">
+    {% for clave, etiqueta, estado in [('por_citar', 'Por citar', 'por_citar'), ('citadas', 'Citadas', 'citadas'), ('cumplimiento', 'En cumplimiento', 'cumplimiento'), ('vencidas', 'Con plazo vencido', 'activas'), ('cerradas_mes', 'Cerradas este mes', 'cerradas')] %}
+    <a role="listitem" class="card comite-kpi{% if clave == 'vencidas' and indicadores.vencidas %} is-danger{% endif %}" href="{{ url_for('coordinacion_comite.bandeja', estado=estado, vencidas='1' if clave == 'vencidas' else None) }}">
+        <strong class="tabular-nums">{{ indicadores[clave] }}</strong><span>{{ etiqueta }}</span>
+    </a>
+    {% endfor %}
+</div>
+
+<form method="GET" class="card comite-filtros" role="search" aria-label="Filtrar remisiones">
+    <div class="form-row">
+        <div class="form-group"><label for="f-estado">Estado</label>
+            <select id="f-estado" name="estado">
+                {% for clave, etiqueta in [('activas', 'En comité (todas)'), ('por_citar', 'Por citar'), ('citadas', 'Citadas'), ('cumplimiento', 'En cumplimiento'), ('cerradas', 'Cerradas o anuladas')] %}
+                <option value="{{ clave }}"{% if filtros.estado == clave %} selected{% endif %}>{{ etiqueta }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group"><label for="f-q">Aprendiz o documento</label><input id="f-q" name="q" value="{{ filtros.q }}"></div>
+        <div class="form-group"><label for="f-ficha">Ficha</label><input id="f-ficha" name="ficha" value="{{ filtros.ficha }}"></div>
+        <div class="form-group"><label for="f-programa">Programa</label><input id="f-programa" name="programa" value="{{ filtros.programa }}"></div>
+        <div class="form-group"><label for="f-instructor">Instructor</label>
+            <select id="f-instructor" name="instructor"><option value="">Todos</option>
+                {% for i in instructores %}<option value="{{ i.id }}"{% if filtros.instructor == i.id|string %} selected{% endif %}>{{ i.nombre }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group"><label for="f-causal">Causal</label>
+            <select id="f-causal" name="causal"><option value="">Todas</option>
+                {% for clave, titulo in causales.items() %}<option value="{{ clave }}"{% if filtros.causal == clave %} selected{% endif %}>{{ titulo }}</option>{% endfor %}
+            </select>
+        </div>
+    </div>
+    <label class="comite-check"><input type="checkbox" name="vencidas" value="1"{% if filtros.vencidas %} checked{% endif %}> Solo con plazo vencido</label>
+    <button type="submit" class="btn btn-outline btn-sm">Filtrar</button>
+    <a href="{{ url_for('coordinacion_comite.bandeja') }}" class="btn btn-ghost btn-sm">Limpiar</a>
+</form>
+
+{% if filas %}
+<div class="table-responsive card" tabindex="0" role="region" aria-label="Remisiones a comité">
+    <table class="table comite-tabla">
+        <thead><tr><th>Urgencia</th><th>Aprendiz</th><th>Ficha</th><th>Causales</th><th>Estado</th><th>Radicó</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+        <tbody>
+            {% for fila in filas %}{% set r = fila.remision %}
+            <tr>
+                <td><span class="comite-semaforo is-{{ fila.semaforo.nivel }}">{{ fila.semaforo.texto or '—' }}</span></td>
+                <td><strong>{{ r.aprendiz.nombre_completo }}</strong><br><span class="text-muted">{{ r.aprendiz.documento }}</span></td>
+                <td>{{ r.ficha.codigo }}<br><span class="text-muted">{{ r.ficha.nombre_programa }}</span></td>
+                <td>{% for c in r.causales %}{{ c.titulo }}{% if not loop.last %}; {% endif %}{% endfor %}<br><span class="text-muted">{{ r.etiqueta_tipo_falta }} · {{ r.etiqueta_calificacion }}</span></td>
+                <td><span class="seg-pill comite-estado-{{ r.estado }}">{{ r.etiqueta_estado }}</span></td>
+                <td>{{ r.autor.nombre if r.autor else '' }}<br><span class="text-muted">{{ r.fecha_informe.strftime('%d/%m/%Y') if r.fecha_informe else '' }}</span></td>
+                <td class="comite-tabla-acciones">
+                    <a href="{{ url_for('coordinacion_comite.detalle', remision_id=r.id) }}" class="btn btn-sm btn-primary">Ver y gestionar</a>
+                    <a href="{{ url_for('comite_remision.descargar', remision_id=r.id) }}" class="btn btn-sm btn-ghost" data-descarga aria-label="Descargar el formato de {{ r.aprendiz.nombre_completo }}"><i data-lucide="file-down" class="icon-sm" aria-hidden="true"></i></a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="empty-state">
+    <div class="empty-icon" aria-hidden="true"><i data-lucide="inbox" class="icon-lg"></i></div>
+    <h3>No hay remisiones con estos filtros</h3>
+    <p>Cuando un instructor radique un informe, aparecerá aquí con su urgencia según los plazos del Art. 51.</p>
+</div>
+{% endif %}
+{% endblock %}

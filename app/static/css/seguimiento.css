@@ -461,3 +461,6 @@
         width: 100%;
     }
 }
+
+/* Botón «Enviar a comité» dentro de las acciones del caso */
+.case-card-header-form { display: inline-flex; margin: 0; }

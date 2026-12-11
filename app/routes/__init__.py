@@ -13,6 +13,8 @@ def registrar_rutas(app):
         ('atencion', 'atencion_bp', '/instructor'),
         ('seguimiento', 'seguimiento_bp', '/instructor'),
         ('comite', 'comite_bp', '/instructor'),
+        ('comite_remisiones', 'comite_remision_bp', '/instructor'),
+        ('coordinacion_comite', 'coordinacion_comite_bp', '/coordinacion'),
         ('aprendiz', 'aprendiz_bp', '/aprendiz'),
         ('aseo', 'aseo_aprendiz_bp', '/aprendiz'),
         ('seguimiento', 'aprendiz_seguimiento_bp', '/aprendiz'),

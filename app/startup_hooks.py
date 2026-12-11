@@ -38,6 +38,8 @@ def registrar_blueprints(app):
     _register('app.routes.aseo', 'aseo_bp', url_prefix='/instructor')
     _register('app.routes.seguimiento', 'seguimiento_bp', url_prefix='/instructor')
     _register('app.routes.comite', 'comite_bp', url_prefix='/instructor')
+    _register('app.routes.comite_remisiones', 'comite_remision_bp', url_prefix='/instructor')
+    _register('app.routes.coordinacion_comite', 'coordinacion_comite_bp', url_prefix='/coordinacion')
     _register('app.routes.aprendiz', 'aprendiz_bp', url_prefix='/aprendiz')
     _register('app.features.personalizacion_aprendiz.routes', 'personalizacion_aprendiz_bp')
     _register('app.features.experiencia_aprendiz.routes', 'experiencia_aprendiz_bp')
