@@ -10,12 +10,9 @@ from sqlalchemy.orm import joinedload
 from app import db
 from app.models.alertas import (
     Alerta,
-    ConfiguracionAlertas,
-    ConfiguracionAlertasComite,
     LlamadoAtencion,
     Notificacion,
     PlanMejoramiento,
-    PushSubscription,
 )
 from app.models.aprendiz import Aprendiz
 from app.models.ficha import Ficha
@@ -33,7 +30,6 @@ from app.services.alertas import (
     obtener_indicadores_caso,
     obtener_linea_tiempo,
     obtener_lineas_tiempo,
-    registrar_notificacion,
     vencer_planes_pendientes,
 )
 from app.services.debido_proceso import ETIQUETAS_FASE, ReglaDebidoProceso
@@ -411,30 +407,13 @@ def escalar_alerta(ficha_id, alerta_id):
     alerta.estado = 'escalada_comite'
     alerta.fecha_escalada = datetime.utcnow()
     alerta.escalada_por = current_user.id
+    from app.routes.comite_remisiones_expediente import abrir_expediente_comite
+
     if not alerta.aprendiz_id:
         db.session.commit()
         flash('El caso quedó escalado al comité.', 'warning')
         return redirect(url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id))
-    return _abrir_expediente_comite(ficha, alerta.aprendiz, 'El caso quedó escalado')
-
-
-def _abrir_expediente_comite(ficha, aprendiz, prefijo):
-    """Lleva al expediente de comité del aprendiz (nuevo borrador o el que ya está en curso)."""
-    from app.services.remisiones_comite_apertura import abrir_borrador_para
-
-    try:
-        remision, creada = abrir_borrador_para(ficha, aprendiz, current_user.id)
-        db.session.commit()
-    except ReglaDebidoProceso as error:
-        db.session.rollback()
-        flash(str(error), 'error')
-        return redirect(url_for('seguimiento.casos_seguimiento', ficha_id=ficha.id))
-    if creada:
-        flash(f'{prefijo}. Se abrió el borrador del informe con las causales detectadas: revíselo y radíquelo.',
-              'success')
-    else:
-        flash(f'{prefijo}. El aprendiz ya tenía una remisión en curso; se abre su expediente.', 'info')
-    return redirect(url_for('comite_remision.remision', remision_id=remision.id))
+    return abrir_expediente_comite(ficha, alerta.aprendiz, 'El caso quedó escalado')
 
 
 @seguimiento_bp.route('/fichas/<int:ficha_id>/planes-mejoramiento', methods=['GET', 'POST'])
@@ -651,7 +630,8 @@ def remitir_plan_comite(ficha_id, plan_id):
         db.session.rollback()
         flash(str(error), 'error')
         return redirect(f"{url_for('seguimiento.gestionar_planes', ficha_id=ficha_id)}#plan-{plan.id}")
-    return _abrir_expediente_comite(ficha, plan.aprendiz, 'Incumplimiento del plan remitido a comité')
+    from app.routes.comite_remisiones_expediente import abrir_expediente_comite
+    return abrir_expediente_comite(ficha, plan.aprendiz, 'Incumplimiento del plan remitido a comité')
 
 
 @seguimiento_bp.route('/fichas/<int:ficha_id>/planes/<int:plan_id>/constancia.pdf')
