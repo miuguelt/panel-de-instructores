@@ -227,10 +227,28 @@
     </dialog>
     {% include 'components/_modal_resumen_importacion.html' %}
     <script>
-        function inicializarIconosYSincronizarMenu() {
-            if (window.lucide && typeof window.lucide.createIcons === 'function') {
-                window.lucide.createIcons();
+        // Lucide 0.468 keeps data-lucide on the SVG it creates, so a plain
+        // createIcons() rebuilds every icon of the page on each HTMX swap.
+        // Only the placeholders that are not SVG yet are drawn here.
+        window.ADSO_ICONOS = {
+            dibujar: function() {
+                var lucide = window.lucide;
+                if (!lucide || typeof lucide.createIcons !== 'function') return;
+                var pendientes = document.querySelectorAll('[data-lucide]:not(svg)');
+                if (!pendientes.length) return;
+                pendientes.forEach(function(el) {
+                    el.setAttribute('data-lucide-pendiente', el.getAttribute('data-lucide'));
+                });
+                try {
+                    lucide.createIcons({ nameAttr: 'data-lucide-pendiente' });
+                } catch (_error) { /* sin iconos, la interfaz sigue usable */ }
+                document.querySelectorAll('[data-lucide-pendiente]').forEach(function(el) {
+                    el.removeAttribute('data-lucide-pendiente');
+                });
             }
+        };
+        function inicializarIconosYSincronizarMenu() {
+            window.ADSO_ICONOS.dibujar();
             if (window.ADSO_MENU && typeof window.ADSO_MENU.sincronizar === 'function') {
                 window.ADSO_MENU.sincronizar();
             }

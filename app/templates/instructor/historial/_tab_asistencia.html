@@ -9,7 +9,7 @@
             </div>
             <div class="report-toolbar__actions no-print">
                 <a href="{{ url_for('instructor.asistencia', ficha_id=ficha.id) }}" class="btn btn-sm btn-outline">Ir a asistencia →</a>
-                <a href="{{ url_for('instructor.reporte_asistencia', ficha_id=ficha.id) }}" class="btn btn-sm btn-outline">Reporte de ficha</a>
+                <a href="{{ url_for('instructor.reporte_asistencia', ficha_id=ficha.id) }}" class="btn btn-sm btn-outline" data-descarga>Reporte de ficha</a>
             </div>
         </div>
     </section>

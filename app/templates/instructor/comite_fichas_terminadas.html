@@ -16,7 +16,7 @@
     </div>
     <div class="page-header-actions">
         {% if total %}<a href="{{ url_for('comite.fichas_terminadas', formato='csv', **filtros) }}" class="btn btn-primary">Descargar CSV para el acta{% if hay_filtros %} (filtrado){% endif %}</a>{% endif %}
-        <a href="{{ url_for('comite.reporte_coordinacion') }}" class="btn btn-outline">Reporte para coordinación (Excel)</a>
+        <a href="{{ url_for('comite.reporte_coordinacion') }}" class="btn btn-outline" data-descarga>Reporte para coordinación (Excel)</a>
         <a href="{{ url_for('comite.normativa') }}" class="btn btn-ghost">Normativa SENA</a>
     </div>
 </div>

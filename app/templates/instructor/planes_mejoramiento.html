@@ -199,7 +199,7 @@
                 </p>
             </div>
             <div class="seg-action-group">
-                <a href="{{ url_for('seguimiento.descargar_constancia_plan', ficha_id=ficha.id, plan_id=plan.id) }}" class="btn btn-sm btn-outline">Constancia PDF</a>
+                <a href="{{ url_for('seguimiento.descargar_constancia_plan', ficha_id=ficha.id, plan_id=plan.id) }}" class="btn btn-sm btn-outline" data-descarga>Constancia PDF</a>
                 {% if plan.tarea %}
                 <a href="{{ url_for('instructor.ver_entregas', tarea_id=plan.tarea.id) }}" class="btn btn-sm btn-ghost">Ver entregas</a>
                 {% endif %}

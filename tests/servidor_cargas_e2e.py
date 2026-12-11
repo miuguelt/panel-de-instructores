@@ -23,7 +23,7 @@ from flask_login import current_user, login_user
 from werkzeug.serving import make_server
 
 from app import create_app, csrf, db
-from app.models import ArchivoFichaVersion, Ficha, Instructor
+from app.models import Aprendiz, ArchivoFichaVersion, Ficha, Instructor, RegistroAsistencia, SesionAsistencia
 from app.models.carga import CargaArchivo, EnvioCarga
 from app.models.material import MaterialFicha
 from app.services.cargas_trabajos import procesar_pendientes
@@ -94,6 +94,23 @@ def crear_servidor(carpeta):
             datos = dict(destino='/instructor/fichas/1/materiales', campo='archivo',
                          formatos='.pdf', boton='Guardar material')
         return render_template_string(PAGINA, **datos)
+
+    @app.post('/__pruebas__/sembrar-asistencia')
+    @csrf.exempt
+    def sembrar_asistencia():
+        """Prepara un aprendiz ficticio y una sesión para exportar asistencia."""
+        if not current_user.is_authenticated:
+            abort(401)
+        if not SesionAsistencia.query.filter_by(ficha_id=1).first():
+            aprendiz = Aprendiz(documento='9990001', nombre='Aprendiz', apellidos='De Prueba',
+                                estado='EN_FORMACION', ficha_id=1)
+            db.session.add(aprendiz)
+            sesion = SesionAsistencia(ficha_id=1, fecha=date.today() - timedelta(days=1))
+            db.session.add(sesion)
+            db.session.flush()
+            db.session.add(RegistroAsistencia(sesion_id=sesion.id, aprendiz_id=aprendiz.id, estado='ASISTE'))
+            db.session.commit()
+        return jsonify(ok=True)
 
     @app.get('/__pruebas__/estado')
     def estado():

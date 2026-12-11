@@ -66,11 +66,44 @@
             if (a.origin !== window.location.origin || a.hasAttribute('download') || a.target === '_blank') return;
             const rawHref = a.getAttribute('href') || '';
             if (rawHref.startsWith('#') || /^(?:javascript|data|vbscript):/i.test(rawHref)) return;
+            if (a.hasAttribute('data-descarga') || a.hasAttribute('data-no-loading')) return;
             if (a.href.includes('/descargar') || a.href.includes('/logout') || a.href.includes('/exportar') || a.href.includes('/plantilla')) return;
             iniciarProgreso();
         }, { passive: true });
 
-        window.addEventListener('beforeunload', iniciarProgreso);
+        function leerMarcaDescarga() {
+            const par = document.cookie.split(';').map((p) => p.trim()).find((p) => p.startsWith('app_descarga='));
+            return par ? par.slice('app_descarga='.length) : '';
+        }
+
+        // beforeunload also fires for responses that end in a download, which
+        // never unload the page: watch the download cookie for a while.
+        let vigilanciaDescarga = null;
+        function vigilarDescarga() {
+            clearTimeout(vigilanciaDescarga);
+            const marca = leerMarcaDescarga();
+            const limite = Date.now() + 30000;
+            (function revisar() {
+                if (leerMarcaDescarga() !== marca || Date.now() > limite) {
+                    vigilanciaDescarga = null;
+                    terminarProgreso();
+                    return;
+                }
+                vigilanciaDescarga = setTimeout(revisar, 400);
+            })();
+        }
+
+        window.addEventListener('beforeunload', function() {
+            iniciarProgreso();
+            vigilarDescarga();
+        });
+        window.addEventListener('pagehide', function() { clearTimeout(vigilanciaDescarga); });
+        // A download never unloads the page; loading-indicator.js detects it
+        // through the server cookie. Coming back from bfcache also resets.
+        document.addEventListener('app:descarga-iniciada', terminarProgreso);
+        window.addEventListener('pageshow', function() {
+            bar.classList.remove('is-loading', 'is-finishing');
+        });
     })();
 
     const ADSO_THEMES = ['sena', 'elegant', 'ocean'];

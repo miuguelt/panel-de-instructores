@@ -99,7 +99,7 @@
                     <h3><a href="{{ url_for('instructor.historial_aprendiz', ficha_id=ficha.id, aprendiz_id=cierre.aprendiz.id) }}" class="hover-link">{{ cierre.aprendiz.nombre_completo }}</a></h3>
                     <p class="text-muted">{{ cierre.aprendiz.tipo_documento }} {{ cierre.aprendiz.documento }}</p>
                 </div>
-                <a href="{{ url_for('seguimiento.reporte_comite', ficha_id=ficha.id, aprendiz_id=cierre.aprendiz.id) }}" class="btn btn-sm btn-outline">Borrador PDF</a>
+                <a href="{{ url_for('seguimiento.reporte_comite', ficha_id=ficha.id, aprendiz_id=cierre.aprendiz.id) }}" class="btn btn-sm btn-outline" data-descarga>Borrador PDF</a>
             </div>
             <div class="case-alert-list">
                 {% for alerta in cierre.alertas %}
@@ -211,7 +211,7 @@
                             Llamado escrito
                         </button>
                         <a href="{{ url_for('seguimiento.gestionar_planes', ficha_id=ficha.id, aprendiz_id=caso.aprendiz.id, alerta_id=caso.alertas[0].id) }}" class="btn btn-sm btn-outline">Plan de mejora</a>
-                        <a href="{{ url_for('seguimiento.reporte_comite', ficha_id=ficha.id, aprendiz_id=caso.aprendiz.id) }}" class="btn btn-sm btn-outline">Borrador PDF</a>
+                        <a href="{{ url_for('seguimiento.reporte_comite', ficha_id=ficha.id, aprendiz_id=caso.aprendiz.id) }}" class="btn btn-sm btn-outline" data-descarga>Borrador PDF</a>
                         <a href="{{ url_for('instructor.historial_aprendiz', ficha_id=ficha.id, aprendiz_id=caso.aprendiz.id) }}" class="btn btn-sm btn-ghost">Historial</a>
                     </div>
                 </header>

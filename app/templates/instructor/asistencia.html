@@ -202,7 +202,7 @@
     </div>
     <div class="mt-1 asistencia-export-box">
         <h4 class="asistencia-export-title">Exportar reporte</h4>
-        <form method="GET" action="{{ url_for('instructor.reporte_asistencia', ficha_id=ficha.id) }}" class="form-row align-center">
+        <form method="GET" action="{{ url_for('instructor.reporte_asistencia', ficha_id=ficha.id) }}" class="form-row align-center" data-descarga>
             {% if corte_actual %}<input type="hidden" name="corte_id" value="{{ corte_actual.id }}">{% endif %}
             <div class="form-group">
                 <label for="fecha_inicio">Desde</label>

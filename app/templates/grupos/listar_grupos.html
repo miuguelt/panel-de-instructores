@@ -391,7 +391,9 @@ const urlArchivarGrupoTemplate = "{{ url_for('grupos.archivar_grupo_route', fich
 let grupoActualEditandoId = null;
 
 function renderLucideIcons() {
-    if (typeof window.lucide !== 'undefined' && typeof window.lucide.createIcons === 'function') {
+    if (window.ADSO_ICONOS) {
+        window.ADSO_ICONOS.dibujar();
+    } else if (typeof window.lucide !== 'undefined' && typeof window.lucide.createIcons === 'function') {
         window.lucide.createIcons();
     }
 }

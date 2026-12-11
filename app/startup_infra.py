@@ -6,12 +6,14 @@ import hashlib
 import logging
 import os
 import re
+import time
 from urllib.parse import quote
 
 from flask import request
 
 log = logging.getLogger(__name__)
 STATIC_MAX_AGE = 31536000  # 1 año: la URL cambia cuando cambia el archivo
+COOKIE_DESCARGA = 'app_descarga'  # leída por static/js/loading-indicator.js
 
 
 def encode_redis_url(redis_url: str) -> str:
@@ -166,6 +168,25 @@ def registrar_cache_estaticos(app):
         version = _version(filename)
         if version:
             values['v'] = version
+
+    @app.after_request
+    def _marcar_descargas(response):
+        # The loading overlay stays visible after a form or link that ends in a
+        # file download, because the page never unloads. Every attachment
+        # response sets a short-lived, script-readable cookie that tells
+        # loading-indicator.js the download already started.
+        disposicion = response.headers.get('Content-Disposition', '').lower()
+        if response.status_code < 400 and disposicion.startswith('attachment'):
+            response.set_cookie(
+                COOKIE_DESCARGA,
+                str(time.time_ns()),
+                max_age=60,
+                path='/',
+                secure=bool(app.config.get('SESSION_COOKIE_SECURE')),
+                httponly=False,
+                samesite='Lax',
+            )
+        return response
 
     @app.after_request
     def _cachear_estaticos(response):

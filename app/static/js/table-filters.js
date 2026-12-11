@@ -32,7 +32,9 @@ function initClickableRows() {
 // Los iconos del botón se regeneran cuando cambia su contenido. Si Lucide no
 // está disponible, el botón conserva su texto y sigue siendo accesible.
 function _refrescarIconos() {
-    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+    if (window.ADSO_ICONOS) {
+        window.ADSO_ICONOS.dibujar();
+    } else if (window.lucide && typeof window.lucide.createIcons === 'function') {
         try { window.lucide.createIcons(); } catch (_error) { /* sin iconos, sin ruido */ }
     }
 }

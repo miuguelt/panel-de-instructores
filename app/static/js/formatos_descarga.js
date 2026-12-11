@@ -61,7 +61,9 @@
         if (enlace.dataset.htmlOriginal) {
             enlace.innerHTML = enlace.dataset.htmlOriginal;
         }
-        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        if (window.ADSO_ICONOS) {
+            window.ADSO_ICONOS.dibujar();
+        } else if (window.lucide && typeof window.lucide.createIcons === 'function') {
             window.lucide.createIcons();
         }
     }

@@ -259,7 +259,10 @@ class DesignSystemAndDepthTestCase(unittest.TestCase):
             base_html = f.read()
 
         self.assertIn('vendor/lucide/lucide.min.js', base_html)
-        self.assertIn('lucide.createIcons()', base_html)
+        self.assertIn('lucide.createIcons(', base_html)
+        # Only placeholders that are not SVG yet are drawn after each swap.
+        self.assertIn("[data-lucide]:not(svg)", base_html)
+        self.assertIn('window.ADSO_ICONOS.dibujar()', base_html)
         self.assertIn('htmx:afterSwap', base_html)
 
     def test_base_template_navigation_uses_lucide_icons(self):

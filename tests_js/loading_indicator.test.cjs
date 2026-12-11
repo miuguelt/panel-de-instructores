@@ -29,9 +29,12 @@ function crearEntorno(readyState = 'interactive') {
         getAttribute(nombre) { return atributosCuerpo.get(nombre) ?? null; },
         removeAttribute(nombre) { atributosCuerpo.delete(nombre); }
     };
+    const eventosDespachados = [];
     const document = {
         readyState,
         body,
+        cookie: '',
+        dispatchEvent(evento) { eventosDespachados.push(evento.type); return true; },
         getElementById(id) { return id === 'app-loading-overlay' ? indicador : null; },
         addEventListener(nombre, callback) {
             const callbacks = listeners.get(nombre) ?? [];
@@ -82,7 +85,7 @@ function crearEntorno(readyState = 'interactive') {
     global.clearTimeout = (id) => { temporizadores.delete(id); };
     delete require.cache[require.resolve(loadingScriptPath)];
     require(loadingScriptPath);
-    return { document, window, indicador, body, reloj };
+    return { document, window, indicador, body, reloj, eventosDespachados };
 }
 
 function crearEnlace(href, opciones = {}) {
@@ -279,9 +282,11 @@ test('no duplica temporizadores con clics repetidos', async () => {
     await vaciarMicrotareas();
     assert.equal(entorno.reloj.pendientes(), 1);
     entorno.reloj.avanzar(1200);
+    assert.equal(entorno.indicador.hidden, false);
+    const pendientesConIndicador = entorno.reloj.pendientes();
     entorno.document.emitir('click', evento());
     await vaciarMicrotareas();
-    assert.equal(entorno.reloj.pendientes(), 0, 'con el indicador visible no se programa otro');
+    assert.equal(entorno.reloj.pendientes(), pendientesConIndicador, 'con el indicador visible no se programa otro');
 });
 
 test('ignora envíos cancelados, de diálogo y dirigidos a otra pestaña', async () => {
@@ -413,3 +418,107 @@ test('ignora solicitudes HTMX de sondeo periódico e indicadores propios', async
     assert.equal(entorno.indicador.hidden, true);
 });
 
+
+function crearFormulario(atributos = {}) {
+    return {
+        target: '',
+        action: atributos.action ?? '/instructor/fichas/7/reporte-asistencia',
+        getAttribute(nombre) {
+            if (nombre === 'method') return atributos.method ?? 'get';
+            return atributos[nombre] ?? null;
+        },
+        hasAttribute(nombre) { return Object.prototype.hasOwnProperty.call(atributos, nombre); }
+    };
+}
+
+test('oculta el indicador cuando el formulario termina en una descarga', async () => {
+    const entorno = crearEntorno();
+    entorno.document.cookie = 'session=x; app_descarga=100';
+    entorno.document.emitir('submit', { target: objetivo(null, crearFormulario()), defaultPrevented: false });
+    await vaciarMicrotareas();
+    entorno.reloj.avanzar(600);
+    assert.equal(entorno.indicador.hidden, false);
+
+    entorno.reloj.avanzar(400);
+    assert.equal(entorno.indicador.hidden, false, 'sin descarga nueva sigue visible');
+
+    entorno.document.cookie = 'session=x; app_descarga=200';
+    entorno.reloj.avanzar(400);
+    assert.equal(entorno.indicador.hidden, true);
+    assert.equal(entorno.body.getAttribute('aria-busy'), 'false');
+    assert.deepEqual(entorno.eventosDespachados, ['app:descarga-iniciada']);
+    assert.equal(entorno.reloj.pendientes(), 0, 'no deja temporizadores vivos');
+});
+
+test('no muestra el indicador si la descarga llegó antes del retardo', async () => {
+    const entorno = crearEntorno();
+    entorno.document.emitir('submit', { target: objetivo(null, crearFormulario()), defaultPrevented: false });
+    await vaciarMicrotareas();
+    entorno.document.cookie = 'app_descarga=300';
+    entorno.reloj.avanzar(600);
+    assert.equal(entorno.indicador.hidden, true);
+    assert.deepEqual(entorno.eventosDespachados, ['app:descarga-iniciada']);
+});
+
+test('libera la pantalla si la navegación nunca ocurre', async () => {
+    const entorno = crearEntorno();
+    entorno.document.emitir('click', {
+        target: objetivo(crearEnlace('/instructor/fichas')), button: 0, defaultPrevented: false
+    });
+    await vaciarMicrotareas();
+    entorno.reloj.avanzar(1200);
+    assert.equal(entorno.indicador.hidden, false);
+    entorno.reloj.avanzar(29999);
+    assert.equal(entorno.indicador.hidden, false);
+    entorno.reloj.avanzar(1);
+    assert.equal(entorno.indicador.hidden, true);
+});
+
+test('respeta la cancelación hecha por un controlador posterior en window', async () => {
+    const entorno = crearEntorno();
+    const evento = { target: objetivo(null, crearFormulario({ method: 'post', action: '/instructor/fichas' })), defaultPrevented: false };
+    entorno.document.emitir('submit', evento);
+    await vaciarMicrotareas();
+    evento.defaultPrevented = true;
+    entorno.reloj.avanzar(5000);
+    assert.equal(entorno.indicador.hidden, true);
+    assert.equal(entorno.reloj.pendientes(), 0);
+});
+
+test('omite enlaces y formularios marcados como descarga', async () => {
+    const entorno = crearEntorno();
+    entorno.document.emitir('submit', {
+        target: objetivo(null, crearFormulario({ 'data-descarga': '' })), defaultPrevented: false
+    });
+    const enlace = crearEnlace('/comite/reporte-coordinacion.xlsx');
+    const hasAttribute = enlace.hasAttribute;
+    enlace.hasAttribute = (nombre) => nombre === 'data-descarga' || hasAttribute(nombre);
+    entorno.document.emitir('click', { target: objetivo(enlace), button: 0, defaultPrevented: false });
+    await vaciarMicrotareas();
+    entorno.reloj.avanzar(5000);
+    assert.equal(entorno.indicador.hidden, true);
+});
+
+test('un error o tiempo agotado de HTMX libera el indicador una sola vez', async () => {
+    const entorno = crearEntorno();
+    const detalleA = {};
+    const detalleB = {};
+    entorno.document.emitir('htmx:beforeRequest', { defaultPrevented: false, detail: detalleA });
+    entorno.document.emitir('htmx:beforeRequest', { defaultPrevented: false, detail: detalleB });
+    await vaciarMicrotareas();
+    entorno.reloj.avanzar(600);
+    assert.equal(entorno.indicador.hidden, false);
+
+    entorno.document.emitir('htmx:afterRequest', { detail: detalleA });
+    entorno.document.emitir('htmx:sendError', { detail: detalleA });
+    assert.equal(entorno.indicador.hidden, false, 'la misma solicitud no descuenta dos veces');
+    entorno.document.emitir('htmx:timeout', { detail: detalleB });
+    assert.equal(entorno.indicador.hidden, true);
+});
+
+test('el servidor marca toda descarga con la cookie que lee el indicador', () => {
+    const script = fs.readFileSync(loadingScriptPath, 'utf8');
+    const servidor = fs.readFileSync(path.resolve(__dirname, '../app/startup_infra.py'), 'utf8');
+    const nombre = servidor.match(/COOKIE_DESCARGA = '([^']+)'/)[1];
+    assert.match(script, new RegExp(`COOKIE_DESCARGA = '${nombre}'`));
+});

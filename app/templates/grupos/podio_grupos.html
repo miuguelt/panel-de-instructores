@@ -180,7 +180,9 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    if (typeof window.lucide !== 'undefined' && typeof window.lucide.createIcons === 'function') {
+    if (window.ADSO_ICONOS) {
+        window.ADSO_ICONOS.dibujar();
+    } else if (typeof window.lucide !== 'undefined' && typeof window.lucide.createIcons === 'function') {
         window.lucide.createIcons();
     }
 });
