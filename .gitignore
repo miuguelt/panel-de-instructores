@@ -273,6 +273,7 @@ docs/Formatos/*
 !docs/Formatos/GOR-F-084FormatodeActaV02.docx
 !docs/Formatos/GD-F-004FormatoInventarioDocumental-.xlsx
 !docs/Formatos/GD-F-003_HojaControl.xlsx
+!docs/Formatos/GFPI-Queja-Comite.docx
 
 # Archivos operativos cargados por usuarios/aprendices (no versionar datos reales)
 uploads/*

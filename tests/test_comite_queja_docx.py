@@ -98,3 +98,16 @@ def test_masivo_incluye_resumen_y_relato_comun():
 def test_plantilla_ausente(tmp_path):
     with pytest.raises(ErrorPlantillaQueja, match='plantilla institucional'):
         generar_docx_queja(_datos([_aprendiz('X', '1')]), plantilla_path=tmp_path / 'falta.docx')
+
+
+def test_la_plantilla_institucional_se_versiona_y_se_empaqueta():
+    """Sin la plantilla, el formato de queja falla en otros equipos y en producción."""
+    from pathlib import Path
+
+    plantilla = ruta_plantilla_queja()
+    assert plantilla.is_file()
+    raiz = Path(__file__).resolve().parent.parent
+    excepcion = f'!docs/Formatos/{plantilla.name}'
+    for nombre in ('.gitignore', '.dockerignore'):
+        lineas = (raiz / nombre).read_text(encoding='utf-8').splitlines()
+        assert excepcion in lineas, f'{nombre} debe incluir la plantilla de la queja'

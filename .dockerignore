@@ -146,5 +146,6 @@ memory-bank/
 # Ejemplos reales con datos personales en docs/Formatos (solo se empaqueta la plantilla oficial)
 docs/Formatos/*
 !docs/Formatos/GOR-F-084FormatodeActaV02.docx
+!docs/Formatos/GFPI-Queja-Comite.docx
 !docs/Formatos/GD-F-004FormatoInventarioDocumental-.xlsx
 !docs/Formatos/GD-F-003_HojaControl.xlsx
