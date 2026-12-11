@@ -111,3 +111,27 @@ def test_la_plantilla_institucional_se_versiona_y_se_empaqueta():
     for nombre in ('.gitignore', '.dockerignore'):
         lineas = (raiz / nombre).read_text(encoding='utf-8').splitlines()
         assert excepcion in lineas, f'{nombre} debe incluir la plantilla de la queja'
+
+
+def test_cada_plantilla_versionada_esta_autorizada_y_empaquetada():
+    """Toda excepción de docs/Formatos en .gitignore debe estar en la lista de activos públicos y en .dockerignore.
+
+    Sin la entrada en .devbrain/public-assets.allowlist, la compuerta de higiene del repositorio
+    bloquea el push; sin la de .dockerignore, la plantilla no llega a producción.
+    """
+    from pathlib import Path
+
+    raiz = Path(__file__).resolve().parent.parent
+
+    def _lineas(nombre):
+        return {linea.strip() for linea in (raiz / nombre).read_text(encoding='utf-8').splitlines()}
+
+    excepciones = {linea for linea in _lineas('.gitignore') if linea.startswith('!docs/Formatos/')}
+    assert excepciones, '.gitignore debe declarar las plantillas oficiales de docs/Formatos'
+    autorizadas = _lineas('.devbrain/public-assets.allowlist')
+    empaquetadas = _lineas('.dockerignore')
+    for excepcion in sorted(excepciones):
+        ruta = excepcion.removeprefix('!')
+        assert (raiz / ruta).is_file(), f'{ruta} está exceptuada en .gitignore pero no existe'
+        assert ruta in autorizadas, f'{ruta} falta en .devbrain/public-assets.allowlist'
+        assert excepcion in empaquetadas, f'{ruta} falta en .dockerignore'

@@ -8,6 +8,7 @@ app/normativa/acuerdo_009_2024_reglamento_aprendiz.pdf
 docs/Formatos/GD-F-003_HojaControl.xlsx
 docs/Formatos/GD-F-004FormatoInventarioDocumental-.xlsx
 docs/Formatos/GOR-F-084FormatodeActaV02.docx
+docs/Formatos/GFPI-Queja-Comite.docx
 
 # Fixture sintético para pruebas automatizadas de importación .xls
 tests/fixtures/rendimiento_metadatos.xls
