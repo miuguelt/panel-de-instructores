@@ -62,7 +62,9 @@
 
 {% if not acta.esta_aprobada %}
 <section id="panel-edicion" role="tabpanel" aria-labelledby="tab-edicion">
-    <form id="form-acta" method="POST" enctype="multipart/form-data"
+    {# data-sin-progreso: las firmas usan campos dinámicos (asistente_firma_N, compromiso_firma_N)
+       que la carga reanudable no admite; son imágenes pequeñas (≤ 5 MB) y viajan en el envío normal. #}
+    <form id="form-acta" method="POST" enctype="multipart/form-data" data-sin-progreso
           action="{{ url_for('formatos.detalle_acta', ficha_id=ficha.id, acta_id=acta.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="compromisos_json" id="compromisos_json" value="[]">

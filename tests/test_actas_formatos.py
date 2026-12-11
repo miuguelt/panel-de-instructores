@@ -773,3 +773,56 @@ def test_firma_webp_se_normaliza_y_firma_invalida_se_rechaza(entorno_actas):
     assert 'no es una imagen válida' in resp_falsa.get_data(as_text=True)
     with app.app_context():
         assert db.session.get(ActaFicha, acta_id).asistentes[0]['firma_imagen_ruta'] == ruta
+
+
+def test_formulario_acta_no_usa_carga_reanudable_y_acepta_todos_los_formatos(entorno_actas):
+    """Regresión: la carga reanudable rechazaba los campos de firma con
+    «Este formulario no admite el archivo seleccionado». El formulario del acta
+    se excluye con data-sin-progreso y cada formato de imagen llega al servidor."""
+    import re
+
+    from PIL import Image
+
+    from app.services.cargas_acceso import resolver_destino
+    from app.services.cargas_errores import ErrorCarga
+
+    app = entorno_actas['app']
+    ficha = entorno_actas['ficha']
+    client = app.test_client()
+    _iniciar_sesion(client, entorno_actas['inst'].correo)
+    client.post(f'/instructor/fichas/{ficha.id}/formatos/actas/nueva/inicio', data={})
+    with app.app_context():
+        acta_id = ActaFicha.query.filter_by(ficha_id=ficha.id, tipo='inicio').one().id
+
+    url = f'/instructor/fichas/{ficha.id}/formatos/actas/{acta_id}'
+    html = client.get(url).get_data(as_text=True)
+    etiqueta_form = re.search(r'<form id="form-acta"[^>]*>', html).group(0)
+    assert 'data-sin-progreso' in etiqueta_form
+
+    # Causa documentada: la carga reanudable no conoce los campos dinámicos de firma.
+    with app.test_request_context():
+        with pytest.raises(ErrorCarga, match='no admite el archivo seleccionado'):
+            resolver_destino(url, 'asistente_firma_0')
+
+    asistentes = json.dumps([
+        {'nombre': 'Miguel Tejedor', 'dependencia': 'INSTRUCTOR', 'aprueba': 'SI', 'observacion': 'OK', 'firma_texto': ''},
+    ])
+    for formato, nombre in (('PNG', 'f.png'), ('JPEG', 'f.jpg'), ('GIF', 'f.gif'), ('BMP', 'f.bmp'), ('TIFF', 'f.tiff')):
+        resp = client.post(
+            url,
+            data={
+                'accion': 'guardar',
+                'compromisos_json': '[]',
+                'asistentes_json': asistentes,
+                'anexos_imagenes_json': '[]',
+                'asistente_firma_0': (_firma_con_fondo(formato), nombre),
+            },
+            content_type='multipart/form-data',
+            follow_redirects=True,
+        )
+        assert 'Borrador guardado correctamente' in resp.get_data(as_text=True), formato
+        with app.app_context():
+            from pathlib import Path
+            ruta = db.session.get(ActaFicha, acta_id).asistentes[0]['firma_imagen_ruta']
+            with Image.open(Path(app.config['UPLOAD_FOLDER']) / ruta) as img:
+                assert img.size == (900, 300), formato
