@@ -1,0 +1,91 @@
+{#- Tarjeta seleccionable de una causal: casilla, escenarios, datos del hecho y texto redactado.
+    Variables: c (causal sugerida o del catálogo), g (estado guardado o none), marcada (bool),
+    escenarios (lista), remision, ficha. -#}
+{% set clave = c.clave %}
+{% set nivel = c.nivel or 'catalogo' %}
+{% set calificacion = c.calificacion_sugerida or c.calificacion %}
+{% set madurez = c.madurez.estado if c.madurez else 'no_aplica' %}
+{% set elegidos = g.escenarios if g else ([c.escenario_sugerido] if c.escenario_sugerido else []) %}
+<li class="comite-causal comite-nivel-{{ nivel }} comite-madurez-{{ madurez }}" data-causal
+    data-clave="{{ clave }}" data-titulo="{{ c.titulo }}" data-tipo="{{ c.tipo_falta }}"
+    data-calificacion="{{ calificacion }}" data-madurez="{{ madurez }}"
+    data-recomendada="{{ 'true' if c.recomendada else 'false' }}">
+    <label class="comite-causal-cabeza">
+        <input type="checkbox" name="causal" value="{{ clave }}" aria-controls="cuerpo-{{ clave }}"
+               aria-expanded="{{ 'true' if marcada else 'false' }}" data-causal-casilla{% if marcada %} checked{% endif %}>
+        <span class="comite-causal-titulo"><strong>{{ c.titulo }}</strong>
+            {% if nivel == 'configurada' %}<span class="seg-pill comite-pill-configurada">Supera el umbral</span>
+            {% elif nivel == 'observador' %}<span class="seg-pill comite-pill-observador">Del observador o llamados</span>
+            {% elif nivel == 'historial' %}<span class="seg-pill comite-pill-historial">Sugerida por el historial</span>{% endif %}
+            <span class="seg-pill">{{ {'desercion': 'Deserción', 'academica': 'Académica', 'disciplinaria': 'Disciplinaria'}[c.tipo_falta] }}</span>
+            <span class="seg-pill">{{ {'leve': 'Leve', 'grave': 'Grave', 'gravisima': 'Gravísima'}[calificacion] }}</span>
+        </span>
+    </label>
+    {% if c.resumen and nivel != 'catalogo' %}<p class="comite-causal-resumen">{{ c.resumen }}</p>{% endif %}
+    {% if c.madurez %}
+    <p class="comite-madurez" role="note">
+        <i data-lucide="{{ 'alert-triangle' if madurez == 'incompleto' else 'check-circle-2' }}" class="icon-sm" aria-hidden="true"></i>
+        {{ c.madurez.mensaje }}
+    </p>
+    {% if madurez == 'incompleto' and remision %}
+    <p class="comite-completar">
+        <a href="#medidas-formativas" class="btn btn-ghost btn-sm"><i data-lucide="file-warning" class="icon-sm" aria-hidden="true"></i> Registrar llamado o plan antes de remitir</a>
+    </p>
+    {% endif %}
+    {% endif %}
+
+    <div class="comite-causal-cuerpo" id="cuerpo-{{ clave }}" data-causal-cuerpo{% if not marcada %} hidden{% endif %}>
+        {% if c.evidencia and (c.evidencia.fechas or c.evidencia.detalle) %}
+        <details class="comite-evidencia">
+            <summary>Ver evidencia ({{ (c.evidencia.fechas or c.evidencia.detalle)|length }})</summary>
+            {% if c.evidencia.fechas %}<p>{{ c.evidencia.fechas|join(', ') }}</p>{% endif %}
+            {% if c.evidencia.detalle %}<ul>{% for linea in c.evidencia.detalle %}<li>{{ linea }}</li>{% endfor %}</ul>{% endif %}
+        </details>
+        {% endif %}
+
+        {% if escenarios %}
+        <fieldset class="comite-escenarios">
+            <legend>¿Qué ocurrió? <span class="text-muted">Elija uno o varios escenarios</span></legend>
+            {% for e in escenarios %}
+            <label class="comite-escenario">
+                <input type="checkbox" name="escenario_{{ clave }}" value="{{ e.clave }}" data-escenario
+                       data-conducta="{{ e.conducta }}"{% if e.calificacion %} data-calificacion="{{ e.calificacion }}"{% endif %}{% if e.clave in elegidos %} checked{% endif %}>
+                <span>{{ e.etiqueta }}</span>
+            </label>
+            {% endfor %}
+        </fieldset>
+        <div class="comite-hecho-datos">
+            <div class="form-group">
+                <label for="fecha_{{ clave }}">Fecha del hecho</label>
+                <input type="date" id="fecha_{{ clave }}" name="fecha_{{ clave }}" value="{{ g.fecha if g else '' }}" data-hecho="fecha">
+            </div>
+            <div class="form-group">
+                <label for="lugar_{{ clave }}">Lugar</label>
+                <input type="text" id="lugar_{{ clave }}" name="lugar_{{ clave }}" maxlength="200" placeholder="Ej.: ambiente 204" value="{{ g.lugar if g else '' }}" data-hecho="lugar">
+            </div>
+            <div class="form-group">
+                <label for="testigos_{{ clave }}">Testigos (opcional)</label>
+                <input type="text" id="testigos_{{ clave }}" name="testigos_{{ clave }}" maxlength="200" placeholder="Ej.: instructora Ana Díaz" value="{{ g.testigos if g else '' }}" data-hecho="testigos">
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="form-group">
+            <label for="texto_{{ clave }}">{{ 'Descripción de los hechos' if (nivel == 'catalogo' or c.origen == 'manual') else 'Precisión del instructor (opcional)' }}</label>
+            <textarea id="texto_{{ clave }}" name="texto_{{ clave }}" rows="3" maxlength="3000" data-causal-texto
+                      data-titulo-causal="{{ c.titulo|lower }}"
+                      placeholder="{{ 'Se redacta solo al elegir un escenario; puede ajustarlo.' if escenarios else 'Describa qué pasó, cuándo, dónde y quiénes lo presenciaron.' }}">{{ g.texto if g else (c.texto_sugerido or '') }}</textarea>
+        </div>
+
+        {% if c.fundamentos %}
+        <details class="comite-evidencia">
+            <summary>Fundamento normativo</summary>
+            <ul class="comite-normas">
+                {% for f_clave in c.fundamentos %}{% set f = fundamento_normativo(f_clave) %}
+                <li>{% if f.url %}<a href="{{ f.url }}" target="_blank" rel="noopener">{{ f.referencia }}</a>{% else %}{{ f.referencia }}{% endif %}<br><span class="text-muted">{{ f.cita }}</span></li>
+                {% endfor %}
+            </ul>
+        </details>
+        {% endif %}
+    </div>
+</li>

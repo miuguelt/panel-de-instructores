@@ -12,6 +12,7 @@ vinculante es siempre el del PDF.
 import hashlib
 
 from app.services.normativa_catalogo import ACUERDO_009, CATALOGO_NORMAS, DIRECTORIO_NORMATIVA
+from app.services.normativa_fundamentos_deberes import FUNDAMENTOS_DEBERES
 from app.services.normativa_fundamentos_desercion import FUNDAMENTOS_DESERCION
 from app.services.normativa_fundamentos_disciplina import FUNDAMENTOS_DISCIPLINA
 
@@ -21,7 +22,7 @@ __all__ = [
     'formatear_referencia', 'fundamentos_de', 'sha256_archivo', 'validar_catalogo',
 ]
 
-FUNDAMENTOS = {**FUNDAMENTOS_DESERCION, **FUNDAMENTOS_DISCIPLINA}
+FUNDAMENTOS = {**FUNDAMENTOS_DESERCION, **FUNDAMENTOS_DISCIPLINA, **FUNDAMENTOS_DEBERES}
 
 
 def obtener_norma(norma_id):

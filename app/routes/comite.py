@@ -14,6 +14,7 @@ from app.services.comite_productiva import (
     analizar_fichas_terminadas, filtrar_analisis, resumir_remisiones,
 )
 from app.services.debido_proceso import ReglaDebidoProceso, anular_llamado, registrar_llamado
+from app.routes.auth import _destino_interno
 from app.services.permisos import puede_gestionar_ficha
 from app.services.normativa_sena import CATALOGO_NORMAS, FUNDAMENTOS, obtener_fundamento, ruta_archivo
 
@@ -133,7 +134,8 @@ def registrar_llamado_atencion(ficha_id, aprendiz_id):
         flash(str(error), 'error')
     else:
         flash('Llamado de atención registrado. El aprendiz recibirá una notificación.', 'success')
-    return redirect(f"{url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id)}#caso-{aprendiz.id}")
+    destino = _destino_interno(request.form.get('next'))
+    return redirect(destino or f"{url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id)}#caso-{aprendiz.id}")
 
 
 @comite_bp.route('/fichas/<int:ficha_id>/llamados/<int:llamado_id>/anular', methods=['POST'])

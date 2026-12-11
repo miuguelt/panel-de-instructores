@@ -1,8 +1,8 @@
 """Consulta los hechos de cada aprendiz de una ficha para el motor de causales.
 
-Reúne en pocas consultas por ficha lo que ``causales_comite.evaluar_causales``
+Reúne en pocas consultas por ficha lo que ``causales_sugerencias.sugerir_causales``
 necesita: asistencia consolidada, tareas incumplidas, medidas formativas,
-observador, etapa productiva, novedades y resultados pendientes.
+observador, turnos de aseo, etapa productiva, novedades y resultados pendientes.
 """
 
 from collections import defaultdict
@@ -11,7 +11,7 @@ from datetime import datetime
 from app.models.alertas import LlamadoAtencion, PlanMejoramiento
 from app.models.novedades import MOMENTOS_SEGUIMIENTO
 from app.models.observador import ETIQUETAS_CATEGORIA, NotaObservador, TIPO_NEGATIVA
-from app.services.causales_comite import evaluar_causales
+from app.services.causales_sugerencias import sugerir_causales
 
 DIAS_SIN_SEGUIMIENTO = 60
 
@@ -80,10 +80,32 @@ def notas_por_aprendiz(ficha_id, aprendiz_ids):
     ):
         categoria = ETIQUETAS_CATEGORIA.get(nota.categoria, nota.categoria)
         resultado[nota.aprendiz_id].append({
-            'fecha': nota.fecha, 'categoria': categoria,
+            'fecha': nota.fecha, 'categoria': categoria, 'categoria_clave': nota.categoria,
             'descripcion': f'{categoria}: {nota.descripcion}',
         })
     return resultado
+
+
+def aseo_por_aprendiz(ficha_id, aprendiz_ids):
+    """Fechas de turnos de aseo no cumplidos por cada aprendiz de la ficha."""
+    from app.models.aseo import TurnoAseo
+
+    resultado = defaultdict(list)
+    ids = set(aprendiz_ids)
+    if not ids:
+        return resultado
+    for turno in (TurnoAseo.query.filter(TurnoAseo.ficha_id == ficha_id, TurnoAseo.estado == 'no_cumplido')
+                  .order_by(TurnoAseo.fecha.asc()).all()):
+        for aprendiz_id in {turno.aprendiz_1_id, turno.aprendiz_2_id} & ids:
+            resultado[aprendiz_id].append(turno.fecha)
+    return resultado
+
+
+def retiro_pendiente(novedades_aprendiz):
+    """Fecha de la solicitud de retiro voluntario que sigue sin resolverse, o None."""
+    pendientes = [n.fecha_solicitud for n in novedades_aprendiz
+                  if n.tipo == 'retiro_voluntario' and n.estado == 'solicitada']
+    return pendientes[-1] if pendientes else None
 
 
 def _sin_seguimiento(etapa, cronograma, hoy):
@@ -123,6 +145,7 @@ def hechos_de_ficha(ficha, aprendices, ahora=None):
     llamados = llamados_por_aprendiz(ficha.id, ids)
     planes = planes_por_aprendiz(ficha.id, ids)
     notas = notas_por_aprendiz(ficha.id, ids)
+    aseo = aseo_por_aprendiz(ficha.id, ids)
     etapas, novedades = cargar_datos_ficha(ficha.id)
     pendientes = cargar_pendientes(ficha.id, ids)
     cronograma = _obtener_cronograma(ficha, hoy)
@@ -154,6 +177,8 @@ def hechos_de_ficha(ficha, aprendices, ahora=None):
             'llamados': llamados.get(aprendiz.id, []),
             'planes': planes.get(aprendiz.id, []),
             'notas_negativas': notas.get(aprendiz.id, []),
+            'aseo_incumplidos': aseo.get(aprendiz.id, []),
+            'retiro_solicitado': retiro_pendiente(novedades_aprendiz),
             'productiva': productiva if productiva and productiva.get('accion') == ACCION_COMITE else None,
             'productiva_sin_seguimiento': _sin_seguimiento(etapa, cronograma, hoy),
             'reintegro': reintegro,
@@ -164,6 +189,11 @@ def hechos_de_ficha(ficha, aprendices, ahora=None):
 
 
 def causales_de_ficha(ficha, aprendices, ahora=None):
-    """{aprendiz_id: [causales]} evaluadas con los umbrales de la ficha."""
+    """{aprendiz_id: [causales sugeridas]} con nivel, evaluadas con los umbrales de la ficha."""
     hechos, umbrales = hechos_de_ficha(ficha, aprendices, ahora)
-    return {aprendiz_id: evaluar_causales(datos, umbrales) for aprendiz_id, datos in hechos.items()}, hechos
+    return {aprendiz_id: sugerir_causales(datos, umbrales) for aprendiz_id, datos in hechos.items()}, hechos
+
+
+def configuradas(causales):
+    """Solo las causales que superan el umbral: las que se marcan al crear el borrador."""
+    return [c for c in causales if c.get('nivel', 'configurada') == 'configurada']

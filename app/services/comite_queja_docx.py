@@ -222,6 +222,10 @@ def generar_docx_queja(datos: dict, *, resolver_imagen=None, plantilla_path: Pat
             _parrafo(documento, causal['parrafo'], despues=2)
             for linea in causal.get('detalle') or []:
                 _vineta(documento, linea, nivel=1)
+        if aprendiz.get('cronologia'):
+            _parrafo(documento, 'Cronología registrada en la plataforma (hechos más recientes):', negrita=True,
+                     alinear=WD_ALIGN_PARAGRAPH.LEFT, antes=4, despues=2)
+            _tabla(documento, ('Fecha', 'Hecho'), aprendiz['cronologia'], anchos=(1.1, 5.8))
 
     _titulo(documento, 'III. MEDIDAS FORMATIVAS PREVIAS (Art. 46)')
     for aprendiz in aprendices:

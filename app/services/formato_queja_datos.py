@@ -4,13 +4,33 @@ from datetime import date
 
 from app.models.comite import CALIFICACIONES, TIPOS_FALTA
 from app.services.causales_comite import (
-    CATALOGO_CAUSALES, fundamentos_unicos, madurez_debido_proceso,
+    CATALOGO_CAUSALES, fecha_texto, fundamentos_unicos, madurez_debido_proceso,
 )
 from app.services.causales_comite_datos import llamados_por_aprendiz, planes_por_aprendiz
 from app.services.normativa_sena import fundamentos_de
 from app.services.redaccion_queja import (
     detalle_evidencia, parrafo_causal, parrafo_medidas, soportes_sugeridos,
 )
+
+
+MAXIMO_CRONOLOGIA = 25
+
+
+def _cronologias(remisiones):
+    """{aprendiz_id: [(dd/mm/aaaa, hecho)]} con los últimos hechos registrados en la plataforma."""
+    from app.services.causales_comite_datos import hechos_de_ficha
+    from app.services.causales_sugerencias import cronologia_caso
+
+    por_ficha = {}
+    for remision in remisiones:
+        por_ficha.setdefault(remision.ficha_id, (remision.ficha, []))[1].append(remision.aprendiz)
+    resultado = {}
+    for ficha, aprendices in por_ficha.values():
+        hechos, _umbrales = hechos_de_ficha(ficha, aprendices)
+        for aprendiz_id, datos in hechos.items():
+            resultado[aprendiz_id] = [(fecha_texto(fecha), texto)
+                                      for fecha, texto in cronologia_caso(datos, maximo=MAXIMO_CRONOLOGIA)]
+    return resultado
 
 
 def _causal_dict(causal):
@@ -44,6 +64,7 @@ def datos_formato(remisiones, instructor_nombre, *, lugar=None, fecha=None, rela
     for remision in remisiones:
         por_ficha.setdefault(remision.ficha_id, []).append(remision.aprendiz_id)
     llamados, planes = {}, {}
+    cronologias = _cronologias(remisiones)
     for ficha_id, ids in por_ficha.items():
         llamados.update(llamados_por_aprendiz(ficha_id, ids))
         planes.update(planes_por_aprendiz(ficha_id, ids))
@@ -78,6 +99,7 @@ def datos_formato(remisiones, instructor_nombre, *, lugar=None, fecha=None, rela
             'madurez': _madurez(causales, llamados_a, planes_a),
             'soportes': soportes,
             'evidencias': evidencias,
+            'cronologia': cronologias.get(aprendiz.id, []),
         })
 
     fichas = []

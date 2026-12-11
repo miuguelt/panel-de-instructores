@@ -113,3 +113,10 @@ def test_soportes_sugeridos():
     assert soportes[-2:] == ['Carpeta (https://drive.example/x)', 'Anexo: Chat de WhatsApp']
     assert redaccion.soportes_sugeridos([], []) == [
         'Llamados de atención escritos y descargos del aprendiz, cuando existan.']
+
+
+def test_soportes_de_aseo_y_retiro_no_formalizado():
+    soportes = redaccion.soportes_sugeridos(
+        [{'clave': 'incumplimiento_aseo'}, {'clave': 'retiro_no_formalizado'}], [])
+    assert 'Programación y registro de cumplimiento de los turnos de aseo.' in soportes
+    assert any(s.startswith('Registro de asistencia de la ficha') for s in soportes)

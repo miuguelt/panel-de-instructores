@@ -30,6 +30,18 @@ from . import (  # noqa: E402
 )
 
 
+def _riesgo_comite(ficha, datos_alertas):
+    """{aprendiz_id: resumen} de causales que superan el umbral, solo para riesgo alto o medio."""
+    from app.services.causales_comite import resumen_riesgo
+    from app.services.causales_comite_datos import causales_de_ficha, configuradas
+
+    en_riesgo = [d['aprendiz'] for d in datos_alertas if d['nivel'] in ('rojo', 'amarillo')]
+    if not en_riesgo:
+        return {}
+    causales, _hechos = causales_de_ficha(ficha, en_riesgo)
+    return {aprendiz_id: resumen_riesgo(configuradas(lista)) for aprendiz_id, lista in causales.items()}
+
+
 @instructor_bp.route('/fichas/<int:ficha_id>/alertas')
 @login_required
 def alertas(ficha_id):
@@ -90,6 +102,7 @@ def alertas(ficha_id):
     ).order_by(Alerta.fecha_generada.desc()).all()
     from app.services.remisiones_comite import mapa_remisiones_activas
     return render_template('alertas.html', ficha=ficha, config=config,
+                           riesgo_comite_por_aprendiz=_riesgo_comite(ficha, datos_alertas),
                            config_comite=obtener_config_comite(ficha_id),
                            remisiones_activas=mapa_remisiones_activas(ficha_id),
                            datos_alertas=datos_alertas,

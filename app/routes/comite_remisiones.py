@@ -5,7 +5,7 @@ acciones; cada una queda en la bitácora de la remisión con su autor.
 """
 
 import io
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, url_for
 from flask_login import current_user, login_required
@@ -19,7 +19,7 @@ from app.models.comite import (
 from app.models.ficha import Ficha
 from app.services import remisiones_comite as servicio
 from app.services.causales_comite import (
-    calificacion_sugerida, catalogo_manual, resumen_riesgo, tipo_falta_combinado,
+    calificacion_sugerida, resumen_riesgo, tipo_falta_combinado,
 )
 from app.services.debido_proceso import ReglaDebidoProceso, plazos_comite
 from app.services.permisos import puede_gestionar_ficha
@@ -115,7 +115,7 @@ def ficha_comite(ficha_id):
 @login_required
 def remitir(ficha_id):
     """Crea el borrador (uno o varios aprendices) con las causales detectadas ya marcadas."""
-    from app.services.causales_comite_datos import causales_de_ficha
+    from app.services.causales_comite_datos import causales_de_ficha, configuradas
     from app.services.redaccion_queja import relato_comun_sugerido
 
     ficha = _ficha_gestionable(ficha_id)
@@ -139,11 +139,11 @@ def remitir(ficha_id):
     if len(nuevos) > 1:
         lote = servicio.crear_lote(ficha, current_user.id, relato_comun_sugerido(
             ficha.nombre_programa, [f'ficha {ficha.codigo}'], len(nuevos),
-            [causales.get(a.id, []) for a in nuevos]))
+            [configuradas(causales.get(a.id, [])) for a in nuevos]))
     creadas = []
     try:
         for aprendiz in nuevos:
-            propias = causales.get(aprendiz.id, [])
+            propias = configuradas(causales.get(aprendiz.id, []))
             creadas.append(servicio.crear_borrador(
                 ficha, aprendiz, current_user.id, propias, lote=lote,
                 relato=_relato_sugerido(aprendiz, ficha, propias, hechos.get(aprendiz.id, {})),
@@ -168,31 +168,55 @@ def remitir(ficha_id):
 @comite_remision_bp.route('/comite/remisiones/<int:remision_id>')
 @login_required
 def remision(remision_id):
-    from app.services.causales_comite_datos import llamados_por_aprendiz, planes_por_aprendiz
+    from app.services.causales_comite_datos import configuradas, llamados_por_aprendiz, planes_por_aprendiz
+    from app.services.causales_escenarios import catalogo_completo
+    from app.services.causales_sugerencias import aplica_en_fase, cronologia_caso
+    from app.services.remisiones_comite_formulario import estado_guardado
 
     remision = _remision(remision_id)
     ficha = remision.ficha
-    detectadas, hechos = ([], {})
+    sugeridas, hechos = ([], {})
     if remision.estado == ESTADO_BORRADOR:
-        detectadas, hechos = _causales_detectadas(remision, ficha)
-    seleccion = {c.clave for c in remision.causales}
-    manuales = [c for c in remision.causales if c.origen == 'manual']
-    precisiones = {c.clave: c.descripcion_instructor or '' for c in remision.causales if c.origen == 'auto'}
+        sugeridas, hechos = _causales_detectadas(remision, ficha)
+    claves_sugeridas = {c['clave'] for c in sugeridas}
+    otras = [c for c in catalogo_completo()
+             if c['clave'] not in claves_sugeridas and aplica_en_fase(c['clave'], hechos.get('fase'))]
+    guardadas = list(remision.causales)
     llamados = llamados_por_aprendiz(ficha.id, [remision.aprendiz_id]).get(remision.aprendiz_id, [])
     planes = planes_por_aprendiz(ficha.id, [remision.aprendiz_id]).get(remision.aprendiz_id, [])
     return render_template(
-        'comite/remision.html', remision=remision, ficha=ficha, detectadas=detectadas,
-        riesgo=resumen_riesgo(detectadas), seleccion=seleccion, manuales=manuales,
-        precisiones=precisiones, catalogo=catalogo_manual(), tipos_falta=TIPOS_FALTA,
+        'comite/remision.html', remision=remision, ficha=ficha, sugeridas=sugeridas, otras=otras,
+        escenarios_por_clave={c['clave']: c['escenarios'] for c in catalogo_completo()},
+        riesgo=resumen_riesgo(configuradas(sugeridas)), seleccion={c.clave for c in guardadas},
+        otras_abiertas=bool({c.clave for c in guardadas} - claves_sugeridas),
+        guardado=estado_guardado(guardadas), tipos_falta=TIPOS_FALTA,
         calificaciones=CALIFICACIONES, decisiones=DECISIONES_COMITE, tipos_cierre=TIPOS_CIERRE,
         cierres_permitidos=servicio.cierres_permitidos(remision.decision),
-        relato_sugerido=_relato_sugerido(remision.aprendiz, ficha, detectadas, hechos) if detectadas else '',
+        relato_sugerido=_relato_sugerido(remision.aprendiz, ficha, configuradas(sugeridas), hechos)
+        if sugeridas else '',
+        cronologia=cronologia_caso(hechos, maximo=30) if hechos else [],
         problemas=servicio.validar_para_radicar(remision) if remision.estado == ESTADO_BORRADOR else [],
         plazos=plazos_comite(remision.fecha_informe) if remision.fecha_informe else None,
         fundamentos=servicio.fundamentos_remision(remision), llamados=llamados, planes=planes,
         estados=ESTADOS_REMISION, vista_coordinacion=request.args.get('volver') == 'coordinacion',
-        hoy=date.today(),
+        hoy=date.today(), plan_fecha_sugerida=(date.today() + timedelta(days=15)).isoformat(),
     )
+
+
+def _causales_del_formulario(remision, sugeridas, hechos):
+    from app.services.remisiones_comite_formulario import ErrorCausal, causales_seleccionadas
+
+    if request.form.get('formulario') != 'escenarios':
+        seleccion = set(request.form.getlist('causal_auto'))
+        precisiones = {c['clave']: request.form.get(f"precision_{c['clave']}", '') for c in sugeridas}
+        manuales = list(zip(request.form.getlist('manual_clave'), request.form.getlist('manual_descripcion')))
+        return servicio.causales_desde_formulario(sugeridas, seleccion, manuales, precisiones)
+    try:
+        return causales_seleccionadas(
+            sugeridas, request.form.getlist('causal'), request.form.get, request.form.getlist,
+            hechos.get('llamados', ()), hechos.get('planes', ()))
+    except ErrorCausal as exc:
+        raise ReglaDebidoProceso(str(exc)) from exc
 
 
 @comite_remision_bp.route('/comite/remisiones/<int:remision_id>/guardar', methods=['POST'])
@@ -201,11 +225,11 @@ def guardar(remision_id):
     remision = _remision(remision_id)
 
     def accion():
-        detectadas, _ = _causales_detectadas(remision, remision.ficha)
-        seleccion = set(request.form.getlist('causal_auto'))
-        precisiones = {c['clave']: request.form.get(f"precision_{c['clave']}", '') for c in detectadas}
-        manuales = list(zip(request.form.getlist('manual_clave'), request.form.getlist('manual_descripcion')))
-        causales = servicio.causales_desde_formulario(detectadas, seleccion, manuales, precisiones)
+        sugeridas, hechos = _causales_detectadas(remision, remision.ficha)
+        try:
+            causales = _causales_del_formulario(remision, sugeridas, hechos)
+        except ValueError as exc:
+            raise ReglaDebidoProceso(str(exc)) from exc
         servicio.actualizar_borrador(
             remision, current_user.id, causales=causales,
             relato=request.form.get('relato_hechos', ''), soportes=request.form.get('soportes_texto', ''),

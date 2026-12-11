@@ -26,14 +26,77 @@ def _lote(lote_id):
     return lote
 
 
+def _ordenadas(lote):
+    return sorted(lote.remisiones, key=lambda r: (r.aprendiz.apellidos.lower(), r.aprendiz.nombre.lower()))
+
+
+def _sugeridas_lote(lote, remisiones):
+    from app.services.causales_comite_datos import causales_de_ficha
+
+    borradores = [r for r in remisiones if r.estado == ESTADO_BORRADOR]
+    if not borradores:
+        return {}, {}
+    causales, hechos = causales_de_ficha(lote.ficha, [r.aprendiz for r in borradores])
+    return ({r.id: causales.get(r.aprendiz_id, []) for r in borradores},
+            {r.id: hechos.get(r.aprendiz_id, {}) for r in borradores})
+
+
 @comite_remision_bp.route('/comite/lotes/<int:lote_id>')
 @login_required
 def lote(lote_id):
+    from app.services.causales_comite import CATALOGO_CAUSALES
+    from app.services.causales_escenarios import escenarios_de
+    from app.services.remisiones_comite_formulario import columnas_matriz
+
     lote = _lote(lote_id)
-    remisiones = sorted(lote.remisiones, key=lambda r: (r.aprendiz.apellidos.lower(), r.aprendiz.nombre.lower()))
-    return render_template('comite/lote.html', lote=lote, ficha=lote.ficha, remisiones=remisiones,
-                           problemas={r.id: servicio.validar_para_radicar(r) for r in remisiones
-                                      if r.estado == ESTADO_BORRADOR})
+    remisiones = _ordenadas(lote)
+    sugeridas, _hechos = _sugeridas_lote(lote, remisiones)
+    guardadas = {r.id: [c.clave for c in r.causales] for r in remisiones if r.estado == ESTADO_BORRADOR}
+    columnas = columnas_matriz(sugeridas, guardadas, request.args.getlist('agregar'))
+    return render_template(
+        'comite/lote.html', lote=lote, ficha=lote.ficha, remisiones=remisiones,
+        problemas={r.id: servicio.validar_para_radicar(r) for r in remisiones if r.estado == ESTADO_BORRADOR},
+        columnas=[{'clave': c, 'titulo': CATALOGO_CAUSALES[c]['titulo'], 'automatica': CATALOGO_CAUSALES[c]['automatica'],
+                   'escenarios': escenarios_de(c)} for c in columnas],
+        sugeridas={rid: {c['clave']: c for c in lista} for rid, lista in sugeridas.items()},
+        guardadas={rid: set(claves) for rid, claves in guardadas.items()},
+        disponibles=[(c, d['titulo']) for c, d in CATALOGO_CAUSALES.items() if c not in columnas],
+    )
+
+
+@comite_remision_bp.route('/comite/lotes/<int:lote_id>/matriz', methods=['POST'])
+@login_required
+def guardar_matriz(lote_id):
+    """Guarda las causales de todos los borradores del lote en una sola acción (todo o nada)."""
+    from app.services.causales_comite import calificacion_sugerida, tipo_falta_combinado
+    from app.services.remisiones_comite_formulario import (
+        ErrorCausal, causales_seleccionadas, estado_guardado, lectores_con_respaldo,
+    )
+
+    lote = _lote(lote_id)
+    remisiones = _ordenadas(lote)
+    sugeridas, hechos = _sugeridas_lote(lote, remisiones)
+    lote.relato_comun = (request.form.get('relato_comun') or '').strip() or None
+    try:
+        for remision in [r for r in remisiones if r.estado == ESTADO_BORRADOR]:
+            leer, leer_lista = lectores_con_respaldo(
+                request.form.get, request.form.getlist, estado_guardado(remision.causales))
+            datos = hechos.get(remision.id, {})
+            try:
+                causales = causales_seleccionadas(
+                    sugeridas.get(remision.id, []), request.form.getlist(f'm_{remision.id}'), leer, leer_lista,
+                    datos.get('llamados', ()), datos.get('planes', ()))
+            except ErrorCausal as exc:
+                raise ReglaDebidoProceso(f'{remision.aprendiz.nombre_completo}: {exc}') from exc
+            servicio.actualizar_borrador(remision, current_user.id, causales=causales,
+                                         tipo_falta=tipo_falta_combinado(causales),
+                                         calificacion=calificacion_sugerida(causales))
+        db.session.commit()
+        flash('Causales del informe masivo guardadas para todos los aprendices.', 'success')
+    except ReglaDebidoProceso as exc:
+        db.session.rollback()
+        flash(str(exc), 'error')
+    return redirect(url_for('comite_remision.lote', lote_id=lote.id))
 
 
 @comite_remision_bp.route('/comite/lotes/<int:lote_id>/guardar', methods=['POST'])

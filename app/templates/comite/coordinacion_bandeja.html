@@ -54,12 +54,29 @@
 </form>
 
 {% if filas %}
+<div class="comite-bandeja-acciones">
+    <a href="{{ url_for('coordinacion_comite.exportar', **request.args) }}" class="btn btn-outline btn-sm" data-descarga><i data-lucide="sheet" class="icon-sm" aria-hidden="true"></i> Exportar a Excel</a>
+</div>
+{% if hay_por_citar %}
+<form method="POST" action="{{ url_for('coordinacion_comite.citar_conjunta') }}" id="form-citar-conjunta" class="card comite-citar-conjunta"
+      data-confirmar="Se citará a todos los aprendices marcados a la misma sesión y se notificará a sus instructores. ¿Desea continuar?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h2 class="comite-subtitulo">Citar a la misma sesión</h2>
+    <p class="text-muted">Marque en la tabla los aprendices por citar y programe una sola sesión para todos.</p>
+    <div class="comite-hecho-datos">
+        <div class="form-group"><label for="cc-fecha">Fecha de la sesión</label><input type="date" id="cc-fecha" name="fecha_citacion" min="{{ hoy.isoformat() }}" required></div>
+        <div class="form-group"><label for="cc-lugar">Lugar y hora</label><input type="text" id="cc-lugar" name="lugar_hora" maxlength="200" placeholder="Ej.: sala de juntas, 8:00 a. m."></div>
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm"><i data-lucide="calendar-check" class="icon-sm" aria-hidden="true"></i> Citar a los marcados</button>
+</form>
+{% endif %}
 <div class="table-responsive card" tabindex="0" role="region" aria-label="Remisiones a comité">
     <table class="table comite-tabla">
-        <thead><tr><th>Urgencia</th><th>Aprendiz</th><th>Ficha</th><th>Causales</th><th>Estado</th><th>Radicó</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+        <thead><tr>{% if hay_por_citar %}<th><span class="sr-only">Citar</span></th>{% endif %}<th>Urgencia</th><th>Aprendiz</th><th>Ficha</th><th>Causales</th><th>Estado</th><th>Radicó</th><th><span class="sr-only">Acciones</span></th></tr></thead>
         <tbody>
             {% for fila in filas %}{% set r = fila.remision %}
             <tr>
+                {% if hay_por_citar %}<td>{% if r.estado == 'radicada' %}<input type="checkbox" name="remision_id" value="{{ r.id }}" form="form-citar-conjunta" aria-label="Citar a {{ r.aprendiz.nombre_completo }}">{% endif %}</td>{% endif %}
                 <td><span class="comite-semaforo is-{{ fila.semaforo.nivel }}">{{ fila.semaforo.texto or '—' }}</span></td>
                 <td><strong>{{ r.aprendiz.nombre_completo }}</strong><br><span class="text-muted">{{ r.aprendiz.documento }}</span></td>
                 <td>{{ r.ficha.codigo }}<br><span class="text-muted">{{ r.ficha.nombre_programa }}</span></td>
@@ -82,4 +99,8 @@
     <p>Cuando un instructor radique un informe, aparecerá aquí con su urgencia según los plazos del Art. 51.</p>
 </div>
 {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/comite_remision.js') }}" defer></script>
 {% endblock %}

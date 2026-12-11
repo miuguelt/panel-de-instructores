@@ -102,6 +102,13 @@
         </div>
         {% endif %}
 
+        {% set riesgo_comite = riesgo_comite_por_aprendiz.get(d.aprendiz.id) if riesgo_comite_por_aprendiz is defined else none %}
+        {% if riesgo_comite and riesgo_comite.nivel != 'sin_causales' %}
+        <p class="comite-insignia comite-insignia-{{ riesgo_comite.nivel }}" title="{{ riesgo_comite.texto }}">
+            <i data-lucide="{{ 'gavel' if riesgo_comite.nivel == 'procede' else 'alert-triangle' }}" class="icon-sm" aria-hidden="true"></i>
+            {{ 'Listo para comité' if riesgo_comite.nivel == 'procede' else 'Faltan medidas del Art. 46' }} · {{ riesgo_comite.texto }}
+        </p>
+        {% endif %}
         {% if d.alertas_abiertas %}
         <p class="alertas-card-abiertas"><a href="{{ url_for('seguimiento.casos_seguimiento', ficha_id=ficha.id) }}">{{ d.alertas_abiertas }} {{ 'alerta abierta' if d.alertas_abiertas == 1 else 'alertas abiertas' }}</a></p>
         {% endif %}

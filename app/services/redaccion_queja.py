@@ -50,6 +50,15 @@ INTRO_CAUSAL = {
         'Durante la etapa productiva no ha sido posible establecer comunicación con el aprendiz '
         'ni registrar los momentos de seguimiento exigidos para su valoración.'
     ),
+    'incumplimiento_aseo': (
+        'El aprendiz no ha cumplido los turnos de aseo y cuidado del ambiente de formación que le '
+        'fueron asignados, en contravía del deber de hacer uso apropiado de los ambientes y '
+        'colaborar con su conservación.'
+    ),
+    'retiro_no_formalizado': (
+        'El aprendiz solicitó su retiro voluntario o manifestó que no continuaría, dejó de asistir '
+        'y no completó el procedimiento de la novedad establecido en el reglamento.'
+    ),
     'reintegro_no_gestionado': (
         'Terminado el aplazamiento autorizado, el aprendiz no gestionó su reintegro en el plazo '
         'reglamentario.'
@@ -176,12 +185,14 @@ def soportes_sugeridos(causales, evidencias):
     """Lista de documentación y soportes (sección III del formato institucional)."""
     claves = {c['clave'] for c in causales}
     soportes = []
-    if claves & {'desercion_consecutivas', 'desercion_acumuladas', 'impuntualidad_reiterada'}:
+    if claves & {'desercion_consecutivas', 'desercion_acumuladas', 'impuntualidad_reiterada', 'retiro_no_formalizado'}:
         soportes.append('Registro de asistencia de la ficha con las fechas de inasistencia o retardo.')
     if claves & {'incumplimiento_evidencias', 'raps_no_aprobados', 'incumplimiento_compromisos'}:
         soportes.append('Reporte de actividades, evidencias y juicios evaluativos del aprendiz.')
     if 'plan_incumplido' in claves:
         soportes.append('Plan de mejoramiento concertado y constancia de su incumplimiento.')
+    if 'incumplimiento_aseo' in claves:
+        soportes.append('Programación y registro de cumplimiento de los turnos de aseo.')
     if 'conducta_reiterada' in claves:
         soportes.append('Anotaciones del observador del aprendiz.')
     if claves & {'productiva_no_culminada', 'productiva_sin_seguimiento', 'reintegro_no_gestionado'}:
