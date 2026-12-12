@@ -28,6 +28,14 @@ function Invoke-MirrorStep {
     }
 }
 
+$savedGitEnv = @{}
+foreach ($gitVar in @('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_PREFIX')) {
+    if (Test-Path "Env:$gitVar") {
+        $savedGitEnv[$gitVar] = (Get-Item "Env:$gitVar").Value
+        Remove-Item "Env:$gitVar" -ErrorAction SilentlyContinue
+    }
+}
+
 try {
     $venvScripts = Join-Path $root 'venv_win\Scripts'
     $pyExe = Join-Path $venvScripts 'python.exe'
@@ -124,5 +132,8 @@ try {
     Write-Host "`n[ci-local] PASS — espejo completo de CI aprobado." -ForegroundColor Green
     exit 0
 } finally {
+    foreach ($entry in $savedGitEnv.GetEnumerator()) {
+        Set-Item "Env:$($entry.Key)" $entry.Value
+    }
     Pop-Location -ErrorAction SilentlyContinue
 }
