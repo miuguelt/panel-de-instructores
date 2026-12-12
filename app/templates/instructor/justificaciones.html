@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}Justificaciones de asistencia - {{ ficha.codigo }} - SENA Control{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/asistencia.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/justificaciones.css') }}">
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/justificaciones_instructor.js') }}" defer></script>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="page-title-cluster">
+        <span class="eyebrow">Ficha {{ ficha.codigo }} · Acuerdo 009 de 2024 (Art. 28 y 29)</span>
+        <h1><i data-lucide="file-check-2" class="icon-lg" aria-hidden="true"></i> Justificaciones de inasistencia</h1>
+    </div>
+    <div class="justif-header-actions">
+        <a href="{{ url_for('instructor.asistencia', ficha_id=ficha.id) }}" class="btn btn-sm btn-outline justif-btn-touch">
+            <i data-lucide="arrow-left" class="icon-sm" aria-hidden="true"></i> Volver al llamado a lista
+        </a>
+        <a href="{{ url_for('comite.normativa') }}" class="btn btn-sm btn-ghost justif-btn-touch">
+            <i data-lucide="book-marked" class="icon-sm" aria-hidden="true"></i> Normativa SENA
+        </a>
+    </div>
+</div>
+
+<div class="card justif-card">
+    <p class="text-muted devbrain-prose">
+        Plazo reglamentario vigente: <strong>{{ dias_plazo }} días hábiles</strong> desde la sesión (Art. 28, par. 3). Las solicitudes radicadas dentro de plazo en revisión no consolidan causal de deserción hasta que tomes una decisión; los rechazos exigen motivo claro (Art. 29 y 50).
+    </p>
+
+    <nav class="justif-bandeja-filtros" aria-label="Filtrar solicitudes por estado">
+        <a href="{{ url_for('instructor.justificaciones', ficha_id=ficha.id, estado='en_revision') }}"
+           class="btn btn-sm {{ 'btn-primary' if filtro_actual == 'en_revision' else 'btn-outline' }}">
+            En revisión ({{ contadores.en_revision }})
+        </a>
+        <a href="{{ url_for('instructor.justificaciones', ficha_id=ficha.id, estado='aprobada') }}"
+           class="btn btn-sm {{ 'btn-primary' if filtro_actual == 'aprobada' else 'btn-outline' }}">
+            Aprobadas ({{ contadores.aprobada }})
+        </a>
+        <a href="{{ url_for('instructor.justificaciones', ficha_id=ficha.id, estado='rechazadas') }}"
+           class="btn btn-sm {{ 'btn-primary' if filtro_actual == 'rechazadas' else 'btn-outline' }}">
+            Rechazadas ({{ contadores.rechazada }})
+        </a>
+        <a href="{{ url_for('instructor.justificaciones', ficha_id=ficha.id, estado='cerrada_vencida') }}"
+           class="btn btn-sm {{ 'btn-primary' if filtro_actual == 'cerrada_vencida' else 'btn-outline' }}">
+            Plazo vencido ({{ contadores.cerrada_vencida }})
+        </a>
+        <a href="{{ url_for('instructor.justificaciones', ficha_id=ficha.id, estado='todas') }}"
+           class="btn btn-sm {{ 'btn-primary' if filtro_actual == 'todas' else 'btn-outline' }}">
+            Todas ({{ contadores.todas }})
+        </a>
+    </nav>
+
+    {% if items %}
+    <div class="justif-item-list">
+        {% for item in items %}
+        {% set sol = item.solicitud %}
+        {% set ap = item.aprendiz %}
+        <article class="justif-item" id="justificacion-{{ sol.id }}">
+            <div class="justif-item-head">
+                <div>
+                    <h3>
+                        <a href="{{ url_for('instructor.historial_aprendiz', ficha_id=ficha.id, aprendiz_id=ap.id) }}" class="hover-link">{{ ap.nombre_completo }}</a>
+                    </h3>
+                    <small class="text-muted">Documento: {{ ap.documento }} · Sesión del {{ sol.fecha_falta.strftime('%d/%m/%Y') }} · Plazo límite: {{ sol.fecha_limite.strftime('%d/%m/%Y') }}</small>
+                </div>
+                <div class="justif-badges">
+                    <span class="badge badge-{{ 'success' if sol.estado == 'aprobada' else ('danger' if sol.estado in ('cerrada_rechazada', 'cerrada_vencida') else ('warning' if sol.estado == 'rechazada' else 'info')) }}">
+                        {{ sol.etiqueta_estado }}
+                    </span>
+                    {% if sol.tipo_ausencia == 'programada' %}
+                    <span class="badge badge-secondary">Aviso anticipado</span>
+                    {% endif %}
+                    {% if sol.es_extemporanea %}
+                    <span class="badge badge-danger">Extemporánea</span>
+                    {% endif %}
+                    {% if sol.intento > 1 %}
+                    <span class="badge badge-warning">Subsanación</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div>
+                <strong>Causal:</strong> {{ sol.etiqueta_causal }}
+                {% if sol.declara_veracidad %}<span class="text-muted"> · Declaró veracidad (Art. 8 num. 23)</span>{% endif %}
+            </div>
+
+            {% if sol.explicacion %}
+            <div class="justif-respuesta-box">
+                <strong>Explicación del aprendiz:</strong>
+                <p class="devbrain-prose">{{ sol.explicacion }}</p>
+            </div>
+            {% endif %}
+
+            <div class="justif-header-actions">
+                {% if sol.soporte_url %}
+                <a href="{{ url_for('instructor.descargar_soporte_justificacion_instructor', justificacion_id=sol.id) }}" class="btn btn-sm btn-outline">
+                    <i data-lucide="paperclip" class="icon-sm" aria-hidden="true"></i> Descargar soporte ({{ sol.soporte_nombre or 'archivo' }})
+                </a>
+                {% else %}
+                <span class="text-muted">Sin archivo adjunto (solo explicación escrita).</span>
+                {% endif %}
+            </div>
+
+            {% if sol.respuesta_instructor %}
+            <div class="justif-respuesta-box {% if 'rechazada' in sol.estado %}justif-respuesta-box--rechazo{% endif %}">
+                <strong>Decisión registrada{% if sol.revisor %} por {{ sol.revisor.nombre }}{% endif %}:</strong> {{ sol.respuesta_instructor }}
+            </div>
+            {% endif %}
+
+            {% if item.puede_decidir %}
+            <div class="justif-decidir-grid">
+                <form method="POST" action="{{ url_for('instructor.decidir_justificacion', ficha_id=ficha.id, justificacion_id=sol.id) }}" class="justif-decidir-panel">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="decision" value="aprobar">
+                    <input type="hidden" name="next" value="{{ url_for('instructor.justificaciones', ficha_id=ficha.id, estado=filtro_actual) }}">
+                    <strong>Aceptar justificación</strong>
+                    <label for="estado-asis-{{ sol.id }}">Clasificación en asistencia</label>
+                    <select id="estado-asis-{{ sol.id }}" name="estado_asistencia" class="form-control">
+                        <option value="FALTA_JUSTIFICADA" {% if sol.causal not in ('CITA_MEDICA', 'INCAPACIDAD_MEDICA') %}selected{% endif %}>Falta justificada</option>
+                        <option value="EXCUSA_MEDICA" {% if sol.causal in ('CITA_MEDICA', 'INCAPACIDAD_MEDICA') %}selected{% endif %}>Excusa médica</option>
+                    </select>
+                    <label for="nota-aprobar-{{ sol.id }}">Observación (opcional)</label>
+                    <input type="text" id="nota-aprobar-{{ sol.id }}" name="motivo_respuesta" class="form-control" maxlength="1500" placeholder="Ej. Soporte médico validado correctamente.">
+                    <button type="submit" class="btn btn-sm btn-primary justif-btn-touch">Aceptar justificación</button>
+                </form>
+
+                <form method="POST" action="{{ url_for('instructor.decidir_justificacion', ficha_id=ficha.id, justificacion_id=sol.id) }}" class="justif-decidir-panel">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="decision" value="rechazar">
+                    <input type="hidden" name="next" value="{{ url_for('instructor.justificaciones', ficha_id=ficha.id, estado=filtro_actual) }}">
+                    <strong>Rechazar justificación (Art. 29)</strong>
+                    <div class="justif-motivos-chips" aria-label="Motivos frecuentes de rechazo">
+                        {% for sugerido in motivos_sugeridos %}
+                        <button type="button" class="justif-motivo-chip" data-motivo-chip="{{ sugerido }}">{{ sugerido }}</button>
+                        {% endfor %}
+                    </div>
+                    <label for="motivo-rechazo-{{ sol.id }}">Motivo del rechazo (obligatorio)</label>
+                    <textarea id="motivo-rechazo-{{ sol.id }}" name="motivo_respuesta" rows="2" maxlength="1500" class="form-control" required placeholder="Explica claramente por qué no se acepta el soporte o la causal."></textarea>
+                    <button type="submit" class="btn btn-sm btn-outline-danger justif-btn-touch">Rechazar justificación</button>
+                </form>
+            </div>
+            {% endif %}
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-icon" aria-hidden="true">📋</div>
+        <h3>No hay solicitudes en este filtro</h3>
+        <p>Cuando los aprendices envíen soportes o explicaciones de inasistencia, aparecerán aquí para tu revisión.</p>
+    </div>
+    {% endif %}
+</div>
+
+{% if vencidas_sin_radicar %}
+<section class="card">
+    <h2>Faltas con plazo vencido sin radicación ({{ vencidas_sin_radicar|length }})</h2>
+    <p class="text-muted">Estas inasistencias superaron los {{ dias_plazo }} días hábiles del Art. 28, parágrafo 3 sin solicitud del aprendiz y consolidan como injustificadas.</p>
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr><th>Aprendiz</th><th>Documento</th><th>Fecha de sesión</th><th>Venció el</th><th>Acción</th></tr>
+            </thead>
+            <tbody>
+                {% for v in vencidas_sin_radicar %}
+                <tr>
+                    <td>{{ v.aprendiz.nombre_completo }}</td>
+                    <td>{{ v.aprendiz.documento }}</td>
+                    <td>{{ v.registro.sesion.fecha.strftime('%d/%m/%Y') }}</td>
+                    <td>{{ v.ventana.fecha_limite.strftime('%d/%m/%Y') }}</td>
+                    <td><a href="{{ url_for('instructor.historial_aprendiz', ficha_id=ficha.id, aprendiz_id=v.aprendiz.id) }}" class="btn btn-xs btn-outline">Ver historial</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+{% endblock %}

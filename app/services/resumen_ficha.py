@@ -23,7 +23,7 @@ from app.models.ficha import Ficha
 from app.models.aprendiz import Aprendiz, ESTADOS_EN_FORMACION
 from app.models.asistencia import RegistroAsistencia, SesionAsistencia
 from app.models.tarea import Tarea, Entrega, MODALIDAD_EVIDENCIA
-from app.models.alertas import Alerta, ConfiguracionAlertas, PlanMejoramiento
+from app.models.alertas import Alerta, ConfiguracionAlertas
 from app.models.aseo import TurnoAseo
 from app.models.juicio import JuicioEvaluativo
 from app.models.observador import NotaObservador
@@ -352,13 +352,10 @@ def obtener_resumen_ficha_360(ficha: Ficha, instructor_id: Optional[int] = None,
         .all()
     )
 
-    # 8. Planes de mejoramiento pendientes
-    planes_pendientes = (
-        PlanMejoramiento.query.options(joinedload(PlanMejoramiento.aprendiz))
-        .filter_by(ficha_id=ficha.id, estado='pendiente')
-        .order_by(PlanMejoramiento.fecha_creacion.desc())
-        .all()
-    )
+    # 8. Planes de mejoramiento (abiertos y resumen gráfico para Visión general)
+    from app.services.planes_estrategia import planes_resumen_ficha
+
+    planes_pendientes, planes_graficos = planes_resumen_ficha(ficha.id, hoy_co=hoy)
 
     # 9. Turno de aseo de hoy (día en Colombia)
     turno_aseo_hoy = (
@@ -416,6 +413,7 @@ def obtener_resumen_ficha_360(ficha: Ficha, instructor_id: Optional[int] = None,
         'dias_espera_entregas': dias_espera,
         'alertas_activas': alertas_activas,
         'planes_pendientes': planes_pendientes,
+        'planes_graficos': planes_graficos,
         'turno_aseo_hoy': turno_aseo_hoy,
         'hoy': hoy,
 

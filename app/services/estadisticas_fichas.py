@@ -161,7 +161,22 @@ def calcular_estadisticas_fichas(fichas, cronogramas, instructor_id=None, ahora=
     tareas = _tareas(ids, estados, instructor_id, ahora)
     por_calificar = _por_calificar(ids)
     alertas = _conteo(Alerta, ids, Alerta.estado == 'activa')
-    planes = _conteo(PlanMejoramiento, ids, PlanMejoramiento.estado == 'pendiente')
+    planes = _conteo(
+        PlanMejoramiento,
+        ids,
+        PlanMejoramiento.anulado_en.is_(None),
+        or_(
+            PlanMejoramiento.estado.in_(('pendiente', 'requiere_ajustes')),
+            (PlanMejoramiento.estado == 'vencido') & (PlanMejoramiento.remision_id.is_(None)),
+        ),
+    )
+    planes_por_revisar = _conteo(
+        PlanMejoramiento,
+        ids,
+        PlanMejoramiento.anulado_en.is_(None),
+        PlanMejoramiento.estado == 'pendiente',
+        PlanMejoramiento.evidencia_url.isnot(None),
+    )
     juicios, certificados = _juicios(ids)
     competencias = _competencias(ids)
     notas = _notas(ids)
@@ -182,5 +197,6 @@ def calcular_estadisticas_fichas(fichas, cronogramas, instructor_id=None, ahora=
             'notas_neutras': nota['neutra'],
             'notas_total': sum(nota.values()),
             'planes_pendientes': planes.get(fid, 0),
+            'planes_por_revisar': planes_por_revisar.get(fid, 0),
         }
     return estados, extra

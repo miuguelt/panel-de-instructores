@@ -26,6 +26,8 @@ def actualizar_alertas_ficha(ficha_id, ahora=None):
     ficha = db.session.get(Ficha, ficha_id)
     if not ficha:
         return []
+    from app.services.justificaciones import cerrar_justificaciones_vencidas
+    cerrar_justificaciones_vencidas(ficha_id, hoy=hoy)
     config = obtener_config_comite(ficha_id)
     resultados = []
     # Un solo indice para toda la ficha: sin el, cada aprendiz repetia los

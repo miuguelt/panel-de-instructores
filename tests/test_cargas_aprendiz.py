@@ -19,6 +19,9 @@ class TestCargasAprendiz(unittest.TestCase):
 
     def cargar_soporte(self):
         registro = RegistroAsistencia.query.filter_by(aprendiz_id=self.aprendiz.id).one()
+        if registro.estado != 'FALTA':
+            registro.estado = 'FALTA'
+            db.session.commit()
         self.cliente.post(f'/aprendiz/{self.ficha.id}', data={'documento': self.aprendiz.documento})
         return self.cliente.post(f'/aprendiz/{self.ficha.id}/justificar/{registro.id}',
             data={'documento': self.aprendiz.documento, 'soporte': (BytesIO(b'%PDF-1.4\nsoporte\n%%EOF'), 'soporte.pdf')},
@@ -29,21 +32,22 @@ class TestCargasAprendiz(unittest.TestCase):
         anterior = Path(self.uploads.name, 'anterior.pdf')
         anterior.write_bytes(b'%PDF-anterior')
         registro.soporte_url = anterior.name
+        registro.estado = 'FALTA'
         db.session.commit()
-        with patch('app.routes.aprendiz.db.session.commit', side_effect=SQLAlchemyError('fallo controlado')):
+        with patch('app.services.justificaciones.db.session.commit', side_effect=SQLAlchemyError('fallo controlado')):
             respuesta = self.cargar_soporte()
         self.assertEqual(respuesta.status_code, 422)
-        self.assertIn('guardar', respuesta.json['message'])
+        self.assertIn('justificación', respuesta.json['message'])
         db.session.refresh(registro)
         self.assertEqual(registro.soporte_url, anterior.name)
         self.assertEqual([p for p in Path(self.uploads.name).rglob('*') if p.is_file()], [anterior])
 
     def test_soporte_confirmado_no_falla_si_indicadores_no_responden(self):
-        with patch('app.routes.aprendiz.actualizar_alertas_ficha', side_effect=RuntimeError('fallo controlado')):
+        with patch('app.services.alertas.actualizar_alertas_ficha', side_effect=RuntimeError('fallo controlado')):
             respuesta = self.cargar_soporte()
         self.assertEqual(respuesta.status_code, 200)
         self.assertTrue(respuesta.json['ok'])
-        self.assertIn('guardado', respuesta.json['message'])
+        self.assertIn('Justificación enviada', respuesta.json['message'])
         registro = RegistroAsistencia.query.filter_by(aprendiz_id=self.aprendiz.id).one()
         self.assertTrue(Path(self.uploads.name, registro.soporte_url).is_file())
 
@@ -52,6 +56,7 @@ class TestCargasAprendiz(unittest.TestCase):
         anterior = Path(self.uploads.name, 'anterior.pdf')
         anterior.write_bytes(b'%PDF-anterior')
         registro.soporte_url = anterior.name
+        registro.estado = 'FALTA'
         db.session.commit()
         respuesta = self.cargar_soporte()
         self.assertEqual(respuesta.status_code, 200)

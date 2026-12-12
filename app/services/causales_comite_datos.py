@@ -63,6 +63,7 @@ def planes_por_aprendiz(ficha_id, aprendiz_ids):
         resultado[plan.aprendiz_id].append({
             'fecha_creacion': _a_fecha(plan.fecha_creacion), 'fecha_limite': _a_fecha(plan.fecha_limite),
             'estado': plan.estado, 'actividades': plan.actividades,
+            'tipo': getattr(plan, 'tipo', None) or 'academico',
         })
     return resultado
 

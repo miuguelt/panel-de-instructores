@@ -1,0 +1,66 @@
+/* Portal «Conoce tu Reglamento» del aprendiz (Acuerdo 009 de 2024). */
+
+.reglamento-shell {
+    max-width: 1040px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.reglamento-search-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+}
+
+.reglamento-search-bar input[type="search"] {
+    flex: 1 1 260px;
+    min-height: 44px;
+}
+
+.reglamento-nav-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.reglamento-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+    gap: 0.85rem;
+}
+
+.reglamento-article-card {
+    border: 1px solid var(--border-divider, #e2e8f0);
+    border-radius: 10px;
+    padding: 0.9rem;
+    background: var(--bg-card, #f8fafc);
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.reglamento-article-card h3 {
+    margin: 0;
+    font-size: 0.96rem;
+}
+
+.reglamento-faq-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 0.75rem;
+}
+
+.reglamento-faq-item {
+    border: 1px solid var(--border-divider, #e2e8f0);
+    border-radius: 10px;
+    padding: 0.85rem;
+    background: var(--bg-surface, #ffffff);
+}
+
+.reglamento-faq-item h3 {
+    margin: 0 0 0.35rem;
+    font-size: 0.96rem;
+}

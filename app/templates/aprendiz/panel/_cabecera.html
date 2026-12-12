@@ -45,6 +45,9 @@
 
             <!-- Acciones rápidas de la cabecera -->
             <div class="header-actions learner-hero-actions">
+                <a href="{{ url_for('aprendiz.reglamento_aprendiz', ficha_id=ficha.id) }}" class="btn btn-sm btn-outline" title="Consultar el Reglamento del Aprendiz (Acuerdo 009 de 2024)">
+                    <i data-lucide="book-open" class="icon-sm" aria-hidden="true"></i> Reglamento
+                </a>
                 <a href="{{ url_for('aprendiz_seguimiento.notificaciones_aprendiz', ficha_id=ficha.id) }}" class="btn btn-sm btn-outline" title="Ver notificaciones">
                     <i data-lucide="bell" class="icon-sm" aria-hidden="true"></i> Notificaciones{% if notificaciones %} <span class="badge badge-danger">{{ notificaciones|length }}</span>{% endif %}
                 </a>

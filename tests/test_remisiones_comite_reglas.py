@@ -231,7 +231,8 @@ def test_hechos_con_medidas_notas_y_planes(entorno):
         db.session.add(LlamadoAtencion(aprendiz_id=aprendiz.id, ficha_id=ficha.id, tipo='academico', numero=1,
                                        fecha=hoy, descripcion='Anulado', anulado_en=datetime.now()))
         db.session.add(PlanMejoramiento(aprendiz_id=aprendiz.id, ficha_id=ficha.id, actividades='Taller',
-                                        estado='vencido', fecha_limite=datetime.now() - timedelta(days=3)))
+                                        tipo='disciplinario', estado='vencido',
+                                        fecha_limite=datetime.now() - timedelta(days=3)))
         db.session.add(PlanMejoramiento(aprendiz_id=aprendiz.id, ficha_id=ficha.id, actividades='Anulado',
                                         estado='anulado'))
         for dia in range(3):
@@ -260,6 +261,17 @@ def test_sin_seguimiento_en_productiva():
     resultado = _sin_seguimiento(SimpleNamespace(seguimientos=[]), cronograma, hoy)
     assert resultado['dias'] == 92 and len(resultado['momentos_faltantes']) == 2
     assert _sin_seguimiento(None, cronograma, hoy)['dias'] == 92
+
+
+def test_escenario_y_fase_ficha_auxiliares():
+    from types import SimpleNamespace
+    from app.services.alertas_reglas import _fase_ficha
+    from app.services.causales_escenarios_datos import _e
+
+    esc = _e('clave', 'Etiqueta', 'conducta', 'grave', ('f1',))
+    assert esc['clave'] == 'clave' and esc['fundamentos'] == ('f1',)
+    sin_fechas = SimpleNamespace(fecha_inicio=None, fecha_fin=None, duracion_productiva_meses=6)
+    assert _fase_ficha(sin_fechas, date(2026, 6, 1)) == 'lectiva'
 
 
 # ---------------------------------------------------------------- rutas: ramas de error

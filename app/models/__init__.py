@@ -4,7 +4,14 @@ from app.models.equipo import EquipoEjecutor
 from app.models.programacion import AsignacionProgramacion
 from app.models.corte import Corte
 from app.models.aprendiz import Aprendiz
-from app.models.asistencia import SesionAsistencia, RegistroAsistencia
+from app.models.asistencia import (
+    CAUSALES_JUSTIFICADAS,
+    ESTADOS_ASISTENCIA,
+    ESTADOS_JUSTIFICACION,
+    JustificacionInasistencia,
+    RegistroAsistencia,
+    SesionAsistencia,
+)
 from app.models.tarea import Tarea, Entrega, ProrrogaTarea
 from app.models.alertas import (
     Alerta,
@@ -73,14 +80,15 @@ from app.features.experiencia_aprendiz.models import ExperienciaAprendiz
 
 __all__ = [
     'Instructor', 'Ficha', 'Corte', 'Aprendiz', 'EquipoEjecutor', 'AsignacionProgramacion',
-    'SesionAsistencia', 'RegistroAsistencia',
+    'SesionAsistencia', 'RegistroAsistencia', 'JustificacionInasistencia',
+    'ESTADOS_ASISTENCIA', 'CAUSALES_JUSTIFICADAS', 'ESTADOS_JUSTIFICACION',
     'Tarea', 'Entrega', 'ProrrogaTarea', 'ConfiguracionAlertas', 'ConfiguracionAlertasComite',
     'Alerta', 'Notificacion', 'PushDispatch', 'PushSubscription', 'PlanMejoramiento', 'LlamadoAtencion',
     'NovedadAprendiz', 'EtapaProductiva', 'SeguimientoProductiva',
     'ConfiguracionRanking', 'PuntajeHistorico',
     'Insignia', 'InsigniaOtorgada',
     'Grupo', 'GrupoAprendiz', 'GrupoMensaje', 'TurnoAtencion',
-    'FichaInstructor', 'JuicioEvaluativo', 'JuicioEvaluativoInstructor',
+    'FichaInstructor', 'OrdenFichaInstructor', 'JuicioEvaluativo', 'JuicioEvaluativoInstructor',
     'FichaCompetenciaSeleccionada', 'FichaCompetenciaProgramacion',
     'ConfiguracionAseo', 'ContadorAseo', 'TurnoAseo', 'IntercambioAseo',
     'MaterialFicha', 'CorreoPendiente', 'ImportacionJob', 'ArchivoFichaVersion', 'CargaArchivo', 'EnvioCarga',

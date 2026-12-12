@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Reglamento del aprendiz - {{ ficha.codigo }} - SENA Control{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/justificaciones.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/reglamento_aprendiz.css') }}">
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/reglamento_aprendiz.js') }}" defer></script>
+{% endblock %}
+
+{% block content %}
+<div class="reglamento-shell">
+    <header class="card justif-header">
+        <div>
+            <span class="eyebrow">Ficha {{ ficha.codigo }} · Acuerdo 009 de 2024 · {{ norma.publicacion }}</span>
+            <h1>Conoce tu reglamento estudiantil</h1>
+            <p class="text-muted devbrain-prose">
+                Resumen práctico de tus derechos, deberes, plazos de justificación y debido proceso, con referencia directa a las páginas del PDF oficial.
+            </p>
+        </div>
+        <div class="justif-header-actions">
+            <a href="{{ url_for('aprendiz.panel', ficha_id=ficha.id) }}#seccion-justificaciones" class="btn btn-sm btn-outline justif-btn-touch">
+                <i data-lucide="arrow-left" class="icon-sm" aria-hidden="true"></i> Volver a mi panel
+            </a>
+            <a href="{{ url_for('aprendiz.descargar_reglamento_aprendiz', ficha_id=ficha.id) }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary justif-btn-touch">
+                <i data-lucide="file-text" class="icon-sm" aria-hidden="true"></i> Abrir PDF oficial
+            </a>
+            <a href="{{ url_for('aprendiz.descargar_reglamento_aprendiz', ficha_id=ficha.id, descargar='1') }}" class="btn btn-sm btn-outline justif-btn-touch">
+                <i data-lucide="download" class="icon-sm" aria-hidden="true"></i> Descargar PDF
+            </a>
+        </div>
+    </header>
+
+    <section class="card" aria-label="Buscador del Reglamento">
+        <div class="reglamento-search-bar">
+            <label for="reglamento-search-input" class="sr-only">Buscar tema, deber o artículo</label>
+            <input type="search" id="reglamento-search-input" class="form-control" placeholder="Buscar por palabra clave (ej. inasistencia, plazo, excusa, plagio, aplazamiento, comité)...">
+            <span id="reglamento-search-status" class="text-muted" role="status" aria-live="polite"></span>
+        </div>
+        <nav class="reglamento-nav-chips" aria-label="Temas del reglamento">
+            {% for seccion in secciones %}
+            <a href="#reglamento-{{ seccion.id }}" class="btn btn-xs btn-outline">{{ seccion.titulo }}</a>
+            {% endfor %}
+        </nav>
+    </section>
+
+    <section class="card" aria-labelledby="reglamento-faq-titulo" data-reglamento-section>
+        <h2 id="reglamento-faq-titulo">Preguntas frecuentes del aprendiz</h2>
+        <div class="reglamento-faq-list">
+            {% for faq in faqs %}
+            <article class="reglamento-faq-item" data-reglamento-item data-reglamento-text="{{ faq.pregunta }} {{ faq.respuesta }} {{ faq.referencia }}">
+                <h3>{{ faq.pregunta }}</h3>
+                <p class="devbrain-prose">{{ faq.respuesta }}</p>
+                <small class="text-muted">
+                    {{ faq.referencia }}
+                    {% if faq.url_aprendiz %}
+                    · <a href="{{ faq.url_aprendiz }}" target="_blank" rel="noopener">Ver página {{ faq.pagina }}</a>
+                    {% endif %}
+                </small>
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+
+    {% for seccion in secciones %}
+    <section class="card" id="reglamento-{{ seccion.id }}" aria-labelledby="titulo-{{ seccion.id }}" data-reglamento-section>
+        <h2 id="titulo-{{ seccion.id }}"><i data-lucide="{{ seccion.icono }}" class="icon-sm" aria-hidden="true"></i> {{ seccion.titulo }}</h2>
+        <p class="text-muted devbrain-prose">{{ seccion.resumen }}</p>
+        <div class="reglamento-grid">
+            {% for art in seccion.articulos %}
+            <article class="reglamento-article-card" data-reglamento-item data-reglamento-text="{{ art.articulo }} {{ art.ubicacion }} {{ art.cita }}">
+                <h3>{{ art.articulo }} · {{ art.ubicacion }}</h3>
+                <p class="devbrain-prose">{{ art.cita }}</p>
+                {% if art.url_aprendiz %}
+                <div>
+                    <a href="{{ art.url_aprendiz }}" target="_blank" rel="noopener" class="btn btn-xs btn-outline">
+                        Consultar página {{ art.pagina }} del PDF
+                    </a>
+                </div>
+                {% endif %}
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+    {% endfor %}
+
+    <div id="reglamento-search-empty" class="empty-state" hidden>
+        <div class="empty-icon" aria-hidden="true">🔎</div>
+        <h3>No encontramos coincidencias</h3>
+        <p>Prueba con términos como «inasistencia», «comité», «plagio», «aplazamiento» o abre el PDF oficial completo.</p>
+    </div>
+</div>
+{% endblock %}

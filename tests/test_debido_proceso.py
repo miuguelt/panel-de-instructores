@@ -235,10 +235,19 @@ class RutasDebidoProcesoTest(DebidoProcesoBaseTest):
         self._autenticar(self.instructor)
         url = f'/instructor/fichas/{self.ficha.id}/planes-mejoramiento'
         largo = (date.today() + timedelta(days=30)).isoformat()
-        self.cliente.post(url, data={'aprendiz_id': self.aprendiz.id, 'actividades': 'x', 'fecha_limite': largo})
+        self.cliente.post(url, data={
+            'aprendiz_id': self.aprendiz.id, 'actividades': 'x',
+            'fecha_limite': largo, 'motivo_excepcion_llamados': 'Acuerdo directo.',
+        })
         self.assertEqual(PlanMejoramiento.query.count(), 0)
         corto = (date.today() + timedelta(days=10)).isoformat()
+        # Sin dos llamados previos ni motivo de excepción documentado se rechaza por debido proceso.
         self.cliente.post(url, data={'aprendiz_id': self.aprendiz.id, 'actividades': 'x', 'fecha_limite': corto})
+        self.assertEqual(PlanMejoramiento.query.count(), 0)
+        self.cliente.post(url, data={
+            'aprendiz_id': self.aprendiz.id, 'actividades': 'x',
+            'fecha_limite': corto, 'motivo_excepcion_llamados': 'Concertado por inasistencia justificada.',
+        })
         self.assertEqual(PlanMejoramiento.query.count(), 1)
 
     def test_borrador_pdf_incluye_secciones_de_debido_proceso(self):

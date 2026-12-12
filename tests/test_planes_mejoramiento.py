@@ -509,16 +509,18 @@ class PlanesMejoramientoWebTestCase(unittest.TestCase):
         self.assertEqual(panel.status_code, 200)
 
         soporte_id = f'soporte-inasistencia-{registro.id}'
-        nota_id = f'nota-inasistencia-{registro.id}'
-        guia_id = f'guia-inasistencia-{registro.id}'
+        explicacion_id = f'explicacion-inasistencia-{registro.id}'
+        causal_id = f'causal-inasistencia-{registro.id}'
+        veracidad_id = f'veracidad-inasistencia-{registro.id}'
         formatos_id = f'formatos-inasistencia-{registro.id}'
-        self.assertIn(f'<label for="{soporte_id}">Soporte'.encode(), panel.data)
-        self.assertIn(f'<label for="{nota_id}">Nota'.encode(), panel.data)
-        self.assertIn(f'aria-describedby="{guia_id} {formatos_id}"'.encode(), panel.data)
-        self.assertIn(f'aria-describedby="{guia_id}"'.encode(), panel.data)
-        self.assertIn(f'id="{guia_id}"'.encode(), panel.data)
-        self.assertIn('al menos una opción'.encode(), panel.data)
+        self.assertIn(f'<label for="{causal_id}">Causal de la inasistencia'.encode(), panel.data)
+        self.assertIn(f'<label for="{soporte_id}">Soporte documental'.encode(), panel.data)
+        self.assertIn(f'<label for="{explicacion_id}">Explicación para tu instructor'.encode(), panel.data)
+        self.assertIn(f'for="{veracidad_id}"'.encode(), panel.data)
+        self.assertIn(f'aria-describedby="{formatos_id}"'.encode(), panel.data)
         self.assertIn(f'id="{formatos_id}"'.encode(), panel.data)
+        self.assertIn('opcional si explicas'.encode(), panel.data)
+        self.assertIn('opcional si adjuntas soporte'.encode(), panel.data)
         formatos = ', '.join(sorted(self.app.config['ALLOWED_EXTENSIONS'])).upper()
         self.assertTrue(f'Formatos admitidos: {formatos}.' in panel.text)
 

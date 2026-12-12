@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% from "components/_planes_graficos_card.html" import tarjeta_graficos_planes %}
+{% block title %}Planes de mejoramiento abiertos - SENA Control{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/instructor_comunes.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/seguimiento.css') }}">
+{% endblock %}
+
+{% block content %}
+<header class="page-header">
+    <div class="page-title-cluster">
+        <a href="{{ url_for('instructor.dashboard') }}" class="btn-back" title="Volver a Mis fichas">&larr; Mis fichas</a>
+        <div>
+            <span class="eyebrow">Seguimiento transversal · {{ total_fichas }} ficha{{ '' if total_fichas == 1 else 's' }}</span>
+            <h1><i data-lucide="clipboard-list" class="icon-lg" aria-hidden="true"></i> Planes de mejoramiento abiertos</h1>
+        </div>
+    </div>
+    <div class="page-header-actions">
+        <a href="{{ url_for('comite.normativa') }}" class="btn btn-ghost btn-sm"><i data-lucide="book-marked" class="icon-sm" aria-hidden="true"></i> Normativa SENA</a>
+    </div>
+</header>
+
+<div class="participation-note">
+    <span aria-hidden="true"><i data-lucide="scale" class="icon-md"></i></span>
+    <p><strong>Acuerdo 009 de 2024 — Art. 46 y Art. 50.</strong> Aquí ves todos los planes abiertos en tus fichas (pendientes, por revisar, por vencer, en ajustes o vencidos sin remitir a comité), ordenados por prioridad de atención.</p>
+</div>
+
+{{ tarjeta_graficos_planes(graficos_planes, titulo='Estado global de planes de mejoramiento') }}
+
+{% if planes_abiertos %}
+<div class="seg-toolbar" data-filter-region="planes-abiertos-filters">
+    <div>
+        <span class="eyebrow">Prioridad de atención</span>
+        <h2>Planes abiertos ({{ planes_abiertos|length }})</h2>
+    </div>
+    <div class="seg-filters" role="search" aria-label="Filtrar planes de mejoramiento abiertos">
+        <label class="sr-only" for="planes-abiertos-search">Buscar por aprendiz, ficha o actividad</label>
+        <input id="planes-abiertos-search" class="form-control" type="search" placeholder="Buscar aprendiz, ficha o actividad..." data-planes-abiertos-search>
+        <label class="sr-only" for="planes-abiertos-ficha">Filtrar por ficha</label>
+        <select id="planes-abiertos-ficha" class="form-control" data-planes-abiertos-ficha>
+            <option value="">Todas las fichas</option>
+            {% for f in fichas_con_planes %}
+            <option value="{{ f.id }}">Ficha {{ f.codigo }} — {{ f.nombre_programa|truncate(28) }}</option>
+            {% endfor %}
+        </select>
+        <label class="sr-only" for="planes-abiertos-status">Filtrar por estado operativo</label>
+        <select id="planes-abiertos-status" class="form-control" data-planes-abiertos-status>
+            <option value="">Todos los subestados</option>
+            {% for clave, etiqueta in subestados_filtro.items() %}
+            <option value="{{ clave }}">{{ etiqueta }}</option>
+            {% endfor %}
+        </select>
+        <label class="sr-only" for="planes-abiertos-tipo">Filtrar por tipo</label>
+        <select id="planes-abiertos-tipo" class="form-control" data-planes-abiertos-tipo>
+            <option value="">Académicos y disciplinarios</option>
+            {% for clave, etiqueta in tipos_plan.items() %}
+            <option value="{{ clave }}">{{ etiqueta }}</option>
+            {% endfor %}
+        </select>
+        <span class="followup-results-count tabular-nums" data-planes-abiertos-count>{{ planes_abiertos|length }} planes abiertos</span>
+    </div>
+</div>
+
+<div class="plan-list followup-plan-list" data-planes-abiertos-list>
+    {% for item in planes_abiertos %}
+    {% set plan = item.plan %}
+    {% set tipo_clave = plan.tipo or 'academico' %}
+    {% set vinculados = plan.llamados_vinculados_json or [] %}
+    <article id="plan-global-{{ plan.id }}"
+             class="seg-card plan-card is-{{ item.tono_subestado }}"
+             data-plan-card
+             data-plan-search="{{ (plan.aprendiz.nombre_completo ~ ' ' ~ plan.aprendiz.documento ~ ' ' ~ plan.ficha.codigo ~ ' ' ~ plan.ficha.nombre_programa ~ ' ' ~ plan.actividades)|lower }}"
+             data-plan-ficha="{{ plan.ficha_id }}"
+             data-plan-subestado="{{ item.subestado }}"
+             data-plan-tipo="{{ tipo_clave }}">
+        <div class="seg-card-head plan-card-header">
+            <div>
+                <div class="seg-card-meta-row">
+                    <span class="seg-pill is-{{ item.tono_subestado }}">{{ item.etiqueta_subestado }}</span>
+                    <span class="seg-pill">{{ item.tipo_etiqueta }}</span>
+                    <span class="seg-pill">Ficha {{ plan.ficha.codigo }}</span>
+                    {% if plan.fase %}
+                    <span class="seg-pill">{{ fases_proyecto.get(plan.fase, plan.fase) }}</span>
+                    {% endif %}
+                    {% if plan.acuse_aprendiz_en %}
+                    <span class="seg-pill is-success">Conocimiento confirmado</span>
+                    {% else %}
+                    <span class="seg-pill is-warning">Sin acuse del aprendiz</span>
+                    {% endif %}
+                </div>
+                <h3>
+                    <a href="{{ url_for('instructor.historial_aprendiz', ficha_id=plan.ficha_id, aprendiz_id=plan.aprendiz_id) }}" class="hover-link">{{ plan.aprendiz.nombre_completo }}</a>
+                </h3>
+                <p class="text-muted tabular-nums">
+                    {{ plan.ficha.nombre_programa|truncate(55) }} · Creado {{ plan.fecha_creacion.strftime('%d/%m/%Y') }}
+                    {% if plan.fecha_limite %} · Límite {{ plan.fecha_limite.strftime('%d/%m/%Y') }}{% endif %}
+                    {% if item.dias_restantes is not none %}
+                        {% if item.dias_restantes < 0 %} · Venció hace {{ item.dias_restantes|abs }} día{{ '' if item.dias_restantes|abs == 1 else 's' }}
+                        {% elif item.dias_restantes == 0 %} · Vence hoy
+                        {% else %} · Faltan {{ item.dias_restantes }} día{{ '' if item.dias_restantes == 1 else 's' }}
+                        {% endif %}
+                    {% endif %}
+                </p>
+            </div>
+            <div class="seg-action-group">
+                <a href="{{ url_for('seguimiento.gestionar_planes', ficha_id=plan.ficha_id) }}#plan-{{ plan.id }}" class="btn btn-sm btn-primary">Gestionar en ficha</a>
+                <a href="{{ url_for('seguimiento.descargar_constancia_plan', ficha_id=plan.ficha_id, plan_id=plan.id) }}" class="btn btn-sm btn-outline" data-descarga>Constancia PDF</a>
+            </div>
+        </div>
+
+        <div class="plan-activities">
+            <strong>Actividades acordadas ({{ item.modalidad_etiqueta }}):</strong>
+            <p>{{ plan.actividades }}</p>
+        </div>
+
+        {% if plan.criterios_evaluacion %}
+        <div class="plan-criterios-box">
+            <strong>Criterios de evaluación:</strong> {{ plan.criterios_evaluacion }}
+        </div>
+        {% endif %}
+
+        {% if plan.observacion_concertacion_aprendiz %}
+        <div class="plan-acuse-box">
+            <strong>Observación de concertación del aprendiz:</strong> {{ plan.observacion_concertacion_aprendiz }}
+        </div>
+        {% endif %}
+
+        <div class="plan-meta tabular-nums">
+            <span>Debido proceso: {{ vinculados|length }}/2 llamados vinculados{% if plan.motivo_excepcion_llamados %} · Excepción documentada{% endif %}</span>
+            {% if plan.evidencia_enviada_en %}<span>Evidencia enviada: {{ plan.evidencia_enviada_en.strftime('%d/%m/%Y %H:%M') }}</span>{% endif %}
+        </div>
+    </article>
+    {% endfor %}
+</div>
+<div class="empty-state" data-planes-abiertos-empty hidden>
+    <div class="empty-icon">🔎</div>
+    <h3>No hay planes abiertos que coincidan</h3>
+    <p>Prueba cambiando la ficha, el subestado operativo o el tipo de plan.</p>
+</div>
+{% else %}
+<div class="empty-state followup-plan-empty">
+    <div class="empty-icon">✅</div>
+    <h3>No tienes planes de mejoramiento abiertos</h3>
+    <p>Cuando registres un plan en cualquiera de tus fichas activas, aparecerá aquí priorizado por vencimiento y revisión.</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/planes_panel.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/planes_graficos.js') }}" defer></script>
+{% endblock %}

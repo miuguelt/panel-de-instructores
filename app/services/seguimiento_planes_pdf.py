@@ -23,31 +23,51 @@ def generar_constancia_plan_pdf(ficha, plan, llamados_previos=None):
     estilos['Italic'].alignment = TA_CENTER
     celda = ParagraphStyle('celda_plan', parent=estilos['Normal'], fontSize=9, leading=12)
 
+    from app.services.planes_estrategia import (
+        MODALIDADES_CIERRE,
+        TIPOS_PLAN,
+        fecha_limite_calendario,
+    )
+
     aprendiz = plan.aprendiz
     fase_etiqueta = ETIQUETAS_FASE.get(plan.fase, 'No especificada') if plan.fase else 'No especificada'
     estado_etiqueta = ESTADOS_PLAN.get(plan.estado, plan.estado)
+    tipo_clave = getattr(plan, 'tipo', None) or 'academico'
+    tipo_etiqueta = TIPOS_PLAN.get(tipo_clave, 'Académico')
+    modalidad_clave = getattr(plan, 'modalidad_cierre', None) or 'evidencia_digital'
+    modalidad_etiqueta = MODALIDADES_CIERRE.get(modalidad_clave, 'Evidencia digital del aprendiz')
+    limite_cal = fecha_limite_calendario(plan.fecha_limite)
     ancho = doc.width
 
     elementos = [
         Paragraph('Constancia de Plan de Mejoramiento', estilos['Title']),
         Paragraph(f'Ficha {escape(str(ficha.codigo))} · {escape(ficha.nombre_programa or "")}', estilos['Normal']),
         Spacer(1, 8),
-        Paragraph('Acuerdo 009 de 2024 — Art. 46, num. 1, lit. b (máximo 20 días calendario)', estilos['Italic']),
+        Paragraph(
+            f'Acuerdo 009 de 2024 — Art. 46 ({escape(tipo_etiqueta)}, máximo 20 días calendario) y Art. 50 (debido proceso)',
+            estilos['Italic'],
+        ),
         Spacer(1, 14),
     ]
 
     datos = [
         ['Campo', 'Detalle'],
         ['Aprendiz', Paragraph(escape(f'{aprendiz.nombre_completo} ({aprendiz.tipo_documento} {aprendiz.documento})'), celda)],
+        ['Tipo y verificación', Paragraph(escape(f'{tipo_etiqueta} · {modalidad_etiqueta}'), celda)],
         ['Estado actual', Paragraph(escape(estado_etiqueta), celda)],
         ['Fase del proyecto', Paragraph(escape(fase_etiqueta), celda)],
         ['Fecha de creación', plan.fecha_creacion.strftime('%d/%m/%Y')],
-        ['Fecha límite', plan.fecha_limite.strftime('%d/%m/%Y') if plan.fecha_limite else 'Sin fecha límite'],
+        ['Fecha límite', limite_cal.strftime('%d/%m/%Y') if limite_cal else 'Sin fecha límite'],
     ]
     if plan.tarea:
         datos.append(['Evidencia origen', Paragraph(escape(plan.tarea.titulo), celda)])
     if llamados_previos is not None:
-        datos.append(['Llamados previos vigentes', str(len(llamados_previos))])
+        llamados_tipo = [ll for ll in llamados_previos if ll.tipo == tipo_clave]
+        datos.append(['Llamados previos vigentes', f'{len(llamados_tipo)} ({tipo_etiqueta.lower()})'])
+    if getattr(plan, 'acuse_aprendiz_en', None):
+        datos.append(['Conocimiento del aprendiz', f"Confirmado el {plan.acuse_aprendiz_en.strftime('%d/%m/%Y %H:%M')}"])
+    else:
+        datos.append(['Conocimiento del aprendiz', 'Pendiente de confirmación en plataforma'])
 
     tabla = Table(datos, colWidths=[ancho * 0.32, ancho * 0.68], repeatRows=1)
     tabla.setStyle(TableStyle([
@@ -66,8 +86,23 @@ def generar_constancia_plan_pdf(ficha, plan, llamados_previos=None):
     elementos.append(Paragraph(escape(plan.actividades).replace('\n', '<br/>'), celda))
     elementos.append(Spacer(1, 10))
 
+    if getattr(plan, 'criterios_evaluacion', None):
+        elementos.append(Paragraph('<b>Criterios de evaluación y evidencias esperadas</b>', celda))
+        elementos.append(Paragraph(escape(plan.criterios_evaluacion).replace('\n', '<br/>'), celda))
+        elementos.append(Spacer(1, 8))
+
+    if getattr(plan, 'motivo_excepcion_llamados', None):
+        elementos.append(Paragraph('<b>Motivo de excepción (sin dos llamados previos completos)</b>', celda))
+        elementos.append(Paragraph(escape(plan.motivo_excepcion_llamados).replace('\n', '<br/>'), celda))
+        elementos.append(Spacer(1, 8))
+
+    if getattr(plan, 'observacion_concertacion_aprendiz', None):
+        elementos.append(Paragraph('<b>Observaciones de concertación / descargos del aprendiz</b>', celda))
+        elementos.append(Paragraph(escape(plan.observacion_concertacion_aprendiz).replace('\n', '<br/>'), celda))
+        elementos.append(Spacer(1, 8))
+
     if plan.observaciones_aprendiz:
-        elementos.append(Paragraph('<b>Observaciones del aprendiz</b>', celda))
+        elementos.append(Paragraph('<b>Observaciones de entrega del aprendiz</b>', celda))
         elementos.append(Paragraph(escape(plan.observaciones_aprendiz).replace('\n', '<br/>'), celda))
         elementos.append(Spacer(1, 8))
 

@@ -111,6 +111,7 @@ from . import (  # noqa: E402, F401
     fichas_carga,
     historial_aprendiz,
     juicios,
+    justificaciones,
     observador,
     tareas,
 )

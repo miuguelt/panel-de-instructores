@@ -1,0 +1,65 @@
+{#- Tarjeta con gráficos del estado de los planes de mejoramiento y cumplimiento del debido proceso. -#}
+{% from "components/_viz.html" import barra %}
+{% macro tarjeta_graficos_planes(graficos, titulo='Estado de los planes de mejoramiento', permitir_filtro_clic=True) -%}
+{% if graficos %}
+<section class="planes-charts-card" aria-label="{{ titulo }}">
+    <div class="planes-charts-head">
+        <div>
+            <span class="eyebrow">Panorama operativo y debido proceso (Art. 46 y 50)</span>
+            <h2>{{ titulo }}</h2>
+        </div>
+        <div class="planes-charts-chips tabular-nums">
+            <span class="seg-pill is-info">{{ graficos.abiertos }} abierto{{ '' if graficos.abiertos == 1 else 's' }}</span>
+            <span class="seg-pill {{ 'is-danger' if graficos.urgentes else 'is-success' }}">{{ graficos.urgentes }} prioritario{{ '' if graficos.urgentes == 1 else 's' }}</span>
+            <span class="seg-pill">{{ graficos.por_tipo.academico }} acad. · {{ graficos.por_tipo.disciplinario }} disc.</span>
+        </div>
+    </div>
+
+    {% if graficos.total > 0 %}
+    <div class="planes-charts-grid">
+        <article class="planes-chart-panel" aria-label="Distribución por estado operativo">
+            <div class="planes-chart-panel-head">
+                <h3>Distribución por estado</h3>
+                <span class="planes-chart-dp-meta">{{ graficos.total }} plan{{ '' if graficos.total == 1 else 'es' }} en total</span>
+            </div>
+            <div class="planes-chart-canvas-wrap">
+                <canvas id="chart-planes-estados" role="img" aria-label="Gráfico de estado de los planes de mejoramiento"></canvas>
+            </div>
+            <ul class="planes-chart-legend" aria-label="Detalle numérico por estado">
+                {% for est in graficos.estados_lista %}
+                <li>
+                    {% if permitir_filtro_clic %}
+                    <button type="button" class="planes-chart-legend-btn" data-planes-filter-trigger="{{ est.clave }}" title="Filtrar por {{ est.etiqueta }}">
+                        <span class="seg-pill is-{{ est.tono }}">{{ est.valor }}</span>
+                        <span>{{ est.etiqueta }}</span>
+                    </button>
+                    {% else %}
+                    <span class="seg-pill is-{{ est.tono }}">{{ est.valor }} · {{ est.etiqueta }}</span>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+        </article>
+
+        <article class="planes-chart-panel" aria-label="Cumplimiento del debido proceso">
+            <div class="planes-chart-panel-head">
+                <h3>Cumplimiento del debido proceso</h3>
+                <span class="planes-chart-dp-meta">{{ graficos.total_vigentes }} plan{{ '' if graficos.total_vigentes == 1 else 'es' }} vigente{{ '' if graficos.total_vigentes == 1 else 's' }}</span>
+            </div>
+            <div class="planes-chart-canvas-wrap">
+                <canvas id="chart-planes-debido-proceso" role="img" aria-label="Gráfico de barras sobre cumplimiento del debido proceso"></canvas>
+            </div>
+            <div class="planes-chart-dp-list">
+                {% for ind in graficos.debido_proceso %}
+                {{ barra(ind.valor, ind.etiqueta, detalle=(ind.conteo ~ ' planes vigentes')) }}
+                {% endfor %}
+            </div>
+        </article>
+    </div>
+    <script type="application/json" id="planes-charts-data">{{ graficos.charts_json|tojson }}</script>
+    {% else %}
+    <p class="text-muted">Aún no hay planes registrados para graficar. Cuando crees el primero aparecerán la distribución por estado y el control del debido proceso.</p>
+    {% endif %}
+</section>
+{% endif %}
+{%- endmacro %}

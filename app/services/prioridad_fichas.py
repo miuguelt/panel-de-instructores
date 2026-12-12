@@ -97,6 +97,8 @@ def resumen_global(fichas, cronogramas, estadisticas_extra):
         'activas': len(activas),
         'por_calificar': sum(_n(estadisticas_extra.get(f.id), 'por_calificar') for f in activas),
         'alertas': sum(_n(estadisticas_extra.get(f.id), 'alertas_activas') for f in activas),
+        'planes_abiertos': sum(_n(estadisticas_extra.get(f.id), 'planes_pendientes') for f in activas),
+        'planes_por_revisar': sum(_n(estadisticas_extra.get(f.id), 'planes_por_revisar') for f in activas),
         'cierres_proximos': cierres,
         'con_pendientes': sum(1 for f in activas if pendientes_de_hoy(estadisticas_extra.get(f.id))),
     }

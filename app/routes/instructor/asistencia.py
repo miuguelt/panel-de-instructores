@@ -11,6 +11,7 @@ from app.models.aprendiz import Aprendiz
 from app.models.asistencia import (
     CAUSALES_JUSTIFICADAS,
     ESTADOS_ASISTENCIA,
+    JustificacionInasistencia,
     RegistroAsistencia,
     SesionAsistencia,
 )
@@ -18,6 +19,7 @@ from app.models.corte import Corte
 from app.models.ficha import Ficha
 from app.services.archivos import ArchivoService, nombre_original_desde_ruta, resolver_archivo_subido
 from app.services.asistencia import serie_asistencia
+from app.services.justificaciones_consultas import contar_justificaciones_pendientes
 from app.services.asistencia_vistas import (
     construir_contexto_modal_asistencia,
     procesar_post_asistencia,
@@ -78,6 +80,15 @@ def asistencia(ficha_id):
     aprendices = Aprendiz.query_llamado_lista(ficha_id).order_by(Aprendiz.apellidos).all()
     stats_map, total_sesiones = calcular_semaforo(ficha_id, aprendices, config, corte_id=corte_id)
     serie = serie_asistencia(ficha_id, corte_id=corte_id)
+    try:
+        fecha_obj = date.fromisoformat(fecha_param)
+    except ValueError:
+        fecha_obj = date.today()
+    justificaciones_sesion_map = {
+        j.aprendiz_id: j
+        for j in JustificacionInasistencia.query.filter_by(ficha_id=ficha_id, fecha_falta=fecha_obj).all()
+    }
+    justificaciones_pendientes_count = contar_justificaciones_pendientes(ficha_id)
 
     return render_template(
         'asistencia.html',
@@ -85,6 +96,8 @@ def asistencia(ficha_id):
         serie_asistencia=serie,
         aprendices=aprendices,
         registros_map=registros_map,
+        justificaciones_sesion_map=justificaciones_sesion_map,
+        justificaciones_pendientes_count=justificaciones_pendientes_count,
         sesiones_recientes=sesiones_recientes,
         stats_map=stats_map,
         fecha_actual=fecha_param,

@@ -200,3 +200,42 @@ def restablecer_orden_fichas():
         return jsonify({'ok': False, 'error': 'No se pudo restablecer el orden automático.'}), 500
 
     return jsonify({'ok': True})
+
+
+@instructor_bp.route('/planes-mejoramiento')
+@login_required
+def planes_mejoramiento_abiertos():
+    """Bandeja consolidada de planes de mejoramiento abiertos en todas las fichas del instructor."""
+    from app.services.alertas_planes import vencer_planes_pendientes
+    from app.services.debido_proceso import ETIQUETAS_FASE
+    from app.services.estado_ficha import fecha_local
+    from app.services.planes_estrategia import (
+        ETIQUETAS_SUBESTADO,
+        TIPOS_PLAN,
+        obtener_planes_abiertos_instructor,
+    )
+
+    fichas = obtener_fichas()
+    if fichas:
+        vencer_planes_pendientes(ficha_ids=[f.id for f in fichas])
+    hoy_co = fecha_local(utc_now())
+    resultado = obtener_planes_abiertos_instructor(fichas, hoy_co=hoy_co)
+    abiertos = resultado['abiertos']
+    fichas_con_planes = sorted(
+        {item['plan'].ficha for item in abiertos if item['plan'].ficha},
+        key=lambda f: str(f.codigo),
+    )
+    subestados_filtro = {
+        clave: ETIQUETAS_SUBESTADO[clave]
+        for clave in ('por_revisar', 'vencido_sin_remitir', 'por_vencer', 'requiere_ajustes', 'en_curso')
+    }
+    return render_template(
+        'planes_abiertos.html',
+        planes_abiertos=abiertos,
+        graficos_planes=resultado['graficos'],
+        fichas_con_planes=fichas_con_planes,
+        total_fichas=len(fichas),
+        tipos_plan=TIPOS_PLAN,
+        subestados_filtro=subestados_filtro,
+        fases_proyecto=ETIQUETAS_FASE,
+    )

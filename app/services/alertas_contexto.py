@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from app import db
 from app.models.alertas import Alerta, ConfiguracionAlertas, ConfiguracionAlertasComite, Notificacion
-from app.models.asistencia import RegistroAsistencia, SesionAsistencia
+from app.models.asistencia import JustificacionInasistencia, RegistroAsistencia, SesionAsistencia
 from app.models.ficha_instructor import FichaInstructor
 from app.models.observador import TIPO_NEGATIVA, NotaObservador
 from app.models.tarea import Entrega, ProrrogaTarea, Tarea
@@ -93,9 +93,27 @@ class ContextoFicha:
         self._claves_notificacion = None
         self._instructores = None
         self._config_correo = _SIN_CARGAR
+        self._en_revision_oportuna = None
 
     def registros(self, aprendiz_id):
         return self.asistencia.get(aprendiz_id, [])
+
+    def en_revision_oportuna_de(self, aprendiz_id):
+        """Fechas con justificación oportuna en revisión del instructor (no consolidan)."""
+        if self._en_revision_oportuna is None:
+            self._en_revision_oportuna = defaultdict(set)
+            filas = (
+                db.session.query(JustificacionInasistencia.aprendiz_id, JustificacionInasistencia.fecha_falta)
+                .filter(
+                    JustificacionInasistencia.ficha_id == self.ficha_id,
+                    JustificacionInasistencia.estado == 'en_revision',
+                    JustificacionInasistencia.es_extemporanea.is_(False),
+                )
+                .all()
+            )
+            for ap_id, fecha_falta in filas:
+                self._en_revision_oportuna[ap_id].add(fecha_falta)
+        return self._en_revision_oportuna.get(aprendiz_id, set())
 
     def entregas_de(self, aprendiz_id):
         return self.entregas.get(aprendiz_id, {})

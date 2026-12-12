@@ -11,7 +11,9 @@ from flask import Blueprint, Flask, Response
 from app.routes.aprendiz_acciones import registrar_rutas_acciones
 from app.routes.aprendiz_asistencia import registrar_ruta_asistencia_aprendiz
 from app.routes.aprendiz_descargas import registrar_rutas_descargas
+from app.routes.aprendiz_justificaciones import registrar_rutas_justificaciones
 from app.routes.auth_recuperacion import registrar_rutas_recuperacion
+from app.routes.seguimiento_planes_rutas import registrar_rutas_planes
 
 
 def _reglas(registrar, nombre, prefijo):
@@ -35,6 +37,7 @@ class RegistroRutasModularizadasTestCase(unittest.TestCase):
             'cancelar_turno': ('/aprendiz/<int:ficha_id>/cancelar-turno', {'POST'}),
             'guardar_portafolio': ('/aprendiz/<int:ficha_id>/guardar-portafolio', {'POST'}),
             'presentar_descargos': ('/aprendiz/<int:ficha_id>/llamados/<int:llamado_id>/descargos', {'POST'}),
+            'registrar_acuse_plan_aprendiz': ('/aprendiz/<int:ficha_id>/planes/<int:plan_id>/acuse', {'POST'}),
             'actualizar_contacto': ('/aprendiz/<int:ficha_id>/perfil/contacto', {'POST'}),
         })
 
@@ -73,6 +76,14 @@ class RegistroRutasModularizadasTestCase(unittest.TestCase):
             libre = proteger(Response('ok'))
         self.assertNotIn('Content-Security-Policy', libre.headers)
         self.assertNotIn('Pragma', libre.headers)
+
+    def test_registrar_rutas_justificaciones_y_planes(self):
+        _, reglas_just = _reglas(registrar_rutas_justificaciones, 'aprendiz', '/aprendiz')
+        self.assertIn('reglamento_aprendiz', reglas_just)
+        self.assertIn('avisar_inasistencia_programada', reglas_just)
+        _, reglas_planes = _reglas(lambda bp: registrar_rutas_planes(bp, lambda _fid: None), 'seguimiento', '/instructor')
+        self.assertIn('gestionar_planes', reglas_planes)
+        self.assertIn('diagnostico_plan_aprendiz', reglas_planes)
 
 
 if __name__ == '__main__':

@@ -135,6 +135,7 @@ def construir_contexto_modal_asistencia(ficha, aprendiz, corte_id):
     asistencia_map = mapa_asistencia_por_fecha(registros)
     faltas = {}
     faltas_detalladas = []
+    registros_por_fecha = {r.sesion.fecha.isoformat(): r for r in registros if r.sesion and r.sesion.fecha}
     total_asistencias = 0
     total_tardanzas = 0
     total_faltas_nj = 0
@@ -164,13 +165,17 @@ def construir_contexto_modal_asistencia(ficha, aprendiz, corte_id):
                 total_faltas_j += 1
             conteo_dias_falta[dia_nom] = conteo_dias_falta.get(dia_nom, 0) + 1
             faltas[fecha_iso] = {'estado': estado, 'causal': causal_label}
+            reg_obj = registros_por_fecha.get(fecha_iso)
+            just_obj = reg_obj.justificacion if reg_obj else None
             faltas_detalladas.append({
+                'registro_id': reg_obj.id if reg_obj else None,
                 'fecha_iso': fecha_iso,
                 'fecha_fmt': fecha_fmt,
                 'dia_semana': dia_nom,
                 'estado': estado,
                 'causal': causal_label,
                 'nota': evento['nota'],
+                'justificacion': just_obj,
             })
 
     faltas_detalladas.reverse()

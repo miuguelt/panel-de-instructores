@@ -136,10 +136,12 @@
         {% if planes_mejoramiento %}
         <div class="learner-plan-list">
             {% for plan in planes_mejoramiento %}
+            {% set tipo_plan_label = 'Disciplinario' if (plan.tipo or 'academico') == 'disciplinario' else 'Académico' %}
+            {% set modalidad_plan = plan.modalidad_cierre or 'evidencia_digital' %}
             <article class="learner-plan-item learner-plan-state-{{ plan.estado }}">
                 <div class="learner-plan-item-header">
                     <div>
-                        <h3>Plan del {{ plan.fecha_creacion.strftime('%d/%m/%Y') }}</h3>
+                        <h3>Plan {{ tipo_plan_label|lower }} del {{ plan.fecha_creacion.strftime('%d/%m/%Y') }}</h3>
                         {% if plan.fecha_limite %}
                         <p class="task-deadline learner-plan-deadline">Fecha límite: <time datetime="{{ plan.fecha_limite.date().isoformat() }}">{{ plan.fecha_limite.strftime('%d/%m/%Y') }}</time></p>
                         {% else %}
@@ -165,6 +167,11 @@
                     <strong>Plan anulado</strong>
                     {% if plan.motivo_anulacion %}<p>{{ plan.motivo_anulacion }}</p>{% endif %}
                 </div>
+                {% elif plan.estado == 'pendiente' and modalidad_plan == 'presencial' %}
+                <div class="learner-plan-notice learner-plan-notice-pending" role="status">
+                    <strong>Verificación presencial / actitudinal</strong>
+                    <p>Tu instructor evaluará el cumplimiento directamente en el ambiente de formación según los compromisos acordados.</p>
+                </div>
                 {% elif plan.estado == 'pendiente' and not plan.evidencia_url %}
                 <div class="learner-plan-notice learner-plan-notice-pending" role="status">
                     <strong>Evidencia pendiente</strong>
@@ -174,7 +181,29 @@
                 <div class="learner-plan-activities">
                     <strong>Actividades y compromisos acordados</strong>
                     <p>{{ plan.actividades }}</p>
+                    {% if plan.criterios_evaluacion %}
+                    <p><strong>Criterios de evaluación:</strong> {{ plan.criterios_evaluacion }}</p>
+                    {% endif %}
                 </div>
+
+                {% if plan.acuse_aprendiz_en %}
+                <div class="learner-plan-notice" role="status">
+                    <strong>Conocimiento confirmado el {{ plan.acuse_aprendiz_en.strftime('%d/%m/%Y %H:%M') }}</strong>
+                    {% if plan.observacion_concertacion_aprendiz %}<p><strong>Tu observación:</strong> {{ plan.observacion_concertacion_aprendiz }}</p>{% endif %}
+                </div>
+                {% elif plan.estado in ('pendiente', 'requiere_ajustes', 'vencido') and not solo_lectura %}
+                <details class="entrega-form">
+                    <summary class="entrega-summary">✍️ Confirmar conocimiento o dejar observaciones (debido proceso)</summary>
+                    <form method="POST" action="{{ url_for('aprendiz.registrar_acuse_plan_aprendiz', ficha_id=ficha.id, plan_id=plan.id) }}" class="entrega-form-inner">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="form-group">
+                            <label for="acuse-obs-{{ plan.id }}">Observaciones o descargos sobre el plan (opcional)</label>
+                            <textarea id="acuse-obs-{{ plan.id }}" name="observacion_concertacion" rows="2" maxlength="2000" placeholder="Confirmo conocer las actividades y plazos, o dejo constancia de mis observaciones..."></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-outline btn-sm">Confirmar conocimiento del plan</button>
+                    </form>
+                </details>
+                {% endif %}
 
                 {% if plan.evidencia_url %}
                 <div class="task-feedback learner-plan-evidence-sent" role="status">
@@ -189,7 +218,7 @@
 
                 {% if plan.fecha_cumplimiento %}
                 <p class="text-muted">Cumplido el {{ plan.fecha_cumplimiento.strftime('%d/%m/%Y') }}.</p>
-                {% elif plan.estado in ('pendiente', 'requiere_ajustes') %}
+                {% elif plan.estado in ('pendiente', 'requiere_ajustes') and modalidad_plan == 'evidencia_digital' %}
                 <details class="entrega-form learner-plan-evidence-form" {% if plan.estado == 'requiere_ajustes' %}open{% endif %}>
                     <summary class="entrega-summary">📤 {{ 'Enviar evidencia corregida' if plan.estado == 'requiere_ajustes' else ('Reemplazar evidencia' if plan.evidencia_url else 'Enviar evidencia') }}</summary>
                     <form method="POST" action="{{ url_for('aprendiz.subir_evidencia_plan', ficha_id=ficha.id, plan_id=plan.id) }}" enctype="multipart/form-data" class="entrega-form-inner">
@@ -220,28 +249,5 @@
         {% endif %}
     </section>
 
-    {% if inasistencias_pendientes %}
-    <section class="card support-card" data-learner-tab="resumen">
-        <h2>Presentar soporte de una inasistencia</h2>
-        <p class="text-muted">Adjunta tu soporte o deja una nota para que el instructor pueda revisar el contexto.</p>
-        {% for registro in inasistencias_pendientes[:3] %}
-        <form method="POST" action="{{ url_for('aprendiz.adjuntar_soporte_inasistencia', ficha_id=ficha.id, registro_id=registro.id) }}" enctype="multipart/form-data" class="support-form">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <strong>Sesión del {{ registro.sesion.fecha.strftime('%d/%m/%Y') }}</strong>
-            {% if registro.soporte_url %}<a href="{{ url_for('aprendiz.descargar_soporte', registro_id=registro.id) }}" class="link-download">Ver soporte enviado</a>{% endif %}
-            <p class="learner-support-guidance" id="guia-inasistencia-{{ registro.id }}" role="note">Adjunta un soporte o escribe una nota; completa al menos una opción para que tu instructor pueda revisar la inasistencia.</p>
-            <div class="support-form-field">
-                <label for="soporte-inasistencia-{{ registro.id }}">Soporte de inasistencia (opcional)</label>
-                <input type="file" id="soporte-inasistencia-{{ registro.id }}" name="soporte" accept="{{ extensiones_carga }}" aria-describedby="guia-inasistencia-{{ registro.id }} formatos-inasistencia-{{ registro.id }}">
-                <small class="learner-form-help" id="formatos-inasistencia-{{ registro.id }}">Formatos admitidos: {{ extensiones_carga | upper | replace('.', '') | replace(',', ', ') }}. Para enviar una carpeta, comprímela en ZIP.</small>
-            </div>
-            <div class="support-form-field">
-                <label for="nota-inasistencia-{{ registro.id }}">Nota para tu instructor (opcional)</label>
-                <textarea id="nota-inasistencia-{{ registro.id }}" name="nota" rows="2" aria-describedby="guia-inasistencia-{{ registro.id }}" placeholder="Explica brevemente el motivo o el contexto de la inasistencia.">{{ registro.nota or '' }}</textarea>
-            </div>
-            <button type="submit" class="btn btn-sm btn-primary">Enviar para revisión</button>
-        </form>
-        {% endfor %}
-    </section>
-    {% endif %}
+    {% include 'aprendiz/panel/_justificaciones.html' %}
 

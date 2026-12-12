@@ -102,9 +102,19 @@ class ResumenGlobalTest(unittest.TestCase):
     def test_totales_de_fichas_activas(self):
         fichas = [ficha(1, 'A'), ficha(2, 'B'), ficha(3, 'C')]
         cronos = {1: dict(LECTIVA, dias_cierre_ficha=10), 2: LECTIVA, 3: {'configurado': True, 'fase': 'finalizada'}}
-        extra = {1: {'por_calificar': 2, 'alertas_activas': 1}, 2: {'por_calificar': 3}, 3: {'por_calificar': 50}}
+        extra = {
+            1: {'por_calificar': 2, 'alertas_activas': 1, 'planes_pendientes': 3, 'planes_por_revisar': 1},
+            2: {'por_calificar': 3},
+            3: {'por_calificar': 50, 'planes_pendientes': 9},
+        }
         self.assertEqual(resumen_global(fichas, cronos, extra), {
-            'activas': 2, 'por_calificar': 5, 'alertas': 1, 'cierres_proximos': 1, 'con_pendientes': 2,
+            'activas': 2,
+            'por_calificar': 5,
+            'alertas': 1,
+            'planes_abiertos': 3,
+            'planes_por_revisar': 1,
+            'cierres_proximos': 1,
+            'con_pendientes': 2,
         })
 
     def test_sin_fichas(self):

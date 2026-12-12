@@ -28,12 +28,17 @@ def contadores_seguimiento(ficha_id):
             .scalar()
             or 0
         )
+        from sqlalchemy import or_
+
         planes = int(
             db.session.query(func.count(PlanMejoramiento.id))
             .filter(
                 PlanMejoramiento.ficha_id == ficha_id,
                 PlanMejoramiento.anulado_en.is_(None),
-                PlanMejoramiento.estado.in_(('pendiente', 'requiere_ajustes', 'vencido')),
+                or_(
+                    PlanMejoramiento.estado.in_(('pendiente', 'requiere_ajustes')),
+                    (PlanMejoramiento.estado == 'vencido') & (PlanMejoramiento.remision_id.is_(None)),
+                ),
             )
             .scalar()
             or 0

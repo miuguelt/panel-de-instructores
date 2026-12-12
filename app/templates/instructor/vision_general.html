@@ -250,6 +250,16 @@
                 </div>
                 <div class="urgent-card-body">
                     <p class="urgent-desc"><strong>{{ n_alertas }}</strong> {{ 'alerta activa' if n_alertas == 1 else 'alertas activas' }} · <strong>{{ n_planes }}</strong> {{ 'plan de mejoramiento abierto' if n_planes == 1 else 'planes de mejoramiento abiertos' }}</p>
+                    {% set pg = resumen.planes_graficos if resumen.planes_graficos is defined else none %}
+                    {% if pg and pg.total %}
+                    {{ apilada(
+                        [('Por revisar', pg.conteos.por_revisar, 'info'),
+                         ('En curso / por vencer', pg.conteos.en_curso + pg.conteos.por_vencer + pg.conteos.requiere_ajustes, 'warning'),
+                         ('Vencidos', pg.conteos.vencido_sin_remitir, 'danger'),
+                         ('Cumplidos', pg.conteos.cumplido, 'success')],
+                        'Estado de planes de mejoramiento'
+                    ) }}
+                    {% endif %}
                     {% if n_planes %}
                     <ul class="urgent-list">
                         {% for plan in resumen.planes_pendientes[:2] %}

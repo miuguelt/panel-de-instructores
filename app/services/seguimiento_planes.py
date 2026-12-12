@@ -6,6 +6,12 @@ from app.models.alertas import Alerta
 from app.services.alertas import registrar_notificacion
 from app.services.debido_proceso import ETIQUETAS_FASE, FASES_PROYECTO, MAX_DIAS_PLAN, ReglaDebidoProceso
 from app.services.normativa_sena import fundamentos_de
+from app.services.planes_estrategia import (
+    MODALIDADES_CIERRE,
+    construir_resumen_graficos_planes,
+    es_plan_abierto,
+    normalizar_fecha_limite_colombia,
+)
 
 ESTADOS_PLAN = {
     'pendiente': 'Pendiente',
@@ -44,8 +50,9 @@ def devolver_evidencia_plan(plan, instructor_id, observaciones):
     return plan
 
 
-def editar_plan_mejoramiento(plan, actividades, fecha_limite, fase=None):
-    """Actualiza actividades, fecha límite (<= 20 días desde creación) y fase."""
+def editar_plan_mejoramiento(plan, actividades, fecha_limite, fase=None,
+                             criterios_evaluacion=None, modalidad_cierre=None):
+    """Actualiza actividades, fecha límite (<= 20 días desde creación), fase y criterios."""
     if not plan or plan.estado not in ('pendiente', 'requiere_ajustes'):
         raise ReglaDebidoProceso('Solo se pueden editar planes pendientes o en ajustes.')
     actividades = (actividades or '').strip()
@@ -55,6 +62,8 @@ def editar_plan_mejoramiento(plan, actividades, fecha_limite, fase=None):
         raise ReglaDebidoProceso('Indica la fecha límite del plan de mejoramiento.')
     if fase is not None and fase != '' and fase not in FASES_PROYECTO:
         raise ReglaDebidoProceso('La fase del proyecto formativo no es válida.')
+    if modalidad_cierre is not None and modalidad_cierre != '' and modalidad_cierre not in MODALIDADES_CIERRE:
+        raise ReglaDebidoProceso('La modalidad de verificación del plan no es válida.')
 
     creacion = plan.fecha_creacion.date()
     limite = fecha_limite.date() if hasattr(fecha_limite, 'date') else fecha_limite
@@ -68,8 +77,19 @@ def editar_plan_mejoramiento(plan, actividades, fecha_limite, fase=None):
         )
 
     plan.actividades = actividades
-    plan.fecha_limite = fecha_limite
+    if hasattr(fecha_limite, 'hour') and (
+        fecha_limite.hour == 0 and fecha_limite.minute == 0 and fecha_limite.second == 0
+    ):
+        plan.fecha_limite = normalizar_fecha_limite_colombia(limite)
+    elif not hasattr(fecha_limite, 'hour'):
+        plan.fecha_limite = normalizar_fecha_limite_colombia(limite)
+    else:
+        plan.fecha_limite = fecha_limite
     plan.fase = fase or None
+    if criterios_evaluacion is not None:
+        plan.criterios_evaluacion = criterios_evaluacion.strip() or None
+    if modalidad_cierre:
+        plan.modalidad_cierre = modalidad_cierre
     plan.actualizado_en = utc_now()
     registrar_notificacion(
         'aprendiz',
@@ -80,6 +100,32 @@ def editar_plan_mejoramiento(plan, actividades, fecha_limite, fase=None):
         plan.ficha_id,
         f'/aprendiz/{plan.ficha_id}/panel#seccion-planes',
     )
+    db.session.commit()
+    return plan
+
+
+def registrar_acuse_plan(plan, aprendiz_id, observacion=None):
+    """Registra la constancia de lectura/concertación y observaciones del aprendiz (Art. 50)."""
+    if not plan or plan.aprendiz_id != aprendiz_id:
+        raise ReglaDebidoProceso('Plan de mejoramiento no encontrado.')
+    if not plan.vigente or plan.estado in ('cumplido', 'anulado'):
+        raise ReglaDebidoProceso('Este plan ya fue cerrado o anulado.')
+    observacion_limpia = (observacion or '').strip() or None
+    if plan.acuse_aprendiz_en is None:
+        plan.acuse_aprendiz_en = utc_now()
+    if observacion_limpia is not None:
+        plan.observacion_concertacion_aprendiz = observacion_limpia
+    plan.actualizado_en = utc_now()
+    if plan.creado_por and observacion_limpia:
+        registrar_notificacion(
+            'instructor',
+            plan.creado_por,
+            f'{plan.aprendiz.nombre_completo} registró observaciones sobre su plan de mejoramiento.',
+            'alerta',
+            f'plan-acuse:{plan.id}:{int(plan.actualizado_en.timestamp())}',
+            plan.ficha_id,
+            f'/instructor/fichas/{plan.ficha_id}/planes-mejoramiento#plan-{plan.id}',
+        )
     db.session.commit()
     return plan
 
@@ -158,14 +204,19 @@ def remitir_plan_vencido_a_comite(plan, ficha, instructor_id):
 
 
 def resumen_planes(planes):
-    """Calcula los KPIs operativos de la pestaña Planes de mejoramiento."""
-    activos = [p for p in planes if p.estado in ('pendiente', 'requiere_ajustes', 'vencido')]
+    """Calcula los KPIs operativos y la serie gráfica de la pestaña Planes de mejoramiento."""
+    graficos = construir_resumen_graficos_planes(planes)
+    conteos = graficos['conteos']
     return {
-        'activos': len(activos),
-        'por_revisar': sum(1 for p in planes if p.estado == 'pendiente' and bool(p.evidencia_url)),
-        'requiere_ajustes': sum(1 for p in planes if p.estado == 'requiere_ajustes'),
-        'vencidos': sum(1 for p in planes if p.estado == 'vencido'),
-        'cumplidos': sum(1 for p in planes if p.estado == 'cumplido'),
-        'anuladas': sum(1 for p in planes if p.estado == 'anulado'),
+        'activos': sum(1 for p in planes if es_plan_abierto(p)),
+        'por_revisar': conteos['por_revisar'],
+        'por_vencer': conteos['por_vencer'],
+        'en_curso': conteos['en_curso'],
+        'requiere_ajustes': conteos['requiere_ajustes'],
+        'vencidos': conteos['vencido_sin_remitir'] + conteos['vencido_remitido'],
+        'vencidos_sin_remitir': conteos['vencido_sin_remitir'],
+        'cumplidos': conteos['cumplido'],
+        'anuladas': conteos['anulado'],
         'fases': ETIQUETAS_FASE,
+        'graficos': graficos,
     }

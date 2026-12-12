@@ -12,14 +12,15 @@ from app.models.tarea import Tarea
 from app.routes.aprendiz_acciones import registrar_rutas_acciones
 from app.routes.aprendiz_asistencia import registrar_ruta_asistencia_aprendiz
 from app.routes.aprendiz_descargas import (
-    _puede_descargar_archivo,
-    _resolver_archivo_subido,
+    _puede_descargar_archivo,  # noqa: F401 - reexportado para pruebas de acceso
+    _resolver_archivo_subido,  # noqa: F401 - reexportado por compatibilidad
     registrar_rutas_descargas,
 )
+from app.routes.aprendiz_justificaciones import registrar_rutas_justificaciones
 from app.services.alertas import (
     actualizar_alertas_ficha,
     crear_recordatorios_aprendiz,
-    registrar_notificacion,
+    registrar_notificacion,  # noqa: F401 - usado dinámicamente por mod_aprendiz en procesar_subida_evidencia_plan
     vencer_planes_pendientes,
 )
 from app.services.aprendiz_entregas import (
@@ -32,7 +33,7 @@ from app.services.asistencia import conteo_asistencia_aprendiz, nivel_por_faltas
 from app.services.evidencias_aprendiz import tareas_del_aprendiz
 from app.services.juicios_aprendiz import analizar_juicios, deduplicar_juicios
 from app.services.permisos import aprendiz_de_sesion, bloquear_escritura_aprendiz_inactivo
-from app.services.ranking import actualizar_participacion_ficha
+from app.services.ranking import actualizar_participacion_ficha  # noqa: F401 - usado por mod_aprendiz
 
 aprendiz_bp = Blueprint('aprendiz', __name__, template_folder='../templates/aprendiz')
 aprendiz_bp.before_request(bloquear_escritura_aprendiz_inactivo)
@@ -206,3 +207,4 @@ def subir_evidencia_plan(ficha_id, plan_id):
 registrar_rutas_descargas(aprendiz_bp)
 registrar_rutas_acciones(aprendiz_bp)
 registrar_ruta_asistencia_aprendiz(aprendiz_bp)
+registrar_rutas_justificaciones(aprendiz_bp)

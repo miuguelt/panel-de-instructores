@@ -239,6 +239,22 @@
                                         <strong>Nota de instructor:</strong> {{ falta.nota }}
                                     </div>
                                     {% endif %}
+                                    {% if falta.justificacion %}
+                                    <div class="falta-note-box">
+                                        <strong>Justificación ({{ falta.justificacion.etiqueta_estado }}):</strong> {{ falta.justificacion.etiqueta_causal }}
+                                        {% if falta.justificacion.explicacion %}<p>{{ falta.justificacion.explicacion }}</p>{% endif %}
+                                        {% if falta.justificacion.soporte_url %}
+                                        <div><a href="{{ url_for('instructor.descargar_soporte_justificacion_instructor', justificacion_id=falta.justificacion.id) }}" class="btn btn-xs btn-outline">Descargar soporte</a></div>
+                                        {% endif %}
+                                        {% if falta.justificacion.estado == 'en_revision' %}
+                                        <div class="mt-1">
+                                            <a href="{{ url_for('instructor.justificaciones', ficha_id=ficha.id, estado='en_revision') }}#justificacion-{{ falta.justificacion.id }}" class="btn btn-xs btn-primary">Aceptar o rechazar solicitud →</a>
+                                        </div>
+                                        {% elif falta.justificacion.respuesta_instructor %}
+                                        <div class="text-muted"><strong>Respuesta:</strong> {{ falta.justificacion.respuesta_instructor }}</div>
+                                        {% endif %}
+                                    </div>
+                                    {% endif %}
                                 </div>
                                 {% endfor %}
                             </div>

@@ -292,6 +292,15 @@ def guardar_asistencia(ficha_id, fecha, registros, corte_id=None, max_intentos=2
 
             db.session.commit()
             try:
+                from app.services.justificaciones import vincular_avisos_anticipados_en_sesion
+                vincular_avisos_anticipados_en_sesion(ficha_id, sesion)
+            except Exception as exc:
+                db.session.rollback()
+                import logging
+                logging.getLogger(__name__).warning(
+                    'No fue posible vincular avisos anticipados tras guardar asistencia: %s', exc
+                )
+            try:
                 from app.services.aseo import ajustar_turno_por_asistencia
                 ajustar_turno_por_asistencia(ficha_id, fecha)
                 db.session.commit()

@@ -16,17 +16,19 @@ def _con_fundamento(detalle, clave_principal, *claves_adicionales):
     return detalle
 
 
-def _registros_consolidados(registros, hoy, dias_plazo):
-    """Registros cuyo plazo para justificar ya venció.
+def _registros_consolidados(registros, hoy, dias_plazo, fechas_en_revision=None):
+    """Registros cuyo plazo para justificar ya venció y no tienen revisión oportuna pendiente.
 
     Una falta solo cuenta como injustificada cuando el aprendiz ya no puede
-    excusarla (Art. 28, par. 3, y Art. 29). Como el plazo crece con la fecha,
-    los registros consolidados son siempre un prefijo cronológico.
+    excusarla (Art. 28, par. 3, y Art. 29). Si hay una justificación oportuna
+    en revisión del instructor, el debido proceso impide consolidarla mientras
+    se decide.
     """
     from app.services.debido_proceso import fecha_limite_justificacion
+    en_revision = fechas_en_revision or set()
     return [
         (fecha, estado) for fecha, estado in registros
-        if fecha_limite_justificacion(fecha, dias_plazo) < hoy
+        if fecha not in en_revision and fecha_limite_justificacion(fecha, dias_plazo) < hoy
     ]
 
 
@@ -110,7 +112,13 @@ def _obtener_cronograma(ficha, hoy=None):
 
 def _evaluar_aprendiz(ficha, aprendiz, config, contexto, ahora, hoy, dias_plazo):
     """Evalúa las reglas del reglamento para un aprendiz y actualiza sus alertas."""
-    consolidados = _registros_consolidados(contexto.registros(aprendiz.id), hoy, dias_plazo)
+    en_revision = (
+        contexto.en_revision_oportuna_de(aprendiz.id)
+        if hasattr(contexto, 'en_revision_oportuna_de') else set()
+    )
+    consolidados = _registros_consolidados(
+        contexto.registros(aprendiz.id), hoy, dias_plazo, fechas_en_revision=en_revision,
+    )
     consecutivas = _consecutivas_injustificadas(
         aprendiz.id, ficha.id, contexto, registros=consolidados
     )

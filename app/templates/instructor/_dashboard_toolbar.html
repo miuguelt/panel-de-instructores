@@ -8,6 +8,7 @@
     <div class="viz-grid">
         {{ kpi('Entregas por calificar', resumen_hoy.por_calificar, estado=('warning' if resumen_hoy.por_calificar else 'success'), icono='inbox') }}
         {{ kpi('Alertas activas', resumen_hoy.alertas, estado=('danger' if resumen_hoy.alertas else 'success'), icono='alert-triangle') }}
+        {{ kpi('Planes abiertos', resumen_hoy.planes_abiertos|default(0), estado=('info' if resumen_hoy.planes_abiertos else 'success'), detalle=(resumen_hoy.planes_por_revisar ~ ' por revisar' if resumen_hoy.planes_por_revisar else 'en tus fichas activas'), url=url_for('instructor.planes_mejoramiento_abiertos'), icono='clipboard-list') }}
         {{ kpi('Cierres próximos', resumen_hoy.cierres_proximos, estado=('warning' if resumen_hoy.cierres_proximos else 'success'), detalle='en los próximos 45 días', icono='calendar-clock') }}
     </div>
 </section>

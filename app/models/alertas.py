@@ -245,6 +245,19 @@ class PlanMejoramiento(db.Model):
     evidencia_enviada_en = db.Column(db.DateTime, nullable=True)
     # Fase del proyecto formativo: el tope de planes es por fase (Art. 46, par. 1).
     fase = db.Column(db.String(30), nullable=True)
+    tipo = db.Column(db.String(20), nullable=False, default='academico', server_default='academico')
+    modalidad_cierre = db.Column(
+        db.String(25), nullable=False, default='evidencia_digital', server_default='evidencia_digital'
+    )
+    criterios_evaluacion = db.Column(db.Text, nullable=True)
+    motivo_excepcion_llamados = db.Column(db.Text, nullable=True)
+    llamados_vinculados_json = db.Column(db.JSON, nullable=True)
+    acuse_aprendiz_en = db.Column(db.DateTime, nullable=True)
+    observacion_concertacion_aprendiz = db.Column(db.Text, nullable=True)
+    remision_id = db.Column(
+        db.Integer, db.ForeignKey('remisiones_comite.id', ondelete='SET NULL'),
+        nullable=True, index=True,
+    )
     creado_por = db.Column(db.Integer, db.ForeignKey('instructores.id'), nullable=True)
     devuelto_en = db.Column(db.DateTime, nullable=True)
     anulado_en = db.Column(db.DateTime, nullable=True)
@@ -256,10 +269,19 @@ class PlanMejoramiento(db.Model):
     ficha = db.relationship('Ficha', backref=db.backref('planes_mejoramiento', lazy='dynamic'))
     alerta = db.relationship('Alerta', backref=db.backref('planes_mejoramiento', lazy='dynamic'))
     tarea = db.relationship('Tarea', backref=db.backref('planes_mejoramiento', lazy='dynamic'))
+    remision = db.relationship('RemisionComite', backref=db.backref('planes_mejoramiento', lazy='dynamic'))
 
     @property
     def vigente(self):
         return self.anulado_en is None and self.estado != 'anulado'
+
+    @property
+    def esta_abierto(self):
+        if not self.vigente:
+            return False
+        if self.estado in ('pendiente', 'requiere_ajustes'):
+            return True
+        return self.estado == 'vencido' and self.remision_id is None
 
 
 class LlamadoAtencion(db.Model):

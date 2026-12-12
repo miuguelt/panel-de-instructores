@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "components/_recomendacion_card.html" import render_alertas_contextuales %}
+{% from "components/_planes_graficos_card.html" import tarjeta_graficos_planes %}
 {% block title %}Planes de mejoramiento - {{ ficha.codigo }} - SENA Control{% endblock %}
 
 {% block page_css %}
@@ -14,15 +15,15 @@
 
 <div class="participation-note">
     <span aria-hidden="true"><i data-lucide="clipboard-list" class="icon-md"></i></span>
-    <p><strong>Plan de mejoramiento — Acuerdo 009 de 2024, Art. 46, num. 1, lit. b (pág. 37).</strong> Dura máximo 20 días calendario y procede después de dos llamados de atención escritos. Es un acuerdo formativo para superar dificultades antes de acudir al comité.</p>
+    <p><strong>Plan de mejoramiento — Acuerdo 009 de 2024, Art. 46 (págs. 37-38) y Art. 50.</strong> Dura máximo 20 días calendario y procede tras dos llamados de atención escritos (hasta 2 planes por fase lectiva o 1 en etapa productiva). El aprendiz conserva el derecho a conocer los compromisos, dejar observaciones y presentar evidencias.</p>
 </div>
 
 {% if resumen_planes is defined %}
 <section class="seg-kpi-grid" aria-label="Resumen de planes de mejoramiento">
     <div class="seg-kpi-card">
         <strong>{{ resumen_planes.activos }}</strong>
-        <span>Planes activos</span>
-        <small>Pendientes, en ajustes o vencidos</small>
+        <span>Planes abiertos</span>
+        <small>Pendientes, por vencer, en ajustes o vencidos sin remitir</small>
     </div>
     <div class="seg-kpi-card is-info">
         <strong>{{ resumen_planes.por_revisar }}</strong>
@@ -30,21 +31,26 @@
         <small>Con evidencia enviada por el aprendiz</small>
     </div>
     <div class="seg-kpi-card is-warning">
-        <strong>{{ resumen_planes.requiere_ajustes }}</strong>
-        <span>En ajustes / {{ resumen_planes.vencidos }} vencidos</span>
-        <small>Seguimiento prioritario</small>
+        <strong>{{ resumen_planes.por_vencer }}</strong>
+        <span>Por vencer (&le; 3 días)</span>
+        <small>{{ resumen_planes.requiere_ajustes }} en ajustes · {{ resumen_planes.vencidos_sin_remitir }} vencidos sin remitir</small>
     </div>
     <div class="seg-kpi-card is-success">
         <strong>{{ resumen_planes.cumplidos }}</strong>
         <span>Cumplidos</span>
-        <small>Cerrados con evidencia verificada</small>
+        <small>Cerrados con verificación del instructor</small>
     </div>
 </section>
 {% endif %}
 
+{{ tarjeta_graficos_planes(graficos_planes, titulo='Estado de los planes en esta ficha') }}
+
 <details class="card form-card" {% if request.args.get('aprendiz_id') or request.args.get('tarea_id') %}open{% endif %}>
     <summary><span>Crear plan de mejoramiento</span></summary>
-    <form method="POST" action="{{ url_for('seguimiento.gestionar_planes', ficha_id=ficha.id) }}">
+    <form method="POST"
+          action="{{ url_for('seguimiento.gestionar_planes', ficha_id=ficha.id) }}"
+          data-plan-create-form
+          data-diagnostico-url="{{ url_for('seguimiento.diagnostico_plan_aprendiz', ficha_id=ficha.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="seg-form-row">
             <div class="form-group">
@@ -53,6 +59,14 @@
                     <option value="">Seleccionar aprendiz...</option>
                     {% for ap in aprendices %}
                     <option value="{{ ap.id }}" {% if request.args.get('aprendiz_id')|int == ap.id %}selected{% endif %}>{{ ap.nombre_completo }} ({{ ap.documento }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="tipo_plan">Tipo de plan (Art. 46)</label>
+                <select id="tipo_plan" name="tipo" required>
+                    {% for clave, etiqueta in tipos_plan.items() %}
+                    <option value="{{ clave }}" {% if (tipo_sugerido or 'academico') == clave %}selected{% endif %}>{{ etiqueta }}</option>
                     {% endfor %}
                 </select>
             </div>
@@ -66,6 +80,55 @@
                 </select>
             </div>
         </div>
+
+        {% set dp = diagnostico_inicial %}
+        {% set dp_clase = 'is-complete' if (dp and dp.semaforo == 'completo') else ('is-danger' if (dp and dp.semaforo == 'tope_alcanzado') else 'is-warning') %}
+        <div class="seg-due-process-panel {{ dp_clase }}" data-dp-panel {% if not dp %}hidden{% endif %} role="status" aria-live="polite">
+            <div class="seg-due-process-head">
+                <strong>Semáforo de debido proceso (Art. 46)</strong>
+                <span class="seg-pill {{ 'is-success' if (dp and dp.semaforo == 'completo') else ('is-danger' if (dp and dp.semaforo == 'tope_alcanzado') else 'is-warning') }}" data-dp-badge>
+                    {% if dp %}{{ 'Listo (Art. 46)' if dp.semaforo == 'completo' else ('Tope reglamentario alcanzado' if dp.semaforo == 'tope_alcanzado' else 'Requiere motivo previo') }}{% endif %}
+                </span>
+            </div>
+            <p class="seg-inline-note" data-dp-resumen>{{ dp.resumen if dp else '' }}</p>
+            <div class="seg-due-process-checks" data-dp-checks>
+                {% if dp %}
+                <span class="seg-pill">Llamados: {{ dp.llamados_count }}/{{ dp.llamados_requeridos }}</span>
+                <span class="seg-pill">Planes en alcance: {{ dp.planes_en_alcance }}/{{ dp.tope_planes }}</span>
+                <span class="seg-pill">Descargos del aprendiz: {{ dp.descargos_registrados }}</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="seg-excepcion-box" data-dp-excepcion-box {% if not (dp and dp.requiere_motivo_excepcion) %}hidden{% endif %}>
+            <div class="form-group">
+                <label for="motivo_excepcion_llamados">Motivo de excepción por iniciar el plan sin dos llamados previos</label>
+                <textarea id="motivo_excepcion_llamados"
+                          name="motivo_excepcion_llamados"
+                          rows="2"
+                          data-dp-excepcion-input
+                          {% if dp and dp.requiere_motivo_excepcion %}required{% endif %}
+                          placeholder="Ej.: Acuerdo concertado directamente con el aprendiz tras inasistencia prolongada o solicitud voluntaria documentada..."></textarea>
+                <small class="text-muted">Salvaguarda el debido proceso (Art. 46 y Art. 50) cuando se acuerda el plan sin haber completado los 2 llamados escritos previos.</small>
+            </div>
+        </div>
+
+        <div class="seg-form-row">
+            <div class="form-group">
+                <label for="modalidad_cierre">Modalidad de verificación</label>
+                <select id="modalidad_cierre" name="modalidad_cierre" required>
+                    {% for clave, etiqueta in modalidades_cierre.items() %}
+                    <option value="{{ clave }}" {% if tipo_sugerido == 'disciplinario' and clave == 'presencial' %}selected{% endif %}>{{ etiqueta }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="fecha_limite">Fecha límite para cumplimiento</label>
+                <input type="date" id="fecha_limite" name="fecha_limite" value="{{ fecha_limite_sugerida }}" required aria-describedby="ayuda-fecha-limite">
+                <small id="ayuda-fecha-limite" class="text-muted">Máximo 20 días calendario desde hoy (vence al cierre del día en hora Colombia).</small>
+            </div>
+        </div>
+
         <div class="seg-form-row">
             <div class="form-group">
                 <label for="alerta_id">Asociar a alerta (opcional)</label>
@@ -101,13 +164,12 @@
             </div>
         </div>
         <div class="form-group">
-            <label for="fecha_limite">Fecha límite para cumplimiento</label>
-            <input type="date" id="fecha_limite" name="fecha_limite" value="{{ fecha_limite_sugerida }}" required aria-describedby="ayuda-fecha-limite">
-            <small id="ayuda-fecha-limite" class="text-muted">Máximo 20 días calendario desde hoy (Acuerdo 009 de 2024, Art. 46, num. 1, lit. b, pág. 37).</small>
-        </div>
-        <div class="form-group">
             <label for="actividades">Actividades del plan</label>
             <textarea id="actividades" name="actividades" rows="4" placeholder="Describe las actividades que el aprendiz debe realizar, los compromisos y fechas de revisión..." required>{{ actividades_sugeridas or '' }}</textarea>
+        </div>
+        <div class="form-group">
+            <label for="criterios_evaluacion">Criterios de evaluación y evidencias esperadas (opcional)</label>
+            <textarea id="criterios_evaluacion" name="criterios_evaluacion" rows="2" placeholder="Ej.: Evidencia de producto (código funcional), sustentación oral o cumplimiento puntual durante 10 sesiones..."></textarea>
         </div>
         <button type="submit" class="btn btn-primary">Crear plan de mejoramiento</button>
     </form>
@@ -137,11 +199,30 @@
     {% endif %}
 </details>
 
-{% if planes %}
+{% set lista_planes = planes_abiertos if vista_planes == 'abiertos' else (planes_cerrados if vista_planes == 'cerrados' else planes) %}
+<div class="seg-action-bar">
+    <div class="seg-view-tabs" role="navigation" aria-label="Vista de planes de mejoramiento">
+        <a href="{{ url_for('seguimiento.gestionar_planes', ficha_id=ficha.id, vista='abiertos') }}"
+           class="seg-view-tab{% if vista_planes == 'abiertos' %} is-active{% endif %}">
+            Abiertos <span class="tabular-nums">({{ planes_abiertos|length }})</span>
+        </a>
+        <a href="{{ url_for('seguimiento.gestionar_planes', ficha_id=ficha.id, vista='cerrados') }}"
+           class="seg-view-tab{% if vista_planes == 'cerrados' %} is-active{% endif %}">
+            Cerrados y remitidos <span class="tabular-nums">({{ planes_cerrados|length }})</span>
+        </a>
+        <a href="{{ url_for('seguimiento.gestionar_planes', ficha_id=ficha.id, vista='todos') }}"
+           class="seg-view-tab{% if vista_planes == 'todos' %} is-active{% endif %}">
+            Todos <span class="tabular-nums">({{ planes|length }})</span>
+        </a>
+    </div>
+    <a href="{{ url_for('instructor.planes_mejoramiento_abiertos') }}" class="btn btn-sm btn-outline">Ver abiertos en todas mis fichas</a>
+</div>
+
+{% if lista_planes %}
 <div class="seg-toolbar" data-filter-region="planes-filters">
     <div>
         <span class="eyebrow">Control de compromisos</span>
-        <h2>Planes registrados</h2>
+        <h2>{{ 'Planes abiertos' if vista_planes == 'abiertos' else ('Planes cerrados y remitidos' if vista_planes == 'cerrados' else 'Todos los planes') }}</h2>
     </div>
     <div class="seg-filters" role="search" aria-label="Filtrar planes de mejoramiento">
         <label class="sr-only" for="planes-search">Buscar plan por aprendiz o actividad</label>
@@ -150,11 +231,19 @@
         <select id="planes-status" class="form-control" data-planes-status>
             <option value="">Todos los estados</option>
             <option value="por_revisar">Por revisar (con evidencia)</option>
-            <option value="pendiente">Pendiente</option>
+            <option value="por_vencer">Por vencer (&le; 3 días)</option>
+            <option value="en_curso">En curso</option>
             <option value="requiere_ajustes">Requiere ajustes</option>
             <option value="vencido">Vencido</option>
             <option value="cumplido">Cumplido</option>
             <option value="anulado">Anulado</option>
+        </select>
+        <label class="sr-only" for="planes-tipo">Filtrar por tipo</label>
+        <select id="planes-tipo" class="form-control" data-planes-tipo>
+            <option value="">Académicos y disciplinarios</option>
+            {% for clave, etiqueta in tipos_plan.items() %}
+            <option value="{{ clave }}">{{ etiqueta }}</option>
+            {% endfor %}
         </select>
         <label class="sr-only" for="planes-fase">Filtrar por fase</label>
         <select id="planes-fase" class="form-control" data-planes-fase>
@@ -163,38 +252,57 @@
             <option value="{{ clave }}">{{ etiqueta }}</option>
             {% endfor %}
         </select>
-        <span class="followup-results-count tabular-nums" data-planes-count>{{ planes|length }} planes</span>
+        <span class="followup-results-count tabular-nums" data-planes-count>{{ lista_planes|length }} planes</span>
     </div>
 </div>
 
 <div class="plan-list followup-plan-list" data-planes-list>
-    {% for plan in planes %}
+    {% for plan in lista_planes %}
+    {% set meta = planes_meta.get(plan.id, {}) %}
     {% set por_revisar = (plan.estado == 'pendiente' and plan.evidencia_url) %}
-    {% set estado_css = 'is-success' if plan.estado == 'cumplido' else ('is-danger' if plan.estado == 'vencido' else ('is-info' if por_revisar else 'is-warning')) %}
+    {% set estado_css = 'is-' ~ (meta.get('tono') or 'warning') %}
+    {% set tipo_clave = plan.tipo or 'academico' %}
+    {% set modalidad_clave = plan.modalidad_cierre or 'evidencia_digital' %}
+    {% set vinculados = plan.llamados_vinculados_json or [] %}
     <article id="plan-{{ plan.id }}"
              class="seg-card plan-card plan-state-{{ plan.estado }} {{ estado_css }}"
              data-plan-card
              data-plan-search="{{ (plan.aprendiz.nombre_completo ~ ' ' ~ plan.aprendiz.documento ~ ' ' ~ plan.actividades ~ ' ' ~ (plan.tarea.titulo if plan.tarea else ''))|lower }}"
              data-plan-status="{{ plan.estado }}"
+             data-plan-subestado="{{ meta.get('subestado', plan.estado) }}"
              data-plan-revisar="{{ '1' if por_revisar else '0' }}"
+             data-plan-tipo="{{ tipo_clave }}"
              data-plan-fase="{{ plan.fase or '' }}">
         <div class="seg-card-head plan-card-header">
             <div>
                 <div class="seg-card-meta-row">
-                    <span class="seg-pill {{ 'is-success' if plan.estado == 'cumplido' else ('is-danger' if plan.estado == 'vencido' else ('is-info' if por_revisar else 'is-warning')) }}">
-                        {{ 'Por revisar' if por_revisar else (estados_plan.get(plan.estado, plan.estado) if estados_plan is defined else plan.estado) }}
+                    <span class="seg-pill is-{{ meta.get('tono', 'warning') }}">
+                        {{ meta.get('etiqueta') or ('Por revisar' if por_revisar else estados_plan.get(plan.estado, plan.estado)) }}
                     </span>
+                    <span class="seg-pill">{{ meta.get('tipo_etiqueta', 'Académico') }}</span>
+                    <span class="seg-pill">{{ meta.get('modalidad_etiqueta', 'Evidencia digital') }}</span>
                     {% if plan.fase %}
                     <span class="seg-pill">{{ fases_proyecto.get(plan.fase, plan.fase) }}</span>
                     {% endif %}
                     {% if plan.tarea %}
                     <span class="seg-pill is-info">Evidencia origen: {{ plan.tarea.titulo }}</span>
                     {% endif %}
+                    {% if plan.acuse_aprendiz_en %}
+                    <span class="seg-pill is-success">Acuse: {{ plan.acuse_aprendiz_en.strftime('%d/%m/%Y') }}</span>
+                    {% elif plan.vigente and plan.estado in ('pendiente', 'requiere_ajustes') %}
+                    <span class="seg-pill is-warning">Sin acuse del aprendiz</span>
+                    {% endif %}
                 </div>
                 <h3>{{ plan.aprendiz.nombre_completo }}</h3>
                 <p class="text-muted tabular-nums">
                     Creado {{ plan.fecha_creacion.strftime('%d/%m/%Y') }}
                     {% if plan.fecha_limite %} · Límite {{ plan.fecha_limite.strftime('%d/%m/%Y') }}{% endif %}
+                    {% if meta.get('abierto') and meta.get('dias_restantes') is not none %}
+                        {% if meta.dias_restantes < 0 %} · Venció hace {{ meta.dias_restantes|abs }} día{{ '' if meta.dias_restantes|abs == 1 else 's' }}
+                        {% elif meta.dias_restantes == 0 %} · Vence hoy
+                        {% else %} · Faltan {{ meta.dias_restantes }} día{{ '' if meta.dias_restantes == 1 else 's' }}
+                        {% endif %}
+                    {% endif %}
                     {% if plan.fecha_cumplimiento %} · Cumplido {{ plan.fecha_cumplimiento.strftime('%d/%m/%Y') }}{% endif %}
                 </p>
             </div>
@@ -211,11 +319,25 @@
             <p>{{ plan.actividades }}</p>
         </div>
 
+        {% if plan.criterios_evaluacion %}
+        <div class="plan-criterios-box">
+            <strong>Criterios de evaluación y evidencias esperadas:</strong> {{ plan.criterios_evaluacion }}
+        </div>
+        {% endif %}
+
+        {% if plan.observacion_concertacion_aprendiz %}
+        <div class="plan-acuse-box">
+            <strong>Observación de concertación del aprendiz:</strong> {{ plan.observacion_concertacion_aprendiz }}
+        </div>
+        {% endif %}
+
         <div class="plan-meta tabular-nums">
+            <span>Debido proceso (Art. 46): {{ vinculados|length }}/2 llamados vinculados{% if plan.motivo_excepcion_llamados %} · Excepción: {{ plan.motivo_excepcion_llamados }}{% endif %}</span>
             {% if plan.evidencia_enviada_en %}<span>Evidencia enviada: {{ plan.evidencia_enviada_en.strftime('%d/%m/%Y %H:%M') }}</span>{% endif %}
             {% if plan.devuelto_en %}<span>Devuelto para ajustes: {{ plan.devuelto_en.strftime('%d/%m/%Y') }}</span>{% endif %}
             {% if plan.observaciones_instructor %}<span>Nota del instructor: {{ plan.observaciones_instructor }}</span>{% endif %}
             {% if plan.motivo_anulacion %}<span>Motivo de anulación: {{ plan.motivo_anulacion }}</span>{% endif %}
+            {% if plan.remision_id %}<span>Vinculado a remisión #{{ plan.remision_id }}</span>{% endif %}
         </div>
 
         {% if plan.evidencia_url %}
@@ -224,20 +346,29 @@
             {% if plan.observaciones_aprendiz %}<p>{{ plan.observaciones_aprendiz }}</p>{% endif %}
             <a href="{{ url_for('instructor.descargar_evidencia_plan', plan_id=plan.id) }}" class="btn btn-sm btn-outline">⬇️ Descargar evidencia</a>
         </div>
-        {% elif plan.estado == 'pendiente' %}
-        <div class="alert alert-warning plan-evidence-missing">El aprendiz aún no ha enviado evidencia. El plan no se puede marcar como cumplido.</div>
+        {% elif plan.estado == 'pendiente' and modalidad_clave == 'evidencia_digital' %}
+        <div class="alert alert-warning plan-evidence-missing">El aprendiz aún no ha enviado evidencia digital. El plan no se puede marcar como cumplido hasta recibirla.</div>
+        {% elif plan.estado == 'pendiente' and modalidad_clave == 'presencial' %}
+        <div class="alert alert-info plan-evidence-missing">Verificación presencial / actitudinal: registra tu observación de evaluación en aula para cerrar el plan.</div>
         {% elif plan.estado == 'requiere_ajustes' %}
         <div class="alert alert-warning plan-evidence-missing">El plan fue devuelto para ajustes. Se espera una nueva carga de evidencia por parte del aprendiz.</div>
         {% endif %}
 
         {% if plan.estado in ('pendiente', 'requiere_ajustes', 'vencido') %}
         <div class="plan-actions seg-action-bar">
-            {% if plan.estado == 'pendiente' %}
+            {% if plan.estado == 'pendiente' or (plan.estado == 'requiere_ajustes' and modalidad_clave == 'presencial') %}
             <form method="POST" action="{{ url_for('seguimiento.cumplir_plan', ficha_id=ficha.id, plan_id=plan.id) }}" class="seg-action-group">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <label for="plan-nota-{{ plan.id }}" class="sr-only">Observación del instructor</label>
-                <input id="plan-nota-{{ plan.id }}" type="text" name="observaciones_instructor" placeholder="Observación de cierre (opcional)">
-                <button type="submit" class="btn btn-sm btn-primary" {% if not plan.evidencia_url %}disabled title="Espera la evidencia del aprendiz"{% endif %}>Marcar como cumplido</button>
+                <input id="plan-nota-{{ plan.id }}"
+                       type="text"
+                       name="observaciones_instructor"
+                       {% if modalidad_clave == 'presencial' %}required placeholder="Observación de verificación presencial (obligatoria)"{% else %}placeholder="Observación de cierre (opcional)"{% endif %}>
+                <button type="submit"
+                        class="btn btn-sm btn-primary"
+                        {% if modalidad_clave == 'evidencia_digital' and not plan.evidencia_url %}disabled title="Espera la evidencia digital del aprendiz"{% endif %}>
+                    Marcar como cumplido
+                </button>
             </form>
             {% endif %}
 
@@ -257,7 +388,9 @@
                         data-modal-aprendiz="{{ plan.aprendiz.nombre_completo }}"
                         data-modal-actividades="{{ plan.actividades|e }}"
                         data-modal-fecha="{{ plan.fecha_limite.strftime('%Y-%m-%d') if plan.fecha_limite else '' }}"
-                        data-modal-fase="{{ plan.fase or '' }}">
+                        data-modal-fase="{{ plan.fase or '' }}"
+                        data-modal-criterios="{{ (plan.criterios_evaluacion or '')|e }}"
+                        data-modal-modalidad="{{ modalidad_clave }}">
                     Editar plan
                 </button>
                 <button type="button" class="btn btn-sm btn-outline"
@@ -267,13 +400,15 @@
                     Anular plan
                 </button>
                 {% endif %}
-                {% if plan.estado == 'vencido' %}
+                {% if plan.estado == 'vencido' and not plan.remision_id %}
                 <form method="POST" action="{{ url_for('seguimiento.remitir_plan_comite', ficha_id=ficha.id, plan_id=plan.id) }}"
                       data-confirm="¿Remitir el incumplimiento de este plan vencido al Comité de Evaluación y Seguimiento?"
                       data-confirm-title="Remitir a comité" data-confirm-label="Remitir a comité" data-confirm-intent="warning">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn btn-sm btn-warning">Remitir incumplimiento a comité</button>
                 </form>
+                {% elif plan.remision_id %}
+                <a href="{{ url_for('comite_remision.remision', remision_id=plan.remision_id) }}" class="btn btn-sm btn-outline">Ver remisión en comité</a>
                 {% endif %}
             </div>
         </div>
@@ -284,13 +419,13 @@
 <div class="empty-state" data-planes-empty hidden>
     <div class="empty-icon">🔎</div>
     <h3>No hay planes que coincidan</h3>
-    <p>Prueba cambiando el texto de búsqueda, el estado o la fase.</p>
+    <p>Prueba cambiando el texto de búsqueda, el estado, el tipo o la fase.</p>
 </div>
 {% else %}
 <div class="empty-state followup-plan-empty">
     <div class="empty-icon">📋</div>
-    <h3>Todavía no hay planes de mejoramiento</h3>
-    <p>Crea un plan cuando un aprendiz acumule incumplimientos académicos. El plan es el paso previo al comité según el Acuerdo 009 de 2024, Art. 46, num. 1 (págs. 37-38).</p>
+    <h3>{{ 'No hay planes abiertos en esta ficha' if vista_planes == 'abiertos' else 'No hay planes en esta vista' }}</h3>
+    <p>Crea un plan cuando un aprendiz acumule incumplimientos académicos o disciplinarios. El plan es el paso previo al comité según el Acuerdo 009 de 2024, Art. 46 (págs. 37-38).</p>
 </div>
 {% endif %}
 
@@ -345,10 +480,22 @@
                             {% endfor %}
                         </select>
                     </div>
+                    <div class="form-group">
+                        <label for="editar-plan-modalidad">Verificación</label>
+                        <select id="editar-plan-modalidad" name="modalidad_cierre">
+                            {% for clave, etiqueta in modalidades_cierre.items() %}
+                            <option value="{{ clave }}">{{ etiqueta }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label for="editar-plan-actividades">Actividades acordadas</label>
                     <textarea id="editar-plan-actividades" name="actividades" rows="4" required></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="editar-plan-criterios">Criterios de evaluación (opcional)</label>
+                    <textarea id="editar-plan-criterios" name="criterios_evaluacion" rows="2"></textarea>
                 </div>
             </div>
             <footer class="app-modal-footer">
@@ -386,6 +533,9 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/seguimiento_pestanas.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/seguimiento.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/planes_panel.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/planes_graficos.js') }}" defer></script>
 {% endblock %}

@@ -106,9 +106,13 @@ function poblarModalDesdeBoton(dialog, trigger) {
         const actividades = form.querySelector('[name="actividades"]');
         const fecha = form.querySelector('[name="fecha_limite"]');
         const fase = form.querySelector('[name="fase"]');
+        const criterios = form.querySelector('[name="criterios_evaluacion"]');
+        const modalidad = form.querySelector('[name="modalidad_cierre"]');
         if (actividades) actividades.value = trigger.dataset.modalActividades || '';
         if (fecha) fecha.value = trigger.dataset.modalFecha || '';
         if (fase) fase.value = trigger.dataset.modalFase || '';
+        if (criterios) criterios.value = trigger.dataset.modalCriterios || '';
+        if (modalidad) modalidad.value = trigger.dataset.modalModalidad || 'evidencia_digital';
     }
     if (dialog.id === 'modal-radicar-comite' && form) {
         const informe = form.querySelector('[name="fecha_informe_comite"]');

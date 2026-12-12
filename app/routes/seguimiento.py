@@ -1,11 +1,10 @@
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from xml.sax.saxutils import escape
 import io
 
 from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, send_file, url_for, make_response
 from flask_login import current_user, login_required
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import joinedload
 
 from app import db
 from app.models.alertas import (
@@ -16,15 +15,13 @@ from app.models.alertas import (
 )
 from app.models.aprendiz import Aprendiz
 from app.models.ficha import Ficha
-from app.models.observador import TIPO_NEGATIVA, TIPO_POSITIVA, NotaObservador
-from app.models.tarea import Tarea
+from app.models.observador import NotaObservador
 from app.routes.auth import _destino_interno
+from app.routes.seguimiento_planes_rutas import registrar_rutas_planes
 from app.services.alertas import (
     ContextoFicha,
     actualizar_alertas_ficha,
     asegurar_resumen_semanal,
-    crear_plan_mejoramiento,
-    cumplir_plan_mejoramiento,
     obtener_casos,
     obtener_config_comite,
     obtener_indicadores_caso,
@@ -47,15 +44,6 @@ from app.services.seguimiento_casos import (
     reabrir_alerta,
     ruta_debido_proceso,
 )
-from app.services.seguimiento_planes import (
-    ESTADOS_PLAN,
-    anular_plan_mejoramiento,
-    devolver_evidencia_plan,
-    editar_plan_mejoramiento,
-    remitir_plan_vencido_a_comite,
-    resumen_planes,
-)
-from app.services.seguimiento_planes_pdf import generar_constancia_plan_pdf
 
 
 seguimiento_bp = Blueprint('seguimiento', __name__, template_folder='../templates/instructor')
@@ -415,242 +403,7 @@ def escalar_alerta(ficha_id, alerta_id):
     return abrir_expediente_comite(ficha, alerta.aprendiz, 'El caso quedó escalado')
 
 
-@seguimiento_bp.route('/fichas/<int:ficha_id>/planes-mejoramiento', methods=['GET', 'POST'])
-@login_required
-def gestionar_planes(ficha_id):
-    ficha = _ficha_autorizada(ficha_id)
-    if not ficha:
-        flash('Ficha no encontrada.', 'error')
-        return redirect(url_for('instructor.fichas'))
-    if request.method == 'POST':
-        destino_next = _destino_interno(request.form.get('next'))
-        aprendiz_id = request.form.get('aprendiz_id', type=int)
-        actividades = request.form.get('actividades', '').strip()
-        fecha_limite_str = request.form.get('fecha_limite', '').strip()
-        alerta_id = request.form.get('alerta_id', type=int)
-        tarea_id = request.form.get('tarea_id', type=int)
-        if not aprendiz_id or not actividades:
-            flash('Debes seleccionar un aprendiz y describir las actividades.', 'error')
-            return redirect(destino_next or url_for('seguimiento.gestionar_planes', ficha_id=ficha_id))
-        aprendiz = db.session.get(Aprendiz, aprendiz_id)
-        if not aprendiz or aprendiz.ficha_id != ficha_id:
-            flash('El aprendiz seleccionado no pertenece a esta ficha.', 'error')
-            return redirect(destino_next or url_for('seguimiento.gestionar_planes', ficha_id=ficha_id))
-        if alerta_id:
-            alerta = db.session.get(Alerta, alerta_id)
-            if not alerta or alerta.ficha_id != ficha_id or (
-                alerta.aprendiz_id and alerta.aprendiz_id != aprendiz_id
-            ):
-                flash('La alerta seleccionada no pertenece al aprendiz ni a la ficha.', 'error')
-                return redirect(destino_next or url_for('seguimiento.gestionar_planes', ficha_id=ficha_id))
-        if tarea_id:
-            tarea = db.session.get(Tarea, tarea_id)
-            if not tarea or tarea.ficha_id != ficha_id:
-                flash('La tarea seleccionada no pertenece a esta ficha.', 'error')
-                return redirect(destino_next or url_for('seguimiento.gestionar_planes', ficha_id=ficha_id))
-        fecha_limite = None
-        if fecha_limite_str:
-            try:
-                fecha_limite = datetime.strptime(fecha_limite_str, '%Y-%m-%d')
-            except ValueError:
-                flash('Fecha límite no válida.', 'error')
-                return redirect(destino_next or url_for('seguimiento.gestionar_planes', ficha_id=ficha_id))
-        try:
-            plan = crear_plan_mejoramiento(
-                aprendiz_id, ficha_id, current_user.id, actividades, fecha_limite, alerta_id,
-                tarea_id=tarea_id, fase=request.form.get('fase') or None,
-            )
-        except ValueError as error:
-            db.session.rollback()
-            flash(str(error), 'error')
-            return redirect(destino_next or url_for('seguimiento.gestionar_planes', ficha_id=ficha_id))
-        for advertencia in getattr(plan, 'advertencias', []):
-            flash(advertencia, 'warning')
-        flash('Plan de mejoramiento creado. El aprendiz recibirá una notificación.', 'success')
-        return redirect(destino_next or url_for('seguimiento.casos_seguimiento', ficha_id=ficha_id))
-    vencer_planes_pendientes(ficha_id=ficha_id)
-    planes = PlanMejoramiento.query.filter_by(ficha_id=ficha_id).order_by(
-        PlanMejoramiento.fecha_creacion.desc()
-    ).all()
-    aprendices = sorted(
-        (ap for ap in (ficha.aprendices if ficha else []) if ap.en_formacion),
-        key=lambda ap: ap.nombre_completo.lower(),
-    )
-    casos_activos = [
-        {'aprendiz': alertas[0].aprendiz, 'alertas': alertas}
-        for alertas in obtener_casos(ficha_id)
-        if alertas and alertas[0].aprendiz
-    ]
-    fecha_limite_sugerida = (datetime.utcnow().date() + timedelta(days=15)).isoformat()
-    tareas_ficha = Tarea.query.filter_by(ficha_id=ficha_id).order_by(Tarea.fecha_limite.desc()).all()
-    aprendiz_preseleccionado = request.args.get('aprendiz_id', type=int)
-    tarea_preseleccionada_id = request.args.get('tarea_id', type=int)
-    nota_id = request.args.get('nota_id', type=int)
-    tarea_preseleccionada = Tarea.query.filter_by(
-        id=tarea_preseleccionada_id, ficha_id=ficha_id,
-    ).first() if tarea_preseleccionada_id else None
-    actividades_sugeridas = ''
-    if tarea_preseleccionada:
-        actividades_sugeridas = (
-            f'Desarrollar y presentar la evidencia correspondiente a la actividad "{tarea_preseleccionada.titulo}". '
-            'Demostrar el logro del resultado de aprendizaje asociado conforme a los criterios de evaluación.'
-        )
-    elif nota_id and aprendiz_preseleccionado:
-        nota_origen = db.session.get(NotaObservador, nota_id)
-        if nota_origen and nota_origen.ficha_id == ficha_id and nota_origen.aprendiz_id == aprendiz_preseleccionado:
-            actividades_sugeridas = (
-                f'Plan de mejoramiento derivado de la observación del {nota_origen.fecha:%d/%m/%Y} '
-                f'({nota_origen.etiqueta_categoria}): {nota_origen.descripcion}'
-            )
-    notas_observador = []
-    if aprendiz_preseleccionado:
-        notas_observador = (
-            NotaObservador.query
-            .options(joinedload(NotaObservador.autor))
-            .filter_by(ficha_id=ficha_id, aprendiz_id=aprendiz_preseleccionado)
-            .filter(NotaObservador.tipo.in_((TIPO_NEGATIVA, TIPO_POSITIVA)))
-            .order_by(NotaObservador.fecha.desc(), NotaObservador.id.desc())
-            .all()
-        )
-    return render_template('planes_mejoramiento.html', ficha=ficha, planes=planes,
-                           aprendices=aprendices, casos_activos=casos_activos,
-                           tareas_ficha=tareas_ficha,
-                           tarea_preseleccionada=tarea_preseleccionada,
-                           actividades_sugeridas=actividades_sugeridas,
-                           notas_observador=notas_observador,
-                           aprendiz_preseleccionado=aprendiz_preseleccionado,
-                           fecha_limite_sugerida=fecha_limite_sugerida,
-                           resumen_planes=resumen_planes(planes),
-                           estados_plan=ESTADOS_PLAN,
-                           fases_proyecto=ETIQUETAS_FASE)
-
-
-@seguimiento_bp.route('/fichas/<int:ficha_id>/planes/<int:plan_id>/cumplir', methods=['POST'])
-@login_required
-def cumplir_plan(ficha_id, plan_id):
-    ficha = _ficha_autorizada(ficha_id)
-    if not ficha:
-        flash('Ficha no encontrada.', 'error')
-        return redirect(url_for('instructor.fichas'))
-    plan_existente = db.session.get(PlanMejoramiento, plan_id)
-    if not plan_existente or plan_existente.ficha_id != ficha_id:
-        flash('Plan no encontrado para esta ficha.', 'error')
-        return redirect(url_for('seguimiento.gestionar_planes', ficha_id=ficha_id))
-    if plan_existente.estado == 'pendiente' and not plan_existente.evidencia_url:
-        flash('El aprendiz aún no ha enviado evidencia. Revísala antes de marcar el plan como cumplido.', 'warning')
-        return redirect(f"{url_for('seguimiento.gestionar_planes', ficha_id=ficha_id)}#plan-{plan_id}")
-    if request.form.get('observaciones_instructor', '').strip():
-        plan_existente.observaciones_instructor = request.form['observaciones_instructor'].strip()
-        db.session.commit()
-    plan = cumplir_plan_mejoramiento(plan_id)
-    if plan:
-        flash('Plan de mejoramiento marcado como cumplido.', 'success')
-    else:
-        flash('Plan no encontrado o ya fue cerrado.', 'error')
-    return redirect(f"{url_for('seguimiento.gestionar_planes', ficha_id=ficha_id)}#plan-{plan_id}")
-
-
-@seguimiento_bp.route('/fichas/<int:ficha_id>/planes/<int:plan_id>/devolver', methods=['POST'])
-@login_required
-def devolver_plan(ficha_id, plan_id):
-    ficha = _ficha_autorizada(ficha_id)
-    plan = db.session.get(PlanMejoramiento, plan_id)
-    if not ficha or not plan or plan.ficha_id != ficha_id:
-        flash('Plan no encontrado para esta ficha.', 'error')
-        return redirect(url_for('instructor.fichas'))
-    try:
-        devolver_evidencia_plan(plan, current_user.id, request.form.get('observaciones_instructor'))
-    except ReglaDebidoProceso as error:
-        db.session.rollback()
-        flash(str(error), 'error')
-    else:
-        flash('Evidencia devuelta al aprendiz con tus observaciones para ajuste.', 'success')
-    return redirect(f"{url_for('seguimiento.gestionar_planes', ficha_id=ficha_id)}#plan-{plan.id}")
-
-
-@seguimiento_bp.route('/fichas/<int:ficha_id>/planes/<int:plan_id>/editar', methods=['POST'])
-@login_required
-def editar_plan(ficha_id, plan_id):
-    ficha = _ficha_autorizada(ficha_id)
-    plan = db.session.get(PlanMejoramiento, plan_id)
-    if not ficha or not plan or plan.ficha_id != ficha_id:
-        flash('Plan no encontrado para esta ficha.', 'error')
-        return redirect(url_for('instructor.fichas'))
-    fecha_limite_str = (request.form.get('fecha_limite') or '').strip()
-    try:
-        fecha_limite = datetime.strptime(fecha_limite_str, '%Y-%m-%d') if fecha_limite_str else None
-    except ValueError:
-        flash('Fecha límite no válida.', 'error')
-        return redirect(f"{url_for('seguimiento.gestionar_planes', ficha_id=ficha_id)}#plan-{plan.id}")
-    try:
-        editar_plan_mejoramiento(
-            plan,
-            request.form.get('actividades'),
-            fecha_limite,
-            fase=request.form.get('fase') or None,
-        )
-    except ReglaDebidoProceso as error:
-        db.session.rollback()
-        flash(str(error), 'error')
-    else:
-        flash('Plan de mejoramiento actualizado.', 'success')
-    return redirect(f"{url_for('seguimiento.gestionar_planes', ficha_id=ficha_id)}#plan-{plan.id}")
-
-
-@seguimiento_bp.route('/fichas/<int:ficha_id>/planes/<int:plan_id>/anular', methods=['POST'])
-@login_required
-def anular_plan(ficha_id, plan_id):
-    ficha = _ficha_autorizada(ficha_id)
-    plan = db.session.get(PlanMejoramiento, plan_id)
-    if not ficha or not plan or plan.ficha_id != ficha_id:
-        flash('Plan no encontrado para esta ficha.', 'error')
-        return redirect(url_for('instructor.fichas'))
-    try:
-        anular_plan_mejoramiento(plan, current_user.id, request.form.get('motivo'))
-    except ReglaDebidoProceso as error:
-        db.session.rollback()
-        flash(str(error), 'error')
-    else:
-        flash('Plan de mejoramiento anulado. Se conserva en el expediente fuera del tope.', 'success')
-    return redirect(f"{url_for('seguimiento.gestionar_planes', ficha_id=ficha_id)}#plan-{plan.id}")
-
-
-@seguimiento_bp.route('/fichas/<int:ficha_id>/planes/<int:plan_id>/remitir-comite', methods=['POST'])
-@login_required
-def remitir_plan_comite(ficha_id, plan_id):
-    ficha = _ficha_autorizada(ficha_id)
-    plan = db.session.get(PlanMejoramiento, plan_id)
-    if not ficha or not plan or plan.ficha_id != ficha_id:
-        flash('Plan no encontrado para esta ficha.', 'error')
-        return redirect(url_for('instructor.fichas'))
-    try:
-        remitir_plan_vencido_a_comite(plan, ficha, current_user.id)
-    except ReglaDebidoProceso as error:
-        db.session.rollback()
-        flash(str(error), 'error')
-        return redirect(f"{url_for('seguimiento.gestionar_planes', ficha_id=ficha_id)}#plan-{plan.id}")
-    from app.routes.comite_remisiones_expediente import abrir_expediente_comite
-    return abrir_expediente_comite(ficha, plan.aprendiz, 'Incumplimiento del plan remitido a comité')
-
-
-@seguimiento_bp.route('/fichas/<int:ficha_id>/planes/<int:plan_id>/constancia.pdf')
-@login_required
-def descargar_constancia_plan(ficha_id, plan_id):
-    ficha = _ficha_autorizada(ficha_id)
-    plan = db.session.get(PlanMejoramiento, plan_id)
-    if not ficha or not plan or plan.ficha_id != ficha_id:
-        flash('Plan no encontrado para esta ficha.', 'error')
-        return redirect(url_for('instructor.fichas'))
-    llamados_previos = LlamadoAtencion.query.filter_by(
-        ficha_id=ficha_id, aprendiz_id=plan.aprendiz_id
-    ).filter(LlamadoAtencion.anulado_en.is_(None)).all()
-    pdf = generar_constancia_plan_pdf(ficha, plan, llamados_previos=llamados_previos)
-    return send_file(
-        pdf,
-        mimetype='application/pdf',
-        as_attachment=True,
-        download_name=f'plan_mejoramiento_{ficha.codigo}_{plan.aprendiz.documento}_{plan.id}.pdf',
-    )
+registrar_rutas_planes(seguimiento_bp, _ficha_autorizada)
 
 
 @seguimiento_bp.route('/fichas/<int:ficha_id>/alertas/auto-evaluar', methods=['POST'])
@@ -918,13 +671,13 @@ def gestionar_suscripcion_push_aprendiz(ficha_id):
         if not retirar_suscripcion(aprendiz, ficha_id, endpoint):
             return jsonify({'error': 'No se encontró una suscripción de esta sesión.'}), 404
         return jsonify({'ok': True, 'mensaje': 'Los avisos del navegador quedaron desactivados.'})
-    except PermissionError as error:
+    except PermissionError:
         db.session.rollback()
         return jsonify({'error': 'Esta suscripción ya está vinculada a otra sesión.'}), 409
-    except ValueError as error:
+    except ValueError:
         db.session.rollback()
         return jsonify({'error': 'Los datos de la suscripción no son válidos.'}), 400
-    except RuntimeError as error:
+    except RuntimeError:
         db.session.rollback()
         return jsonify({'error': 'Los avisos del navegador todavía no están habilitados.'}), 503
     except SQLAlchemyError:

@@ -25,6 +25,7 @@ ADJUNTOS = {
     'instructor.materiales': {'archivo'}, 'instructor.tareas': {'material_apoyo'},
     'instructor.editar_tarea': {'material_apoyo'},
     'aprendiz.adjuntar_soporte_inasistencia': {'soporte'},
+    'aprendiz.avisar_inasistencia_programada': {'soporte'},
     'aprendiz.subir_evidencia': {'archivo_evidencia'},
     'aprendiz.subir_evidencia_plan': {'archivo_evidencia_plan'},
 }
@@ -78,6 +79,8 @@ def autorizar(destino, campo):
         plan = db.session.get(PlanMejoramiento, argumentos['plan_id'])
         if not plan or plan.ficha_id != ficha_id or plan.aprendiz_id != aprendiz.id or plan.estado != 'pendiente':
             raise ErrorCarga('actividad_no_disponible', 'Este plan ya no recibe evidencias.', 403)
+    elif endpoint == 'aprendiz.avisar_inasistencia_programada':
+        pass
     else:
         registro = db.session.get(RegistroAsistencia, argumentos['registro_id'])
         if not registro or registro.aprendiz_id != aprendiz.id or registro.sesion.ficha_id != ficha_id:

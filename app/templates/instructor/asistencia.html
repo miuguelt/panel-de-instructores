@@ -11,6 +11,11 @@
     <div class="page-title-cluster">
         <h1><i data-lucide="clipboard-check" class="icon-lg" aria-hidden="true"></i> Asistencia</h1>
     </div>
+    <div class="page-header-actions">
+        <a href="{{ url_for('instructor.justificaciones', ficha_id=ficha.id) }}" class="btn btn-sm {{ 'btn-primary' if justificaciones_pendientes_count else 'btn-outline' }}">
+            <i data-lucide="file-check-2" class="icon-sm" aria-hidden="true"></i> Justificaciones{% if justificaciones_pendientes_count %} <span class="badge badge-danger">{{ justificaciones_pendientes_count }}</span>{% endif %}
+        </a>
+    </div>
 </div>
 
 {{ render_alertas_contextuales(ficha.id, 'asistencia_comite') }}
@@ -106,6 +111,12 @@
                             hx-target="#modal-container" hx-trigger="click"
                             aria-label="Ver detalles y novedades de {{ ap.nombre }} {{ ap.apellidos }}">{{ ap.nombre }} {{ ap.apellidos }}</button>
                     <span class="badge badge-{{ ap.estado|tono_estado }} estado-mini">{{ ap.estado|etiqueta_estado }}</span>
+                    {% set just_sesion = justificaciones_sesion_map.get(ap.id) if justificaciones_sesion_map is defined else none %}
+                    {% if just_sesion %}
+                    <a href="{{ url_for('instructor.justificaciones', ficha_id=ficha.id, estado=just_sesion.estado if just_sesion.estado in ('en_revision', 'aprobada', 'cerrada_vencida') else 'todas') }}" class="badge badge-{{ 'warning' if just_sesion.estado == 'en_revision' else ('success' if just_sesion.estado == 'aprobada' else 'secondary') }} estado-mini" title="Revisar solicitud de justificación">
+                        {{ 'Justificación en revisión' if just_sesion.estado == 'en_revision' else just_sesion.etiqueta_estado }}
+                    </a>
+                    {% endif %}
                     {% if stats.faltas_no_justificadas >= 3 %}
                     <span class="racha-alerta" title="Atención: acumula {{ stats.faltas_no_justificadas }} faltas no justificadas"><i data-lucide="alert-triangle" class="icon-sm" aria-hidden="true"></i> {{ stats.faltas_no_justificadas }} faltas</span>
                     {% endif %}

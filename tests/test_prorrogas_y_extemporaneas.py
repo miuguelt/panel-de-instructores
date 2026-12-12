@@ -262,6 +262,7 @@ class ProrrogasYExtemporaneasTestCase(unittest.TestCase):
                 'tarea_id': self.tarea.id,
                 'actividades': f'Completar y entregar la evidencia de {self.tarea.titulo}',
                 'fecha_limite': (date.today() + timedelta(days=10)).isoformat(),
+                'motivo_excepcion_llamados': 'Actividad clave concertada para nivelación inmediata.',
             },
             follow_redirects=True,
         )

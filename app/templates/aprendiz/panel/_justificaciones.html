@@ -1,0 +1,222 @@
+{#- Gestión de justificaciones de inasistencia, aviso anticipado y semáforo Art. 30 (Acuerdo 009 de 2024). -#}
+<section class="card justif-card" id="seccion-justificaciones" aria-labelledby="titulo-justificaciones" data-learner-tab="resumen">
+    <div class="justif-header">
+        <div>
+            <span class="eyebrow">Reglamento del Aprendiz · Acuerdo 009 de 2024 (Art. 28, 29 y 30)</span>
+            <h2 id="titulo-justificaciones">Justificación de inasistencias</h2>
+            <p class="text-muted devbrain-prose">
+                Tienes hasta <strong>{{ dias_plazo_justificacion }} días hábiles</strong> siguientes a una inasistencia no programada para justificarla con soporte o explicación escrita. Tu instructor revisará cada solicitud para aceptarla o rechazarla.
+            </p>
+        </div>
+        <div class="justif-header-actions">
+            <a href="{{ url_for('aprendiz.reglamento_aprendiz', ficha_id=ficha.id) }}" class="btn btn-sm btn-outline justif-btn-touch">
+                <i data-lucide="book-open" class="icon-sm" aria-hidden="true"></i> Conoce tu Reglamento
+            </a>
+        </div>
+    </div>
+
+    {% if semaforo_desercion %}
+    <div class="justif-semaforo justif-semaforo--{{ semaforo_desercion.nivel }}" role="region" aria-label="Semáforo preventivo de deserción (Artículo 30)">
+        <div class="justif-semaforo-top">
+            <strong>{{ semaforo_desercion.titulo }}</strong>
+            <span class="badge badge-{{ 'danger' if semaforo_desercion.nivel == 'rojo' else ('warning' if semaforo_desercion.nivel == 'amarillo' else 'success') }}">
+                Art. 30, num. 1, lit. a
+            </span>
+        </div>
+        <div class="justif-semaforo-metrics">
+            <div class="justif-metric-pill">
+                <strong>{{ semaforo_desercion.consecutivas }} de {{ semaforo_desercion.umbral_consecutivas }}</strong>
+                <span>Faltas continuas consolidadas</span>
+            </div>
+            <div class="justif-metric-pill">
+                <strong>{{ semaforo_desercion.acumuladas }} de {{ semaforo_desercion.umbral_acumuladas }}</strong>
+                <span>Faltas acumuladas en el proceso</span>
+            </div>
+            <div class="justif-metric-pill">
+                <strong>{{ semaforo_desercion.en_ventana_justificacion }}</strong>
+                <span>Falta{{ '' if semaforo_desercion.en_ventana_justificacion == 1 else 's' }} en plazo para justificar</span>
+            </div>
+            <div class="justif-metric-pill">
+                <strong>{{ semaforo_desercion.en_revision_oportuna }}</strong>
+                <span>Solicitud{{ '' if semaforo_desercion.en_revision_oportuna == 1 else 'es' }} en revisión</span>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if justificaciones_por_radicar and not solo_lectura %}
+    <div class="justif-item-list">
+        {% for item in justificaciones_por_radicar %}
+        {% set registro = item.registro %}
+        {% set ventana = item.ventana %}
+        {% set just = item.justificacion %}
+        <article class="justif-item">
+            <div class="justif-item-head">
+                <div>
+                    <strong>Sesión del {{ item.fecha.strftime('%d/%m/%Y') }}</strong>
+                    <div class="text-muted">{{ ventana.etiqueta_plazo }}</div>
+                </div>
+                <div class="justif-badges">
+                    {% if item.es_subsanacion %}
+                    <span class="badge badge-warning">Rechazada — Subsanación disponible</span>
+                    {% elif item.requiere_extemporanea %}
+                    <span class="badge badge-danger">Plazo vencido (solo extemporánea)</span>
+                    {% elif ventana.estado_plazo == 'ultimo_dia' %}
+                    <span class="badge badge-warning">Último día hábil</span>
+                    {% else %}
+                    <span class="badge badge-info">Dentro del plazo</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if just and just.respuesta_instructor %}
+            <div class="justif-respuesta-box justif-respuesta-box--rechazo" role="note">
+                <strong>Motivo del rechazo anterior:</strong> {{ just.respuesta_instructor }}
+                <p class="text-muted">Puedes corregir o ampliar tu soporte mientras siga vigente el plazo de {{ dias_plazo_justificacion }} días hábiles.</p>
+            </div>
+            {% endif %}
+
+            {% if item.requiere_extemporanea %}
+            <div class="alert alert-warning" role="note">
+                El plazo reglamentario de {{ dias_plazo_justificacion }} días hábiles venció el {{ ventana.fecha_limite.strftime('%d/%m/%Y') }}. Solo radica si existió fuerza mayor comprobable; la falta sigue contando hasta que tu instructor decida.
+            </div>
+            {% endif %}
+
+            <form method="POST" action="{{ url_for('aprendiz.adjuntar_soporte_inasistencia', ficha_id=ficha.id, registro_id=registro.id) }}" enctype="multipart/form-data" class="support-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="formulario_reglamento" value="1">
+
+                <div class="justif-form-grid">
+                    <div class="support-form-field">
+                        <label for="causal-inasistencia-{{ registro.id }}">Causal de la inasistencia</label>
+                        <select id="causal-inasistencia-{{ registro.id }}" name="causal" class="form-control" required>
+                            {% for valor, etiqueta in causales_justificadas %}
+                            <option value="{{ valor }}" {% if just and just.causal == valor %}selected{% endif %}>{{ etiqueta }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="support-form-field">
+                        <label for="soporte-inasistencia-{{ registro.id }}">Soporte documental (opcional si explicas)</label>
+                        <input type="file" id="soporte-inasistencia-{{ registro.id }}" name="soporte" accept="{{ extensiones_carga }}" aria-describedby="formatos-inasistencia-{{ registro.id }}">
+                        <small class="learner-form-help" id="formatos-inasistencia-{{ registro.id }}">Formatos admitidos: {{ extensiones_carga | upper | replace('.', '') | replace(',', ', ') }}.</small>
+                        {% if just and just.soporte_url %}
+                        <a href="{{ url_for('aprendiz.descargar_soporte_justificacion', ficha_id=ficha.id, justificacion_id=just.id) }}" class="link-download">Ver soporte anterior</a>
+                        {% elif registro.soporte_url %}
+                        <a href="{{ url_for('aprendiz.descargar_soporte', registro_id=registro.id) }}" class="link-download">Ver soporte anterior</a>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="support-form-field">
+                    <label for="explicacion-inasistencia-{{ registro.id }}">Explicación para tu instructor (opcional si adjuntas soporte)</label>
+                    <textarea id="explicacion-inasistencia-{{ registro.id }}" name="explicacion" rows="3" maxlength="2000" placeholder="Describe con claridad qué ocurrió y cómo se relaciona con el soporte o motivo de tu ausencia.">{{ (just.explicacion if just else registro.nota) or '' }}</textarea>
+                </div>
+
+                <label class="justif-veracidad" for="veracidad-inasistencia-{{ registro.id }}">
+                    <input type="checkbox" id="veracidad-inasistencia-{{ registro.id }}" name="declara_veracidad" value="1" required>
+                    <span>Declaro que la información y los soportes aportados son veraces y auténticos (Acuerdo 009 de 2024, Art. 8 num. 23 y Art. 9 num. 1-4).</span>
+                </label>
+
+                <button type="submit" class="btn btn-primary justif-btn-touch">
+                    {{ 'Reenviar justificación para revisión' if item.es_subsanacion else ('Radicar solicitud extemporánea' if item.requiere_extemporanea else 'Enviar justificación para revisión') }}
+                </button>
+            </form>
+        </article>
+        {% endfor %}
+    </div>
+    {% elif not solo_lectura %}
+    <div class="empty-state">
+        <div class="empty-icon" aria-hidden="true">✅</div>
+        <h3>No tienes faltas pendientes por justificar</h3>
+        <p>Si en el futuro registras una inasistencia sin excusa, aparecerá aquí con su fecha límite en días hábiles.</p>
+    </div>
+    {% endif %}
+
+    {% if not solo_lectura %}
+    <details class="justif-details-box">
+        <summary><i data-lucide="calendar-plus" class="icon-sm" aria-hidden="true"></i> Avisar una inasistencia programada con anticipación (Art. 28)</summary>
+        <p class="text-muted devbrain-prose">Usa este formulario cuando sepas con antelación que debes ausentarte por cita médica, diligencia judicial o representación institucional.</p>
+        <form method="POST" action="{{ url_for('aprendiz.avisar_inasistencia_programada', ficha_id=ficha.id) }}" enctype="multipart/form-data" class="support-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="justif-form-grid">
+                <div class="support-form-field">
+                    <label for="aviso-fecha">Fecha de la ausencia</label>
+                    <input type="date" id="aviso-fecha" name="fecha_ausencia" class="form-control" required>
+                </div>
+                <div class="support-form-field">
+                    <label for="aviso-causal">Causal reglamentaria</label>
+                    <select id="aviso-causal" name="causal" class="form-control" required>
+                        {% for valor, etiqueta in causales_justificadas %}
+                        <option value="{{ valor }}">{{ etiqueta }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="support-form-field">
+                    <label for="aviso-soporte">Soporte o citación (opcional)</label>
+                    <input type="file" id="aviso-soporte" name="soporte" accept="{{ extensiones_carga }}">
+                </div>
+            </div>
+            <div class="support-form-field">
+                <label for="aviso-explicacion">Explicación de la ausencia programada</label>
+                <textarea id="aviso-explicacion" name="explicacion" rows="2" maxlength="2000" placeholder="Indica el motivo y horario de tu compromiso programado."></textarea>
+            </div>
+            <label class="justif-veracidad" for="aviso-veracidad">
+                <input type="checkbox" id="aviso-veracidad" name="declara_veracidad" value="1" required>
+                <span>Confirmo que la información reportada es veraz (Acuerdo 009 de 2024, Art. 8, num. 8 y 23).</span>
+            </label>
+            <button type="submit" class="btn btn-outline justif-btn-touch">Registrar aviso anticipado</button>
+        </form>
+    </details>
+    {% endif %}
+
+    {% if justificaciones_historial or avisos_anticipados %}
+    <details class="justif-details-box" {% if not justificaciones_por_radicar %}open{% endif %}>
+        <summary><i data-lucide="history" class="icon-sm" aria-hidden="true"></i> Historial de solicitudes y avisos ({{ (justificaciones_historial|length) + (avisos_anticipados|length) }})</summary>
+        <div class="justif-item-list">
+            {% for aviso in avisos_anticipados %}
+            <article class="justif-item">
+                <div class="justif-item-head">
+                    <strong>Aviso previo · {{ aviso.fecha_falta.strftime('%d/%m/%Y') }} · {{ aviso.etiqueta_causal }}</strong>
+                    <span class="badge badge-{{ 'success' if aviso.estado == 'aprobada' else ('danger' if aviso.estado in ('cerrada_rechazada', 'cerrada_vencida') else 'info') }}">{{ aviso.etiqueta_estado }}</span>
+                </div>
+                {% if aviso.explicacion %}<p>{{ aviso.explicacion }}</p>{% endif %}
+                {% if aviso.soporte_url %}
+                <a href="{{ url_for('aprendiz.descargar_soporte_justificacion', ficha_id=ficha.id, justificacion_id=aviso.id) }}" class="link-download">Descargar soporte enviado</a>
+                {% endif %}
+                {% if aviso.respuesta_instructor %}
+                <div class="justif-respuesta-box {% if 'rechazada' in aviso.estado %}justif-respuesta-box--rechazo{% endif %}">
+                    <strong>Respuesta del instructor:</strong> {{ aviso.respuesta_instructor }}
+                </div>
+                {% endif %}
+            </article>
+            {% endfor %}
+
+            {% for item in justificaciones_historial %}
+            {% set just = item.justificacion %}
+            {% set reg = item.registro %}
+            <article class="justif-item">
+                <div class="justif-item-head">
+                    <strong>Sesión del {{ item.fecha.strftime('%d/%m/%Y') }}{% if just %} · {{ just.etiqueta_causal }}{% endif %}</strong>
+                    <span class="badge badge-{{ 'success' if (just and just.estado == 'aprobada') or reg.estado in ('FALTA_JUSTIFICADA', 'EXCUSA_MEDICA') else ('info' if just and just.estado == 'en_revision' else 'danger') }}">
+                        {% if just %}{{ just.etiqueta_estado }}{% elif reg.estado == 'EXCUSA_MEDICA' %}Excusa médica{% elif reg.estado == 'FALTA_JUSTIFICADA' %}Falta justificada{% else %}Cerrada — Plazo vencido{% endif %}
+                    </span>
+                </div>
+                {% if just and just.explicacion %}<p>{{ just.explicacion }}</p>{% endif %}
+                {% if just and just.soporte_url %}
+                <a href="{{ url_for('aprendiz.descargar_soporte_justificacion', ficha_id=ficha.id, justificacion_id=just.id) }}" class="link-download">Descargar soporte enviado</a>
+                {% elif reg.soporte_url %}
+                <a href="{{ url_for('aprendiz.descargar_soporte', registro_id=reg.id) }}" class="link-download">Descargar soporte enviado</a>
+                {% endif %}
+                {% if just and just.respuesta_instructor %}
+                <div class="justif-respuesta-box {% if 'rechazada' in just.estado %}justif-respuesta-box--rechazo{% endif %}">
+                    <strong>Respuesta del instructor:</strong> {{ just.respuesta_instructor }}
+                </div>
+                {% elif not just and reg.estado == 'FALTA' %}
+                <small class="text-muted">El plazo de {{ dias_plazo_justificacion }} días hábiles venció el {{ item.ventana.fecha_limite.strftime('%d/%m/%Y') }} sin radicación.</small>
+                {% endif %}
+            </article>
+            {% endfor %}
+        </div>
+    </details>
+    {% endif %}
+</section>

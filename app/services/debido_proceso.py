@@ -184,13 +184,19 @@ def registrar_descargos(llamado, texto):
     return llamado
 
 
-def validar_plan(aprendiz_id, ficha, fecha_creacion, fecha_limite, fase=None):
+def validar_plan(aprendiz_id, ficha, fecha_creacion, fecha_limite, fase=None,
+                 tipo='academico', motivo_excepcion=None, exigir_motivo=False):
     """Errores que impiden crear el plan y advertencias que el instructor debe ver.
 
-    Los llamados previos y el tope de planes se cuentan en la fase del proyecto
-    formativo indicada; sin fase, en toda la etapa.
+    Académico (Art. 46, num. 1): llamados y tope por fase en lectiva (2) o etapa
+    productiva (1). Disciplinario (Art. 46, num. 2): llamados en todo el programa.
+    Si ``exigir_motivo=True`` y hay menos de 2 llamados previos vigentes, exige
+    ``motivo_excepcion`` documentado para salvaguardar el debido proceso.
     """
     errores, advertencias = [], []
+    if tipo not in TIPOS_LLAMADO:
+        errores.append('El tipo de plan de mejoramiento debe ser académico o disciplinario.')
+        return errores, advertencias
     if fase is not None and fase not in FASES_PROYECTO:
         errores.append('La fase del proyecto formativo no es válida.')
         return errores, advertencias
@@ -207,18 +213,33 @@ def validar_plan(aprendiz_id, ficha, fecha_creacion, fecha_limite, fase=None):
         )
 
     etapa = etapa_en(ficha, creacion)
-    por_fase = fase is not None and etapa == 'lectiva'
-    alcance = f'la fase de {ETIQUETAS_FASE[fase].lower()}' if por_fase else f'la etapa {etapa}'
-    llamados = _llamados(aprendiz_id, 'academico', etapa=etapa, fase=fase if por_fase else None)
+    por_fase = tipo == 'academico' and fase is not None and etapa == 'lectiva'
+    if tipo == 'academico':
+        alcance = f'la fase de {ETIQUETAS_FASE[fase].lower()}' if por_fase else f'la etapa {etapa}'
+        llamados = _llamados(aprendiz_id, 'academico', etapa=etapa, fase=fase if por_fase else None)
+    else:
+        alcance = 'el programa'
+        llamados = _llamados(aprendiz_id, 'disciplinario')
+
+    etiqueta_tipo = TIPOS_LLAMADO[tipo].lower()
     if len(llamados) < MAX_LLAMADOS:
-        advertencias.append(
-            f'El aprendiz tiene {len(llamados)} llamado(s) académico(s) escrito(s) en '
+        mensaje_llamados = (
+            f'El aprendiz tiene {len(llamados)} llamado(s) {etiqueta_tipo}(s) escrito(s) en '
             f'{alcance}. El reglamento prevé el plan después de dos llamados '
-            '(Art. 46, num. 1, pág. 37).'
+            '(Art. 46, Acuerdo 009 de 2024).'
         )
+        motivo_limpio = (motivo_excepcion or '').strip()
+        if exigir_motivo and not motivo_limpio:
+            errores.append(
+                f'{mensaje_llamados} Registra el motivo de excepción para continuar.'
+            )
+        else:
+            advertencias.append(mensaje_llamados)
+
     planes = sum(
         1 for plan in PlanMejoramiento.query.filter_by(aprendiz_id=aprendiz_id, ficha_id=ficha.id)
         if plan.vigente
+        and (getattr(plan, 'tipo', 'academico') or 'academico') == tipo
         and etapa_en(ficha, plan.fecha_creacion) == etapa
         and (not por_fase or plan.fase == fase)
     )
@@ -226,7 +247,7 @@ def validar_plan(aprendiz_id, ficha, fecha_creacion, fecha_limite, fase=None):
     if planes >= tope:
         regla = 'por fase o módulo' if etapa == 'lectiva' else 'en la etapa productiva'
         advertencias.append(
-            f'Ya hay {planes} plan(es) en {alcance}. El tope es {tope} {regla} '
+            f'Ya hay {planes} plan(es) {etiqueta_tipo}(s) en {alcance}. El tope es {tope} {regla} '
             '(Art. 46, parágrafo 1, pág. 37).'
         )
     return errores, advertencias

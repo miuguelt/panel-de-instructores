@@ -1,33 +1,17 @@
 /* Interactividad de Planes, Novedades y Observador del módulo Seguimiento. */
 'use strict';
 
-function _qsa(doc, selector) {
-    return doc && typeof doc.querySelectorAll === 'function' ? Array.from(doc.querySelectorAll(selector)) : [];
-}
-
-function _qs(doc, selector) {
-    return doc && typeof doc.querySelector === 'function' ? doc.querySelector(selector) : null;
-}
-
+function _qsa(doc, selector) { return doc && typeof doc.querySelectorAll === 'function' ? Array.from(doc.querySelectorAll(selector)) : []; }
+function _qs(doc, selector) { return doc && typeof doc.querySelector === 'function' ? doc.querySelector(selector) : null; }
 function _normalizar(value, win) {
-    if (win && win.FiltroVista && typeof win.FiltroVista.normalizar === 'function') {
-        return win.FiltroVista.normalizar(value);
-    }
+    if (win && win.FiltroVista && typeof win.FiltroVista.normalizar === 'function') return win.FiltroVista.normalizar(value);
     return String(value || '').toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
-
 function _conAncla(toolbar, action, win) {
-    if (win && win.FiltroVista && typeof win.FiltroVista.aplicar === 'function' && toolbar) {
-        return win.FiltroVista.aplicar(toolbar, action);
-    }
-    return action();
+    return (win && win.FiltroVista && typeof win.FiltroVista.aplicar === 'function' && toolbar) ? win.FiltroVista.aplicar(toolbar, action) : action();
 }
-
 function _debounce(fn, ms, win) {
-    if (win && win.FiltroVista && typeof win.FiltroVista.debounce === 'function') {
-        return win.FiltroVista.debounce(fn, ms);
-    }
-    return fn;
+    return (win && win.FiltroVista && typeof win.FiltroVista.debounce === 'function') ? win.FiltroVista.debounce(fn, ms) : fn;
 }
 
 function initPlanesFilters(doc = document, win = window) {
@@ -38,6 +22,7 @@ function initPlanesFilters(doc = document, win = window) {
     const searchInput = _qs(doc, '[data-planes-search]');
     const statusSelect = _qs(doc, '[data-planes-status]');
     const faseSelect = _qs(doc, '[data-planes-fase]');
+    const tipoSelect = _qs(doc, '[data-planes-tipo]');
     const count = _qs(doc, '[data-planes-count]');
     const emptyState = _qs(doc, '[data-planes-empty]');
     const toolbar = _qs(doc, '[data-filter-region="planes-filters"]');
@@ -47,13 +32,16 @@ function initPlanesFilters(doc = document, win = window) {
         const term = _normalizar(searchInput.value, win);
         const status = statusSelect.value;
         const fase = faseSelect.value;
+        const tipo = tipoSelect ? tipoSelect.value : '';
         let visible = 0;
         cards.forEach(function (card) {
             const matchesSearch = _normalizar(card.dataset.planSearch, win).includes(term);
             const matchesStatus = !status
-                || (status === 'por_revisar' ? card.dataset.planRevisar === '1' : card.dataset.planStatus === status);
+                || (status === 'por_revisar' ? (card.dataset.planRevisar === '1' || card.dataset.planSubestado === 'por_revisar')
+                    : (card.dataset.planStatus === status || card.dataset.planSubestado === status));
             const matchesFase = !fase || card.dataset.planFase === fase;
-            const show = matchesSearch && matchesStatus && matchesFase;
+            const matchesTipo = !tipo || card.dataset.planTipo === tipo;
+            const show = matchesSearch && matchesStatus && matchesFase && matchesTipo;
             card.hidden = !show;
             if (show) visible += 1;
         });
@@ -63,7 +51,7 @@ function initPlanesFilters(doc = document, win = window) {
 
     const applyFilters = () => _conAncla(toolbar, filterAction, win);
     searchInput.addEventListener('input', _debounce(applyFilters, 180, win));
-    [statusSelect, faseSelect].forEach(control => control.addEventListener('change', applyFilters));
+    [statusSelect, faseSelect, tipoSelect].filter(Boolean).forEach(control => control.addEventListener('change', applyFilters));
     list.dataset.planesReady = 'true';
     filterAction();
 }

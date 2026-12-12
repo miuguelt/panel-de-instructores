@@ -92,12 +92,10 @@ def construir_contexto_panel_aprendiz(ficha, aprendiz):
     ).order_by(Notificacion.id.desc()).with_entities(Notificacion.id).first()
 
     from app.services.notificaciones_push import configuracion_push_disponible
+    from app.services.justificaciones_consultas import obtener_contexto_justificaciones_aprendiz
     push_habilitado = configuracion_push_disponible()
-    inasistencias_pendientes = RegistroAsistencia.query.join(SesionAsistencia).filter(
-        SesionAsistencia.ficha_id == ficha_id,
-        RegistroAsistencia.aprendiz_id == aprendiz.id,
-        RegistroAsistencia.estado == 'FALTA',
-    ).order_by(SesionAsistencia.fecha.desc()).all()
+    justificaciones_ctx = obtener_contexto_justificaciones_aprendiz(ficha_id, aprendiz.id)
+    inasistencias_pendientes = [item['registro'] for item in justificaciones_ctx['justificaciones_por_radicar']]
     notas_observador = (
         NotaObservador.query.options(joinedload(NotaObservador.autor))
         .filter_by(ficha_id=ficha_id, aprendiz_id=aprendiz.id)
@@ -227,6 +225,12 @@ def construir_contexto_panel_aprendiz(ficha, aprendiz):
         'notification_cursor': notificacion_mas_reciente[0] if notificacion_mas_reciente else 0,
         'push_habilitado': push_habilitado, 'vapid_public_key': current_app.config.get('VAPID_PUBLIC_KEY', ''),
         'inasistencias_pendientes': inasistencias_pendientes,
+        'causales_justificadas': CAUSALES_JUSTIFICADAS,
+        'justificaciones_por_radicar': justificaciones_ctx['justificaciones_por_radicar'],
+        'justificaciones_historial': justificaciones_ctx['justificaciones_historial'],
+        'avisos_anticipados': justificaciones_ctx['avisos_anticipados'],
+        'semaforo_desercion': justificaciones_ctx['semaforo_desercion'],
+        'dias_plazo_justificacion': justificaciones_ctx['dias_plazo_justificacion'],
         'asistencia_calendario': asistencia_calendario, 'cronograma': cronograma,
         'aseo': aseo, 'turno_hoy': turno_hoy,
         'fecha_inicio_default': fecha_inicio_default, 'fecha_fin_default': fecha_fin_default,

@@ -464,3 +464,183 @@
 
 /* Botón «Enviar a comité» dentro de las acciones del caso */
 .case-card-header-form { display: inline-flex; margin: 0; }
+
+/* Tarjeta con gráficos del estado de los planes de mejoramiento */
+.planes-charts-card {
+    background: var(--surface-card);
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-lg);
+    padding: 1.15rem 1.25rem;
+    margin-bottom: 1.25rem;
+    box-shadow: var(--shadow-xs);
+}
+
+.planes-charts-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.planes-charts-head h2 {
+    margin: 0.15rem 0 0;
+    font-size: 1.15rem;
+}
+
+.planes-charts-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.planes-charts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 1.15rem;
+    align-items: stretch;
+}
+
+.planes-chart-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 0.9rem 1rem;
+    background: var(--surface-secondary);
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-md);
+}
+
+.planes-chart-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.4rem;
+}
+
+.planes-chart-panel-head h3 {
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--text-strong);
+}
+
+.planes-chart-canvas-wrap {
+    position: relative;
+    height: 210px;
+    min-height: 180px;
+    width: 100%;
+}
+
+.planes-chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.planes-chart-legend-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 34px;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    border: 1px solid var(--border-divider);
+    background: var(--surface-card);
+    color: var(--text-strong);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+}
+
+.planes-chart-legend-btn:hover {
+    background: var(--surface-hover);
+    border-color: var(--accent-primary);
+}
+
+.planes-chart-dp-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.planes-chart-dp-meta {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Semáforo de debido proceso antes de crear el plan */
+.seg-due-process-panel {
+    padding: 0.85rem 1rem;
+    margin-bottom: 1rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-divider);
+    border-left: 4px solid var(--info);
+    background: var(--surface-secondary);
+}
+
+.seg-due-process-panel.is-complete {
+    border-left-color: var(--success);
+}
+
+.seg-due-process-panel.is-warning {
+    border-left-color: var(--warning);
+}
+
+.seg-due-process-panel.is-danger {
+    border-left-color: var(--danger);
+}
+
+.seg-due-process-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+}
+
+.seg-due-process-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.45rem;
+}
+
+.seg-excepcion-box {
+    padding: 0.75rem 0.9rem;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(217, 119, 6, 0.35);
+    background: rgba(217, 119, 6, 0.08);
+    margin-bottom: 0.85rem;
+}
+
+.plan-criterios-box {
+    margin-top: 0.55rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: var(--radius-sm);
+    background: var(--surface-secondary);
+    border: 1px solid var(--border-divider);
+    font-size: 0.88rem;
+}
+
+.plan-acuse-box {
+    margin-top: 0.55rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: var(--radius-sm);
+    background: rgba(2, 132, 199, 0.08);
+    border: 1px solid rgba(2, 132, 199, 0.25);
+    font-size: 0.86rem;
+}
+
+.plan-card-header-top {
+    margin-bottom: 1rem;
+}

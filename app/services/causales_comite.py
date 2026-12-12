@@ -82,7 +82,11 @@ def madurez_debido_proceso(tipo_falta, requiere_medidas, llamados, planes):
         }
     regla = MEDIDAS_REQUERIDAS[tipo_falta]
     hechos = sum(1 for llamado in llamados if llamado.get('tipo') == regla['tipo_llamado'])
-    incumplidos = sum(1 for plan in planes if plan.get('estado') == 'vencido')
+    incumplidos = sum(
+        1 for plan in planes
+        if plan.get('estado') == 'vencido'
+        and (plan.get('tipo') is None or plan.get('tipo') == regla['tipo_llamado'])
+    )
     faltantes = []
     if hechos < regla['llamados']:
         faltan = regla['llamados'] - hechos

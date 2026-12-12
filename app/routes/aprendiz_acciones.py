@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import re
 
-from flask import current_app, flash, jsonify, redirect, request, session, url_for
+from flask import flash, jsonify, redirect, request, session, url_for
 from sqlalchemy.exc import SQLAlchemyError
 
 from app import limiter
 from app.models.aprendiz import Aprendiz, normalizar_url_portafolio
 from app.models.asistencia import RegistroAsistencia
-from app.services.archivos import ArchivoService, ErrorArchivo, TiposCarpeta
 from app.services.permisos import aprendiz_de_sesion, aprendiz_puede_escribir
 
 _CORREO_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
@@ -20,53 +19,49 @@ def registrar_rutas_acciones(aprendiz_bp):
     @aprendiz_bp.route('/<int:ficha_id>/justificar/<int:registro_id>', methods=['POST'])
     @limiter.limit('10 per minute')
     def adjuntar_soporte_inasistencia(ficha_id, registro_id):
+        from app.models.ficha import Ficha
         from app.routes import aprendiz as mod_aprendiz
+        from app.services.justificaciones import radicar_justificacion
+        from app.services.justificaciones_reglas import ErrorReglaJustificacion
 
         documento = mod_aprendiz._documento_aprendiz_para_ficha(ficha_id)
-        aprendiz = Aprendiz.query.filter_by(documento=documento, ficha_id=ficha_id).first()
+        ficha = mod_aprendiz.db.session.get(Ficha, ficha_id) if documento else None
+        aprendiz = Aprendiz.query.filter_by(documento=documento, ficha_id=ficha_id).first() if documento else None
         registro = mod_aprendiz.db.session.get(RegistroAsistencia, registro_id)
-        if not aprendiz or not registro or registro.aprendiz_id != aprendiz.id or registro.sesion.ficha_id != ficha_id:
+        if not ficha or not aprendiz or not registro or registro.aprendiz_id != aprendiz.id or registro.sesion.ficha_id != ficha_id:
             flash('No encontramos esa inasistencia para tu ficha.', 'error')
             return redirect(url_for('aprendiz.vista_aprendiz', ficha_id=ficha_id))
 
         archivo = request.files.get('soporte')
-        nota = request.form.get('nota', '').strip()
-        if (not archivo or not archivo.filename) and not nota:
-            flash('Adjunta un soporte o escribe una nota para que tu instructor pueda revisarla.', 'error')
-            return redirect(url_for('aprendiz.panel', ficha_id=ficha_id))
+        explicacion = (request.form.get('explicacion') or request.form.get('nota') or '').strip()
+        causal = (request.form.get('causal') or 'OTRA').strip()
+        if 'formulario_reglamento' in request.form or 'declara_veracidad' in request.form:
+            declara_veracidad = request.form.get('declara_veracidad') in ('1', 'true', 'on', 'si', 'sí')
+        else:
+            declara_veracidad = True
+        try:
+            justificacion = radicar_justificacion(
+                ficha=ficha,
+                aprendiz=aprendiz,
+                registro=registro,
+                causal=causal,
+                explicacion=explicacion,
+                archivo=archivo,
+                declara_veracidad=declara_veracidad,
+            )
+        except ErrorReglaJustificacion as exc:
+            flash(str(exc), 'error')
+            return redirect(url_for('aprendiz.panel', ficha_id=ficha_id) + '#seccion-justificaciones')
 
-        archivo_anterior, archivo_nuevo = registro.soporte_url, None
-        if archivo and archivo.filename:
-            try:
-                res = ArchivoService.guardar(archivo=archivo, carpeta=TiposCarpeta.JUSTIFICACIONES, prefijo_extra=f'{aprendiz.documento}_inasistencia_{registro.id}')
-                registro.soporte_url = archivo_nuevo = res.url
-            except ErrorArchivo as exc:
-                flash(str(exc), 'error')
-                return redirect(url_for('aprendiz.panel', ficha_id=ficha_id))
-        if nota:
-            registro.nota = nota
-        try:
-            mod_aprendiz.db.session.commit()
-        except SQLAlchemyError:
-            mod_aprendiz.db.session.rollback()
-            if archivo_nuevo:
-                ArchivoService.eliminar(archivo_nuevo)
-            flash('No fue posible guardar el soporte. Tu archivo anterior se conserva; inténtalo de nuevo.', 'error')
-            return redirect(url_for('aprendiz.panel', ficha_id=ficha_id))
-        if archivo_nuevo and archivo_anterior and archivo_anterior != archivo_nuevo:
-            ArchivoService.eliminar(archivo_anterior)
-        try:
-            if current_app.config.get('IMPORTACIONES_ASINCRONAS'):
-                from app.services.importacion_jobs import encolar_indicadores_ficha
-                encolar_indicadores_ficha(ficha_id, registro.sesion.ficha.instructor_id)
-            else:
-                mod_aprendiz.actualizar_alertas_ficha(ficha_id)
-        except Exception:
-            mod_aprendiz.db.session.rollback()
-            flash('El soporte quedó guardado. No fue posible actualizar las alertas; tu instructor puede revisarlo.', 'warning')
-            return redirect(url_for('aprendiz.panel', ficha_id=ficha_id))
-        flash('Soporte enviado. Tu instructor revisará la justificación.', 'success')
-        return redirect(url_for('aprendiz.panel', ficha_id=ficha_id))
+        if justificacion.es_extemporanea:
+            flash(
+                'Justificación extemporánea radicada. Tu instructor evaluará si concurre fuerza mayor; '
+                'mientras tanto la falta sigue contando como vencida según el Art. 28, par. 3.',
+                'warning',
+            )
+        else:
+            flash('Justificación enviada. Tu instructor revisará tu solicitud y decidirá si la acepta o rechaza.', 'success')
+        return redirect(url_for('aprendiz.panel', ficha_id=ficha_id) + '#seccion-justificaciones')
 
     @aprendiz_bp.route('/<int:ficha_id>/pedir-turno', methods=['POST'])
     @limiter.limit('10 per minute')
@@ -161,6 +156,31 @@ def registrar_rutas_acciones(aprendiz_bp):
         else:
             flash('Tus descargos quedaron registrados. Tu instructor y el comité podrán leerlos.', 'success')
         return redirect(url_for('aprendiz.panel', ficha_id=ficha_id) + '#seccion-llamados')
+
+    @aprendiz_bp.route('/<int:ficha_id>/planes/<int:plan_id>/acuse', methods=['POST'])
+    @limiter.limit('15 per minute')
+    def registrar_acuse_plan_aprendiz(ficha_id, plan_id):
+        from app.models.alertas import PlanMejoramiento
+        from app.routes import aprendiz as mod_aprendiz
+        from app.services.debido_proceso import ReglaDebidoProceso
+        from app.services.seguimiento_planes import registrar_acuse_plan
+
+        aprendiz = aprendiz_de_sesion(ficha_id)
+        plan = mod_aprendiz.db.session.get(PlanMejoramiento, plan_id)
+        if not aprendiz or not plan or plan.aprendiz_id != aprendiz.id or plan.ficha_id != ficha_id:
+            flash('No encontramos ese plan de mejoramiento en tu ficha.', 'error')
+            return redirect(url_for('aprendiz.vista_aprendiz', ficha_id=ficha_id))
+        if not aprendiz_puede_escribir(aprendiz):
+            flash('Tu perfil está en modo de solo consulta en esta ficha.', 'warning')
+            return redirect(url_for('aprendiz.panel', ficha_id=ficha_id) + '#seccion-planes')
+        try:
+            registrar_acuse_plan(plan, aprendiz.id, request.form.get('observacion_concertacion'))
+        except ReglaDebidoProceso as error:
+            mod_aprendiz.db.session.rollback()
+            flash(str(error), 'error')
+        else:
+            flash('Confirmación de conocimiento registrada en el plan de mejoramiento.', 'success')
+        return redirect(url_for('aprendiz.panel', ficha_id=ficha_id) + '#seccion-planes')
 
     @aprendiz_bp.route('/<int:ficha_id>/perfil/contacto', methods=['POST'])
     @limiter.limit('15 per minute')

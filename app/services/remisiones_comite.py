@@ -10,7 +10,7 @@ from datetime import date
 
 from app import db
 from app.helpers import utc_now
-from app.models.alertas import Alerta
+from app.models.alertas import Alerta, PlanMejoramiento
 from app.models.comite import (
     CALIFICACIONES, ESTADO_ANULADA, ESTADO_BORRADOR, ESTADO_CERRADA, ESTADO_CITADA,
     ESTADO_RADICADA, ESTADOS_ACTIVOS, TIPOS_CIERRE,
@@ -193,6 +193,14 @@ def radicar(remision, actor_id, hoy=None, documento=None):
             alerta.fecha_escalada = ahora
             alerta.escalada_por = actor_id
         alerta.fecha_informe_comite = remision.fecha_informe
+    for plan in PlanMejoramiento.query.filter(
+        PlanMejoramiento.aprendiz_id == remision.aprendiz_id,
+        PlanMejoramiento.ficha_id == remision.ficha_id,
+        PlanMejoramiento.anulado_en.is_(None),
+        PlanMejoramiento.estado == 'vencido',
+        PlanMejoramiento.remision_id.is_(None),
+    ).all():
+        plan.remision_id = remision.id
     if documento:
         remision.documento_ruta, remision.documento_sha256 = documento
     registrar_evento(remision, 'radicada', actor_id, estado_anterior=anterior,
