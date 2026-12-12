@@ -378,3 +378,273 @@
 .entregas-resumen {
     margin-block: 1rem 1.5rem;
 }
+
+/* ---- Clases extraídas de la tarjeta individual de entregas ---- */
+.entrega-aprendiz-enlace {
+    color: inherit;
+    text-decoration: none;
+}
+.entrega-insignias-row {
+    display: flex;
+    gap: 4px;
+    margin-top: 8px;
+    flex-wrap: wrap;
+}
+.entrega-insignia-item {
+    font-size: 16px;
+    cursor: help;
+}
+.entrega-evidencia .btn-full + .btn-full {
+    margin-top: 8px;
+}
+.calificacion-estado-badges {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.calificacion-estado-badges .badge {
+    font-size: 11px;
+}
+.calificar-summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--sena-green);
+    margin-bottom: 12px;
+}
+.entrega-sin-envio-bloque {
+    padding: 12px 0 8px;
+}
+.entrega-sin-envio-estado {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 10px;
+    text-align: center;
+}
+.entrega-sin-envio-estado .badge {
+    font-size: 12px;
+    padding: 4px 10px;
+}
+.entrega-sin-envio-texto {
+    margin: 0;
+    font-size: 13px;
+}
+.entrega-sin-envio-acciones {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+}
+.detalle-summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--gray-800);
+}
+.detalle-summary--warning {
+    color: var(--sena-orange);
+}
+.entrega-btn-flex {
+    flex: 1;
+    justify-content: center;
+}
+.entrega-btn-plan {
+    justify-content: center;
+    font-size: 12px;
+    text-decoration: none;
+}
+.entrega-btn-center {
+    justify-content: center;
+}
+
+/* ---- Barra de filtros y agrupación por estado en entregas ---- */
+.entregas-filtros-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 20px 0 18px;
+    padding: 12px 14px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-sm);
+}
+.entregas-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.entregas-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-divider);
+    background: var(--bg-card);
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.entregas-chip:hover {
+    border-color: var(--accent-primary);
+    color: var(--text-strong);
+}
+.entregas-chip.is-active {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: var(--status-success-solid-on);
+}
+.entregas-chip-count {
+    font-variant-numeric: tabular-nums;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg-surface) 85%, transparent);
+    color: inherit;
+}
+.entregas-chip.is-active .entregas-chip-count {
+    background: color-mix(in srgb, var(--status-success-solid-on) 22%, transparent);
+    color: var(--status-success-solid-on);
+}
+
+.entregas-busqueda-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 260px;
+    max-width: 380px;
+}
+.entregas-busqueda-input {
+    width: 100%;
+    min-width: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--border-control);
+    border-radius: 8px;
+    font: inherit;
+    font-size: 0.9rem;
+    background: var(--surface-data);
+    color: var(--text-strong);
+}
+.entregas-busqueda-input:focus {
+    outline: none;
+    border-color: var(--accent-primary);
+    box-shadow: var(--focus-ring);
+}
+
+.entregas-grupos-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+.entregas-grupo {
+    background: var(--surface-glass);
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+.entregas-grupo-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 14px 18px;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+}
+.entregas-grupo-header::-webkit-details-marker {
+    display: none;
+}
+.entregas-grupo[open] > .entregas-grupo-header {
+    border-bottom: 1px solid var(--border-divider);
+}
+.entregas-grupo-titulo-wrap {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    flex: 1 1 240px;
+}
+.entregas-grupo-icono {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    flex-shrink: 0;
+    background: var(--bg-surface);
+    color: var(--text-muted);
+    border: 1px solid var(--border-divider);
+}
+.entregas-grupo--warning .entregas-grupo-icono {
+    background: var(--status-warning-bg);
+    border-color: var(--status-warning-border);
+    color: var(--status-warning-text);
+}
+.entregas-grupo--success .entregas-grupo-icono {
+    background: var(--status-success-bg);
+    border-color: var(--status-success-border);
+    color: var(--status-success-text);
+}
+.entregas-grupo-titulo {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 1.02rem;
+    font-weight: 700;
+    color: var(--text-strong);
+}
+.entregas-grupo-conteo {
+    font-variant-numeric: tabular-nums;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-divider);
+    color: var(--text-strong);
+}
+.entregas-grupo-desglose {
+    font-variant-numeric: tabular-nums;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+.entregas-grupo-subtitulo {
+    margin: 2px 0 0;
+    font-size: 0.84rem;
+    color: var(--text-muted);
+}
+.entregas-grupo-acciones {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.entregas-grupo-cuerpo {
+    padding: 18px;
+}
+.entregas-grid--compact {
+    margin-top: 0;
+}
+.entregas-sin-resultados {
+    margin-top: 20px;
+}
+@media (max-width: 640px) {
+    .entregas-busqueda-wrap {
+        max-width: 100%;
+    }
+    .entregas-grupo-cuerpo {
+        padding: 12px;
+    }
+}

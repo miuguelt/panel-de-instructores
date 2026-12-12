@@ -1,0 +1,199 @@
+{# Tarjeta individual de entrega/seguimiento de un aprendiz dentro de una tarea. #}
+{% set entrega = entregas_map.get(ap.id) %}
+{% set insignias_ap = insignias_map.get(ap.id, []) %}
+{% set prorroga_ap = prorrogas_map.get(ap.id) if prorrogas_map else None %}
+{% set plan_ap = planes_map.get(ap.id) if planes_map else None %}
+
+{% set status_class = 'status-pendiente' %}
+{% if entrega %}
+    {% set status_class = 'status-entregado' if entrega.entregada_a_tiempo else 'status-retraso' %}
+{% elif prorroga_ap %}
+    {% set status_class = 'status-prorroga' %}
+{% endif %}
+
+<div id="entrega-aprendiz-{{ ap.id }}"
+     class="entrega-card {{ status_class }}{% if aprendiz_enfocado_id == ap.id %} is-focused-learner{% endif %}"
+     data-entrega-item
+     data-grupo-estado="{{ grupo.clave }}"
+     data-aprendiz-texto="{{ (ap.nombre ~ ' ' ~ ap.apellidos ~ ' ' ~ ap.documento)|lower }}"
+     {% if entrega %}data-entrega-card="{{ entrega.id }}"{% endif %}>
+    <div class="entrega-header">
+        <div class="entrega-info">
+            <h3><a href="{{ url_for('instructor.historial_aprendiz', ficha_id=ficha.id, aprendiz_id=ap.id) }}" class="hover-link entrega-aprendiz-enlace">{{ ap.nombre }} {{ ap.apellidos }}</a></h3>
+            <small>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                {{ ap.documento }}
+            </small>
+            {% if insignias_ap %}
+            <div class="entrega-insignias-row">
+                {% for insignia in insignias_ap %}
+                <span title="{{ insignia.nombre }}: {{ insignia.descripcion }}" class="entrega-insignia-item">{{ insignia.icono }}</span>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+        <div class="entrega-badge">
+            {% if entrega %}
+                {% if entrega.entregada_a_tiempo %}
+                    {% if prorroga_ap %}
+                    <span class="badge badge-info" title="Entregada dentro del plazo de prórroga">Prórroga cumplida</span>
+                    {% else %}
+                    <span class="badge badge-success">A tiempo</span>
+                    {% endif %}
+                {% else %}
+                <span class="badge badge-warning">Extemporánea</span>
+                {% endif %}
+            {% else %}
+                {% if prorroga_ap %}
+                <span class="badge badge-info">Prórroga activa</span>
+                {% elif tarea.fecha_limite %}
+                <span class="badge badge-secondary">Sin entregar</span>
+                {% else %}
+                <span class="badge badge-secondary">Pendiente</span>
+                {% endif %}
+            {% endif %}
+        </div>
+    </div>
+
+    {% if entrega and puede_editar_tarea %}
+    <label class="seleccion-entrega">
+        <input type="checkbox" name="entrega_ids" value="{{ entrega.id }}" form="evaluacion-masiva"
+               data-entrega-checkbox data-entrega-calificada="{{ 'true' if entrega.calificada else 'false' }}">
+        Incluir en calificación masiva
+    </label>
+    {% endif %}
+
+    <div class="entrega-evidencia">
+        {% if entrega and entrega.justificacion_retraso %}
+        <div class="justificacion-retraso">
+            <strong>💬 Justificación de entrega extemporánea:</strong>
+            <p>"{{ entrega.justificacion_retraso }}"</p>
+        </div>
+        {% endif %}
+        {% if entrega and (entrega.archivo_url or (entrega.enlace_repositorio and entrega.enlace_repositorio.strip() != '')) %}
+            {% if entrega.archivo_url %}
+            <a href="{{ url_for('instructor.descargar_archivo_entrega', entrega_id=entrega.id) }}" class="btn btn-sm btn-outline btn-full">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="svg-inline"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Descargar Archivo
+            </a>
+            {% endif %}
+            {% if entrega.enlace_repositorio and entrega.enlace_repositorio.strip() != '' %}
+            {% set repo_link = entrega.enlace_repositorio.strip() %}
+            {% set enlace = repo_link if repo_link.startswith('http') else 'https://' ~ repo_link %}
+            <a href="{{ enlace }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline btn-full">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="svg-inline"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                Ver Enlace
+            </a>
+            {% endif %}
+        {% else %}
+            <span class="text-muted">No se adjuntó evidencia</span>
+        {% endif %}
+    </div>
+
+    <div class="entrega-calificacion">
+        {% if entrega %}
+            <div class="calificacion-status">
+                <span>Estado evaluación</span>
+                <div class="calificacion-estado-badges">
+                    {% if entrega.calificada %}
+                        {% if entrega.estado_revision and 'aprob' in entrega.estado_revision.lower() %}
+                        <span class="badge badge-success">Aprobada</span>
+                        {% elif entrega.estado_revision and 'rechaz' in entrega.estado_revision.lower() %}
+                        <span class="badge badge-danger">Ajustes</span>
+                        {% else %}
+                        <span class="badge badge-info">{{ entrega.estado_revision|capitalize }}</span>
+                        {% endif %}
+
+                        {% if entrega.calificacion and entrega.calificacion != 'None' %}
+                            <span class="calificacion-valor">{{ entrega.calificacion }}</span>
+                        {% else %}
+                            <span class="calificacion-pendiente">Sin nota</span>
+                        {% endif %}
+                    {% else %}
+                        <span class="calificacion-pendiente">Pendiente</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if puede_editar_tarea %}
+            <details class="calificar-details" {% if not entrega.calificada %}open{% endif %}>
+                <summary class="calificar-summary">
+                    {% if entrega.calificada %}Modificar evaluación{% else %}Evaluar ahora{% endif %}
+                </summary>
+                <form method="POST" action="{{ url_for('instructor.calificar_entrega', entrega_id=entrega.id) }}" class="form-evaluar">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <div class="form-evaluar-row">
+                        <input type="text" name="calificacion" placeholder="Nota" maxlength="10" value="{{ entrega.calificacion if entrega.calificacion and entrega.calificacion != 'None' else '' }}" required>
+                        <select name="estado_revision" aria-label="Estado de la evidencia">
+                            <option value="aprobada" {% if entrega.estado_revision != 'rechazada' %}selected{% endif %}>Aprobada</option>
+                            <option value="rechazada" {% if entrega.estado_revision == 'rechazada' %}selected{% endif %}>Requiere ajustes</option>
+                        </select>
+                    </div>
+                    <textarea name="feedback" rows="2" placeholder="Retroalimentación al aprendiz...">{{ entrega.feedback or '' }}</textarea>
+
+                    <button type="submit" class="btn btn-sm btn-primary btn-full">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="svg-inline"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                        Guardar Evaluación
+                    </button>
+                </form>
+            </details>
+            {% endif %}
+        {% else %}
+            <div class="entrega-sin-envio-bloque">
+                <div class="entrega-sin-envio-estado">
+                    {% if prorroga_ap %}
+                    <span class="badge badge-info">⏱️ Prórroga hasta: {{ prorroga_ap.nueva_fecha_limite.strftime('%d/%m/%Y %H:%M') }}</span>
+                    {% if prorroga_ap.motivo %}
+                    <small class="text-muted">Motivo: <em>{{ prorroga_ap.motivo }}</em></small>
+                    {% endif %}
+                    {% elif plan_ap %}
+                    <span class="badge badge-warning">📋 En Plan de Mejoramiento ({{ plan_ap.estado|capitalize }})</span>
+                    {% else %}
+                    <p class="text-muted entrega-sin-envio-texto">El aprendiz aún no ha entregado esta evidencia.</p>
+                    {% endif %}
+                </div>
+
+                {% if puede_editar_tarea %}
+                <div class="entrega-sin-envio-acciones">
+                    <details class="detalle-box">
+                        <summary class="detalle-summary">
+                            ⏱️ {% if prorroga_ap %}Modificar / Revocar Prórroga{% else %}Conceder prórroga individual{% endif %}
+                        </summary>
+                        <form method="POST" action="{{ url_for('instructor.gestionar_prorroga_tarea', tarea_id=tarea.id, aprendiz_id=ap.id) }}" class="detalle-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <label class="detalle-label">Nueva fecha y hora límite:</label>
+                            <input type="datetime-local" name="nueva_fecha_limite" value="{{ prorroga_ap.nueva_fecha_limite.strftime('%Y-%m-%dT%H:%M') if prorroga_ap else '' }}" required class="detalle-input">
+                            <label class="detalle-label">Motivo o justificación:</label>
+                            <input type="text" name="motivo" value="{{ prorroga_ap.motivo or '' if prorroga_ap else '' }}" placeholder="Ej: Falla de conectividad / calamidad" class="detalle-input">
+                            <div class="detalle-acciones">
+                                <button type="submit" name="accion" value="guardar" class="btn btn-sm btn-primary entrega-btn-flex">Guardar prórroga</button>
+                                {% if prorroga_ap %}
+                                <button type="submit" name="accion" value="revocar" class="btn btn-sm btn-outline btn-outline-danger-solid"
+                                        data-confirm="¿Revocar la prórroga concedida a este aprendiz?"
+                                        data-confirm-title="Revocar prórroga" data-confirm-label="Revocar" data-confirm-intent="danger">Revocar</button>
+                                {% endif %}
+                            </div>
+                        </form>
+                    </details>
+
+                    <a href="{{ url_for('seguimiento.gestionar_planes', ficha_id=ficha.id, aprendiz_id=ap.id, tarea_id=tarea.id) }}" class="btn btn-sm btn-outline entrega-btn-plan">
+                        📋 {% if plan_ap %}Ver / Crear nuevo Plan de Mejoramiento{% else %}Crear Plan de Mejoramiento{% endif %}
+                    </a>
+
+                    <details class="detalle-box">
+                        <summary class="detalle-summary detalle-summary--warning">
+                            📝 Registrar en Observador (Llamado de atención)
+                        </summary>
+                        <form method="POST" action="{{ url_for('instructor.anotar_observador_tarea', tarea_id=tarea.id, aprendiz_id=ap.id) }}" class="detalle-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <textarea name="descripcion" rows="2" class="detalle-input" placeholder="Motivo del llamado de atención...">Incumplimiento en la entrega oportuna de la evidencia "{{ tarea.titulo }}". No se registra entrega ni justificación en la fecha acordada.</textarea>
+                            <button type="submit" class="btn btn-sm btn-primary entrega-btn-center">Registrar en Observador</button>
+                        </form>
+                    </details>
+                </div>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+</div>

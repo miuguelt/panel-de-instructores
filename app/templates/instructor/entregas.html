@@ -197,31 +197,96 @@
         <button type="button" class="btn btn-sm btn-outline" data-desmarcar-todos>Desmarcar todos</button>
     </div>
 
-    <div class="entregas-grid" style="margin-top: 0;">
-        {% for ap in aprendices %}
-        {% set entrega = entregas_map.get(ap.id) %}
-        {% set esta_aprobado = entrega is not none and entrega.calificada %}
-        <label class="entrega-card {{ 'status-entregado' if esta_aprobado else '' }} entrega-card--selectable">
-            <div class="entrega-header entrega-header--compact">
-                <div class="entrega-info">
-                    <h3 class="entrega-nombre">{{ ap.nombre }} {{ ap.apellidos }}</h3>
-                    <small>{{ ap.documento }}</small>
+    <div class="entregas-filtros-bar" data-entregas-toolbar>
+        <div class="entregas-chips" role="toolbar" aria-label="Filtrar aprendices por cumplimiento">
+            <button type="button" class="entregas-chip is-active" data-entregas-chip="todos" aria-pressed="true">
+                Todos <span class="entregas-chip-count">{{ aprendices|length }}</span>
+            </button>
+            {% for grupo in grupos_clase %}
+            <button type="button" class="entregas-chip" data-entregas-chip="{{ grupo.clave }}" aria-pressed="false">
+                {{ grupo.titulo }} <span class="entregas-chip-count">{{ grupo.total }}</span>
+            </button>
+            {% endfor %}
+        </div>
+        <div class="entregas-busqueda-wrap">
+            <input type="search" class="entregas-busqueda-input" data-entregas-busqueda
+                   placeholder="Buscar aprendiz por nombre o documento…"
+                   aria-label="Buscar aprendiz por nombre o documento">
+            <button type="button" class="btn btn-sm btn-outline" data-entregas-reset hidden>Restablecer</button>
+        </div>
+    </div>
+
+    <div class="entregas-grupos-lista" data-entregas-grupos-lista>
+        {% for grupo in grupos_clase %}
+        {% if grupo.total > 0 %}
+        <details class="entregas-grupo entregas-grupo--{{ grupo.tono }}"
+                 data-entregas-grupo="{{ grupo.clave }}"
+                 data-abierto-inicial="{{ 'true' if grupo.abierto else 'false' }}"
+                 {% if grupo.abierto %}open{% endif %}>
+            <summary class="entregas-grupo-header">
+                <div class="entregas-grupo-titulo-wrap">
+                    <span class="entregas-grupo-icono" aria-hidden="true">
+                        <i data-lucide="{{ grupo.icono }}" class="icon-sm"></i>
+                    </span>
+                    <div>
+                        <h2 class="entregas-grupo-titulo">
+                            {{ grupo.titulo }}
+                            <span class="entregas-grupo-conteo">{{ grupo.total }}</span>
+                        </h2>
+                        <p class="entregas-grupo-subtitulo">{{ grupo.subtitulo }}</p>
+                    </div>
                 </div>
-                <input type="checkbox" name="aprobados" value="{{ ap.id }}"
-                       data-aprobado {% if esta_aprobado %}checked{% endif %}
-                       class="checkbox-entrega">
+                <div class="entregas-grupo-acciones">
+                    <button type="button"
+                            class="btn btn-sm btn-outline"
+                            data-clase-grupo-accion="{{ 'marcar' if grupo.clave == 'pendientes_clase' else 'desmarcar' }}"
+                            data-clase-grupo-clave="{{ grupo.clave }}">
+                        {% if grupo.clave == 'pendientes_clase' %}Marcar grupo{% else %}Desmarcar grupo{% endif %}
+                    </button>
+                </div>
+            </summary>
+            <div class="entregas-grupo-cuerpo">
+                <div class="entregas-grid entregas-grid--compact">
+                    {% for ap in grupo.aprendices %}
+                    {% set entrega = entregas_map.get(ap.id) %}
+                    {% set esta_aprobado = entrega is not none and entrega.calificada %}
+                    <label class="entrega-card {{ 'status-entregado' if esta_aprobado else '' }} entrega-card--selectable{% if aprendiz_enfocado_id == ap.id %} is-focused-learner{% endif %}"
+                           id="entrega-aprendiz-{{ ap.id }}"
+                           data-entrega-item
+                           data-grupo-estado="{{ grupo.clave }}"
+                           data-aprendiz-texto="{{ (ap.nombre ~ ' ' ~ ap.apellidos ~ ' ' ~ ap.documento)|lower }}">
+                        <div class="entrega-header entrega-header--compact">
+                            <div class="entrega-info">
+                                <h3 class="entrega-nombre">{{ ap.nombre }} {{ ap.apellidos }}</h3>
+                                <small>{{ ap.documento }}</small>
+                            </div>
+                            <input type="checkbox" name="aprobados" value="{{ ap.id }}"
+                                   data-aprobado {% if esta_aprobado %}checked{% endif %}
+                                   class="checkbox-entrega">
+                        </div>
+                        {% if entrega and entrega.calificada %}
+                        <small class="text-muted">
+                            Aprobado el {{ entrega.revisada_en.strftime('%d/%m/%Y %H:%M') if entrega.revisada_en else '—' }}
+                            {%- if entrega.calificacion %} · Nota: {{ entrega.calificacion }}{% endif %}
+                            {%- if entrega.revisor %} · Por {{ entrega.revisor.nombre }}{% endif %}
+                        </small>
+                        {% else %}
+                        <small class="text-muted">Sin registro de cumplimiento.</small>
+                        {% endif %}
+                    </label>
+                    {% endfor %}
+                </div>
             </div>
-            {% if entrega and entrega.calificada %}
-            <small class="text-muted">
-                Aprobado el {{ entrega.revisada_en.strftime('%d/%m/%Y %H:%M') if entrega.revisada_en else '—' }}
-                {%- if entrega.calificacion %} · Nota: {{ entrega.calificacion }}{% endif %}
-                {%- if entrega.revisor %} · Por {{ entrega.revisor.nombre }}{% endif %}
-            </small>
-            {% else %}
-            <small class="text-muted">Sin registro de cumplimiento.</small>
-            {% endif %}
-        </label>
+        </details>
+        {% endif %}
         {% endfor %}
+    </div>
+
+    <div class="empty-state entregas-sin-resultados" data-entregas-vacio hidden>
+        <i data-lucide="search-x" class="icon-lg" aria-hidden="true"></i>
+        <h3>Ningún aprendiz coincide con el filtro</h3>
+        <p class="text-muted">Prueba cambiando el estado seleccionado o limpiando la búsqueda.</p>
+        <button type="button" class="btn btn-sm btn-outline" data-entregas-reset-vacio>Mostrar todos</button>
     </div>
 
     <button type="submit" class="btn btn-primary" style="margin-top: 24px;">Guardar cumplimiento</button>
@@ -347,204 +412,77 @@
 {% endif %}
 {% endif %}
 
-<div class="entregas-grid">
-    {% for ap in aprendices %}
-    {% set entrega = entregas_map.get(ap.id) %}
-    {% set insignias_ap = insignias_map.get(ap.id, []) %}
-    {% set prorroga_ap = prorrogas_map.get(ap.id) if prorrogas_map else None %}
-    {% set plan_ap = planes_map.get(ap.id) if planes_map else None %}
-    {% set limite_efectivo = prorroga_ap.nueva_fecha_limite if prorroga_ap and prorroga_ap.nueva_fecha_limite else tarea.fecha_limite %}
-    
-    {% set status_class = 'status-pendiente' %}
-    {% if entrega %}
-        {% set status_class = 'status-entregado' if entrega.entregada_a_tiempo else 'status-retraso' %}
-    {% elif prorroga_ap %}
-        {% set status_class = 'status-prorroga' %}
-    {% endif %}
-
-    <div id="entrega-aprendiz-{{ ap.id }}" class="entrega-card {{ status_class }}{% if aprendiz_enfocado_id == ap.id %} is-focused-learner{% endif %}" {% if entrega %}data-entrega-card="{{ entrega.id }}"{% endif %}>
-        <div class="entrega-header">
-            <div class="entrega-info">
-                <h3><a href="{{ url_for('instructor.historial_aprendiz', ficha_id=ficha.id, aprendiz_id=ap.id) }}" class="hover-link" style="color: inherit; text-decoration: none;">{{ ap.nombre }} {{ ap.apellidos }}</a></h3>
-                <small>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                    {{ ap.documento }}
-                </small>
-                {% if insignias_ap %}
-                <div style="display: flex; gap: 4px; margin-top: 8px; flex-wrap: wrap;">
-                    {% for insignia in insignias_ap %}
-                    <span title="{{ insignia.nombre }}: {{ insignia.descripcion }}" style="font-size: 16px; cursor: help;">{{ insignia.icono }}</span>
-                    {% endfor %}
-                </div>
-                {% endif %}
-            </div>
-            <div class="entrega-badge">
-                {% if entrega %}
-                    {% if entrega.entregada_a_tiempo %}
-                        {% if prorroga_ap %}
-                        <span class="badge badge-info" title="Entregada dentro del plazo de prórroga">Prórroga cumplida</span>
-                        {% else %}
-                        <span class="badge badge-success">A tiempo</span>
-                        {% endif %}
-                    {% else %}
-                    <span class="badge badge-warning">Extemporánea</span>
-                    {% endif %}
-                {% else %}
-                    {% if prorroga_ap %}
-                    <span class="badge badge-info">Prórroga activa</span>
-                    {% elif tarea.fecha_limite %}
-                    <span class="badge badge-secondary">Sin entregar</span>
-                    {% else %}
-                    <span class="badge badge-secondary">Pendiente</span>
-                    {% endif %}
-                {% endif %}
-            </div>
-        </div>
-
-        {% if entrega and puede_editar_tarea %}
-        <label class="seleccion-entrega">
-            <input type="checkbox" name="entrega_ids" value="{{ entrega.id }}" form="evaluacion-masiva"
-                   data-entrega-checkbox data-entrega-calificada="{{ 'true' if entrega.calificada else 'false' }}">
-            Incluir en calificación masiva
-        </label>
-        {% endif %}
-
-        <div class="entrega-evidencia">
-            {% if entrega and entrega.justificacion_retraso %}
-            <div class="justificacion-retraso">
-                <strong>💬 Justificación de entrega extemporánea:</strong>
-                <p>"{{ entrega.justificacion_retraso }}"</p>
-            </div>
-            {% endif %}
-            {% if entrega and (entrega.archivo_url or (entrega.enlace_repositorio and entrega.enlace_repositorio.strip() != '')) %}
-                {% if entrega.archivo_url %}
-                <a href="{{ url_for('instructor.descargar_archivo_entrega', entrega_id=entrega.id) }}" class="btn btn-sm btn-outline btn-full">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="svg-inline"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                    Descargar Archivo
-                </a>
-                {% endif %}
-                {% if entrega.enlace_repositorio and entrega.enlace_repositorio.strip() != '' %}
-                {% set repo_link = entrega.enlace_repositorio.strip() %}
-                {% set enlace = repo_link if repo_link.startswith('http') else 'https://' ~ repo_link %}
-                <a href="{{ enlace }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline btn-full" style="{% if entrega.archivo_url %}margin-top: 8px;{% endif %}">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="svg-inline"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                    Ver Enlace
-                </a>
-                {% endif %}
-            {% else %}
-                <span class="text-muted">No se adjuntó evidencia</span>
-            {% endif %}
-        </div>
-
-        <div class="entrega-calificacion">
-            {% if entrega %}
-                <div class="calificacion-status">
-                    <span>Estado evaluación</span>
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        {% if entrega.calificada %}
-                            {% if entrega.estado_revision and 'aprob' in entrega.estado_revision.lower() %}
-                            <span class="badge badge-success" style="font-size: 11px;">Aprobada</span>
-                            {% elif entrega.estado_revision and 'rechaz' in entrega.estado_revision.lower() %}
-                            <span class="badge badge-danger" style="font-size: 11px;">Ajustes</span>
-                            {% else %}
-                            <span class="badge badge-info" style="font-size: 11px;">{{ entrega.estado_revision|capitalize }}</span>
-                            {% endif %}
-                            
-                            {% if entrega.calificacion and entrega.calificacion != 'None' %}
-                                <span class="calificacion-valor">{{ entrega.calificacion }}</span>
-                            {% else %}
-                                <span class="calificacion-pendiente" style="font-size: 12px;">Sin nota</span>
-                            {% endif %}
-                        {% else %}
-                            <span class="calificacion-pendiente">Pendiente</span>
-                        {% endif %}
-                    </div>
-                </div>
-                
-                {% if puede_editar_tarea %}<details class="calificar-details" {% if not entrega.calificada %}open{% endif %}>
-                    <summary style="cursor: pointer; font-weight: 600; color: var(--sena-green); margin-bottom: 12px;">
-                        {% if entrega.calificada %}Modificar evaluación{% else %}Evaluar ahora{% endif %}
-                    </summary>
-                    <form method="POST" action="{{ url_for('instructor.calificar_entrega', entrega_id=entrega.id) }}" class="form-evaluar">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        
-                        <div class="form-evaluar-row">
-                            <input type="text" name="calificacion" placeholder="Nota" maxlength="10" value="{{ entrega.calificacion if entrega.calificacion and entrega.calificacion != 'None' else '' }}" required>
-                            <select name="estado_revision" aria-label="Estado de la evidencia">
-                                <option value="aprobada" {% if entrega.estado_revision != 'rechazada' %}selected{% endif %}>Aprobada</option>
-                                <option value="rechazada" {% if entrega.estado_revision == 'rechazada' %}selected{% endif %}>Requiere ajustes</option>
-                            </select>
-                        </div>
-                        <textarea name="feedback" rows="2" placeholder="Retroalimentación al aprendiz...">{{ entrega.feedback or '' }}</textarea>
-                        
-                        <button type="submit" class="btn btn-sm btn-primary btn-full">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="svg-inline"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                            Guardar Evaluación
-                        </button>
-                    </form>
-                </details>{% endif %}
-            {% else %}
-                <div style="padding: 12px 0 8px;">
-                    <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: 10px; text-align: center;">
-                        {% if prorroga_ap %}
-                        <span class="badge badge-info" style="font-size: 12px; padding: 4px 10px;">⏱️ Prórroga hasta: {{ prorroga_ap.nueva_fecha_limite.strftime('%d/%m/%Y %H:%M') }}</span>
-                        {% if prorroga_ap.motivo %}
-                        <small class="text-muted">Motivo: <em>{{ prorroga_ap.motivo }}</em></small>
-                        {% endif %}
-                        {% elif plan_ap %}
-                        <span class="badge badge-warning" style="font-size: 12px; padding: 4px 10px;">📋 En Plan de Mejoramiento ({{ plan_ap.estado|capitalize }})</span>
-                        {% else %}
-                        <p class="text-muted" style="margin:0; font-size: 13px;">El aprendiz aún no ha entregado esta evidencia.</p>
-                        {% endif %}
-                    </div>
-
-                    {% if puede_editar_tarea %}
-                    <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 10px;">
-                        <!-- Acción 1: Prórroga individual -->
-                        <details class="detalle-box">
-                            <summary style="cursor: pointer; font-weight: 600; color: var(--gray-800);">
-                                ⏱️ {% if prorroga_ap %}Modificar / Revocar Prórroga{% else %}Conceder prórroga individual{% endif %}
-                            </summary>
-                            <form method="POST" action="{{ url_for('instructor.gestionar_prorroga_tarea', tarea_id=tarea.id, aprendiz_id=ap.id) }}" class="detalle-form">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <label class="detalle-label">Nueva fecha y hora límite:</label>
-                                <input type="datetime-local" name="nueva_fecha_limite" value="{{ prorroga_ap.nueva_fecha_limite.strftime('%Y-%m-%dT%H:%M') if prorroga_ap else '' }}" required class="detalle-input">
-                                <label class="detalle-label">Motivo o justificación:</label>
-                                <input type="text" name="motivo" value="{{ prorroga_ap.motivo or '' if prorroga_ap else '' }}" placeholder="Ej: Falla de conectividad / calamidad" class="detalle-input">
-                                <div class="detalle-acciones">
-                                    <button type="submit" name="accion" value="guardar" class="btn btn-sm btn-primary" style="flex: 1; justify-content: center;">Guardar prórroga</button>
-                                    {% if prorroga_ap %}
-                                    <button type="submit" name="accion" value="revocar" class="btn btn-sm btn-outline btn-outline-danger-solid"
-                                            data-confirm="¿Revocar la prórroga concedida a este aprendiz?"
-                                            data-confirm-title="Revocar prórroga" data-confirm-label="Revocar" data-confirm-intent="danger">Revocar</button>
-                                    {% endif %}
-                                </div>
-                            </form>
-                        </details>
-
-                        <!-- Acción 2: Vincular / Crear Plan de Mejoramiento -->
-                        <a href="{{ url_for('seguimiento.gestionar_planes', ficha_id=ficha.id, aprendiz_id=ap.id, tarea_id=tarea.id) }}" class="btn btn-sm btn-outline" style="justify-content: center; font-size: 12px; text-decoration: none;">
-                            📋 {% if plan_ap %}Ver / Crear nuevo Plan de Mejoramiento{% else %}Crear Plan de Mejoramiento{% endif %}
-                        </a>
-
-                        <!-- Acción 3: Llamado de atención en Observador -->
-                        <details class="detalle-box">
-                            <summary style="cursor: pointer; font-weight: 600; color: var(--sena-orange);">
-                                📝 Registrar en Observador (Llamado de atención)
-                            </summary>
-                            <form method="POST" action="{{ url_for('instructor.anotar_observador_tarea', tarea_id=tarea.id, aprendiz_id=ap.id) }}" class="detalle-form">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <textarea name="descripcion" rows="2" class="detalle-input" placeholder="Motivo del llamado de atención...">Incumplimiento en la entrega oportuna de la evidencia "{{ tarea.titulo }}". No se registra entrega ni justificación en la fecha acordada.</textarea>
-                                <button type="submit" class="btn btn-sm btn-primary" style="justify-content: center;">Registrar en Observador</button>
-                            </form>
-                        </details>
-                    </div>
-                    {% endif %}
-                </div>
-            {% endif %}
-        </div>
+<div class="entregas-filtros-bar" data-entregas-toolbar>
+    <div class="entregas-chips" role="toolbar" aria-label="Agrupar y filtrar aprendices por estado en la tarea">
+        <button type="button" class="entregas-chip is-active" data-entregas-chip="todos" aria-pressed="true">
+            Todos <span class="entregas-chip-count">{{ total_ap }}</span>
+        </button>
+        {% for grupo in grupos_evaluacion %}
+        <button type="button" class="entregas-chip" data-entregas-chip="{{ grupo.clave }}" aria-pressed="false">
+            {{ grupo.titulo }} <span class="entregas-chip-count">{{ grupo.total }}</span>
+        </button>
+        {% endfor %}
     </div>
+    <div class="entregas-busqueda-wrap">
+        <input type="search" class="entregas-busqueda-input" data-entregas-busqueda
+               placeholder="Buscar aprendiz por nombre o documento…"
+               aria-label="Buscar aprendiz por nombre o documento">
+        <button type="button" class="btn btn-sm btn-outline" data-entregas-reset hidden>Restablecer</button>
+    </div>
+</div>
+
+<div class="entregas-grupos-lista" data-entregas-grupos-lista>
+    {% for grupo in grupos_evaluacion %}
+    {% if grupo.total > 0 %}
+    <details class="entregas-grupo entregas-grupo--{{ grupo.tono }}"
+             data-entregas-grupo="{{ grupo.clave }}"
+             data-abierto-inicial="{{ 'true' if grupo.abierto else 'false' }}"
+             {% if grupo.abierto %}open{% endif %}>
+        <summary class="entregas-grupo-header">
+            <div class="entregas-grupo-titulo-wrap">
+                <span class="entregas-grupo-icono" aria-hidden="true">
+                    <i data-lucide="{{ grupo.icono }}" class="icon-sm"></i>
+                </span>
+                <div>
+                    <h2 class="entregas-grupo-titulo">
+                        {{ grupo.titulo }}
+                        <span class="entregas-grupo-conteo">{{ grupo.total }}</span>
+                        {% if grupo.clave == 'evaluados' and grupo.total > 0 %}
+                        <span class="entregas-grupo-desglose">
+                            {{ grupo.aprobadas }} aprobada{{ '' if grupo.aprobadas == 1 else 's' }}{% if grupo.ajustes %} · {{ grupo.ajustes }} con ajustes{% endif %}
+                        </span>
+                        {% endif %}
+                    </h2>
+                    <p class="entregas-grupo-subtitulo">{{ grupo.subtitulo }}</p>
+                </div>
+            </div>
+            {% if puede_editar_tarea and grupo.seleccionable_masiva and total_ent > 0 %}
+            <div class="entregas-grupo-acciones">
+                <button type="button"
+                        class="btn btn-sm btn-outline"
+                        data-seleccionar-grupo="{{ grupo.clave }}">
+                    Seleccionar grupo ({{ grupo.total }})
+                </button>
+            </div>
+            {% endif %}
+        </summary>
+        <div class="entregas-grupo-cuerpo">
+            <div class="entregas-grid entregas-grid--compact">
+                {% for ap in grupo.aprendices %}
+                {% include 'instructor/_entrega_aprendiz_card.html' %}
+                {% endfor %}
+            </div>
+        </div>
+    </details>
+    {% endif %}
     {% endfor %}
+</div>
+
+<div class="empty-state entregas-sin-resultados" data-entregas-vacio hidden>
+    <i data-lucide="search-x" class="icon-lg" aria-hidden="true"></i>
+    <h3>Ningún aprendiz coincide con el filtro</h3>
+    <p class="text-muted">Prueba cambiando el estado seleccionado o limpiando la búsqueda.</p>
+    <button type="button" class="btn btn-sm btn-outline" data-entregas-reset-vacio>Mostrar todos</button>
 </div>
 <script>
     (function () {
@@ -687,6 +625,7 @@
     <p class="text-muted">Todavía no hay aprendices en esta ficha.</p>
 </div>
 {% endif %}
+<script src="{{ url_for('static', filename='js/entregas_agrupacion.js') }}" defer></script>
 <script>
     (function () {
         var focused = document.querySelector('.entrega-card.is-focused-learner');
