@@ -1,7 +1,8 @@
 /* Portal «Conoce tu Reglamento» del aprendiz (Acuerdo 009 de 2024). */
 
 .reglamento-shell {
-    max-width: 1040px;
+    width: 100%;
+    max-width: 100%;
     margin: 0 auto;
     display: flex;
     flex-direction: column;

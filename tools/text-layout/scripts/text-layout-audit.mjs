@@ -1,10 +1,10 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { extname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SOURCE_ROOTS = ['_projects', '_library', '_infrastructure', '_core/skills', '_docs', 'docs', 'Configuracion'];
 const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less', '.html', '.htm', '.vue', '.svelte', '.astro', '.jsx', '.tsx']);
-const SKIP_DIRECTORIES = new Set(['.git', '.agents', 'node_modules', 'vendor', 'dist', 'build', 'coverage', 'htmlcov', 'artifacts', 'test-results', 'playwright-report', 'target', '.next', '.cache', '.turbo', '.pytest_cache', '.venv', 'venv', 'venv_win', 'venv_linux', '__pycache__', 'archive', '_archive', '_backups', 'backups', '_to_delete', 'generated', 'output', 'outputs']);
+const SKIP_DIRECTORIES = new Set(['.git', '.agents', '.impeccable', 'node_modules', 'vendor', 'dist', 'build', 'coverage', 'htmlcov', 'artifacts', 'test-results', 'playwright-report', 'target', '.next', '.cache', '.turbo', '.pytest_cache', '.venv', 'venv', 'venv_win', 'venv_linux', '__pycache__', 'archive', '_archive', '_backups', 'backups', '_to_delete', 'generated', 'output', 'outputs']);
 
 export function stripComments(source) {
   return source.replace(/\/\*[\s\S]*?\*\//g, comment => comment.replace(/[^\r\n]/g, ' '));
@@ -350,4 +350,7 @@ export function runAudit(argv, output = console) {
   return options.failOnViolations && report.findings.length ? 1 : 0;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = runAudit(process.argv.slice(2));
+const isDirectRun = process.argv[1] && (process.platform === 'win32'
+  ? realpathSync(process.argv[1]).toLowerCase() === realpathSync(fileURLToPath(import.meta.url)).toLowerCase()
+  : realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)));
+if (isDirectRun) process.exitCode = runAudit(process.argv.slice(2));
