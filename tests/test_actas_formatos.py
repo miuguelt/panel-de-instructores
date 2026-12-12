@@ -320,7 +320,6 @@ def test_vistas_borrador_errores_y_respaldo_descarga(entorno_actas):
     from app.models.ficha_instructor import FichaInstructor
 
     app = entorno_actas['app']
-    ficha = entorno_actas['ficha']
     inst = entorno_actas['inst']
     otro = entorno_actas['otro']
     client = app.test_client()
@@ -826,3 +825,11 @@ def test_formulario_acta_no_usa_carga_reanudable_y_acepta_todos_los_formatos(ent
             ruta = db.session.get(ActaFicha, acta_id).asistentes[0]['firma_imagen_ruta']
             with Image.open(Path(app.config['UPLOAD_FOLDER']) / ruta) as img:
                 assert img.size == (900, 300), formato
+
+
+def test_rampa_fondo_firma_calcula_alfa_en_extremos_y_transicion():
+    from app.services.actas_firmas import _rampa_fondo
+
+    assert _rampa_fondo(0) == 255
+    assert _rampa_fondo(255) == 0
+    assert 0 < _rampa_fondo(225) < 255

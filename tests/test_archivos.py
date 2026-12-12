@@ -351,6 +351,16 @@ class ArchivosTestCase(unittest.TestCase):
         self.assertFalse(os.path.exists(ruta))
         _borrar_silencioso(ruta)
 
+    def test_fachada_archivo_service_delega_validaciones_y_nombre(self):
+        from werkzeug.datastructures import FileStorage
+
+        archivo = FileStorage(stream=BytesIO(b'%PDF-1.4\ncontenido\n%%EOF'), filename='soporte.pdf', content_type='application/pdf')
+        self.assertEqual(ArchivoService.validar_extension(archivo), 'pdf')
+        ArchivoService.validar_no_vacio(archivo)
+        ArchivoService.validar_magic_bytes(archivo, 'pdf')
+        self.assertEqual(ArchivoService.validar(archivo), 'pdf')
+        self.assertTrue(ArchivoService.generar_nombre(archivo, 'pref').startswith('pref_'))
+
     # ------------------------------------------------------------------
     def _listar_uploads(self):
         encontrados = []

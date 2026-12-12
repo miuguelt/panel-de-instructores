@@ -57,6 +57,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
+      - name: Lint crítico y estático Python (ruff)
+        run: python -m ruff check --select E9,F63,F7,F82,W6 app/ tests/
+
       - name: Run JavaScript chat tests and function coverage
         run: node --experimental-test-coverage --test-coverage-functions=100 --test-coverage-include=app/static/js/grupo_chat.js --test tests_js/grupo_chat.test.cjs
 
@@ -110,6 +113,12 @@ jobs:
 
       - name: Verificar avisos del aprendiz y cobertura de funciones
         run: node --experimental-test-coverage --test-coverage-functions=100 --test-coverage-include=app/static/js/notificaciones_aprendiz.js --test-coverage-include=app/static/js/aprendiz-service-worker.js --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage-notificaciones.lcov --test tests_js/notificaciones_aprendiz.test.cjs
+
+      - name: Verificar agrupación de entregas y cobertura de funciones
+        run: node --experimental-test-coverage --test-coverage-functions=100 --test-coverage-include=app/static/js/entregas_agrupacion.js --test-reporter=spec --test tests_js/entregas_agrupacion.test.cjs
+
+      - name: Verificar gráficos y panel de planes y cobertura de funciones
+        run: node --experimental-test-coverage --test-coverage-functions=100 --test-coverage-include=app/static/js/planes_graficos.js --test-coverage-include=app/static/js/planes_panel.js --test-reporter=spec --test tests_js/planes_graficos.test.cjs
 
       - name: Instalar el navegador de pruebas
         run: |

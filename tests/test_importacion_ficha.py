@@ -612,6 +612,14 @@ class ImportacionFichaTestCase(unittest.TestCase):
         aprendiz = Aprendiz.query.filter_by(documento='1099001122', ficha_id=self.ficha.id).one()
         self.assertEqual(aprendiz.nombre, 'Laura')
 
+    def test_nombres_programa_compatibles(self):
+        from app.services.importacion_texto import _nombres_programa_compatibles
+
+        self.assertTrue(_nombres_programa_compatibles('', 'ADSO'))
+        self.assertTrue(_nombres_programa_compatibles('ADSO', 'Tecnólogo en ADSO'))
+        self.assertTrue(_nombres_programa_compatibles('Análisis y Desarrollo de Software', 'Analisis y Desarrollo de Software'))
+        self.assertFalse(_nombres_programa_compatibles('Cocina Internacional', 'Contabilidad y Finanzas'))
+
 
 if __name__ == '__main__':
     unittest.main()

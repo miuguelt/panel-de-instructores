@@ -93,10 +93,9 @@ class MigrarFuentesExistentesTestCase(unittest.TestCase):
             ficha_heredada / 'reporte_juicios' / 'reporte_reciente.xlsx',
             '12/09/2026', 'APROBADO',
         )
-        crear_reporte(
-            raiz / 'fichas' / '888' / 'reporte_juicios' / 'copia.xlsx',
-            '12/09/2026', 'APROBADO',
-        )
+        copia = raiz / 'fichas' / '888' / 'reporte_juicios' / 'copia.xlsx'
+        copia.parent.mkdir(parents=True, exist_ok=True)
+        copia.write_bytes(reciente.read_bytes())
         (ficha_heredada / 'planeacion').mkdir(parents=True)
         (ficha_heredada / 'programa_formacion').mkdir(parents=True)
         crear_planeacion_xlsx(str(ficha_heredada / 'planeacion'))
