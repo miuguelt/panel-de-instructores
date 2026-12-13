@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/planeacion_gantt.css') }}">
 <script src="{{ url_for('static', filename='js/planeacion_navegacion.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/planeacion_evaluaciones.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/planeacion_gantt_inspector.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/planeacion_gantt.js') }}" defer></script>
 {% endblock %}
 
@@ -67,8 +68,10 @@
             {% include 'instructor/_planeacion_atencion.html' %}
         </div>
         <div class="pl-tab-panel" data-pl-tab="cronograma" role="tabpanel">
-            {% include 'instructor/_planeacion_mapa.html' %}
-            {% include 'instructor/_planeacion_gantt_detalle.html' %}
+            <div class="pl-gantt-shell" id="pl-gantt-shell">
+                {% include 'instructor/_planeacion_mapa.html' %}
+                {% include 'instructor/_planeacion_gantt_detalle.html' %}
+            </div>
             {% include 'instructor/_planeacion_detalle.html' %}
         </div>
         <div class="pl-tab-panel" data-pl-tab="avanzado" role="tabpanel">

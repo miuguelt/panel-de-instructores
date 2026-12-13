@@ -18,6 +18,10 @@ import unicodedata
 from datetime import date
 
 from app.services.calendario_formacion import bloque_de
+from app.services.gantt_geometria import (
+    aplicar_geometria_fase,
+    asignar_rango_gantt as _asignar_rango_gantt,
+)
 
 
 UMBRAL_CIERRE = 0.8
@@ -314,28 +318,6 @@ def _actividad_numero(actividad_str):
     return int(match.group(1)) if match else 999
 
 
-def _calcular_posicion_linea(fecha, calendario):
-    """Calcula la posición horizontal en porcentaje (0%..100%) sobre los bloques del calendario."""
-    if not fecha or not calendario.get('bloques'):
-        return 0.0
-    bloques = calendario['bloques']
-    total_bloques = len(bloques)
-    if not total_bloques:
-        return 0.0
-    if fecha <= bloques[0]['inicio']:
-        return 0.0
-    if fecha >= bloques[-1]['fin']:
-        return 100.0
-    for indice, bloque in enumerate(bloques):
-        if fecha < bloque['inicio']:
-            return round(indice / total_bloques * 100, 2)
-        if fecha <= bloque['fin']:
-            dias = max((bloque['fin'] - bloque['inicio']).days + 1, 1)
-            avance = (fecha - bloque['inicio']).days / dias
-            return round((indice + min(max(avance, 0.0), 1.0)) / total_bloques * 100, 2)
-    return 100.0
-
-
 def _ordenar_competencias_fase(competencias):
     """Ordena las competencias dentro de una fase respetando la secuencia pedagógica."""
     return sorted(
@@ -394,10 +376,7 @@ def _encadenar_competencias_tecnicas(competencias_fase, calendario, hoy, lectivo
             comp['duracion_semanas'] = duracion_semanas
             comp['etiqueta_duracion'] = f"{comp['horas']:g}h (~{duracion_semanas:g} sem)"
 
-            left_pct = _calcular_posicion_linea(f_inicio, calendario)
-            right_pct = _calcular_posicion_linea(f_fin, calendario)
-            comp['gantt_left_pct'] = left_pct
-            comp['gantt_width_pct'] = max(round(right_pct - left_pct, 2), 1.2)
+            _asignar_rango_gantt(comp, calendario, f_inicio, f_fin)
 
             # Recálculo de estado y desfase basado en la ventana encadenada
             if comp['porcentaje_avance'] >= 80 or comp.get('fecha_cierre_real'):
@@ -489,12 +468,11 @@ def construir_linea_tiempo(items, calendario, aprendices_meta=0, hoy=None):
                 comp['duracion_semanas'] = dur_sem
                 comp['etiqueta_duracion'] = f"{comp['horas']:g}h (~{dur_sem:g} sem)"
 
-            left_pct = _calcular_posicion_linea(f_inicio, calendario)
-            right_pct = _calcular_posicion_linea(f_fin, calendario)
-            comp['gantt_left_pct'] = left_pct
-            comp['gantt_width_pct'] = max(round(right_pct - left_pct, 2), 1.2)
+            _asignar_rango_gantt(comp, calendario, f_inicio, f_fin)
             comp['estado_label'], comp['estado_tono'] = ESTADOS_TIEMPO[comp['estado_tiempo']]
             comp['trimestres_desfase'] = round(comp['dias_desfase'] / 91, 1) if comp['dias_desfase'] > 0 else 0
+
+        aplicar_geometria_fase(fase, calendario, hoy)
 
         # Actualizar fronteras de la fase
         if fase['competencias']:

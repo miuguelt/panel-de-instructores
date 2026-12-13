@@ -1,30 +1,35 @@
-{# Detalle bajo demanda: conserva el tramo por fase y los datos ya calculados. #}
+{# Inspector lateral del cronograma: mantiene visible el Gantt y unifica resumen, RAPs, aprendices y ficha pedagógica. #}
 {% macro fecha(valor) -%}
 {{ valor.strftime('%d/%m/%Y') if valor and valor.strftime is defined else (valor or 'Sin registro') }}
 {%- endmacro %}
-<dialog id="pl-gantt-evento" class="pl-eval-dialog pl-gantt-evento" aria-labelledby="pl-gantt-evento-titulo" aria-describedby="pl-gantt-evento-contexto">
-    <div class="pl-eval-panel">
-        <header class="pl-eval-head">
+<aside id="pl-gantt-evento" class="pl-gantt-drawer" role="region" aria-labelledby="pl-gantt-evento-titulo" aria-describedby="pl-gantt-evento-contexto" hidden>
+    <div class="pl-eval-panel pl-gantt-drawer-panel">
+        <header class="pl-eval-head pl-gantt-drawer-head">
             <div>
-                <p class="pl-eyebrow">Detalle del cronograma</p>
+                <p class="pl-eyebrow">Inspector del cronograma</p>
                 <h2 id="pl-gantt-evento-titulo">Competencia</h2>
                 <p id="pl-gantt-evento-contexto"></p>
             </div>
-            <button id="pl-gantt-evento-cerrar" type="button" class="pl-eval-close" aria-label="Cerrar detalle del evento">Cerrar</button>
+            <div class="pl-gantt-drawer-nav" role="group" aria-label="Navegar entre competencias">
+                <button id="pl-gantt-prev" type="button" class="pl-gantt-nav-btn" aria-label="Competencia anterior">← Anterior</button>
+                <button id="pl-gantt-next" type="button" class="pl-gantt-nav-btn" aria-label="Siguiente competencia">Siguiente →</button>
+                <button id="pl-gantt-evento-cerrar" type="button" class="pl-eval-close" aria-label="Cerrar inspector del cronograma">Cerrar</button>
+            </div>
         </header>
         {% for fase in linea.fases %}
         {% set fase_indice = loop.index0 %}
         {% for competencia in fase.competencias %}
         {% set evento = 'evento-' ~ fase_indice ~ '-' ~ loop.index0 %}
         <div id="{{ evento }}" data-gantt-detalle
-             data-nombre="{{ competencia.nombre }}" data-contexto="{{ fase.nombre }} · {{ competencia.etiqueta_trimestre }}" hidden>
+             data-nombre="{{ competencia.nombre }}"
+             data-contexto="{{ fase.nombre }} · {{ competencia.etiqueta_trimestre }}"
+             data-seguimiento="{{ competencia.seguimiento_id|default('') }}"
+             hidden>
             <div class="pl-gantt-tabs" role="tablist" aria-label="Información de la competencia">
-                {% for clave, nombre in [('resumen', 'Resumen'), ('resultados', 'Resultados'), ('aprendices', 'Aprendices')] %}
+                {% for clave, nombre in [('resumen', 'Resumen'), ('resultados', 'Resultados'), ('aprendices', 'Aprendices'), ('ficha', 'Ficha pedagógica')] %}
                 <button id="{{ evento }}-{{ clave }}-tab" type="button" role="tab" data-gantt-tab="{{ clave }}" aria-controls="{{ evento }}-{{ clave }}-pane" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ 0 if loop.first else -1 }}">{{ nombre }}</button>
                 {% endfor %}
             </div>
-            {#- La ficha pedagógica tiene una sola ventana (#modal-pedagogico): aquí solo se abre. -#}
-            <button type="button" class="pl-btn-pedagogico pl-gantt-ficha-btn" data-pedagogico-target="{{ competencia.nombre }}" aria-label="Abrir la ficha pedagógica de {{ competencia.nombre }}"><i data-lucide="book-open" class="icon-sm" aria-hidden="true"></i> Ficha pedagógica</button>
 
             {# Pestaña 1: Resumen con Bento Grid y Barras de Progreso #}
             <section id="{{ evento }}-resumen-pane" role="tabpanel" aria-labelledby="{{ evento }}-resumen-tab" data-gantt-pane="resumen" tabindex="0">
@@ -37,10 +42,9 @@
                 </div>
 
                 <div class="pl-gantt-resumen-grid">
-                    {# Bento 1: Avance Formativo y Aprobación #}
                     <div class="pl-gantt-bento-card">
                         <header class="pl-bento-head">
-                            <span class="pl-bento-icon">📊</span>
+                            <span class="pl-bento-icon" aria-hidden="true">📊</span>
                             <h4>Avance formativo y aprobación</h4>
                         </header>
                         <div class="pl-gantt-progress-head">
@@ -60,10 +64,9 @@
                         </div>
                     </div>
 
-                    {# Bento 2: Distribución de Horas de Formación #}
                     <div class="pl-gantt-bento-card">
                         <header class="pl-bento-head">
-                            <span class="pl-bento-icon">⏱️</span>
+                            <span class="pl-bento-icon" aria-hidden="true">⏱️</span>
                             <h4>Dedicación horaria ({{ competencia.horas|round|int }} h)</h4>
                         </header>
                         {% set h_tot = competencia.horas|default(0)|round|int %}
@@ -85,10 +88,9 @@
                         </dl>
                     </div>
 
-                    {# Bento 3: Trazabilidad Cronológica #}
                     <div class="pl-gantt-bento-card">
                         <header class="pl-bento-head">
-                            <span class="pl-bento-icon">📅</span>
+                            <span class="pl-bento-icon" aria-hidden="true">📅</span>
                             <h4>Cronograma y periodos clave</h4>
                         </header>
                         <dl class="pl-gantt-fechas">
@@ -98,50 +100,18 @@
                         </dl>
                     </div>
 
-                    {# Bento 4: Instructores y Resultados #}
                     <div class="pl-gantt-bento-card">
                         <header class="pl-bento-head">
-                            <span class="pl-bento-icon">👨‍🏫</span>
+                            <span class="pl-bento-icon" aria-hidden="true">👨‍🏫</span>
                             <h4>Equipo ejecutor y cobertura</h4>
                         </header>
-                        <dt class="pl-gantt-texto" style="font-weight:600;margin-bottom:.3rem;">Instructores previstos</dt>
-                        <p class="pl-gantt-texto">{{ competencia.instructores|join(', ') if competencia.instructores else 'Sin asignación registrada en la planeación.' }}</p>
-                        <p class="pl-gantt-texto" style="margin-top:.5rem;">Esta competencia comprende <strong>{{ competencia.resultados_total }} resultados de aprendizaje</strong> programados en la fase {{ fase.nombre }}.</p>
+                        <p class="pl-gantt-texto"><strong>Instructores previstos:</strong> {{ competencia.instructores|join(', ') if competencia.instructores else 'Sin asignación registrada en la planeación.' }}</p>
+                        <p class="pl-gantt-texto">Esta competencia comprende <strong>{{ competencia.resultados_total }} resultados de aprendizaje</strong> programados en la fase {{ fase.nombre }}.</p>
                     </div>
                 </div>
             </section>
 
-            {# Pestaña 2: Aprendices con Cobertura Visual de Evaluaciones #}
-            <section id="{{ evento }}-aprendices-pane" role="tabpanel" aria-labelledby="{{ evento }}-aprendices-tab" data-gantt-pane="aprendices" tabindex="0" hidden>
-                <h3>Evaluaciones de este tramo</h3>
-                {% if competencia.evaluacion_resumen is defined %}
-                {% set ev_total = competencia.evaluacion_resumen.total|default(0) %}
-                {% set ev_eval = competencia.evaluacion_resumen.evaluados|default(0) %}
-                {% set ev_pct = ((ev_eval / ev_total) * 100)|round|int if ev_total > 0 else 0 %}
-                <div class="pl-eval-cobertura-card">
-                    <div class="pl-gantt-progress-head">
-                        <span><strong>Cobertura evaluativa de aprendices</strong></span>
-                        <strong>{{ ev_pct }}% cubierto</strong>
-                    </div>
-                    <div class="pl-gantt-progress-bar" role="progressbar" aria-valuenow="{{ ev_pct }}" aria-valuemin="0" aria-valuemax="100">
-                        <div class="pl-gantt-progress-fill pl-tone-{{ 'success' if ev_pct == 100 else ('warning' if ev_pct >= 50 else 'neutral') }}" style="width: {{ [ev_pct, 100]|min }}%;"></div>
-                    </div>
-                </div>
-                <div class="pl-gantt-evaluacion" aria-label="Seguimiento de aprendices en este tramo">
-                    <span><strong>{{ competencia.evaluacion_resumen.evaluados }}</strong> {{ 'evaluado' if competencia.evaluacion_resumen.evaluados == 1 else 'evaluados' }}</span>
-                    <span class="pl-eval-pendientes"><strong>{{ competencia.evaluacion_resumen.pendientes }}</strong> {{ 'pendiente' if competencia.evaluacion_resumen.pendientes == 1 else 'pendientes' }}</span>
-                    <small>de {{ competencia.evaluacion_resumen.total }} aprendices · {{ competencia.evaluacion_resumen.parciales }} con evaluación parcial</small>
-                </div>
-                {% endif %}
-                <p class="pl-gantt-texto">Consulte los juicios por aprendiz y resultado de aprendizaje, con su fecha y el instructor que los registró. Puede filtrar por estado, resultado o evaluador.</p>
-                <div class="pl-gantt-acciones">
-                    {% if competencia.seguimiento_id is defined %}
-                    <button type="button" class="pl-btn-evaluacion" data-evaluacion-target="{{ competencia.seguimiento_id }}" aria-label="Ver aprendices y evaluaciones de {{ competencia.nombre }} en {{ fase.nombre }}">Ver aprendices</button>
-                    {% endif %}
-                </div>
-            </section>
-
-            {# Pestaña 3: Resultados de Aprendizaje con Barras de Progreso Individuales #}
+            {# Pestaña 2: Resultados de Aprendizaje con Barras de Progreso Individuales #}
             <section id="{{ evento }}-resultados-pane" role="tabpanel" aria-labelledby="{{ evento }}-resultados-tab" data-gantt-pane="resultados" tabindex="0" hidden>
                 <header class="pl-rap-cabecera">
                     <h3>Resultados de aprendizaje <span class="pl-gantt-texto">{{ competencia.resultados_total }} RAP</span></h3>
@@ -156,8 +126,7 @@
                             <span class="pl-chip pl-chip-sm pl-tone-{{ resultado.estado_tono|default('neutral') }} is-tone">{{ resultado.estado_label|default('Sin evaluación') }}</span>
                         </div>
                         <h4>{{ resultado.rap }}</h4>
-                        
-                        {# Barra de progreso visual por RAP #}
+
                         <div class="pl-rap-progress-container">
                             <div class="pl-gantt-progress-head">
                                 <span>Avance del resultado</span>
@@ -179,9 +148,50 @@
                 </div>
             </section>
 
-            {# Pestaña 4: Ficha Pedagógica Oficial #}
+            {# Pestaña 3: Aprendices con Cobertura Visual y Lista Filtrable Directa #}
+            <section id="{{ evento }}-aprendices-pane" role="tabpanel" aria-labelledby="{{ evento }}-aprendices-tab" data-gantt-pane="aprendices" tabindex="0" hidden>
+                <div class="pl-drawer-section-head">
+                    <h3>Evaluaciones de este tramo</h3>
+                    {% if competencia.seguimiento_id is defined %}
+                    <button type="button" class="pl-btn-evaluacion pl-btn-drawer-secondary" data-evaluacion-target="{{ competencia.seguimiento_id }}" aria-label="Ver aprendices y evaluaciones de {{ competencia.nombre }} en {{ fase.nombre }}">Ver aprendices</button>
+                    {% endif %}
+                </div>
+                {% if competencia.evaluacion_resumen is defined %}
+                {% set ev_total = competencia.evaluacion_resumen.total|default(0) %}
+                {% set ev_eval = competencia.evaluacion_resumen.evaluados|default(0) %}
+                {% set ev_pct = ((ev_eval / ev_total) * 100)|round|int if ev_total > 0 else 0 %}
+                <div class="pl-eval-cobertura-card">
+                    <div class="pl-gantt-progress-head">
+                        <span><strong>Cobertura evaluativa de aprendices</strong></span>
+                        <strong>{{ ev_pct }}% cubierto</strong>
+                    </div>
+                    <div class="pl-gantt-progress-bar" role="progressbar" aria-valuenow="{{ ev_pct }}" aria-valuemin="0" aria-valuemax="100">
+                        <div class="pl-gantt-progress-fill pl-tone-{{ 'success' if ev_pct == 100 else ('warning' if ev_pct >= 50 else 'neutral') }}" style="width: {{ [ev_pct, 100]|min }}%;"></div>
+                    </div>
+                </div>
+                <div class="pl-gantt-evaluacion" aria-label="Seguimiento de aprendices en este tramo">
+                    <span><strong>{{ competencia.evaluacion_resumen.evaluados }}</strong> {{ 'evaluado' if competencia.evaluacion_resumen.evaluados == 1 else 'evaluados' }}</span>
+                    <span class="pl-eval-pendientes"><strong>{{ competencia.evaluacion_resumen.pendientes }}</strong> {{ 'pendiente' if competencia.evaluacion_resumen.pendientes == 1 else 'pendientes' }}</span>
+                    <small>de {{ competencia.evaluacion_resumen.total }} aprendices · {{ competencia.evaluacion_resumen.parciales }} con evaluación parcial</small>
+                </div>
+                {% endif %}
+                <div class="pl-drawer-aprendices-inline" data-gantt-aprendices-inline data-seguimiento-id="{{ competencia.seguimiento_id|default('') }}">
+                    <p class="pl-gantt-texto">Cargando listado de aprendices y juicios registrados...</p>
+                </div>
+            </section>
+
+            {# Pestaña 4: Ficha Pedagógica integrada desde #pl-catalogo-json #}
+            <section id="{{ evento }}-ficha-pane" role="tabpanel" aria-labelledby="{{ evento }}-ficha-tab" data-gantt-pane="ficha" tabindex="0" hidden>
+                <div class="pl-drawer-section-head">
+                    <h3>Ficha pedagógica oficial</h3>
+                    <button type="button" class="pl-btn-pedagogico pl-gantt-ficha-btn" data-pedagogico-target="{{ competencia.nombre }}" aria-label="Abrir la ficha pedagógica de {{ competencia.nombre }}"><i data-lucide="book-open" class="icon-sm" aria-hidden="true"></i> Ficha pedagógica</button>
+                </div>
+                <div class="pl-drawer-ficha-inline" data-gantt-ficha-inline data-competencia-nombre="{{ competencia.nombre }}">
+                    <p class="pl-gantt-texto">Consulte saberes de proceso, conceptos, criterios de evaluación y perfil del instructor.</p>
+                </div>
+            </section>
         </div>
         {% endfor %}
         {% endfor %}
     </div>
-</dialog>
+</aside>

@@ -1,29 +1,47 @@
-{# Cronograma compacto: la línea de tiempo abre el detalle de cada tramo. #}
+{# Cronograma unificado: barra única por competencia, fases plegables y panel lateral de detalle. #}
 {% set meses = ['ene.', 'feb.', 'mar.', 'abr.', 'may.', 'jun.', 'jul.', 'ago.', 'sep.', 'oct.', 'nov.', 'dic.'] %}
 {% macro periodo(bloque) -%}
 {{ meses[bloque.inicio.month - 1] }}{{ ' ' ~ bloque.inicio.year if bloque.inicio.year != bloque.fin.year else '' }} – {{ meses[bloque.fin.month - 1] }} {{ bloque.fin.year }}
 {%- endmacro %}
+{% macro fecha_corta(valor) -%}
+{{ valor.strftime('%d/%m/%Y') if valor and valor.strftime is defined else (valor or 'Sin registro') }}
+{%- endmacro %}
+{% set ns_gantt = namespace(en_curso=0) %}
+{% for c in linea.competencias %}
+    {% if c.estado_tiempo == 'en_curso' %}{% set ns_gantt.en_curso = ns_gantt.en_curso + 1 %}{% endif %}
+{% endfor %}
 <section class="pl-card" id="seccion-gantt">
     <div class="pl-card-head pl-gantt-cabecera">
         <div>
             <h2>Cronograma de la ficha</h2>
-            <p id="pl-gantt-ayuda">Compare el periodo planeado con el avance aprobado. Haga clic en la línea de tiempo para abrir fechas, resultados y aprendices.</p>
+            <p id="pl-gantt-ayuda">Compare el periodo planeado y el avance aprobado en una sola barra por competencia. Pase el cursor para ver fechas y haga clic para abrir el inspector lateral.</p>
         </div>
-        <div class="pl-gantt-filter-bar" role="group" aria-label="Filtrar competencias">
-            <button type="button" class="pl-filter-btn is-active" data-filter="all" aria-pressed="true">Todas ({{ linea.competencias|length }})</button>
-            <button type="button" class="pl-filter-btn" data-filter="tecnicas" aria-pressed="false">Técnicas ({{ linea.resumen.competencias_exigibles }})</button>
-            <button type="button" class="pl-filter-btn" data-filter="atrasadas" aria-pressed="false">Con retraso ({{ linea.resumen.competencias_atrasadas }})</button>
-            <button type="button" class="pl-filter-btn" data-filter="flexibles" aria-pressed="false">Transversales ({{ linea.resumen.competencias_sugeridas }})</button>
+        <div class="pl-gantt-toolbar">
+            <div class="pl-gantt-search-wrap">
+                <i data-lucide="search" class="icon-sm pl-gantt-search-icon" aria-hidden="true"></i>
+                <input id="pl-gantt-buscar" type="search" class="pl-gantt-search" placeholder="Buscar competencia, RAP o instructor..." aria-label="Buscar en el cronograma" autocomplete="off">
+            </div>
+            <div class="pl-gantt-filter-bar" role="group" aria-label="Filtrar competencias">
+                <button type="button" class="pl-filter-btn is-active" data-filter="all" aria-pressed="true">Todas ({{ linea.competencias|length }})</button>
+                <button type="button" class="pl-filter-btn" data-filter="en_curso" aria-pressed="false">En curso ({{ ns_gantt.en_curso }})</button>
+                <button type="button" class="pl-filter-btn" data-filter="atrasadas" aria-pressed="false">Con retraso ({{ linea.resumen.competencias_atrasadas }})</button>
+                <button type="button" class="pl-filter-btn" data-filter="tecnicas" aria-pressed="false">Técnicas ({{ linea.resumen.competencias_exigibles }})</button>
+                <button type="button" class="pl-filter-btn" data-filter="flexibles" aria-pressed="false">Transversales ({{ linea.resumen.competencias_sugeridas }})</button>
+            </div>
         </div>
     </div>
     <div class="pl-gantt-lectura">
         <div class="pl-legend" aria-label="Cómo leer el cronograma">
-            <span><i class="pl-gantt-muestra-plan" aria-hidden="true"></i> Arriba: periodo planeado</span>
-            <span><i class="pl-gantt-muestra-real" aria-hidden="true"></i> Abajo: proporción aprobada</span>
+            <span><i class="pl-gantt-muestra-plan" aria-hidden="true"></i> Periodo planeado</span>
+            <span><i class="pl-gantt-muestra-real" aria-hidden="true"></i> Avance aprobado (%)</span>
+            <span><i class="pl-gantt-muestra-desfase" aria-hidden="true"></i> Desfase o cierre fuera de plan</span>
             <span><i class="pl-gantt-muestra-hoy" aria-hidden="true"></i> Hoy</span>
         </div>
-        <span id="pl-gantt-contador" role="status" aria-live="polite" aria-atomic="true">{{ linea.competencias|length }} competencias</span>
-        <button id="pl-gantt-columnas" type="button" aria-controls="pl-gantt-cronograma" aria-expanded="true" aria-pressed="false">Ocultar columna</button>
+        <div class="pl-gantt-controles">
+            <span id="pl-gantt-contador" role="status" aria-live="polite" aria-atomic="true">{{ linea.competencias|length }} competencias</span>
+            <button id="pl-gantt-fases-toggle" type="button" class="pl-gantt-ctrl-btn" aria-pressed="false">Contraer fases</button>
+            <button id="pl-gantt-columnas" type="button" class="pl-gantt-ctrl-btn" aria-controls="pl-gantt-cronograma" aria-expanded="true" aria-pressed="false">Ocultar columna</button>
+        </div>
     </div>
     <div class="pl-gantt-wrap" id="pl-gantt-cronograma" role="region" aria-label="Cronograma planificado y avance por trimestre" tabindex="0">
         <div class="pl-gantt" style="--pl-cols: {{ calendario.bloques|length or 1 }}">
@@ -43,44 +61,84 @@
             <div class="pl-gantt-body">
                 {% for fase in linea.fases %}
                 {% set fase_indice = loop.index0 %}
-                <div class="pl-gantt-grupo">
-                    <div class="pl-gantt-fase">
-                        <div class="pl-fase-title-row">
-                            <h3>{{ fase.nombre }}</h3>
-                            <span class="pl-chip pl-tone-{{ fase.estado_tono }} is-tone">{{ fase.porcentaje_avance }}% aprobado</span>
+                <div class="pl-gantt-grupo" data-fase-grupo>
+                    <div class="pl-gantt-fase-row">
+                        <button type="button" class="pl-gantt-fase-toggle" data-fase-toggle aria-expanded="true" aria-controls="pl-fase-body-{{ fase_indice }}">
+                            <span class="pl-fase-chevron" aria-hidden="true">▾</span>
+                            <span class="pl-fase-title-row">
+                                <h3>{{ fase.nombre }}</h3>
+                                <span class="pl-chip pl-tone-{{ fase.estado_tono }} is-tone">{{ fase.porcentaje_avance }}% aprobado</span>
+                            </span>
+                            <small>{{ fase.competencias|length }} {{ 'competencia' if fase.competencias|length == 1 else 'competencias' }} · {{ fase.resultados_total }} RAP · {{ fase.horas|round|int }} h · {{ fase.etiqueta_trimestre }}</small>
+                        </button>
+                        {% if calendario.bloques and fase.gantt_left_pct is defined %}
+                        <div class="pl-gantt-fase-track" aria-hidden="true">
+                            {% for bloque in calendario.bloques %}<span class="pl-gantt-cell {{ 'is-last' if loop.last }} {{ 'is-productiva' if bloque.etapa == 'productiva' }} {{ 'is-en_curso' if bloque.estado == 'en_curso' }}"></span>{% endfor %}
+                            {% if calendario.posicion_hoy is defined and 0 <= calendario.posicion_hoy <= 100 %}<i class="pl-gantt-hoy pl-gantt-hoy-local" style="--pl-hoy: {{ calendario.posicion_hoy }}"></i>{% endif %}
+                            <span class="pl-gantt-fase-bar pl-tone-{{ fase.estado_tono }}" style="left: {{ fase.gantt_left_pct }}%; width: {{ fase.gantt_width_pct }}%; --pl-avance: {{ fase.porcentaje_avance }};"><span class="pl-gantt-fase-fill"></span></span>
                         </div>
-                        <small>{{ fase.competencias|length }} {{ 'competencia' if fase.competencias|length == 1 else 'competencias' }} · {{ fase.resultados_total }} RAP · {{ fase.horas|round|int }} h · {{ fase.etiqueta_trimestre }}</small>
+                        {% endif %}
                     </div>
-                    {% for competencia in fase.competencias %}
-                    <article class="pl-gantt-row pl-gantt-item" data-type="{{ 'tecnicas' if competencia.exigible else 'flexibles' }}" data-status="{{ 'atrasadas' if competencia.estado_tiempo in ('atrasado', 'critico') else 'al_dia' }}">
-                        <div class="pl-gantt-label">
-                            <div class="pl-gantt-name-row">
+                    <div class="pl-gantt-fase-body" id="pl-fase-body-{{ fase_indice }}">
+                        {% for competencia in fase.competencias %}
+                        {% set search_text = (competencia.nombre ~ ' ' ~ (competencia.instructores|join(' ')) ~ ' ' ~ (competencia.resultados|map(attribute='rap')|join(' ')))|lower %}
+                        {% set real_resumen = (fecha_corta(competencia.fecha_primera_aprobacion) ~ ' → ' ~ (fecha_corta(competencia.fecha_cierre_real) if competencia.fecha_cierre_real else 'En curso')) if competencia.fecha_primera_aprobacion else 'Sin aprobaciones registradas' %}
+                        {% set eval_resumen = (competencia.evaluacion_resumen.evaluados ~ ' evaluados · ' ~ competencia.evaluacion_resumen.pendientes ~ ' pendientes de ' ~ competencia.evaluacion_resumen.total) if competencia.evaluacion_resumen is defined else '' %}
+                        <article class="pl-gantt-row pl-gantt-item"
+                                 data-type="{{ 'tecnicas' if competencia.exigible else 'flexibles' }}"
+                                 data-status="{{ 'atrasadas' if competencia.estado_tiempo in ('atrasado', 'critico') else ('en_curso' if competencia.estado_tiempo == 'en_curso' else 'al_dia') }}"
+                                 data-search="{{ search_text }}">
+                            <div class="pl-gantt-label">
                                 <span class="pl-gantt-name"><strong>{{ competencia.nombre }}</strong></span>
+                                <div class="pl-gantt-meta">
+                                    <span class="pl-chip pl-tone-{{ competencia.estado_tono }} is-tone" title="{{ competencia.dias_desfase ~ ' días de retraso' if competencia.dias_desfase > 0 else competencia.estado_label }}">{{ competencia.estado_label }}</span>
+                                    <span class="pl-gantt-progress" aria-label="Aprendices aprobados: {{ competencia.porcentaje_avance }}%">{{ competencia.porcentaje_avance }}% aprobados</span>
+                                    <span class="pl-gantt-contexto">{{ competencia.etiqueta_trimestre }} · {{ competencia.horas|round|int }} h · {{ competencia.resultados_total }} RAP{{ '' if competencia.exigible else ' · Sugerido' }}</span>
+                                </div>
                             </div>
-                            <p class="pl-gantt-contexto">{{ competencia.etiqueta_trimestre }}{{ '' if competencia.exigible else ' · Sugerido' }} · {{ competencia.horas|round|int }} h · {{ competencia.resultados_total }} RAP</p>
-                            <div class="pl-gantt-meta">
-                                <span class="pl-chip pl-tone-{{ competencia.estado_tono }} is-tone" title="{{ competencia.dias_desfase }} días de retraso" >{{ competencia.estado_label }}</span>
-                                <span class="pl-gantt-progress" aria-label="Aprendices aprobados: {{ competencia.porcentaje_avance }}%">{{ competencia.porcentaje_avance }}% aprobados</span>
+                            <div class="pl-gantt-carril">
+                                <p class="pl-gantt-evento-nombre"><strong>{{ competencia.nombre }}</strong><span class="pl-tone-{{ competencia.estado_tono }}">{{ competencia.porcentaje_avance }}% aprobado · {{ competencia.estado_label }}</span></p>
+                                {% if calendario.bloques %}<div class="pl-gantt-mobile-scale" aria-hidden="true">
+                                    {% for bloque in calendario.bloques %}<span class="{{ 'is-en_curso' if bloque.estado == 'en_curso' }}" title="{{ periodo(bloque) }}">{{ bloque.etiqueta }}</span>{% endfor %}
+                                </div>{% endif %}
+                                <button type="button" class="pl-gantt-track"
+                                        data-gantt-target="evento-{{ fase_indice }}-{{ loop.index0 }}"
+                                        data-tip-titulo="{{ competencia.nombre }}"
+                                        data-tip-estado="{{ competencia.estado_label }}"
+                                        data-tip-tono="{{ competencia.estado_tono }}"
+                                        data-tip-plan="{{ competencia.etiqueta_trimestre }} ({{ fecha_corta(competencia.fecha_plan_inicio) }} – {{ fecha_corta(competencia.fecha_plan_fin) }})"
+                                        data-tip-real="{{ real_resumen }}"
+                                        data-tip-horas="{{ competencia.horas|round|int }} h ({{ competencia.horas_directas|default(0)|round|int }} dir. / {{ competencia.horas_independientes|default(0)|round|int }} ind.) · {{ competencia.resultados_total }} RAP"
+                                        data-tip-avance="{{ competencia.porcentaje_avance }}% aprobados{{ ' · ' ~ competencia.dias_desfase ~ ' días de retraso' if competencia.dias_desfase > 0 else '' }}"
+                                        data-tip-instructores="{{ competencia.instructores|join(', ') if competencia.instructores else 'Sin asignar' }}"
+                                        data-tip-evaluacion="{{ eval_resumen }}"
+                                        aria-expanded="false"
+                                        aria-controls="pl-gantt-evento"
+                                        aria-describedby="pl-gantt-ayuda"
+                                        aria-label="Abrir evento de {{ competencia.nombre }} en {{ fase.nombre }}. Plan: {{ competencia.etiqueta_trimestre }}; avance: {{ competencia.porcentaje_avance }}% aprobado; {{ competencia.estado_label }}.">
+                                    {% if calendario.bloques %}
+                                    {% for bloque in calendario.bloques %}<span class="pl-gantt-cell {{ 'is-last' if loop.last }} {{ 'is-productiva' if bloque.etapa == 'productiva' }} {{ 'is-en_curso' if bloque.estado == 'en_curso' }}" aria-hidden="true"></span>{% endfor %}
+                                    {% if calendario.posicion_hoy is defined and 0 <= calendario.posicion_hoy <= 100 %}<i class="pl-gantt-hoy pl-gantt-hoy-local" style="--pl-hoy: {{ calendario.posicion_hoy }}" aria-hidden="true"></i>{% endif %}
+                                    <span class="pl-gantt-bar pl-gantt-bar-unica pl-tone-{{ competencia.estado_tono }} {{ 'is-sugerida' if not competencia.exigible else '' }}"
+                                          style="left: {{ competencia.gantt_left_pct }}%; width: {{ competencia.gantt_width_pct }}%; --pl-avance: {{ competencia.porcentaje_avance }};"
+                                          aria-hidden="true">
+                                        <span class="pl-gantt-fill"></span>
+                                        <span class="pl-gantt-bar-texto">{{ competencia.etiqueta_trimestre }} · {{ competencia.porcentaje_avance }}%</span>
+                                    </span>
+                                    {% if competencia.gantt_desfase_width_pct is defined and competencia.gantt_desfase_width_pct > 0 %}
+                                    <span class="pl-gantt-bar-desfase pl-tone-{{ competencia.estado_tono }}"
+                                          style="left: {{ competencia.gantt_desfase_left_pct }}%; width: {{ competencia.gantt_desfase_width_pct }}%;"
+                                          aria-hidden="true"></span>
+                                    {% endif %}
+                                    {% if competencia.gantt_cierre_pct is defined and competencia.gantt_cierre_pct is not none %}
+                                    <i class="pl-gantt-cierre-marca pl-tone-{{ competencia.estado_tono }}" style="left: {{ competencia.gantt_cierre_pct }}%;" aria-hidden="true"></i>
+                                    {% endif %}
+                                    {% else %}<span class="pl-gantt-sin-fechas">Sin fechas de formación · Abrir detalle</span>{% endif %}
+                                </button>
                             </div>
-                        </div>
-                        <div class="pl-gantt-carril">
-                            <p class="pl-gantt-evento-nombre"><strong>{{ competencia.nombre }}</strong><span class="pl-tone-{{ competencia.estado_tono }}">{{ competencia.porcentaje_avance }}% aprobado · {{ competencia.estado_label }}</span></p>
-                            {% if calendario.bloques %}<div class="pl-gantt-mobile-scale" aria-hidden="true">
-                                {% for bloque in calendario.bloques %}<span class="{{ 'is-en_curso' if bloque.estado == 'en_curso' }}" title="{{ periodo(bloque) }}">{{ bloque.etiqueta }}</span>{% endfor %}
-                            </div>{% endif %}
-                            <button type="button" class="pl-gantt-track" data-gantt-target="evento-{{ fase_indice }}-{{ loop.index0 }}" aria-haspopup="dialog" aria-controls="pl-gantt-evento" aria-describedby="pl-gantt-ayuda"
-                                    aria-label="Abrir evento de {{ competencia.nombre }} en {{ fase.nombre }}. Plan: {{ competencia.etiqueta_trimestre }}; avance: {{ competencia.porcentaje_avance }}% aprobado; {{ competencia.estado_label }}.">
-                                {% if calendario.bloques %}
-                                {% for bloque in calendario.bloques %}<span class="pl-gantt-cell {{ 'is-last' if loop.last }} {{ 'is-productiva' if bloque.etapa == 'productiva' }} {{ 'is-en_curso' if bloque.estado == 'en_curso' }}" aria-hidden="true"></span>{% endfor %}
-                                {% if calendario.posicion_hoy is defined and 0 <= calendario.posicion_hoy <= 100 %}<i class="pl-gantt-hoy pl-gantt-hoy-local" style="--pl-hoy: {{ calendario.posicion_hoy }}" aria-hidden="true"></i>{% endif %}
-                                <span class="pl-gantt-bar pl-gantt-bar-plan {{ 'is-sugerida' if not competencia.exigible else '' }}" style="left: {{ competencia.gantt_left_pct }}%; width: {{ competencia.gantt_width_pct }}%;" aria-hidden="true"></span>
-                                <span class="pl-gantt-bar pl-gantt-bar-real pl-tone-{{ competencia.estado_tono }}" style="left: {{ competencia.gantt_left_pct }}%; width: {{ competencia.gantt_width_pct }}%; --pl-avance: {{ competencia.porcentaje_avance }};" aria-hidden="true"><span class="pl-gantt-fill"></span></span>
-                                {% else %}<span class="pl-gantt-sin-fechas">Sin fechas de formación · Abrir detalle</span>{% endif %}
-                            </button>
-                            <p class="pl-gantt-carril-nota"><span>Plan: {{ competencia.etiqueta_trimestre }}</span><span class="pl-gantt-abrir">Abrir detalle ↗</span></p>
-                        </div>
-                    </article>
-                    {% endfor %}
+                        </article>
+                        {% endfor %}
+                    </div>
                 </div>
                 {% endfor %}
             </div>
@@ -88,8 +146,9 @@
     </div>
     <div id="pl-gantt-vacio" class="pl-gantt-vacio" hidden>
         <strong>No hay competencias con este filtro.</strong>
-        <p>Seleccione otra categoría para consultar el cronograma.</p>
+        <p>Ajuste la búsqueda o seleccione otra categoría para consultar el cronograma.</p>
         <button type="button" class="pl-btn-pedagogico" data-gantt-reset>Mostrar todas</button>
     </div>
-    <p class="pl-gantt-hint">Toque un evento para abrir su información. Use «Mostrar columna» para consultar el resumen junto al calendario.</p>
+    <div id="pl-gantt-tooltip" class="pl-gantt-tooltip" role="tooltip" hidden></div>
+    <p class="pl-gantt-hint">Toque un evento para abrir el inspector lateral. Use «Mostrar columna» para consultar el resumen junto al calendario.</p>
 </section>

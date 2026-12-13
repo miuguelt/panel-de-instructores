@@ -433,6 +433,22 @@ class GanttSecuencialTestCase(unittest.TestCase):
         # Inducción solo ocupa su fracción inicial de T1
         self.assertLess(induccion['fecha_plan_fin'], self.calendario['bloques'][0]['fin'])
 
+    def test_fase_calcula_rango_resumen_y_competencia_calcula_desfase_gantt(self):
+        items = [
+            _item(fase='ANÁLISIS', actividad='AP01', competencia='Inducción',
+                  competencia_tipo='tecnica', horas_total=60, trimestres=['Trimestre 1']),
+            _item(fase='ANÁLISIS', actividad='AP02', competencia='Especificación',
+                  competencia_tipo='tecnica', horas_total=120, trimestres=['Trimestre 2']),
+        ]
+        # Hoy está en Trimestre 5 (2026-08-18), así que T1 y T2 ya vencieron.
+        linea = construir_linea_tiempo(items, self.calendario, aprendices_meta=10, hoy=date(2026, 8, 18))
+        fase = linea['fases'][0]
+        self.assertIn('gantt_left_pct', fase)
+        self.assertIn('gantt_width_pct', fase)
+        self.assertGreater(fase['gantt_width_pct'], 0)
+        self.assertGreater(fase['competencias'][0]['gantt_desfase_width_pct'], 0)
+        self.assertIsNone(fase['competencias'][0]['gantt_cierre_pct'])
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -174,5 +174,5 @@
         }
     }
 
-    root.PlaneacionCatalogo = { buscarEnCatalogo, escapeHtml, renderModalPanels };
+    root.PlaneacionCatalogo = { buscarEnCatalogo, escapeHtml, renderModalPanels, renderVistaIntegral };
 })(window);

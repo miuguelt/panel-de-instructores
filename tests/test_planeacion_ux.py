@@ -117,10 +117,18 @@ class PlaneacionUXTestCase(PlaneacionBase):
             self.assertIn('Abrir evento de', tarjeta)
             self.assertIn('pl-gantt-progress', tarjeta)
             self.assertIn('% aprobados', tarjeta)
+            self.assertIn('pl-gantt-bar-unica', tarjeta)
+            self.assertNotIn('pl-gantt-bar-plan', tarjeta)
+            self.assertNotIn('pl-gantt-bar-real', tarjeta)
+            self.assertNotIn('pl-gantt-carril-nota', tarjeta)
             self.assertNotIn('pl-gantt-evaluacion', tarjeta)
             self.assertNotIn('pl-gantt-acciones', tarjeta)
             self.assertNotIn('pl-gantt-resultados', tarjeta)
-        self.assertIn('Toque un evento para abrir su información.', html)
+        self.assertIn('Toque un evento para abrir el inspector lateral.', html)
+        self.assertIn('id="pl-gantt-buscar"', html)
+        self.assertIn('data-filter="en_curso"', html)
+        self.assertIn('pl-gantt-fase-toggle', html)
+        self.assertIn('pl-gantt-fase-bar', html)
         self.assertNotRegex(html, r'class="pl-gantt-row[^>]*role="button"')
 
     def test_eventos_del_cronograma_abren_un_detalle_unico_con_periodo_y_acciones(self):
@@ -131,7 +139,9 @@ class PlaneacionUXTestCase(PlaneacionBase):
         self.assertEqual(sorted(destinos), sorted(paneles))
         self.assertEqual(len(paneles), len(set(paneles)))
         self.assertIn('js/planeacion_gantt.js', html)
-        self.assertRegex(html, r'<dialog[^>]*id="pl-gantt-evento"[^>]*aria-labelledby="pl-gantt-evento-titulo"')
+        self.assertRegex(html, r'<aside[^>]*id="pl-gantt-evento"[^>]*aria-labelledby="pl-gantt-evento-titulo"')
+        self.assertIn('id="pl-gantt-prev"', html)
+        self.assertIn('id="pl-gantt-next"', html)
         self.assertIn('Periodo planeado', html)
         self.assertIn('Primera aprobación', html)
         self.assertIn('Ver aprendices', html)
@@ -165,7 +175,7 @@ class PlaneacionUXTestCase(PlaneacionBase):
         self.assertIn('class="pl-gantt-evento-nombre"', html)
         destinos = re.findall(r'data-gantt-target="([^"]+)"', html)
         for destino in destinos:
-            for pestana in ['resumen', 'resultados', 'aprendices']:
+            for pestana in ['resumen', 'resultados', 'aprendices', 'ficha']:
                 identificador = f'{destino}-{pestana}'
                 self.assertIn(f'id="{identificador}-tab"', html)
                 self.assertIn(f'aria-controls="{identificador}-pane"', html)
