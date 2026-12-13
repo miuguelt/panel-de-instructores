@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Completa tu perfil - SENA Control{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block navbar %}{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <main class="auth-card">
+        <div class="auth-header">
+            <div class="auth-logo" aria-hidden="true">S</div>
+            <h1>Completa tu perfil</h1>
+            <p>Indica tu carrera o profesión. Con ella te ubicamos en el equipo ejecutor de tu área; coordinación puede ajustarlo después.</p>
+        </div>
+
+        <form method="POST" action="{{ url_for('auth.completar_perfil') }}" class="auth-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-group">
+                <label for="nombre">Nombre completo</label>
+                <input type="text" id="nombre" name="nombre" value="{{ nombre }}" maxlength="150"
+                       autocomplete="name" required>
+            </div>
+
+            <div class="form-group">
+                <label for="carrera">Carrera o profesión</label>
+                <input type="text" id="carrera" name="carrera" list="lista-carreras" value="{{ carrera }}"
+                       maxlength="150" autocomplete="off" required aria-describedby="carrera-ayuda"
+                       placeholder="Escribe para buscar, por ejemplo: Ingeniería de Sistemas">
+                <datalist id="lista-carreras">
+                    {% for nombre_carrera in carreras %}<option value="{{ nombre_carrera }}">{% endfor %}
+                    <option value="{{ opcion_otra }}">
+                </datalist>
+                <small id="carrera-ayuda" class="form-hint">
+                    Si no aparece en la lista, elige «{{ opcion_otra }}» y escríbela abajo, o escríbela directamente.
+                </small>
+            </div>
+
+            <div class="form-group">
+                <label for="carrera_otra">Otra carrera (opcional)</label>
+                <input type="text" id="carrera_otra" name="carrera_otra" maxlength="150">
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full">Guardar y entrar</button>
+        </form>
+
+        <div class="auth-footer">
+            <form method="POST" action="{{ url_for('auth.logout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline btn-sm">Cerrar sesión</button>
+            </form>
+        </div>
+    </main>
+</div>
+{% endblock %}

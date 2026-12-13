@@ -36,14 +36,14 @@
 
     <section class="card" aria-labelledby="prg-asignar-miembro">
         <h2 id="prg-asignar-miembro">Cambiar el equipo de un instructor</h2>
-        {% if sin_equipo %}<p class="text-muted">{{ sin_equipo|length }} instructor{{ 'es' if sin_equipo|length != 1 }} sin equipo: {{ sin_equipo|map(attribute='nombre')|join(', ') }}.</p>{% endif %}
+        {% if sin_equipo %}<p class="text-muted">{{ sin_equipo|length }} instructor{{ 'es' if sin_equipo|length != 1 }} sin equipo: {% for i in sin_equipo %}{{ i.nombre }}{% if i.carrera_nombre %} ({{ i.carrera_nombre }}){% endif %}{{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
         <form method="POST" action="{{ url_for('equipos.asignar_miembro') }}" class="prg-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="form-group">
                 <label for="miembro-instructor">Instructor</label>
                 <select id="miembro-instructor" name="instructor_id" class="form-control" required>
                     <option value="">Elige un instructor</option>
-                    {% for i in instructores %}<option value="{{ i.id }}">{{ i.nombre }} · {{ i.equipo.nombre if i.equipo else 'sin equipo' }}</option>{% endfor %}
+                    {% for i in instructores %}<option value="{{ i.id }}">{{ i.nombre }}{% if i.carrera_nombre %} ({{ i.carrera_nombre }}){% endif %} · {{ i.equipo.nombre if i.equipo else 'sin equipo' }}</option>{% endfor %}
                 </select>
             </div>
             <div class="form-group">

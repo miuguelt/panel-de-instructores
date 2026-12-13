@@ -69,19 +69,26 @@ def registrar_before_teardown(app, db):
         nombre_remember = app.config.get('REMEMBER_COOKIE_NAME', 'remember_token')
         if not session.get('_user_id') and nombre_remember not in request.cookies:
             return None
-        if current_user.is_authenticated and getattr(current_user, 'debe_cambiar_password', False):
-            endpoint = request.endpoint or ''
-            rutas_permitidas = {'auth.cambiar_password_obligatorio', 'auth.logout', 'static', 'health', 'favicon'}
-            if (
-                endpoint not in rutas_permitidas
-                and not endpoint.startswith('static.')
-                and not request.path.startswith('/static/')
-            ):
-                if request.headers.get('HX-Request'):
-                    resp = make_response('', 200)
-                    resp.headers['HX-Redirect'] = url_for('auth.cambiar_password_obligatorio')
-                    return resp
-                return redirect(url_for('auth.cambiar_password_obligatorio'))
+        if not current_user.is_authenticated:
+            return None
+        if getattr(current_user, 'debe_cambiar_password', False):
+            destino = 'auth.cambiar_password_obligatorio'
+        elif getattr(current_user, 'perfil_completo', True) is False:
+            destino = 'auth.completar_perfil'
+        else:
+            return None
+        endpoint = request.endpoint or ''
+        rutas_permitidas = {destino, 'auth.logout', 'static', 'health', 'favicon'}
+        if (
+            endpoint not in rutas_permitidas
+            and not endpoint.startswith('static.')
+            and not request.path.startswith('/static/')
+        ):
+            if request.headers.get('HX-Request'):
+                resp = make_response('', 200)
+                resp.headers['HX-Redirect'] = url_for(destino)
+                return resp
+            return redirect(url_for(destino))
 
     @app.before_request
     def registrar_ultima_conexion_activa():

@@ -193,6 +193,14 @@ class Config:
     SMTP_FROM = os.getenv('SMTP_FROM')
     # Dominio HTTPS canónico para construir enlaces de correo sin confiar en Host.
     PUBLIC_BASE_URL = (os.getenv('PUBLIC_BASE_URL') or '').strip().rstrip('/')
+    # Google OAuth 2.0 + PKCE (DevBrain standard). Empty client id hides the button.
+    GOOGLE_CLIENT_ID = (os.getenv('GOOGLE_CLIENT_ID') or '').strip()
+    GOOGLE_CLIENT_SECRET = (os.getenv('GOOGLE_CLIENT_SECRET') or '').strip()
+    GOOGLE_REDIRECT_URI = (os.getenv('GOOGLE_REDIRECT_URI') or '').strip()
+    # Comma separated domains; empty accepts any verified Google account.
+    GOOGLE_DOMINIOS_PERMITIDOS = (os.getenv('GOOGLE_DOMINIOS_PERMITIDOS') or '').strip()
+    # Comma separated e-mails promoted to admin on sign-in (never demoted).
+    ADMIN_EMAIL = (os.getenv('ADMIN_EMAIL') or '').strip()
     # Sin limite de tiempo propio: el token sigue firmado con SECRET_KEY y atado
     # a la sesion, pero deja de caducar a la hora. Una pestana abierta durante la
     # jornada (el caso normal en el aula) ya no rechaza el POST del aprendiz.

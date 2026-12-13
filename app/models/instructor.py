@@ -36,7 +36,16 @@ class Instructor(UserMixin, db.Model):
     ultima_conexion = db.Column(db.DateTime, nullable=True, index=True)
     equipo_id = db.Column(db.Integer, db.ForeignKey('equipos_ejecutores.id', name='fk_instructor_equipo'),
                           nullable=True, index=True)
+    # Google identity (OAuth 2.0 + PKCE). Null for local-only accounts.
+    google_sub = db.Column(db.String(255), unique=True, nullable=True, index=True)
+    origen = db.Column(db.String(10), nullable=False, default='local', server_default='local')
+    carrera_id = db.Column(db.Integer, db.ForeignKey('carreras.id', name='fk_instructor_carrera', ondelete='SET NULL'),
+                           nullable=True, index=True)
+    carrera_otra = db.Column(db.String(150), nullable=True)
+    # Existing accounts are complete; new sign-ups must declare their career first.
+    perfil_completo = db.Column(db.Boolean, nullable=False, default=True, server_default=sa.true())
 
+    carrera = db.relationship('Carrera', foreign_keys=[carrera_id])
     equipo = db.relationship('EquipoEjecutor', foreign_keys=[equipo_id], back_populates='miembros')
     fichas = db.relationship('Ficha', backref='instructor', lazy='dynamic')
     fichas_asociadas = db.relationship('FichaInstructor', back_populates='instructor',
@@ -71,6 +80,10 @@ class Instructor(UserMixin, db.Model):
     @property
     def es_lider(self):
         return bool(self.equipos_liderados)
+
+    @property
+    def carrera_nombre(self):
+        return self.carrera.nombre if self.carrera else (self.carrera_otra or '')
 
     def __repr__(self):
         return f'<Instructor {self.nombre}>'

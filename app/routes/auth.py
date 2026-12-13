@@ -16,13 +16,15 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from app import db, limiter
 from app.helpers import utc_now
 from app.models.instructor import Instructor
+from app.routes.auth_google import registrar_rutas_google
 from app.routes.auth_recuperacion import registrar_rutas_recuperacion
+from app.routes.perfil import registrar_rutas_perfil
 from app.services.auth_recuperacion import (
-    TOKEN_URLSAFE as _TOKEN_URLSAFE,
-    clave_limite_por_correo as _clave_limite_por_correo,
+    TOKEN_URLSAFE as _TOKEN_URLSAFE,  # noqa: F401
+    clave_limite_por_correo as _clave_limite_por_correo,  # noqa: F401
     destino_interno as _destino_interno,
     enviar_correo_recuperacion,
-    url_publica_configurada as _url_publica_configurada,
+    url_publica_configurada as _url_publica_configurada,  # noqa: F401
 )
 
 auth_bp = Blueprint('auth', __name__, template_folder='../templates/auth')
@@ -143,7 +145,7 @@ def registro():
             flash('La contraseña no puede superar 128 caracteres.', 'error')
             return render_template('registro.html')
 
-        instructor = Instructor(nombre=nombre, correo=correo, rol='colaborador')
+        instructor = Instructor(nombre=nombre, correo=correo, rol='colaborador', perfil_completo=False)
         instructor.set_password(password)
         db.session.add(instructor)
         try:
@@ -177,3 +179,5 @@ def logout():
 
 
 registrar_rutas_recuperacion(auth_bp)
+registrar_rutas_google(auth_bp)
+registrar_rutas_perfil(auth_bp)

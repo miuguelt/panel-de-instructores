@@ -71,7 +71,10 @@ class Ficha(db.Model):
 
 @db.event.listens_for(Ficha, 'before_insert')
 def asignar_equipo_del_responsable(_mapper, connection, ficha):
-    """Una ficha nueva queda, por defecto, en el equipo ejecutor de su responsable."""
+    """Una ficha nueva toma el equipo del área de su programa o, si no, el de su responsable."""
+    if ficha.equipo_id is None and (ficha.codigo_programa or ficha.nombre_programa):
+        from app.services.catalogo_formacion import equipo_para_programa
+        ficha.equipo_id = equipo_para_programa(connection, ficha.codigo_programa, ficha.nombre_programa)
     if ficha.equipo_id is None and ficha.instructor_id:
         from app.models.instructor import Instructor
         ficha.equipo_id = connection.execute(

@@ -213,6 +213,9 @@ if ($LASTEXITCODE -ne 0) {
     throw "Fallo la verificacion/creacion del admin. Revise ADSO_ADMIN_EMAIL / ADSO_ADMIN_PASSWORD."
 }
 
+Write-Host "Sembrando catalogo de formacion..." -ForegroundColor Yellow
+python scripts/seed_catalogo_formacion.py --fichas
+
 Write-Host ""
 $env:PORT = "$port"
 $env:HOST = '127.0.0.1'

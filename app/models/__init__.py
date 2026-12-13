@@ -1,6 +1,7 @@
 from app.models.instructor import Instructor
 from app.models.ficha import Ficha
 from app.models.equipo import EquipoEjecutor
+from app.models.catalogo_formacion import AreaFormacion, Carrera, NodoFormacion, ProgramaFormacion
 from app.models.programacion import AsignacionProgramacion
 from app.models.corte import Corte
 from app.models.aprendiz import Aprendiz
@@ -79,7 +80,8 @@ from app.features.personalizacion_aprendiz.models import PersonalizacionAprendiz
 from app.features.experiencia_aprendiz.models import ExperienciaAprendiz
 
 __all__ = [
-    'Instructor', 'Ficha', 'Corte', 'Aprendiz', 'EquipoEjecutor', 'AsignacionProgramacion',
+    'Instructor', 'Ficha', 'Corte', 'Aprendiz', 'EquipoEjecutor',
+    'NodoFormacion', 'AreaFormacion', 'Carrera', 'ProgramaFormacion', 'AsignacionProgramacion',
     'SesionAsistencia', 'RegistroAsistencia', 'JustificacionInasistencia',
     'ESTADOS_ASISTENCIA', 'CAUSALES_JUSTIFICADAS', 'ESTADOS_JUSTIFICACION',
     'Tarea', 'Entrega', 'ProrrogaTarea', 'ConfiguracionAlertas', 'ConfiguracionAlertasComite',

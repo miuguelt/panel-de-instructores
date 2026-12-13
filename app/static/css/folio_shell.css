@@ -135,3 +135,39 @@
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
 }
+
+/* Ingreso con Google (estándar DevBrain): vía principal arriba, respaldo local abajo */
+.auth-google { margin-bottom: 1.25rem; }
+.btn-google {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.625rem;
+    min-height: 44px;
+    border: 1px solid var(--border-color, #dadce0);
+    background: var(--bg-card, #fff);
+    color: var(--text-primary, #1f1f1f);
+    font-weight: 600;
+    text-decoration: none;
+}
+.btn-google:hover { background: var(--bg-hover, #f8f9fa); }
+.btn-google:focus-visible { outline: 3px solid var(--accent-primary); outline-offset: 2px; }
+.google-icon { flex-shrink: 0; }
+.auth-google-nota {
+    max-width: 65ch;
+    margin: 0.5rem 0 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--text-muted);
+}
+.auth-divisor {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 1.25rem;
+    font-size: 0.8125rem;
+    color: var(--text-muted);
+}
+.auth-divisor::before,
+.auth-divisor::after { content: ""; flex: 1; border-top: var(--folio-rule-thin); }
+.auth-google-error { margin-bottom: 1rem; }

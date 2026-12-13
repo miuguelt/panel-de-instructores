@@ -12,6 +12,8 @@
             <p>Regional Santander</p>
         </div>
 
+        {% include "auth/_google.html" %}
+
         <form method="POST" class="auth-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
