@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "test": "node --test tests_js/*.test.cjs",
-    "test:browser": "node --test tests_browser/*.test.cjs"
+    "test:browser": "node --test --test-concurrency=4 --test-timeout=90000 tests_browser/*.test.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1"

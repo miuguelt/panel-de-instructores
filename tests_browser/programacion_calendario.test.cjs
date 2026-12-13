@@ -39,8 +39,14 @@ async function iniciar() {
 
 async function detener() {
     if (!proceso || proceso.exitCode !== null) return;
-    const terminado = new Promise(resolve => proceso.once('exit', resolve));
-    await fetch(`${url}/__pruebas__/detener`, { method: 'POST' });
+    const terminado = new Promise(resolve => {
+        const limite = setTimeout(() => {
+            try { proceso.kill(); } catch {}
+            resolve();
+        }, 5000);
+        proceso.once('exit', () => { clearTimeout(limite); resolve(); });
+    });
+    await fetch(`${url}/__pruebas__/detener`, { method: 'POST', signal: AbortSignal.timeout(3000) }).catch(() => {});
     await terminado;
 }
 
@@ -66,10 +72,13 @@ test.before(async () => {
 });
 
 test.after(async () => {
-    if (browser) await browser.close();
-    await detener();
-    for (const ruta of [base, `${base}-wal`, `${base}-shm`]) {
-        if (fs.existsSync(ruta)) await fs.promises.rm(ruta, { force: true, maxRetries: 10, retryDelay: 100 });
+    try {
+        if (browser) await Promise.race([browser.close().catch(() => {}), new Promise(r => setTimeout(r, 5000))]);
+    } finally {
+        await detener();
+        for (const ruta of [base, `${base}-wal`, `${base}-shm`]) {
+            if (fs.existsSync(ruta)) await fs.promises.rm(ruta, { force: true, maxRetries: 10, retryDelay: 100 });
+        }
     }
 });
 

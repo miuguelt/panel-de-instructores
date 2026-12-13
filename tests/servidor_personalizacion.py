@@ -38,6 +38,7 @@ def crear_servidor(ruta_base):
             ])
             db.session.commit()
     servidor = make_server('127.0.0.1', 0, app, threaded=True)
+    servidor.daemon_threads = True
 
     @app.post('/__pruebas__/detener')
     @csrf.exempt
@@ -52,8 +53,10 @@ def crear_servidor(ruta_base):
 if __name__ == '__main__':
     servidor = crear_servidor(sys.argv[1])
     print(f'URL=http://127.0.0.1:{servidor.server_port}', flush=True)
-    servidor.serve_forever()
-    servidor.server_close()
-    with servidor.app.app_context():
-        db.session.remove()
-        db.engine.dispose()
+    try:
+        servidor.serve_forever()
+    finally:
+        servidor.server_close()
+        with servidor.app.app_context():
+            db.session.remove()
+            db.engine.dispose()

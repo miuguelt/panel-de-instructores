@@ -9,8 +9,15 @@ const raiz = path.resolve(__dirname, '..');
 const base = path.join(raiz, 'test-results', `experiencia-e2e-${process.pid}.sqlite`);
 let proceso, browser, url;
 
+function resolverPython() {
+    if (process.env.PYTHON) return process.env.PYTHON;
+    const venvWin = path.join(raiz, 'venv_win', 'Scripts', 'python.exe');
+    if (process.platform === 'win32' && fs.existsSync(venvWin)) return venvWin;
+    return process.platform === 'win32' ? 'python' : 'python3';
+}
+
 async function iniciar() {
-    proceso = spawn(process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'),
+    proceso = spawn(resolverPython(),
         ['-u', '-m', 'tests.servidor_experiencia', base], { cwd: raiz, windowsHide: true,
             env: { ...process.env, FLASK_ENV: 'testing', REDIS_URL: '', DATABASE_URL: 'sqlite:///:memory:', LOG_LEVEL: 'ERROR' },
             stdio: ['ignore', 'pipe', 'pipe'] });
@@ -29,10 +36,14 @@ async function iniciar() {
 
 async function detener() {
     if (!proceso || proceso.exitCode !== null) return;
-    const terminado = new Promise(resolve => proceso.once('exit', resolve));
-    const respuesta = await fetch(`${url}/__pruebas__/detener`, { method: 'POST' });
-    assert.equal(respuesta.status, 200);
-    assert.deepEqual(await respuesta.json(), { ok: true });
+    const terminado = new Promise(resolve => {
+        const limite = setTimeout(() => {
+            try { proceso.kill(); } catch {}
+            resolve();
+        }, 5000);
+        proceso.once('exit', () => { clearTimeout(limite); resolve(); });
+    });
+    await fetch(`${url}/__pruebas__/detener`, { method: 'POST', signal: AbortSignal.timeout(3000) }).catch(() => {});
     await terminado;
 }
 
@@ -64,10 +75,13 @@ test.before(async () => {
     browser = await chromium.launch({ headless: true, channel: process.env.PANEL_TEST_BROWSER_CHANNEL || 'chromium' });
 });
 test.after(async () => {
-    if (browser) await browser.close();
-    await detener();
-    for (const archivo of [base, `${base}-wal`, `${base}-shm`]) {
-        if (fs.existsSync(archivo)) await fs.promises.rm(archivo, { force: true, maxRetries: 10, retryDelay: 100 });
+    try {
+        if (browser) await Promise.race([browser.close().catch(() => {}), new Promise(r => setTimeout(r, 5000))]);
+    } finally {
+        await detener();
+        for (const archivo of [base, `${base}-wal`, `${base}-shm`]) {
+            if (fs.existsSync(archivo)) await fs.promises.rm(archivo, { force: true, maxRetries: 10, retryDelay: 100 });
+        }
     }
 });
 

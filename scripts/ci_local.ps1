@@ -21,11 +21,14 @@ Push-Location -LiteralPath $root
 function Invoke-MirrorStep {
     param([string]$Label, [scriptblock]$Action)
     Write-Host "`n[ci-local] $Label" -ForegroundColor Cyan
+    $stepWatch = [System.Diagnostics.Stopwatch]::StartNew()
     $global:LASTEXITCODE = 0
     & $Action
+    $stepWatch.Stop()
     if ($LASTEXITCODE -ne 0) {
-        throw "Falló la compuerta '$Label' (código $LASTEXITCODE)."
+        throw "Falló la compuerta '$Label' (código $LASTEXITCODE) tras $([math]::Round($stepWatch.Elapsed.TotalSeconds, 1)) s."
     }
+    Write-Host ("[ci-local] OK: {0} ({1:N1} s)" -f $Label, $stepWatch.Elapsed.TotalSeconds) -ForegroundColor DarkGreen
 }
 
 $savedGitEnv = @{}
