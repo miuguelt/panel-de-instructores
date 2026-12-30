@@ -389,6 +389,7 @@ test('modal clásico de respaldo: validación, disponibilidad en vivo, apoyo tra
         modal.getByRole('button', { name: 'Guardar' }).click(),
     ]);
     assert.equal(respInv.status(), 422);
+    await page.waitForFunction(() => document.getElementById('prg-alerta-disponibilidad')?.textContent.includes('anterior a la de inicio'));
     assert.match(await page.locator('#prg-alerta-disponibilidad').innerText(), /anterior a la de inicio/);
     assert.equal(await page.locator('#prg-competencia').inputValue(), 'Aplicar prácticas de protección ambiental');
 
