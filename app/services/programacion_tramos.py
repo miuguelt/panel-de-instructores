@@ -42,6 +42,7 @@ def _clonar_tramo(
         ficha_id=asignacion.ficha_id,
         competencia=asignacion.competencia,
         es_apoyo_transversal=es_apoyo_transversal,
+        permitir_traslape_ficha=bool(getattr(asignacion, 'permitir_traslape_ficha', False)),
         fecha_inicio=fecha_inicio,
         fecha_fin=fecha_fin,
         dias_semana=asignacion.dias_semana,

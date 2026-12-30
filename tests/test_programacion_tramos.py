@@ -191,7 +191,7 @@ class ReemplazarInstructorTest(BaseTramosTest):
 
         # Choque del instructor de reemplazo en la misma jornada.
         self._crear(instructor_id=self.eva.id, fecha_inicio='2026-11-10', fecha_fin='2026-11-11',
-                    ficha_id=self.ficha_sis.id, competencia='Ética')
+                    ficha_id=self.ficha_sis.id, competencia='Ética', permitir_traslape_ficha=True)
         with self.assertRaises(pi.ErrorProgramacion) as err_choque:
             pt.reemplazar_instructor_asignacion(asig_tecnica, self.eva.id, fecha_desde='2026-11-09', fecha_hasta='2026-11-13')
         self.assertEqual(err_choque.exception.codigo, 'choque')

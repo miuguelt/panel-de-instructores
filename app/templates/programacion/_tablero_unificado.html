@@ -1,0 +1,248 @@
+{#- Espacio de trabajo unificado e interactivo de programación de instructores. -#}
+{% set ti = tablero_inicial if tablero_inicial is defined and tablero_inicial else {} %}
+{% set t_per = ti.periodo if ti.periodo is defined else {} %}
+{% set t_res = ti.resumen if ti.resumen is defined else resumen %}
+{% set t_eje = t_per.eje if t_per.eje is defined else ('fichas' if perspectiva_actual == 'programas' else 'instructores') %}
+{% set t_vista = t_per.vista if t_per.vista is defined else params.vista %}
+{% set t_compacta = t_vista == 'mes' %}
+{% set t_resumen_abierto = perspectiva_actual == 'general' %}
+
+<div class="prg-workspace-shell"
+     id="prg-workspace"
+     data-prg-workspace
+     data-csrf="{{ csrf_token() }}"
+     data-url-tablero="{{ url_for('programacion.estado_tablero') }}"
+     data-url-crear="{{ url_for('programacion.crear_asignacion') }}"
+     data-url-solo-libres="{{ url_for('programacion.crear_solo_libres') }}"
+     data-url-intercambiar="{{ url_for('programacion.intercambiar') }}"
+     data-url-deshacer="{{ url_for('programacion.deshacer') }}"
+     data-url-disponibilidad="{{ url_for('programacion.disponibilidad') }}"
+     data-url-exportar="{{ url_for('programacion.exportar_excel') }}">
+
+    {# 1) Franja compacta de KPIs + acordeón desplegable de alertas y resúmenes #}
+    <section class="prg-kpis-barra" aria-label="Resumen del periodo">
+        <div class="prg-kpis-compactos" id="prg-kpis-compactos">
+            <div class="prg-kpi-pill">
+                <span class="prg-kpi-etiqueta">Ocupación</span>
+                <strong class="prg-kpi-valor" data-prg-kpi="ocupacion">{{ (t_res.porcentaje_ocupacion if t_res.porcentaje_ocupacion is defined and t_res.porcentaje_ocupacion is not none else 'Sin datos') }}{% if t_res.porcentaje_ocupacion is defined and t_res.porcentaje_ocupacion is not none %}%{% endif %}</strong>
+            </div>
+            <div class="prg-kpi-pill{% if t_res.sin_programacion|default(0) %} is-danger{% endif %}">
+                <span class="prg-kpi-etiqueta">Sin programar</span>
+                <strong class="prg-kpi-valor" data-prg-kpi="sin_programacion">{{ t_res.sin_programacion|default(0) }}</strong>
+            </div>
+            <div class="prg-kpi-pill{% if t_res.con_dias_libres|default(0) %} is-warning{% endif %}">
+                <span class="prg-kpi-etiqueta">Con días libres</span>
+                <strong class="prg-kpi-valor" data-prg-kpi="con_dias_libres">{{ t_res.con_dias_libres|default(0) }}</strong>
+            </div>
+            <div class="prg-kpi-pill{% if t_res.fichas_sin_cobertura|default(0) %} is-warning{% endif %}">
+                <span class="prg-kpi-etiqueta">Fichas por cubrir</span>
+                <strong class="prg-kpi-valor" data-prg-kpi="fichas_sin_cobertura">{{ t_res.fichas_sin_cobertura|default(0) }}</strong>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm prg-btn-alertas" id="prg-toggle-resumen"
+                    aria-expanded="{{ 'true' if t_resumen_abierto else 'false' }}"
+                    aria-controls="prg-panel-resumen">
+                <i data-lucide="bell" class="icon-sm" aria-hidden="true"></i>
+                <span>Alertas y resumen</span>
+                <span class="badge badge-neutral" id="prg-alertas-conteo">{{ (ti.alertas|default([]))|length }}</span>
+            </button>
+        </div>
+
+        <div class="card prg-panel-resumen" id="prg-panel-resumen"{% if not t_resumen_abierto %} hidden{% endif %}>
+            <div class="prg-resumen-grid">
+                <div class="prg-resumen-col">
+                    <h2 class="prg-subtitulo-panel">Alertas accionables</h2>
+                    <div id="prg-alertas-lista" class="prg-alertas-compactas">
+                        {% if ti.alertas|default([]) %}
+                            {% for al in ti.alertas %}
+                            <button type="button" class="prg-alerta-item"
+                                    data-prg-alerta-tipo="{{ al.tipo }}"
+                                    data-prg-alerta-instructor="{{ al.instructor_id or '' }}"
+                                    data-prg-alerta-ficha="{{ al.ficha_id or '' }}">
+                                <span class="badge {{ 'badge-danger' if al.prioridad == 0 else 'badge-warning' }}">{{ al.etiqueta_nivel }}</span>
+                                <span class="prg-alerta-cuerpo">
+                                    <strong>{{ al.titulo }}</strong>
+                                    <small>{{ al.detalle }}</small>
+                                </span>
+                            </button>
+                            {% endfor %}
+                        {% else %}
+                            <p class="text-muted prg-texto-vacio">Todos los instructores y fichas están cubiertos en este periodo.</p>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="prg-resumen-col">
+                    <h2 class="prg-subtitulo-panel">Cobertura por programa</h2>
+                    <div id="prg-resumen-programas" class="prg-resumen-programas">
+                        {% for pr in ti.resumen_programas_semanas|default([]) %}
+                        <div class="prg-resumen-prog-fila">
+                            <span class="prg-resumen-prog-nombre">{{ pr.programa }}</span>
+                            <span class="prg-pill-pct prg-pill-pct--{{ viz_estado(pr.porcentaje) if pr.porcentaje is not none else 'neutral' }}">{{ pr.porcentaje ~ '%' if pr.porcentaje is not none else 'Sin datos' }}</span>
+                        </div>
+                        {% else %}
+                        <p class="text-muted prg-texto-vacio">Sin programas visibles con el filtro actual.</p>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {# 2) Barra unificada de periodo, eje, escala y filtros en vivo #}
+    <nav class="prg-barra-unificada" aria-label="Controles del tablero de programación">
+        <div class="prg-periodo">
+            <button type="button" class="btn btn-outline btn-sm" data-prg-nav="anterior" aria-label="{{ 'Mes' if t_compacta else 'Semana' }} anterior">
+                <i data-lucide="chevron-left" class="icon-sm" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" data-prg-nav="hoy">Hoy</button>
+            <button type="button" class="btn btn-outline btn-sm" data-prg-nav="siguiente" aria-label="{{ 'Mes' if t_compacta else 'Semana' }} siguiente">
+                <i data-lucide="chevron-right" class="icon-sm" aria-hidden="true"></i>
+            </button>
+            <h2 class="prg-periodo-titulo" id="prg-titulo-rango">{{ titulo_rango }}</h2>
+        </div>
+
+        <div class="prg-conmutadores">
+            <div class="prg-segmented" role="group" aria-label="Organizar tablero por">
+                <button type="button" class="btn btn-sm {{ 'btn-primary' if t_eje == 'instructores' else 'btn-outline' }}"
+                        data-prg-eje="instructores" aria-pressed="{{ 'true' if t_eje == 'instructores' else 'false' }}">
+                    Por instructor
+                </button>
+                <button type="button" class="btn btn-sm {{ 'btn-primary' if t_eje == 'fichas' else 'btn-outline' }}"
+                        data-prg-eje="fichas" aria-pressed="{{ 'true' if t_eje == 'fichas' else 'false' }}">
+                    Por ficha
+                </button>
+            </div>
+            <div class="prg-segmented" role="group" aria-label="Escala de tiempo">
+                <button type="button" class="btn btn-sm {{ 'btn-primary' if t_compacta else 'btn-outline' }}"
+                        data-prg-vista="mes" aria-pressed="{{ 'true' if t_compacta else 'false' }}">
+                    Mes (S1..S5)
+                </button>
+                <button type="button" class="btn btn-sm {{ 'btn-primary' if not t_compacta else 'btn-outline' }}"
+                        data-prg-vista="semana" aria-pressed="{{ 'true' if not t_compacta else 'false' }}">
+                    Semana (L–S)
+                </button>
+            </div>
+        </div>
+
+        <div class="prg-filtros-vivo" role="search" aria-label="Filtros en vivo del tablero">
+            {% if equipos|length > 1 %}
+            <select id="prg-live-equipo" class="form-control prg-filtro-control" aria-label="Filtrar por equipo">
+                <option value="">Todos los equipos</option>
+                {% for e in equipos %}
+                <option value="{{ e.id }}" {% if params.equipo == e.id %}selected{% endif %}>{{ e.nombre }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
+            {% if programas_filtro %}
+            <select id="prg-live-programa" class="form-control prg-filtro-control" aria-label="Filtrar por programa">
+                <option value="">Todos los programas</option>
+                {% for p in programas_filtro %}
+                <option value="{{ p }}" {% if programa_actual == p %}selected{% endif %}>{{ p }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
+            <select id="prg-live-jornada" class="form-control prg-filtro-control" aria-label="Filtrar por jornada">
+                <option value="">Todas las jornadas</option>
+                {% for j_clave, j_etiqueta in jornadas.items() %}
+                <option value="{{ j_clave }}" {% if jornada_actual == j_clave %}selected{% endif %}>{{ j_etiqueta }}</option>
+                {% endfor %}
+            </select>
+            <label class="prg-check-huecos">
+                <input type="checkbox" id="prg-solo-huecos">
+                <span>Solo con huecos</span>
+            </label>
+            <button type="button" class="btn btn-outline btn-sm prg-btn-bandeja-movil" id="prg-abrir-bandeja"
+                    aria-expanded="false" aria-controls="prg-bandeja">
+                <i data-lucide="layers" class="icon-sm" aria-hidden="true"></i>
+                <span>Fichas y competencias</span>
+            </button>
+        </div>
+    </nav>
+
+    {# 3) Píldora flotante cuando hay pincel activo o modo «Tocar origen → Tocar destino» #}
+    <div id="prg-pincel-activo" class="prg-pincel-banner" role="status" aria-live="polite" hidden></div>
+
+    {# 4) Área principal: Bandeja 2 pasos (izquierda) + Tablero Gantt (derecha) #}
+    <div class="prg-workspace">
+        <aside class="card prg-bandeja" id="prg-bandeja" aria-label="Selección de ficha y competencia">
+            <div class="prg-bandeja-cabecera">
+                <h2 class="prg-bandeja-titulo">Fichas y competencias</h2>
+                <button type="button" class="btn btn-ghost btn-sm prg-bandeja-cerrar" id="prg-cerrar-bandeja" aria-label="Cerrar bandeja">
+                    <i data-lucide="x" class="icon-sm" aria-hidden="true"></i>
+                </button>
+            </div>
+
+            <div class="prg-bandeja-paso">
+                <div class="prg-paso-etiqueta">
+                    <span class="prg-paso-num">1</span>
+                    <strong>Elige una ficha</strong>
+                </div>
+                <input type="search" id="prg-bandeja-buscar-ficha" class="form-control prg-bandeja-input"
+                       placeholder="Buscar ficha o programa..." aria-label="Buscar ficha o programa" autocomplete="off">
+                <label class="prg-check-huecos prg-check-descubiertas">
+                    <input type="checkbox" id="prg-bandeja-solo-descubiertas">
+                    <span>Solo con semanas descubiertas</span>
+                </label>
+                <div id="prg-bandeja-fichas" class="prg-bandeja-lista" role="listbox" aria-label="Fichas disponibles">
+                    {% for f in ti.fichas_bandeja|default([]) %}
+                    <button type="button" class="prg-ficha-card" data-prg-elegir-ficha="{{ f.id }}">
+                        <span class="prg-ficha-codigo">Ficha {{ f.codigo }}</span>
+                        <span class="prg-ficha-programa">{{ f.nombre_programa }}</span>
+                        {% if f.cantidad_descubiertas %}
+                        <span class="badge badge-warning">{{ f.cantidad_descubiertas }} sin cubrir</span>
+                        {% endif %}
+                    </button>
+                    {% else %}
+                    <p class="text-muted prg-texto-vacio">No hay fichas visibles.</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="prg-bandeja-paso prg-bandeja-paso--comp">
+                <div class="prg-paso-etiqueta">
+                    <span class="prg-paso-num">2</span>
+                    <strong>Arrastra o elige competencia</strong>
+                </div>
+                <input type="search" id="prg-bandeja-buscar-comp" class="form-control prg-bandeja-input"
+                       placeholder="Filtrar competencia..." aria-label="Filtrar competencia" autocomplete="off" hidden>
+                <div id="prg-bandeja-competencias" class="prg-bandeja-lista prg-comp-lista">
+                    <p class="text-muted prg-texto-vacio">Selecciona una ficha arriba para ver sus competencias y horas.</p>
+                </div>
+                <div id="prg-bandeja-nueva-comp" class="prg-nueva-comp" hidden>
+                    <input type="text" id="prg-nueva-comp-input" class="form-control prg-bandeja-input"
+                           maxlength="300" placeholder="Nombre de competencia nueva..." aria-label="Nueva competencia">
+                    <button type="button" class="btn btn-outline btn-sm" id="prg-nueva-comp-usar">Usar</button>
+                </div>
+            </div>
+        </aside>
+
+        <div class="prg-tablero-region" id="prg-tablero-region" tabindex="0" aria-label="Tablero interactivo de programación">
+            <p class="prg-ayuda-tablero text-muted">
+                Arrastra una ficha o competencia a un carril M / T / N, pinta varios bloques en la misma fila, mueve barras entre semanas o instructores, estira sus bordes o usa Alt/Ctrl al soltar para duplicar.
+            </p>
+            <div id="prg-tablero-contenido" class="prg-tablero-contenido">
+                {% if not ti.equipos|default([]) and not ti.programas|default([]) %}
+                <section class="card">
+                    {{ vacio('Aún no hay instructores ni fichas para mostrar', 'Ajusta los filtros o pide a coordinación que configure equipos ejecutores.', icono='users') }}
+                </section>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    {# 5) Inspector lateral liviano (drawer derecho) #}
+    <aside id="prg-inspector" class="prg-inspector card" role="region" aria-label="Detalles de la asignación" hidden></aside>
+
+    {# 6) Toast con botón Deshacer #}
+    <div id="prg-toast" class="prg-toast" role="status" aria-live="polite" hidden></div>
+
+    {# 7) Diálogo accesible de resolución (choque parcial, transversal, co-docencia, intercambio) #}
+    <div id="prg-resolucion-backdrop" class="prg-dialog-backdrop" hidden>
+        <div id="prg-resolucion-dialog" class="prg-dialog card" role="dialog" aria-modal="true" aria-labelledby="prg-dialog-titulo">
+            <h2 id="prg-dialog-titulo" class="prg-dialog-titulo">Confirmar acción</h2>
+            <p id="prg-dialog-mensaje" class="prg-dialog-mensaje"></p>
+            <div id="prg-dialog-acciones" class="prg-dialog-acciones"></div>
+        </div>
+    </div>
+</div>
+
+<script type="application/json" id="prg-tablero-datos">{{ tablero_inicial|tojson }}</script>

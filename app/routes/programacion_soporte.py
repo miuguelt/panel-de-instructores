@@ -99,6 +99,11 @@ def quiere_json() -> bool:
     return request.accept_mimetypes['application/json'] > request.accept_mimetypes['text/html']
 
 
+def es_peticion_inline() -> bool:
+    """Indica si la solicitud proviene del tablero interactivo sin recarga de página."""
+    return request.headers.get('X-Prg-Inline') == '1' or request.form.get('inline') == '1'
+
+
 def responder_exito(params: dict[str, Any], mensaje: str, fecha: date | None = None):
     """Guarda el mensaje flash y responde JSON 200 o redirección HTML."""
     flash(mensaje, 'success')
@@ -111,9 +116,9 @@ def responder_exito(params: dict[str, Any], mensaje: str, fecha: date | None = N
 def responder_error(params: dict[str, Any], error: pi.ErrorProgramacion):
     """Revierte la sesión y responde JSON 409/422 o redirección con flash de error."""
     db.session.rollback()
-    if quiere_json():
+    if quiere_json() or es_peticion_inline():
         codigo = getattr(error, 'codigo', 'validacion')
-        estado = 409 if codigo == 'choque' else 422
+        estado = 409 if codigo in ('choque', 'choque_ficha') else 422
         return jsonify(
             ok=False,
             error=str(error),
@@ -124,21 +129,23 @@ def responder_error(params: dict[str, Any], error: pi.ErrorProgramacion):
     return redirect(url_calendario(params))
 
 
-def equipos_del_usuario() -> list[EquipoEjecutor]:
+def equipos_del_usuario(usuario=None) -> list[EquipoEjecutor]:
     """Lista los equipos visibles en el filtro para coordinación o líder."""
-    if current_user.es_coordinacion:
+    actor = usuario or current_user
+    if getattr(actor, 'es_coordinacion', False):
         return EquipoEjecutor.query.filter_by(activo=True).order_by(EquipoEjecutor.nombre).all()
-    return current_user.equipos_liderados
+    return actor.equipos_liderados
 
 
-def fichas_visibles(equipo_id: int | None = None) -> list[Ficha]:
+def fichas_visibles(equipo_id: int | None = None, usuario=None) -> list[Ficha]:
     """Fichas que el usuario puede consultar en las perspectivas del calendario."""
+    actor = usuario or current_user
     consulta = Ficha.query.options(joinedload(Ficha.equipo))
-    if current_user.es_coordinacion:
+    if getattr(actor, 'es_coordinacion', False):
         if equipo_id:
             consulta = consulta.filter(Ficha.equipo_id == equipo_id)
         return consulta.order_by(Ficha.codigo).all()
-    equipos = ids_equipos_liderados()
+    equipos = ids_equipos_liderados(actor)
     if not equipos:
         return []
     equipos_filtro = {equipo_id} if (equipo_id and equipo_id in equipos) else equipos
@@ -180,6 +187,8 @@ def normalizar_disponibilidad(res: dict[str, Any]) -> dict[str, Any]:
         'fecha_inicio': res['fecha_inicio'],
         'fecha_fin': res['fecha_fin'],
         'jornada': res['jornada'],
+        'permitir_traslape_ficha': bool(res.get('permitir_traslape_ficha', False)),
+        'choques_ficha': res.get('choques_ficha', []),
         'instructores': instructores_map,
         'lista_instructores': res['instructores'],
         'disponibles': res['disponibles'],

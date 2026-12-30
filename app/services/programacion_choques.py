@@ -49,7 +49,11 @@ def choques_desde_existentes(
     return sorted(choques, key=lambda par: (par[0], par[1].id or 0))
 
 
-def detectar_choques(datos: dict[str, Any], excluir_id: int | None = None) -> list[tuple[date, AsignacionProgramacion]]:
+def detectar_choques(
+    datos: dict[str, Any],
+    excluir_id: int | None = None,
+    excluir_ids: list[int] | set[int] | tuple[int, ...] | None = None,
+) -> list[tuple[date, AsignacionProgramacion]]:
     """Fechas en que el instructor ya tiene otra asignación en la misma jornada."""
     consulta = AsignacionProgramacion.query.filter(
         AsignacionProgramacion.instructor_id == datos['instructor_id'],
@@ -57,14 +61,86 @@ def detectar_choques(datos: dict[str, Any], excluir_id: int | None = None) -> li
         AsignacionProgramacion.fecha_inicio <= datos['fecha_fin'],
         AsignacionProgramacion.fecha_fin >= datos['fecha_inicio'],
     )
+    ids_excluir = {int(i) for i in (excluir_ids or ()) if i}
     if excluir_id:
-        consulta = consulta.filter(AsignacionProgramacion.id != excluir_id)
+        ids_excluir.add(int(excluir_id))
+    if ids_excluir:
+        consulta = consulta.filter(~AsignacionProgramacion.id.in_(ids_excluir))
     existentes = consulta.options(joinedload(AsignacionProgramacion.ficha)).all()
     if not existentes:
         return []
     nuevas = set(fechas_de_asignacion(_Rango(datos)))
     return choques_desde_existentes(
         existentes, datos['fecha_inicio'], datos['fecha_fin'], nuevas, datos['jornada'],
+    )
+
+
+def _asignaciones_solapadas_ficha(
+    ficha_id: int,
+    fecha_inicio: date,
+    fecha_fin: date,
+    jornada: str,
+    excluir_ids: list[int] | set[int] | tuple[int, ...] | None = None,
+) -> list[AsignacionProgramacion]:
+    consulta = (
+        AsignacionProgramacion.query
+        .options(
+            joinedload(AsignacionProgramacion.instructor),
+            joinedload(AsignacionProgramacion.ficha),
+        )
+        .filter(
+            AsignacionProgramacion.ficha_id == ficha_id,
+            AsignacionProgramacion.jornada == jornada,
+            AsignacionProgramacion.fecha_inicio <= fecha_fin,
+            AsignacionProgramacion.fecha_fin >= fecha_inicio,
+        )
+    )
+    ids_excluir = {int(i) for i in (excluir_ids or ()) if i}
+    if ids_excluir:
+        consulta = consulta.filter(~AsignacionProgramacion.id.in_(ids_excluir))
+    return consulta.order_by(AsignacionProgramacion.fecha_inicio, AsignacionProgramacion.id).all()
+
+
+def choques_ficha_desde_existentes(
+    existentes: list[AsignacionProgramacion],
+    fecha_inicio: date,
+    fecha_fin: date,
+    fechas_solicitadas: set[date],
+    jornada: str,
+    instructor_id: int | None = None,
+) -> list[tuple[date, AsignacionProgramacion]]:
+    """Filtra fechas donde otro instructor ya cubre la misma ficha en la misma jornada."""
+    choques: list[tuple[date, AsignacionProgramacion]] = []
+    for otra in existentes:
+        if otra.jornada != jornada:
+            continue
+        if instructor_id is not None and otra.instructor_id == instructor_id:
+            continue
+        for fecha in fechas_de_asignacion(otra, fecha_inicio, fecha_fin):
+            if fecha in fechas_solicitadas:
+                choques.append((fecha, otra))
+    return sorted(choques, key=lambda par: (par[0], par[1].id or 0))
+
+
+def detectar_choques_ficha(
+    datos: dict[str, Any],
+    excluir_id: int | None = None,
+    excluir_ids: list[int] | set[int] | tuple[int, ...] | None = None,
+) -> list[tuple[date, AsignacionProgramacion]]:
+    """Fechas en que la misma ficha ya tiene otro instructor en la misma jornada."""
+    ids_excluir = {int(i) for i in (excluir_ids or ()) if i}
+    if excluir_id:
+        ids_excluir.add(int(excluir_id))
+    existentes = _asignaciones_solapadas_ficha(
+        datos['ficha_id'], datos['fecha_inicio'], datos['fecha_fin'], datos['jornada'],
+        excluir_ids=ids_excluir,
+    )
+    if not existentes:
+        return []
+    nuevas = set(fechas_de_asignacion(_Rango(datos)))
+    return choques_ficha_desde_existentes(
+        existentes, datos['fecha_inicio'], datos['fecha_fin'], nuevas, datos['jornada'],
+        instructor_id=datos.get('instructor_id'),
     )
 
 
@@ -97,6 +173,8 @@ def _serializar_choque(fecha: date, otra: AsignacionProgramacion) -> dict[str, A
         'fecha': fecha.isoformat(),
         'fecha_texto': fecha.strftime('%d/%m/%Y'),
         'asignacion_id': otra.id,
+        'instructor_id': otra.instructor_id,
+        'instructor_nombre': otra.instructor.nombre if otra.instructor else None,
         'ficha_id': otra.ficha_id,
         'ficha_codigo': otra.ficha.codigo if otra.ficha else None,
         'programa': otra.ficha.nombre_programa if otra.ficha else None,
@@ -146,6 +224,37 @@ def detalle_choques(
     }
 
 
+def detalle_choques_ficha(
+    datos: dict[str, Any],
+    choques_ficha: list[tuple[date, AsignacionProgramacion]],
+) -> dict[str, Any]:
+    """Estructura serializable de traslapes detectados sobre una misma ficha y jornada."""
+    fechas_solicitadas = fechas_de_asignacion(_Rango(datos))
+    fechas_choque = sorted({fecha for fecha, _ in choques_ficha})
+    choque_set = set(fechas_choque)
+    fechas_libres = [fecha for fecha in fechas_solicitadas if fecha not in choque_set]
+    choques_lista = [_serializar_choque(fecha, otra) for fecha, otra in choques_ficha]
+    ocupantes = list({
+        item['asignacion_id']: {
+            'asignacion_id': item['asignacion_id'],
+            'instructor_id': item['instructor_id'],
+            'instructor_nombre': item['instructor_nombre'],
+            'competencia': item['competencia'],
+            'etiqueta_competencia': item['etiqueta_competencia'],
+        }
+        for item in choques_lista
+    }.values())
+    return {
+        'fechas_choque': [f.isoformat() for f in fechas_choque],
+        'fechas_choque_texto': [f.strftime('%d/%m/%Y') for f in fechas_choque],
+        'fechas_libres': [f.isoformat() for f in fechas_libres],
+        'fechas_libres_texto': [f.strftime('%d/%m/%Y') for f in fechas_libres],
+        'fechas_solicitadas': [f.isoformat() for f in fechas_solicitadas],
+        'choques': choques_lista,
+        'ocupado_por': ocupantes,
+    }
+
+
 def mensaje_choque(choques: list[tuple[date, AsignacionProgramacion]], detalle: dict[str, Any] | None = None) -> str:
     """Construye el mensaje legible de conflicto para el usuario."""
     fecha, otra = choques[0]
@@ -163,3 +272,16 @@ def mensaje_choque(choques: list[tuple[date, AsignacionProgramacion]], detalle: 
             partes.append('No tiene jornadas libres en esas fechas.')
     partes.append('Cambia la jornada, los días o las fechas.')
     return ' '.join(partes)
+
+
+def mensaje_choque_ficha(choques_ficha: list[tuple[date, AsignacionProgramacion]]) -> str:
+    """Construye el mensaje de conflicto cuando otra asignación ya cubre la misma ficha."""
+    fecha, otra = choques_ficha[0]
+    ficha = otra.ficha.codigo if otra.ficha else 'esta ficha'
+    instructor = otra.instructor.nombre if otra.instructor else 'otro instructor'
+    extra = f' y {len(choques_ficha) - 1} día(s) más' if len(choques_ficha) > 1 else ''
+    return (
+        f'La ficha {ficha} ya está cubierta el {fecha.strftime("%d/%m/%Y")} en la jornada de la '
+        f'{otra.jornada_etiqueta.lower()} por {instructor} ({otra.etiqueta_competencia[:60]}){extra}. '
+        'Si es intencional, activa «Permitir traslape / co-docencia».'
+    )

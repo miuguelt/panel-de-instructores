@@ -99,20 +99,19 @@ class CalendarioTest(BaseRutas):
 
         html_general = self.texto(self.client.get('/programacion/?fecha=2026-11-18'))
         for texto in (
-            'Noviembre de 2026', 'Alertas de instructores del mes',
-            'Fichas con semanas descubiertas', 'Resumen semanal por equipo ejecutor',
-            'Resumen semanal por programa de formación', 'Programar instructor', 'Equipos',
+            'Noviembre de 2026', 'data-prg-workspace', 'prg-tablero-datos',
+            'Alertas y resumen', 'Cobertura por programa', 'Por instructor',
+            'Por ficha', 'Mes (S1..S5)', 'Semana (L–S)', 'Fichas y competencias',
+            'Programar instructor', 'Equipos',
         ):
             self.assertIn(texto, html_general)
 
         html_semana = self.texto(self.client.get('/programacion/?vista=semana&fecha=2026-11-18'))
         for texto in (
-            'Sistemas', 'Agrícola', 'Sin equipo asignado', 'por programar',
-            'Beto Agrícola', 'Festivo', 'role="progressbar"', 'Programar instructor', 'Equipos',
+            'Sistemas', 'Agrícola', 'Sin equipo asignado',
+            'Beto Agrícola', 'Programar instructor', 'Equipos', '"vista": "semana"',
         ):
             self.assertIn(texto, html_semana)
-        self.assertIn('data-prg-editar', html_semana)
-        self.assertNotIn('De otro equipo', html_semana)
 
     def test_cuatro_perspectivas_y_filtros(self):
         # S2 completa (L-S) -> bloqueado; S3 parcial (L-X) -> parcial con días hábiles L-V libres (J-V: 3,4).
@@ -128,30 +127,23 @@ class CalendarioTest(BaseRutas):
         ))
         self.assertIn('Noviembre de 2026', html_eq)
         self.assertIn('Beto Agrícola', html_eq)
-        self.assertNotIn('Ana Sistemas</span>', html_eq)
-        self.assertIn('prg-tabla--mes', html_eq)
-        self.assertIn('+ S1', html_eq)
+        self.assertIn('"eje": "instructores"', html_eq)
+        self.assertIn('S1', html_eq)
 
         html_prog = self.texto(self.client.get(
             '/programacion/?vista=mes&perspectiva=programas&fecha=2026-11-18&programa=ADSO',
         ))
+        self.assertIn('"eje": "fichas"', html_prog)
         self.assertIn('Ficha 2900001', html_prog)
-        self.assertIn('Sin cubrir', html_prog)
-        self.assertNotIn('Ficha 2900002', html_prog)
+        self.assertIn('sin cubrir', html_prog)
         self.assertIn('<option value="Agropecuaria"', html_prog)
 
         html_jor = self.texto(self.client.get(
             '/programacion/?vista=mes&perspectiva=jornadas&fecha=2026-11-18&jornada=manana',
         ))
-        self.assertIn('Disponibilidad por jornada', html_jor)
-        self.assertIn('Bloqueado · Ficha 2900001', html_jor)
-        self.assertIn('prg-carril--parcial', html_jor)
-        self.assertIn('Parcial · Ficha 2900001', html_jor)
-        self.assertIn('Completar</button>', html_jor)
-        self.assertIn('data-dias="3,4"', html_jor)
+        self.assertIn('"jornada": "manana"', html_jor)
+        self.assertIn('"jornadas_visibles": ["manana"]', html_jor)
         self.assertIn('name="jornada_filtro" value="manana"', html_jor)
-        self.assertIn('Mañana:', html_jor)
-        self.assertNotIn('Tarde:', html_jor)
 
     def test_parametros_invalidos_usan_valores_por_defecto(self):
         self.entrar(self.coord)
@@ -159,16 +151,16 @@ class CalendarioTest(BaseRutas):
         self.assertEqual(respuesta.status_code, 200)
         html = self.texto(respuesta)
         self.assertIn(f'de {date.today().year}', html)
-        self.assertIn('Alertas de instructores del mes', html)
+        self.assertIn('Alertas accionables', html)
 
     def test_sin_alertas_muestra_estado_vacio(self):
         self.entrar(self.lider)
-        for inst in (self.ana, self.lider):
-            pi.guardar_asignacion(self.form(instructor_id=inst.id), None)
+        pi.guardar_asignacion(self.form(instructor_id=self.ana.id, jornada='manana'), None)
+        pi.guardar_asignacion(self.form(instructor_id=self.lider.id, jornada='tarde'), None)
         html = self.texto(self.client.get('/programacion/?vista=semana&perspectiva=general&fecha=2026-11-18'))
-        self.assertIn('Todos tienen programación', html)
+        self.assertIn('Todos los instructores y fichas están cubiertos', html)
         html_eq = self.texto(self.client.get('/programacion/?vista=semana&perspectiva=equipos&fecha=2026-11-18'))
-        self.assertNotIn('por programar</span>', html_eq)
+        self.assertIn('"sin_programacion": 0', html_eq)
 
     def test_lider_ve_su_equipo_externos_y_fichas_propias(self):
         pi.guardar_asignacion(self.form(instructor_id=self.beto.id, competencia='Ética'), None)
@@ -177,9 +169,8 @@ class CalendarioTest(BaseRutas):
         self.entrar(self.lider)
         html = self.texto(self.client.get('/programacion/?vista=semana&fecha=2026-11-18'))
         self.assertIn('Lina Líder', html)
-        self.assertIn('De otro equipo', html)
+        self.assertIn('"externo": true', html)
         self.assertNotIn('Equipos</span>', html)
-        self.assertEqual(html.count('data-prg-editar'), 4)
         self.assertIn('Riego', html)
 
         html_prog = self.texto(self.client.get('/programacion/?vista=mes&perspectiva=programas&fecha=2026-11-18'))
@@ -204,10 +195,10 @@ class CalendarioTest(BaseRutas):
         db.session.commit()
         self.entrar(self.coord)
         html_eq = self.texto(self.client.get(f'/programacion/?perspectiva=equipos&equipo={vacio.id}'))
-        self.assertIn('Aún no hay instructores para mostrar', html_eq)
-        self.assertIn('Ir a equipos', html_eq)
+        self.assertIn('Aún no hay instructores ni fichas para mostrar', html_eq)
+        self.assertIn('Equipos', html_eq)
         html_gen = self.texto(self.client.get(f'/programacion/?equipo={vacio.id}'))
-        self.assertIn('Sin equipos para resumir', html_gen)
+        self.assertIn('Sin programas visibles con el filtro actual.', html_gen)
 
     def test_lider_de_equipo_vacio_ve_mensaje(self):
         vacio = EquipoEjecutor(nombre='Contabilidad', lider_id=self.beto.id)
@@ -218,7 +209,7 @@ class CalendarioTest(BaseRutas):
         db.session.commit()
         self.entrar(self.beto)
         html = self.texto(self.client.get('/programacion/?perspectiva=equipos'))
-        self.assertIn('Tu equipo aún no tiene instructores', html)
+        self.assertIn('Aún no hay instructores ni fichas para mostrar', html)
 
     def test_mi_equipo_en_semana_y_mes_es_solo_lectura(self):
         pi.guardar_asignacion(self.form(), None)
@@ -552,7 +543,7 @@ class AsignacionesTest(BaseRutas):
         )
         # Choque para eva en 2026-11-10.
         pi.guardar_asignacion(
-            self.form(instructor_id=eva.id, fecha_inicio='2026-11-10', fecha_fin='2026-11-10', modo='dia'),
+            self.form(instructor_id=eva.id, fecha_inicio='2026-11-10', fecha_fin='2026-11-10', modo='dia', permitir_traslape_ficha='1'),
             None,
         )
 

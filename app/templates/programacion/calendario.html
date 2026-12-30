@@ -5,6 +5,9 @@
 {% block title %}Programación - SENA Control{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/programacion.css') }}">
+{% if not solo_lectura %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/programacion_tablero.css') }}">
+{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -20,14 +23,14 @@
 {% if solo_lectura %}
 {{ page_header('Equipo ' ~ equipo_vista.nombre, subtitulo='Qué le toca a cada compañero, quién viene de otro equipo a orientar transversales y quién falta por programar.', icono='users') }}
 {% else %}
-{% call page_header('Programación', subtitulo='Dónde está cada instructor, qué fichas tienen cobertura y qué semanas faltan por programar.', icono='calendar-range') %}
+{% call page_header('Programación', subtitulo='Asigna instructores, fichas y competencias desde un solo tablero arrastrable, sin recargas.', icono='calendar-range') %}
     <button type="button" class="btn btn-primary" data-prg-programar aria-haspopup="dialog" aria-controls="modal-asignacion">
         <i data-lucide="plus" class="icon-sm" aria-hidden="true"></i><span>Programar instructor</span>
     </button>
     <button type="button" class="btn btn-outline" onclick="abrirModal('modal-copiar-programacion')" aria-haspopup="dialog" aria-controls="modal-copiar-programacion">
         <i data-lucide="copy" class="icon-sm" aria-hidden="true"></i><span>Copiar periodo</span>
     </button>
-    <a href="{{ url_for('programacion.exportar_excel', vista=params.vista, fecha=params.fecha.isoformat(), equipo=params.equipo, programa=programa_actual, jornada=jornada_actual) }}" class="btn btn-outline" data-descarga>
+    <a id="prg-enlace-exportar" href="{{ url_for('programacion.exportar_excel', vista=params.vista, fecha=params.fecha.isoformat(), equipo=params.equipo, programa=programa_actual, jornada=jornada_actual) }}" class="btn btn-outline" data-descarga>
         <i data-lucide="sheet" class="icon-sm" aria-hidden="true"></i><span>Exportar Excel</span>
     </a>
     {% if current_user.es_coordinacion %}
@@ -51,28 +54,9 @@
 </div>
 {% endif %}
 
-{% if not solo_lectura %}
-{% set perspectivas_nav = [
-    ('general', 'General', 'layout-dashboard'),
-    ('equipos', 'Por equipos', 'users'),
-    ('programas', 'Por programas', 'book-open'),
-    ('jornadas', 'Por jornadas', 'clock'),
-] %}
-<nav class="prg-perspectivas" aria-label="Perspectivas de programación">
-    {% for clave, etiqueta, icono in perspectivas_nav %}
-    <a href="{{ url_for(ruta, vista=params.vista, perspectiva=clave, fecha=params.fecha.isoformat(), equipo=params.equipo, programa=programa_actual, jornada=jornada_actual) }}"
-       class="prg-perspectiva-tab{% if clave == perspectiva_actual %} is-active{% endif %}"
-       {% if clave == perspectiva_actual %}aria-current="page"{% endif %}>
-        <i data-lucide="{{ icono }}" class="icon-sm" aria-hidden="true"></i>
-        <span>{{ etiqueta }}</span>
-    </a>
-    {% endfor %}
-</nav>
-{% endif %}
-
-<nav class="prg-barra" aria-label="Periodo y filtros del calendario">
+{% if solo_lectura %}
+<nav class="prg-barra" aria-label="Periodo del calendario">
     <div class="prg-periodo">
-        {% if solo_lectura %}
         <a class="btn btn-outline btn-sm" href="{{ url_for(ruta, vista=params.vista, fecha=anterior.isoformat()) }}">
             <i data-lucide="chevron-left" class="icon-sm" aria-hidden="true"></i><span class="sr-only">{{ 'Mes' if compacta else 'Semana' }} anterior</span>
         </a>
@@ -80,82 +64,16 @@
         <a class="btn btn-outline btn-sm" href="{{ url_for(ruta, vista=params.vista, fecha=siguiente.isoformat()) }}">
             <i data-lucide="chevron-right" class="icon-sm" aria-hidden="true"></i><span class="sr-only">{{ 'Mes' if compacta else 'Semana' }} siguiente</span>
         </a>
-        {% else %}
-        <a class="btn btn-outline btn-sm" href="{{ url_for(ruta, vista=params.vista, perspectiva=perspectiva_actual, fecha=anterior.isoformat(), equipo=params.equipo, programa=programa_actual, jornada=jornada_actual) }}">
-            <i data-lucide="chevron-left" class="icon-sm" aria-hidden="true"></i><span class="sr-only">{{ 'Mes' if compacta else 'Semana' }} anterior</span>
-        </a>
-        <a class="btn btn-outline btn-sm" href="{{ url_for(ruta, vista=params.vista, perspectiva=perspectiva_actual, equipo=params.equipo, programa=programa_actual, jornada=jornada_actual) }}">Hoy</a>
-        <a class="btn btn-outline btn-sm" href="{{ url_for(ruta, vista=params.vista, perspectiva=perspectiva_actual, fecha=siguiente.isoformat(), equipo=params.equipo, programa=programa_actual, jornada=jornada_actual) }}">
-            <i data-lucide="chevron-right" class="icon-sm" aria-hidden="true"></i><span class="sr-only">{{ 'Mes' if compacta else 'Semana' }} siguiente</span>
-        </a>
-        {% endif %}
         <h2 class="prg-periodo-titulo">{{ titulo_rango }}</h2>
     </div>
-
     <div class="prg-vistas" role="group" aria-label="Tipo de vista">
-        {% if solo_lectura %}
         <a class="btn btn-sm {{ 'btn-primary' if not compacta else 'btn-outline' }}"{% if not compacta %} aria-current="true"{% endif %}
            href="{{ url_for(ruta, vista='semana', fecha=params.fecha.isoformat()) }}">Detalle semanal</a>
         <a class="btn btn-sm {{ 'btn-primary' if compacta else 'btn-outline' }}"{% if compacta %} aria-current="true"{% endif %}
            href="{{ url_for(ruta, vista='mes', fecha=params.fecha.isoformat()) }}">Mes (por semanas)</a>
-        {% else %}
-        <a class="btn btn-sm {{ 'btn-primary' if not compacta else 'btn-outline' }}"{% if not compacta %} aria-current="true"{% endif %}
-           href="{{ url_for(ruta, vista='semana', perspectiva=perspectiva_actual, fecha=params.fecha.isoformat(), equipo=params.equipo, programa=programa_actual, jornada=jornada_actual) }}">Detalle semanal</a>
-        <a class="btn btn-sm {{ 'btn-primary' if compacta else 'btn-outline' }}"{% if compacta %} aria-current="true"{% endif %}
-           href="{{ url_for(ruta, vista='mes', perspectiva=perspectiva_actual, fecha=params.fecha.isoformat(), equipo=params.equipo, programa=programa_actual, jornada=jornada_actual) }}">Mes (por semanas)</a>
-        {% endif %}
     </div>
-
-    {% if not solo_lectura %}
-    <form method="GET" class="prg-filtro" aria-label="Filtros del calendario">
-        <input type="hidden" name="vista" value="{{ params.vista }}">
-        <input type="hidden" name="perspectiva" value="{{ perspectiva_actual }}">
-        <input type="hidden" name="fecha" value="{{ params.fecha.isoformat() }}">
-        {% if equipos|length > 1 %}
-        <div class="prg-filtro-campo">
-            <label for="prg-filtro-equipo" class="sr-only">Equipo</label>
-            <select id="prg-filtro-equipo" name="equipo" class="form-control">
-                <option value="">Todos los equipos</option>
-                {% for e in equipos %}<option value="{{ e.id }}" {% if params.equipo == e.id %}selected{% endif %}>{{ e.nombre }}</option>{% endfor %}
-            </select>
-        </div>
-        {% endif %}
-        {% if programas_filtro %}
-        <div class="prg-filtro-campo">
-            <label for="prg-filtro-programa" class="sr-only">Programa de formación</label>
-            <select id="prg-filtro-programa" name="programa" class="form-control">
-                <option value="">Todos los programas</option>
-                {% for p in programas_filtro %}
-                {% if p is string %}
-                <option value="{{ p }}" {% if programa_actual == p %}selected{% endif %}>{{ p }}</option>
-                {% else %}
-                {% set p_val = p.valor if p.valor is defined else (p.programa if p.programa is defined else p) %}
-                {% set p_lbl = p.etiqueta if p.etiqueta is defined else p_val %}
-                <option value="{{ p_val }}" {% if programa_actual == p_val %}selected{% endif %}>{{ p_lbl }}</option>
-                {% endif %}
-                {% endfor %}
-            </select>
-        </div>
-        {% endif %}
-        {% if jornadas is defined and jornadas %}
-        <div class="prg-filtro-campo">
-            <label for="prg-filtro-jornada" class="sr-only">Jornada</label>
-            <select id="prg-filtro-jornada" name="jornada" class="form-control">
-                <option value="">Todas las jornadas</option>
-                {% for j_clave, j_etiqueta in jornadas.items() %}
-                <option value="{{ j_clave }}" {% if jornada_actual == j_clave %}selected{% endif %}>{{ j_etiqueta }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        {% endif %}
-        {% if equipos|length > 1 or programas_filtro or (jornadas is defined and jornadas) %}
-        <button type="submit" class="btn btn-outline btn-sm">Ver</button>
-        {% endif %}
-    </form>
-    {% endif %}
 </nav>
 
-{% if solo_lectura %}
 <section class="prg-resumen" aria-label="Resumen del periodo">
     {{ kpi('Instructores', resumen.instructores, icono='users') }}
     {{ kpi('Sin programación', resumen.sin_programacion, estado='danger' if resumen.sin_programacion else 'success', icono='alert-octagon') }}
@@ -191,15 +109,7 @@
 {% include 'programacion/_vista_equipos.html' %}
 
 {% else %}
-    {% if perspectiva_actual == 'general' %}
-        {% include 'programacion/_vista_general.html' %}
-    {% elif perspectiva_actual == 'programas' %}
-        {% include 'programacion/_vista_programas.html' %}
-    {% elif perspectiva_actual == 'jornadas' %}
-        {% include 'programacion/_vista_jornadas.html' %}
-    {% else %}
-        {% include 'programacion/_vista_equipos.html' %}
-    {% endif %}
+{% include 'programacion/_tablero_unificado.html' %}
 {% endif %}
 
 <p class="prg-leyenda text-muted">
@@ -217,5 +127,10 @@
 <script src="{{ url_for('static', filename='js/programacion_seleccion.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/programacion_disponibilidad.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/programacion.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/programacion_tablero_motor.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/programacion_tablero_render.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/programacion_tablero_paneles.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/programacion_tablero_gestos.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/programacion_tablero.js') }}" defer></script>
 {% endif %}
 {% endblock %}

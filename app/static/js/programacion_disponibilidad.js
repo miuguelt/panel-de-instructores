@@ -61,6 +61,13 @@
         if (bloque) bloque.hidden = !(visible || (check && check.checked));
     }
 
+    function actualizarBloqueTraslapeFicha(form, visible, marcadoOpcional) {
+        const bloque = typeof form.querySelector === 'function' ? form.querySelector('[data-prg-traslape-ficha]') : null;
+        const check = campo(form, 'permitir_traslape_ficha');
+        if (typeof marcadoOpcional === 'boolean' && check) check.checked = marcadoOpcional;
+        if (bloque) bloque.hidden = !(visible || (check && check.checked));
+    }
+
     function actualizarBotonGuardar(form, bloquear) {
         const boton = typeof form.querySelector === 'function' ? form.querySelector('[data-prg-guardar], button[type="submit"]') : null;
         if (!boton) return;
@@ -111,13 +118,16 @@
         if (!seleccionApi) return null;
 
         const checkApoyo = campo(form, 'es_apoyo_transversal');
+        const checkTraslape = campo(form, 'permitir_traslape_ficha');
         const compInput = campo(form, 'competencia');
         const evaluacion = seleccionApi.evaluarDisponibilidadInstructor(payload, instructorActual, {
             esApoyoTransversal: Boolean(checkApoyo && checkApoyo.checked),
+            permitirTraslapeFicha: Boolean(checkTraslape && checkTraslape.checked),
             competencia: compInput ? compInput.value : '',
         });
         mostrarAlertaInline(form, evaluacion.nivelAlerta, evaluacion.mensaje);
         actualizarBloqueApoyoTransversal(form, evaluacion.requiereApoyoTransversal);
+        actualizarBloqueTraslapeFicha(form, evaluacion.requiereTraslapeFicha);
         actualizarBotonGuardar(form, evaluacion.bloquearGuardar);
         return evaluacion;
     }
@@ -139,6 +149,8 @@
         if (competencia) params.set('competencia', competencia);
         const apoyo = campo(form, 'es_apoyo_transversal');
         if (apoyo && apoyo.checked) params.set('es_apoyo_transversal', '1');
+        const traslape = campo(form, 'permitir_traslape_ficha');
+        if (traslape && traslape.checked) params.set('permitir_traslape_ficha', '1');
         if (form.dataset && form.dataset.asignacionId) params.set('excluir_id', form.dataset.asignacionId);
 
         if (porSemanas) {
@@ -233,6 +245,7 @@
                 }
                 const mensaje = (data && (data.error || data.mensaje)) || 'No se pudo completar la operación.';
                 if (data && data.codigo === 'requiere_confirmacion_transversal') actualizarBloqueApoyoTransversal(form, true);
+                if (data && data.codigo === 'choque_ficha') actualizarBloqueTraslapeFicha(form, true);
                 onError(mensaje, data);
                 return data || { ok: false, error: mensaje };
             }).catch(function () {
@@ -326,7 +339,7 @@
     }
 
     const api = {
-        mostrarAlertaInline, actualizarBloqueApoyoTransversal, actualizarBotonGuardar,
+        mostrarAlertaInline, actualizarBloqueApoyoTransversal, actualizarBloqueTraslapeFicha, actualizarBotonGuardar,
         actualizarOpcionesInstructores, aplicarDisponibilidad, cargarDisponibilidad,
         prepararCamposTramo, enviarFormularioResiliente, ejecutarAccionTramo,
     };

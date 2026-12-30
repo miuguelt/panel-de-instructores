@@ -190,11 +190,11 @@ class ProgramacionHistorialNotificacionesTest(unittest.TestCase):
             self.assertIn(self.coord.id, dest_cruz)
             self.assertNotIn(self.lider_sis.id, dest_cruz)
 
-            # Coordinación ve marca visual de cambio pendiente del líder en el calendario.
+            # Coordinación ve marca visual de cambio pendiente del líder en el tablero unificado.
             self._entrar(self.coord)
             html_cal = self.client.get('/programacion/?vista=semana&fecha=2026-11-18').get_data(as_text=True)
-            self.assertIn('prg-chip--cambio-lider', html_cal)
-            self.assertIn('Cambio reciente del líder', html_cal)
+            self.assertIn('"cambio_pendiente": true', html_cal)
+            self.assertIn('Revisar cambios', html_cal)
 
             # Líder edita cambiando de instructor (Ana -> Beto con apoyo transversal).
             self._entrar(self.lider_sis)

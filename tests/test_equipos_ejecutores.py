@@ -106,7 +106,7 @@ class CruceDeEquipoTest(BaseRutas):
 
         # Con confirmación transversal: permitido y no se reporta como fuera de equipo indebida.
         apoyo = pi.guardar_asignacion(
-            self.form(instructor_id=self.beto.id, competencia='', es_apoyo_transversal='1'), None,
+            self.form(instructor_id=self.beto.id, competencia='', es_apoyo_transversal='1', permitir_traslape_ficha='1'), None,
         )
         self.assertTrue(apoyo.es_apoyo_transversal)
         self.assertEqual(apoyo.etiqueta_competencia, 'Apoyo transversal')
@@ -288,7 +288,7 @@ class MiEquipoTest(BaseRutas):
         self.assertIn('Calendario', html)
 
     def test_todos_programados_muestra_estado_vacio(self):
-        for instructor, jornada in ((self.ana, 'manana'), (self.lider, 'manana')):
+        for instructor, jornada in ((self.ana, 'manana'), (self.lider, 'tarde')):
             pi.guardar_asignacion(self.form(instructor_id=instructor.id, jornada=jornada), None)
         self.entrar(self.ana)
         html = self.texto(self.client.get(self.URL))

@@ -24,6 +24,7 @@ class AsignacionProgramacion(db.Model):
     ficha_id = db.Column(db.Integer, db.ForeignKey('fichas.id'), nullable=False, index=True)
     competencia = db.Column(db.String(300), nullable=True)
     es_apoyo_transversal = db.Column(db.Boolean, nullable=False, default=False, server_default=sa.false())
+    permitir_traslape_ficha = db.Column(db.Boolean, nullable=False, default=False, server_default=sa.false())
     fecha_inicio = db.Column(db.Date, nullable=False, index=True)
     fecha_fin = db.Column(db.Date, nullable=False, index=True)
     dias_semana = db.Column(db.Integer, nullable=False, default=MASCARA_LUNES_A_VIERNES)
@@ -74,6 +75,8 @@ ACCIONES_CAMBIO_PROGRAMACION = {
     'reemplazar': 'Reemplazo',
     'eliminar': 'Eliminación',
     'copiar_bloque': 'Copia de periodo',
+    'intercambiar': 'Intercambio',
+    'duplicar': 'Duplicación',
 }
 
 

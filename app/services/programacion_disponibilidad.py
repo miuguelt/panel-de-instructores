@@ -21,7 +21,15 @@ from app.services.programacion_base import (
     parsear_booleano,
     parsear_fecha,
 )
-from app.services.programacion_choques import choques_desde_existentes, detalle_choques, mensaje_choque
+from app.services.programacion_choques import (
+    _asignaciones_solapadas_ficha,
+    choques_desde_existentes,
+    choques_ficha_desde_existentes,
+    detalle_choques,
+    detalle_choques_ficha,
+    mensaje_choque,
+    mensaje_choque_ficha,
+)
 from app.services.programacion_consultas import asignaciones_en_rango, instructores_visibles
 
 
@@ -84,12 +92,14 @@ def _evaluar_instructor(
     comp_limpia: str | None,
     comp_transversal: bool,
     apoyo: bool,
+    permitir_traslape: bool,
     jornada: str,
     f_ini: date,
     f_fin: date,
     mascara: int,
     fechas_set: set[date],
     existentes: list[AsignacionProgramacion],
+    existentes_ficha: list[AsignacionProgramacion],
     equipos_propios: set[int] | None,
     excluir_int: int | None,
 ) -> dict[str, Any]:
@@ -99,6 +109,11 @@ def _evaluar_instructor(
         'dias_semana': mascara, 'jornada': jornada,
     }
     detalle = detalle_choques(datos_inst, choques, excluir_id=excluir_int, existentes=existentes)
+    choques_ficha_inst = (
+        choques_ficha_desde_existentes(existentes_ficha, f_ini, f_fin, fechas_set, jornada, instructor_id=inst.id)
+        if ficha else []
+    )
+    detalle_ficha = detalle_choques_ficha(datos_inst, choques_ficha_inst) if choques_ficha_inst else None
     cruce = es_cruce_de_equipo(inst, ficha)
     requiere_apoyo = bool(cruce and not comp_limpia and not apoyo)
     bloqueado_tecnica = bool(cruce and comp_limpia and not comp_transversal)
@@ -122,6 +137,7 @@ def _evaluar_instructor(
             f'{inst.nombre} pertenece a {equipo_inst}; requiere confirmar apoyo transversal en {equipo_ficha}.'
         )
     estado = 'bloqueado' if motivos else 'disponible'
+    msg_ficha = mensaje_choque_ficha(choques_ficha_inst) if choques_ficha_inst else None
     return {
         'instructor_id': inst.id,
         'nombre': inst.nombre,
@@ -141,6 +157,10 @@ def _evaluar_instructor(
         'cruce_equipo': cruce,
         'requiere_apoyo_transversal': requiere_apoyo,
         'es_transversal_competencia': bool(ficha and comp_limpia and comp_transversal),
+        'choque_ficha': bool(choques_ficha_inst),
+        'requiere_confirmacion_traslape': bool(choques_ficha_inst and not permitir_traslape),
+        'choques_ficha': detalle_ficha['choques'] if detalle_ficha else [],
+        'mensaje_choque_ficha': msg_ficha,
     }
 
 
@@ -154,12 +174,14 @@ def disponibilidad_en_rango(
     competencia: str | None = None,
     es_apoyo_transversal: Any = False,
     excluir_id: Any = None,
+    permitir_traslape_ficha: Any = False,
 ) -> dict[str, Any]:
     """Devuelve disponibilidad inmediata y conflictos por cada instructor visible en el rango."""
     f_ini, f_fin, mascara, fechas_solicitadas, ficha, comp_limpia, excluir_int = _validar_parametros_disponibilidad(
         fecha_inicio, fecha_fin, dias_semana, jornada, ficha_id, competencia, excluir_id,
     )
     apoyo = parsear_booleano(es_apoyo_transversal)
+    permitir_traslape = parsear_booleano(permitir_traslape_ficha)
     comp_transversal = es_transversal(ficha.id, comp_limpia) if (ficha and comp_limpia) else False
     visibles, equipos_propios = instructores_visibles(usuario, f_ini, f_fin)
     if (
@@ -184,11 +206,26 @@ def disponibilidad_en_rango(
         if excluir_int is None or asig.id != excluir_int:
             por_instructor[asig.instructor_id].append(asig)
 
+    existentes_ficha = (
+        _asignaciones_solapadas_ficha(
+            ficha.id, f_ini, f_fin, jornada,
+            excluir_ids=[excluir_int] if excluir_int else None,
+        )
+        if ficha is not None else []
+    )
     fechas_set = set(fechas_solicitadas)
+    choques_ficha_global = (
+        detalle_choques_ficha(
+            {'fecha_inicio': f_ini, 'fecha_fin': f_fin, 'dias_semana': mascara},
+            choques_ficha_desde_existentes(existentes_ficha, f_ini, f_fin, fechas_set, jornada),
+        )['choques']
+        if ficha is not None and existentes_ficha else []
+    )
     items = [
         _evaluar_instructor(
-            inst, ficha, comp_limpia, comp_transversal, apoyo, jornada, f_ini, f_fin,
-            mascara, fechas_set, por_instructor[inst.id], equipos_propios, excluir_int,
+            inst, ficha, comp_limpia, comp_transversal, apoyo, permitir_traslape, jornada,
+            f_ini, f_fin, mascara, fechas_set, por_instructor[inst.id], existentes_ficha,
+            equipos_propios, excluir_int,
         )
         for inst in visibles
     ]
@@ -200,7 +237,9 @@ def disponibilidad_en_rango(
         'ficha_id': ficha.id if ficha else None,
         'competencia': comp_limpia,
         'es_apoyo_transversal': apoyo,
+        'permitir_traslape_ficha': permitir_traslape,
         'fechas_solicitadas': [f.isoformat() for f in fechas_solicitadas],
+        'choques_ficha': choques_ficha_global,
         'instructores': items,
         'por_instructor': {item['instructor_id']: item for item in items},
         'disponibles': [item['instructor_id'] for item in items if item['estado'] == 'disponible'],

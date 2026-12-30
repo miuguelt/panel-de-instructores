@@ -19,6 +19,7 @@ from app.routes.programacion_soporte import (
     autorizar_datos,
     autorizar_par,
     equipos_del_usuario,
+    es_peticion_inline,
     fichas_visibles,
     normalizar_disponibilidad,
     parametros_vista,
@@ -29,9 +30,11 @@ from app.routes.programacion_soporte import (
     url_calendario,
 )
 from app.routes.programacion_gestion import registrar_rutas_gestion
+from app.routes.programacion_tablero_api import registrar_rutas_tablero
 from app.services import programacion_instructores as pi
 from app.services.coordinacion_notificaciones import notificar_cambio_programacion
 from app.services.permisos import ids_equipos_liderados, puede_entrar_a_coordinacion, puede_programar
+from app.services.programacion_catalogo_comp import competencias_enriquecidas_de_ficha
 from app.services.programacion_copia import sugerir_origen_periodo
 from app.services.programacion_historial import (
     contar_cambios_pendientes,
@@ -47,6 +50,7 @@ from app.services.programacion_perspectivas import (
     construir_perspectiva_programas,
     semanas_del_mes,
 )
+from app.services.programacion_tablero import construir_estado_tablero
 from app.services.programacion_tramos import liberar_tramo_asignacion, reemplazar_instructor_asignacion
 
 programacion_bp = Blueprint('programacion', __name__)
@@ -163,6 +167,7 @@ def calendario():
     if propios_lider:
         instructores_form = _ordenar_para_lider(instructores_form, propios_lider)
         fichas = _ordenar_para_lider(fichas, propios_lider)
+    tablero_inicial = construir_estado_tablero(current_user, params)
     return render_template(
         'programacion/calendario.html',
         params=params, desde=desde, hasta=hasta, anterior=anterior, siguiente=siguiente,
@@ -179,6 +184,7 @@ def calendario():
         cambios_pendientes_ids=cambios_pendientes_ids,
         total_cambios_pendientes=contar_cambios_pendientes(current_user),
         origen_copia_sugerido=sugerir_origen_periodo(params['vista'], desde),
+        tablero_inicial=tablero_inicial,
         dias_semana=DIAS_SEMANA, jornadas=JORNADAS, hoy=date.today(), puede_programar=puede_programar,
     )
 
@@ -240,6 +246,8 @@ def competencias_ficha(ficha_id):
         abort(403)
     if not db.session.get(Ficha, ficha_id):
         abort(404)
+    if request.args.get('detalle') == '1':
+        return jsonify(competencias_enriquecidas_de_ficha(ficha_id))
     return jsonify(pi.competencias_de_ficha(ficha_id))
 
 
@@ -263,6 +271,7 @@ def disponibilidad():
             competencia=request.args.get('competencia'),
             es_apoyo_transversal=request.args.get('es_apoyo_transversal'),
             excluir_id=request.args.get('excluir_id'),
+            permitir_traslape_ficha=request.args.get('permitir_traslape_ficha'),
         )
     except pi.ErrorProgramacion as error:
         return jsonify(valido=False, error=str(error), instructores={})
@@ -270,9 +279,25 @@ def disponibilidad():
 
 
 def _datos_formulario() -> dict:
+    if request.is_json:
+        datos = request.get_json(silent=True) or {}
+        if isinstance(datos.get('dias_semana'), str):
+            datos['dias_semana'] = [p.strip() for p in datos['dias_semana'].split(',') if p.strip()]
+        return datos
     datos = request.form.to_dict()
     datos['dias_semana'] = request.form.getlist('dias_semana')
     return datos
+
+
+def _responder_inline(params: dict, mensaje: str, *, asignacion_id=None, undo=None, fecha=None):
+    return jsonify(
+        ok=True,
+        mensaje=mensaje,
+        redirect=url_calendario(params, fecha),
+        asignacion_id=asignacion_id,
+        undo=undo,
+        tablero=construir_estado_tablero(current_user, params),
+    ), 200
 
 
 def _asignacion_autorizada(asignacion_id: int) -> AsignacionProgramacion:
@@ -290,7 +315,8 @@ def crear_asignacion():
     """Crea una asignación de programación (HTML o JSON)."""
     if not puede_entrar_a_coordinacion():
         abort(403)
-    params = _parametros_vista(request.form, desde_post=True)
+    fuente = (request.get_json(silent=True) or {}) if request.is_json else request.form
+    params = _parametros_vista(fuente, desde_post=True)
     datos = _datos_formulario()
     try:
         autorizar_datos(datos)
@@ -304,14 +330,16 @@ def crear_asignacion():
         ficha=asignacion.ficha,
         instructor=asignacion.instructor,
         despues=snapshot_asignacion(asignacion),
-        motivo=request.form.get('motivo'),
+        motivo=fuente.get('motivo'),
     )
     fecha_destino = asignacion.fecha_inicio if params['vista'] == 'semana' else None
-    return responder_exito(
-        params,
-        f'Programaste a {asignacion.instructor.nombre} en la ficha {asignacion.ficha.codigo}.',
-        fecha=fecha_destino,
-    )
+    mensaje = f'Programaste a {asignacion.instructor.nombre} en la ficha {asignacion.ficha.codigo}.'
+    if es_peticion_inline():
+        return _responder_inline(
+            params, mensaje, asignacion_id=asignacion.id,
+            undo={'tipo': 'eliminar_ids', 'ids': [asignacion.id]}, fecha=fecha_destino,
+        )
+    return responder_exito(params, mensaje, fecha=fecha_destino)
 
 
 @programacion_bp.route('/asignaciones/<int:asignacion_id>', methods=['POST'])
@@ -319,7 +347,8 @@ def crear_asignacion():
 def editar_asignacion(asignacion_id):
     """Actualiza una asignación existente (HTML o JSON)."""
     asignacion = _asignacion_autorizada(asignacion_id)
-    params = _parametros_vista(request.form, desde_post=True)
+    fuente = (request.get_json(silent=True) or {}) if request.is_json else request.form
+    params = _parametros_vista(fuente, desde_post=True)
     datos = _datos_formulario()
     antes = snapshot_asignacion(asignacion)
     inst_anterior = asignacion.instructor
@@ -340,9 +369,15 @@ def editar_asignacion(asignacion_id):
         equipo_anterior=eq_anterior if cambio_inst else None,
         antes=antes,
         despues=snapshot_asignacion(asignacion),
-        motivo=request.form.get('motivo'),
+        motivo=fuente.get('motivo'),
     )
-    return responder_exito(params, 'Guardaste los cambios de la asignación.')
+    mensaje = 'Guardaste los cambios de la asignación.'
+    if es_peticion_inline():
+        return _responder_inline(
+            params, mensaje, asignacion_id=asignacion.id,
+            undo={'tipo': 'restaurar_snapshot', 'asignacion_id': asignacion.id, 'snapshot': antes},
+        )
+    return responder_exito(params, mensaje)
 
 
 @programacion_bp.route('/asignaciones/<int:asignacion_id>/eliminar', methods=['POST'])
@@ -350,7 +385,8 @@ def editar_asignacion(asignacion_id):
 def eliminar_asignacion(asignacion_id):
     """Elimina una asignación autorizada (HTML o JSON)."""
     asignacion = _asignacion_autorizada(asignacion_id)
-    params = _parametros_vista(request.form, desde_post=True)
+    fuente = (request.get_json(silent=True) or {}) if request.is_json else request.form
+    params = _parametros_vista(fuente, desde_post=True)
     instructor = asignacion.instructor
     ficha = asignacion.ficha
     antes = snapshot_asignacion(asignacion)
@@ -363,9 +399,15 @@ def eliminar_asignacion(asignacion_id):
         ficha=ficha,
         instructor=instructor,
         antes=antes,
-        motivo=request.form.get('motivo'),
+        motivo=fuente.get('motivo'),
     )
-    return responder_exito(params, f'Quitaste la asignación de {nombre}.')
+    mensaje = f'Quitaste la asignación de {nombre}.'
+    if es_peticion_inline():
+        return _responder_inline(
+            params, mensaje,
+            undo={'tipo': 'recrear_snapshots', 'snapshots': [antes]},
+        )
+    return responder_exito(params, mensaje)
 
 
 @programacion_bp.route('/asignaciones/<int:asignacion_id>/liberar-tramo', methods=['POST'])
@@ -373,22 +415,24 @@ def eliminar_asignacion(asignacion_id):
 def liberar_tramo(asignacion_id):
     """Libera un tramo de fechas dentro de una asignación existente."""
     asignacion = _asignacion_autorizada(asignacion_id)
-    params = _parametros_vista(request.form, desde_post=True)
+    fuente = (request.get_json(silent=True) or {}) if request.is_json else request.form
+    params = _parametros_vista(fuente, desde_post=True)
     instructor = asignacion.instructor
     ficha = asignacion.ficha
     antes = snapshot_asignacion(asignacion)
     try:
         res = liberar_tramo_asignacion(
             asignacion,
-            request.form.get('fecha_desde'),
-            request.form.get('fecha_hasta'),
+            fuente.get('fecha_desde'),
+            fuente.get('fecha_hasta'),
             creado_por_id=current_user.id,
         )
     except pi.ErrorProgramacion as error:
         return responder_error(params, error)
     restante = res['asignaciones'][0] if res['asignaciones'] else None
+    extras = [a.id for a in res['asignaciones'][1:]]
     despues = snapshot_asignacion(restante) if restante else None
-    rango_lib = f"{request.form.get('fecha_desde') or ''} al {request.form.get('fecha_hasta') or ''}"
+    rango_lib = f"{fuente.get('fecha_desde') or ''} al {fuente.get('fecha_hasta') or ''}"
     _registrar_y_notificar(
         'liberar_tramo',
         f'Liberó tramo ({rango_lib}) de {instructor.nombre} en ficha {ficha.codigo}.',
@@ -397,9 +441,20 @@ def liberar_tramo(asignacion_id):
         instructor=instructor,
         antes=antes,
         despues=despues,
-        motivo=request.form.get('motivo'),
+        motivo=fuente.get('motivo'),
     )
-    return responder_exito(params, _MENSAJES_LIBERAR[res['accion']])
+    mensaje = _MENSAJES_LIBERAR[res['accion']]
+    if es_peticion_inline():
+        return _responder_inline(
+            params, mensaje, asignacion_id=restante.id if restante else None,
+            undo={
+                'tipo': 'restaurar_snapshot',
+                'asignacion_id': asignacion_id,
+                'snapshot': antes,
+                'eliminar_ids': extras,
+            },
+        )
+    return responder_exito(params, mensaje)
 
 
 @programacion_bp.route('/asignaciones/<int:asignacion_id>/reemplazar', methods=['POST'])
@@ -407,8 +462,9 @@ def liberar_tramo(asignacion_id):
 def reemplazar_instructor(asignacion_id):
     """Reemplaza al instructor en toda la asignación o en un tramo indicado."""
     asignacion = _asignacion_autorizada(asignacion_id)
-    params = _parametros_vista(request.form, desde_post=True)
-    nuevo_id = _entero(request.form.get('nuevo_instructor_id')) or 0
+    fuente = (request.get_json(silent=True) or {}) if request.is_json else request.form
+    params = _parametros_vista(fuente, desde_post=True)
+    nuevo_id = _entero(fuente.get('nuevo_instructor_id')) or 0
     nuevo = db.session.get(Instructor, nuevo_id) if nuevo_id else None
     nombre_nuevo = nuevo.nombre if nuevo else 'el nuevo instructor'
     inst_anterior = asignacion.instructor
@@ -419,15 +475,16 @@ def reemplazar_instructor(asignacion_id):
         autorizar_par(nuevo, ficha)
         res = reemplazar_instructor_asignacion(
             asignacion,
-            request.form.get('nuevo_instructor_id'),
-            fecha_desde=request.form.get('fecha_desde'),
-            fecha_hasta=request.form.get('fecha_hasta'),
-            es_apoyo_transversal=request.form.get('es_apoyo_transversal'),
+            fuente.get('nuevo_instructor_id'),
+            fecha_desde=fuente.get('fecha_desde'),
+            fecha_hasta=fuente.get('fecha_hasta'),
+            es_apoyo_transversal=fuente.get('es_apoyo_transversal'),
             creado_por_id=current_user.id,
         )
     except pi.ErrorProgramacion as error:
         return responder_error(params, error)
     reemplazo = res['reemplazo']
+    extras = [a.id for a in [reemplazo, *res.get('restantes', [])] if a.id != asignacion_id]
     _registrar_y_notificar(
         'reemplazar',
         f'Reemplazó a {inst_anterior.nombre} por {reemplazo.instructor.nombre} en ficha {ficha.codigo} '
@@ -439,10 +496,22 @@ def reemplazar_instructor(asignacion_id):
         equipo_anterior=eq_anterior,
         antes=antes,
         despues=snapshot_asignacion(reemplazo),
-        motivo=request.form.get('motivo'),
+        motivo=fuente.get('motivo'),
     )
-    return responder_exito(params, f'Reemplazaste el instructor por {nombre_nuevo} en el tramo elegido.')
+    mensaje = f'Reemplazaste el instructor por {nombre_nuevo} en el tramo elegido.'
+    if es_peticion_inline():
+        return _responder_inline(
+            params, mensaje, asignacion_id=reemplazo.id,
+            undo={
+                'tipo': 'restaurar_snapshot',
+                'asignacion_id': asignacion_id,
+                'snapshot': antes,
+                'eliminar_ids': extras,
+            },
+        )
+    return responder_exito(params, mensaje)
 
 
 registrar_rutas_gestion(programacion_bp)
+registrar_rutas_tablero(programacion_bp, _registrar_y_notificar)
 

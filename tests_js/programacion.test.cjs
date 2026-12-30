@@ -713,3 +713,73 @@ test('arrancar espera a DOMContentLoaded si el documento aún carga', () => {
         if (eventos.DOMContentLoaded) assert.equal(eventos.DOMContentLoaded(), null);
     }
 });
+
+test('permitir_traslape_ficha muestra advertencia, desbloquea al confirmar y reacciona a 409 choque_ficha', async () => {
+    const D = require('../app/static/js/programacion_disponibilidad.js');
+    const bloqueTraslape = new Nodo({ hidden: true });
+    const alertaInline = new Nodo({ hidden: true, textContent: '' });
+    const checkTraslape = new Nodo({ tagName: 'INPUT', type: 'checkbox', name: 'permitir_traslape_ficha', checked: false, value: '1' });
+    const form = new Nodo({
+        elements: {
+            instructor_id: crearSelect('instructor_id', [{ value: '2', textContent: 'Eva Sistemas' }]),
+            ficha_id: crearSelect('ficha_id', [{ value: '10', textContent: '2900001' }]),
+            competencia: new Nodo({ tagName: 'INPUT', value: 'Ética' }),
+            fecha_inicio: new Nodo({ tagName: 'INPUT', value: '2026-11-10' }),
+            fecha_fin: new Nodo({ tagName: 'INPUT', value: '2026-11-10' }),
+            modo: grupo('modo', ['dia', 'semanas'], ['semanas']),
+            dias_semana: grupo('dias_semana', ['1'], ['1']),
+            jornada: grupo('jornada', ['manana'], ['manana']),
+            permitir_traslape_ficha: checkTraslape,
+        },
+        querySelector(sel) {
+            if (sel === '[data-prg-traslape-ficha]') return bloqueTraslape;
+            if (sel === '[data-prg-alerta]') return alertaInline;
+            return null;
+        },
+    });
+    form.elements.instructor_id.value = '2';
+    form.elements.ficha_id.value = '10';
+    const payload = {
+        valido: true,
+        instructores: {
+            2: {
+                estado: 'disponible',
+                motivos_bloqueo: [],
+                choque_ficha: true,
+                requiere_confirmacion_traslape: true,
+                mensaje_choque_ficha: 'La ficha ya está cubierta por Ana.',
+            },
+        },
+    };
+    const ev1 = D.aplicarDisponibilidad(form, payload, {});
+    assert.equal(ev1.requiereTraslapeFicha, true);
+    assert.equal(bloqueTraslape.hidden, false);
+    assert.match(alertaInline.textContent, /Ana/);
+
+    checkTraslape.checked = true;
+    const ev2 = D.aplicarDisponibilidad(form, payload, {});
+    assert.equal(ev2.bloquearGuardar, false);
+    assert.equal(ev2.estado, 'disponible');
+    assert.equal(ev2.nivelAlerta, 'info');
+    assert.equal(ev2.requiereTraslapeFicha, true);
+    let urlConsultada = '';
+    const prevQuery = form.querySelector.bind(form);
+    form.querySelector = sel => (sel === '[data-url-disponibilidad]' ? { dataset: { urlDisponibilidad: '/programacion/disponibilidad' } } : prevQuery(sel));
+    form.action = '/programacion/asignaciones';
+    await D.cargarDisponibilidad(form, async url => {
+        urlConsultada = url;
+        return { ok: true, json: async () => payload };
+    }, {}, {});
+    assert.match(urlConsultada, /permitir_traslape_ficha=1/);
+
+    bloqueTraslape.hidden = true;
+    checkTraslape.checked = false;
+    await D.enviarFormularioResiliente(form, async () => ({
+        ok: false,
+        status: 409,
+        headers: { get: () => 'application/json' },
+        json: async () => ({ ok: false, codigo: 'choque_ficha', error: 'Choque de ficha.' }),
+    }), {});
+    assert.equal(bloqueTraslape.hidden, false);
+});
+

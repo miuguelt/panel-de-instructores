@@ -1,0 +1,949 @@
+/* Tablero interactivo unificado de programación.
+   100 % tokens de styles.css; cero colores literales. */
+
+.prg-workspace-shell {
+    display: grid;
+    gap: 0.75rem;
+    min-inline-size: 0;
+}
+
+/* --- KPIs compactos + acordeón de alertas --- */
+.prg-kpis-barra {
+    display: grid;
+    gap: 0.65rem;
+    min-inline-size: 0;
+}
+
+.prg-kpis-compactos {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.prg-kpi-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-block-size: var(--control-h-sm);
+    padding: 0.3rem 0.75rem;
+    border: 1px solid var(--border-data);
+    border-radius: var(--radius-pill);
+    background: var(--surface-data);
+    color: var(--text-strong);
+}
+
+.prg-kpi-pill.is-danger {
+    background: var(--status-danger-bg);
+    border-color: var(--status-danger-border);
+    color: var(--status-danger-text);
+}
+
+.prg-kpi-pill.is-warning {
+    background: var(--status-warning-bg);
+    border-color: var(--status-warning-border);
+    color: var(--status-warning-text);
+}
+
+.prg-kpi-etiqueta {
+    font-size: 0.85rem;
+    color: var(--text-main);
+}
+
+.prg-kpi-valor {
+    font-size: 0.98rem;
+    font-weight: 800;
+}
+
+.prg-btn-alertas {
+    margin-inline-start: auto;
+}
+
+.prg-panel-resumen {
+    padding: 0.9rem 1rem;
+}
+
+.prg-resumen-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 1rem;
+}
+
+.prg-subtitulo-panel {
+    margin: 0 0 0.55rem;
+    font-size: 0.98rem;
+    color: var(--text-strong);
+}
+
+.prg-alertas-compactas,
+.prg-resumen-programas {
+    display: grid;
+    gap: 0.45rem;
+    max-block-size: 14rem;
+    overflow-y: auto;
+}
+
+.prg-alerta-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+    inline-size: 100%;
+    min-block-size: var(--control-h-md);
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--border-data);
+    border-radius: var(--radius-sm);
+    background: var(--surface-control);
+    color: var(--text-strong);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.prg-alerta-item:hover,
+.prg-alerta-item:focus-visible {
+    border-color: var(--accent-primary);
+    background: var(--surface-hover);
+    outline: var(--focus-width) solid var(--accent-primary);
+    outline-offset: var(--focus-offset);
+}
+
+.prg-alerta-cuerpo {
+    display: grid;
+    gap: 0.1rem;
+    min-inline-size: 0;
+}
+
+.prg-alerta-cuerpo small {
+    color: var(--text-main);
+}
+
+.prg-resumen-prog-fila {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-sm);
+    background: var(--surface-data);
+}
+
+.prg-resumen-prog-nombre {
+    font-weight: 600;
+    color: var(--text-strong);
+    min-inline-size: 0;
+    overflow-wrap: break-word;
+}
+
+.prg-texto-vacio {
+    margin: 0;
+    font-size: 0.88rem;
+}
+
+/* --- Barra unificada de controles --- */
+.prg-barra-unificada {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 0.85rem;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--border-data);
+    border-radius: var(--radius-md);
+    background: var(--surface-data);
+    min-inline-size: 0;
+}
+
+.prg-conmutadores {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.prg-segmented {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.prg-filtros-vivo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    flex: 1 1 min(100%, 18rem);
+    min-inline-size: 0;
+}
+
+.prg-filtro-control {
+    flex: 1 1 min(100%, 9.5rem);
+    min-inline-size: 0;
+    min-block-size: var(--control-h-sm);
+}
+
+.prg-check-huecos {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-block-size: var(--control-h-sm);
+    padding-inline: 0.35rem;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--text-strong);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.prg-pincel-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+    padding: 0.55rem 0.85rem;
+    border: 2px solid var(--accent-primary);
+    border-radius: var(--radius-md);
+    background: var(--surface-selected);
+    color: var(--text-strong);
+}
+
+.prg-pincel-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 600;
+}
+
+/* --- Workspace 2 columnas: Bandeja + Tablero --- */
+.prg-workspace {
+    display: grid;
+    grid-template-columns: minmax(16.5rem, 19rem) minmax(0, 1fr);
+    gap: 0.85rem;
+    align-items: start;
+    min-inline-size: 0;
+}
+
+.prg-bandeja {
+    position: sticky;
+    inset-block-start: 0.75rem;
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.85rem;
+    min-inline-size: 0;
+    max-block-size: calc(100vh - 1.5rem);
+    overflow-y: auto;
+}
+
+.prg-bandeja-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.prg-bandeja-titulo {
+    margin: 0;
+    font-size: 1rem;
+    color: var(--text-strong);
+}
+
+.prg-bandeja-cerrar,
+.prg-btn-bandeja-movil {
+    display: none;
+}
+
+.prg-bandeja-paso {
+    display: grid;
+    gap: 0.45rem;
+    min-inline-size: 0;
+}
+
+.prg-bandeja-paso--comp {
+    padding-block-start: 0.6rem;
+    border-block-start: 1px solid var(--border-divider);
+}
+
+.prg-paso-etiqueta {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.9rem;
+    color: var(--text-strong);
+}
+
+.prg-paso-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 1.45rem;
+    block-size: 1.45rem;
+    border-radius: var(--radius-pill);
+    background: var(--accent-primary);
+    color: var(--button-on-accent);
+    font-size: 0.78rem;
+    font-weight: 800;
+}
+
+.prg-bandeja-input {
+    min-block-size: var(--control-h-sm);
+    inline-size: 100%;
+}
+
+.prg-check-descubiertas {
+    font-size: 0.82rem;
+    white-space: normal;
+}
+
+.prg-bandeja-lista {
+    display: grid;
+    gap: 0.4rem;
+    max-block-size: 14rem;
+    overflow-y: auto;
+    padding-inline-end: 0.15rem;
+}
+
+.prg-comp-lista {
+    max-block-size: 18rem;
+}
+
+.prg-ficha-card,
+.prg-comp-card {
+    display: grid;
+    gap: 0.2rem;
+    inline-size: 100%;
+    min-block-size: var(--control-h-md);
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--border-control);
+    border-radius: var(--radius-sm);
+    background: var(--surface-control);
+    color: var(--text-strong);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.prg-comp-card[draggable="true"] {
+    cursor: grab;
+}
+
+.prg-ficha-card:hover,
+.prg-ficha-card:focus-visible,
+.prg-comp-card:hover,
+.prg-comp-card:focus-visible {
+    border-color: var(--accent-primary);
+    background: var(--surface-hover);
+    outline: var(--focus-width) solid var(--accent-primary);
+    outline-offset: var(--focus-offset);
+}
+
+.prg-ficha-card.is-active,
+.prg-comp-card.is-active {
+    background: var(--surface-selected);
+    border-color: var(--accent-primary);
+    box-shadow: inset 0 0 0 1px var(--accent-primary);
+}
+
+.prg-ficha-codigo {
+    font-weight: 800;
+    font-size: 0.9rem;
+}
+
+.prg-ficha-programa {
+    font-size: 0.8rem;
+    color: var(--text-main);
+    overflow-wrap: break-word;
+}
+
+.prg-comp-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.prg-comp-nombre {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--text-strong);
+    overflow-wrap: break-word;
+}
+
+.prg-tipo-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1rem 0.45rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.prg-tipo-badge--tecnica {
+    background: var(--badge-tech-bg);
+    color: var(--badge-tech-text);
+}
+
+.prg-tipo-badge--transversal {
+    background: var(--badge-transversal-bg);
+    color: var(--badge-transversal-text);
+}
+
+.prg-tipo-badge--ingles {
+    background: var(--badge-ingles-bg);
+    color: var(--badge-ingles-text);
+}
+
+.prg-tipo-badge--general {
+    background: var(--surface-2);
+    color: var(--text-strong);
+}
+
+.prg-nueva-comp {
+    display: flex;
+    gap: 0.4rem;
+}
+
+/* --- Región del tablero Gantt --- */
+.prg-tablero-region {
+    min-inline-size: 0;
+    display: grid;
+    gap: 0.5rem;
+}
+
+.prg-ayuda-tablero {
+    margin: 0;
+    font-size: 0.86rem;
+}
+
+.prg-tablero-contenido {
+    display: grid;
+    gap: 0.85rem;
+    min-inline-size: 0;
+}
+
+.prg-grupo-card {
+    padding: 0.75rem;
+    min-inline-size: 0;
+}
+
+.prg-grupo-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.75rem;
+    margin-block-end: 0.6rem;
+}
+
+.prg-grupo-cabecera h3 {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-strong);
+}
+
+.prg-gantt-scroll {
+    overflow-x: auto;
+    max-inline-size: 100%;
+    border: 1px solid var(--border-data);
+    border-radius: var(--radius-md);
+    background: var(--surface-data);
+}
+
+.prg-gantt-grid {
+    display: grid;
+    grid-template-columns: minmax(11rem, 13rem) minmax(36rem, 1fr);
+    min-inline-size: 100%;
+}
+
+.prg-gantt-cols-head,
+.prg-carril-track {
+    display: grid;
+    position: relative;
+    min-inline-size: 0;
+}
+
+.prg-gantt-head-label {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 4;
+    padding: 0.55rem 0.65rem;
+    border-block-end: 1px solid var(--border-data);
+    border-inline-end: 1px solid var(--border-data);
+    background: var(--surface-header);
+    color: var(--text-strong);
+    font-weight: 700;
+    font-size: 0.85rem;
+}
+
+.prg-gantt-col-head {
+    padding: 0.45rem 0.5rem;
+    border-block-end: 1px solid var(--border-data);
+    border-inline-end: 1px solid var(--border-divider);
+    background: var(--surface-header);
+    color: var(--text-strong);
+    text-align: center;
+}
+
+.prg-gantt-col-head:last-child {
+    border-inline-end: 0;
+}
+
+.prg-gantt-col-head.is-festivo {
+    background: var(--bg-surface-soft);
+    color: var(--text-muted);
+}
+
+.prg-gantt-col-head.is-hoy {
+    box-shadow: inset 0 -3px 0 var(--accent-primary);
+}
+
+.prg-gantt-fila-label {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 3;
+    display: grid;
+    align-content: start;
+    gap: 0.25rem;
+    padding: 0.55rem 0.65rem;
+    border-block-end: 1px solid var(--border-data);
+    border-inline-end: 1px solid var(--border-data);
+    background: var(--surface-data);
+    min-inline-size: 0;
+}
+
+.prg-gantt-fila-label.is-enfocada {
+    background: var(--surface-selected);
+    box-shadow: inset 4px 0 0 var(--accent-primary);
+}
+
+.prg-gantt-fila-sub {
+    font-size: 0.78rem;
+    color: var(--text-main);
+    overflow-wrap: break-word;
+}
+
+.prg-gantt-carriles {
+    display: grid;
+    border-block-end: 1px solid var(--border-data);
+    min-inline-size: 0;
+}
+
+.prg-carril-fila {
+    display: grid;
+    grid-template-columns: 1.8rem minmax(0, 1fr);
+    border-block-end: 1px solid var(--border-divider);
+    min-block-size: var(--control-h-md);
+}
+
+.prg-carril-fila:last-child {
+    border-block-end: 0;
+}
+
+.prg-carril-marca {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.74rem;
+    font-weight: 800;
+    border-inline-end: 1px solid var(--border-divider);
+    background: var(--surface-2);
+    color: var(--text-strong);
+}
+
+.prg-carril-marca--manana {
+    background: var(--status-info-bg);
+    color: var(--status-info-text);
+}
+
+.prg-carril-marca--tarde {
+    background: var(--status-warning-bg);
+    color: var(--status-warning-text);
+}
+
+.prg-carril-marca--noche {
+    background: var(--status-success-bg);
+    color: var(--status-success-text);
+}
+
+.prg-carril-slots,
+.prg-carril-barras {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    display: grid;
+    min-inline-size: 0;
+}
+
+.prg-carril-barras {
+    pointer-events: none;
+    padding: 0.2rem 0.15rem;
+    gap: 0.2rem;
+    align-content: center;
+}
+
+.prg-slot {
+    min-block-size: var(--control-h-md);
+    border: 0;
+    border-inline-end: 1px solid var(--border-divider);
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+    position: relative;
+}
+
+.prg-slot:last-child {
+    border-inline-end: 0;
+}
+
+.prg-slot:hover,
+.prg-slot:focus-visible {
+    background: var(--surface-hover);
+    outline: var(--focus-width) solid var(--accent-primary);
+    outline-offset: -3px;
+}
+
+.prg-slot.is-festivo {
+    background: var(--bg-surface-soft);
+    cursor: not-allowed;
+}
+
+.prg-slot--verde {
+    background: var(--status-success-bg);
+    box-shadow: inset 0 0 0 2px var(--status-success-solid);
+}
+
+.prg-slot--ambar {
+    background: var(--status-warning-bg);
+    box-shadow: inset 0 0 0 2px var(--status-warning-solid);
+}
+
+.prg-slot--rojo {
+    background: var(--status-danger-bg);
+    box-shadow: inset 0 0 0 2px var(--status-danger-solid);
+}
+
+.prg-slot--pintando {
+    background: var(--surface-selected);
+    box-shadow: inset 0 0 0 2px var(--accent-primary);
+}
+
+/* --- Barras continuas tipo Gantt --- */
+.prg-barra-item {
+    pointer-events: auto;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    min-block-size: 2.35rem;
+    padding: 0.22rem 0.55rem;
+    border: 1px solid var(--status-info-border);
+    border-inline-start-width: 4px;
+    border-radius: var(--radius-xs);
+    background: var(--status-info-bg);
+    color: var(--text-strong);
+    font-size: 0.8rem;
+    cursor: grab;
+    min-inline-size: 0;
+    overflow: hidden;
+}
+
+.prg-barra-item--manana {
+    border-color: var(--status-info-border);
+    background: var(--status-info-bg);
+}
+
+.prg-barra-item--tarde {
+    border-color: var(--status-warning-border);
+    background: var(--status-warning-bg);
+}
+
+.prg-barra-item--noche {
+    border-color: var(--status-success-border);
+    background: var(--status-success-bg);
+}
+
+.prg-barra-item--transversal {
+    border-style: dashed;
+}
+
+.prg-barra-item--traslape {
+    box-shadow: inset 0 0 0 2px var(--status-danger-border);
+}
+
+.prg-barra-item--cambio {
+    box-shadow: inset 0 0 0 2px var(--status-warning-solid);
+}
+
+.prg-barra-item.is-selected {
+    outline: var(--focus-width) solid var(--accent-primary);
+    outline-offset: 1px;
+}
+
+.prg-barra-item:hover,
+.prg-barra-item:focus-visible {
+    border-color: var(--accent-primary);
+    outline: var(--focus-width) solid var(--accent-primary);
+    outline-offset: 1px;
+}
+
+.prg-barra-cuerpo {
+    display: grid;
+    gap: 0.05rem;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    padding: 0;
+    cursor: pointer;
+}
+
+.prg-barra-titulo {
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.prg-barra-comp {
+    font-size: 0.74rem;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.prg-barra-badges {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.2rem;
+    align-items: center;
+}
+
+.prg-mini-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.05rem 0.3rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-data);
+    border: 1px solid var(--border-control);
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--text-strong);
+}
+
+.prg-resize-handle {
+    flex: 0 0 0.5rem;
+    align-self: stretch;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    cursor: ew-resize;
+    border: 0;
+    padding: 0;
+}
+
+.prg-barra-item:hover .prg-resize-handle,
+.prg-barra-item:focus-within .prg-resize-handle {
+    background: var(--accent-primary);
+    opacity: 0.55;
+}
+
+/* --- Inspector lateral liviano --- */
+.prg-inspector {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-end: 0;
+    z-index: 900;
+    inline-size: min(100vw, 24rem);
+    max-block-size: 100vh;
+    overflow-y: auto;
+    padding: 1rem;
+    border-inline-start: 2px solid var(--border-control);
+    border-radius: 0;
+    background: var(--surface-card);
+    box-shadow: var(--shadow-xl);
+    display: grid;
+    align-content: start;
+    gap: 0.85rem;
+}
+
+.prg-inspector[hidden] {
+    display: none;
+}
+
+.prg-inspector-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.prg-inspector-cabecera h2 {
+    margin: 0;
+    font-size: 1.05rem;
+    color: var(--text-strong);
+}
+
+.prg-inspector-form {
+    display: grid;
+    gap: 0.65rem;
+}
+
+.prg-inspector-dias {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.prg-inspector-acciones {
+    display: grid;
+    gap: 0.45rem;
+    padding-block-start: 0.65rem;
+    border-block-start: 1px solid var(--border-divider);
+}
+
+.prg-inspector-semanas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+/* --- Toast con Deshacer --- */
+.prg-toast {
+    position: fixed;
+    inset-block-end: 1rem;
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+    z-index: 950;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+    max-inline-size: min(92vw, 34rem);
+    padding: 0.65rem 0.9rem;
+    border: 1px solid var(--border-control);
+    border-radius: var(--radius-md);
+    background: var(--surface-card);
+    color: var(--text-strong);
+    box-shadow: var(--shadow-lg);
+}
+
+.prg-toast[hidden] {
+    display: none;
+}
+
+.prg-toast--error {
+    border-color: var(--status-danger-border);
+    background: var(--status-danger-bg);
+    color: var(--status-danger-text);
+}
+
+.prg-toast--success {
+    border-color: var(--status-success-border);
+    background: var(--status-success-bg);
+    color: var(--status-success-text);
+}
+
+.prg-toast--warning {
+    border-color: var(--status-warning-border);
+    background: var(--status-warning-bg);
+    color: var(--status-warning-text);
+}
+
+/* --- Diálogo de resolución --- */
+.prg-dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    background: var(--modal-backdrop);
+}
+
+.prg-dialog-backdrop[hidden] {
+    display: none;
+}
+
+.prg-dialog {
+    inline-size: min(100%, 28rem);
+    padding: 1.25rem;
+    display: grid;
+    gap: 0.85rem;
+    background: var(--surface-card);
+    box-shadow: var(--shadow-xl);
+}
+
+.prg-dialog-titulo {
+    margin: 0;
+    font-size: 1.1rem;
+    color: var(--text-strong);
+}
+
+.prg-dialog-mensaje {
+    margin: 0;
+    color: var(--text-main);
+}
+
+.prg-dialog-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+/* --- Responsive: drawer en < 1200px --- */
+@media (max-width: 74.99rem) {
+    .prg-workspace {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .prg-btn-bandeja-movil {
+        display: inline-flex;
+    }
+
+    .prg-bandeja {
+        position: fixed;
+        inset-block: 0;
+        inset-inline-start: 0;
+        z-index: 880;
+        inline-size: min(100vw, 22rem);
+        max-block-size: 100vh;
+        border-radius: 0;
+        transform: translateX(-105%);
+        transition: transform var(--dur-base) var(--ease-standard);
+        box-shadow: var(--shadow-xl);
+    }
+
+    .prg-bandeja.is-open {
+        transform: translateX(0);
+    }
+
+    .prg-bandeja-cerrar {
+        display: inline-flex;
+    }
+}
+
+@media (max-width: 40rem) {
+    .prg-gantt-grid {
+        grid-template-columns: minmax(7.75rem, 9rem) minmax(30rem, 1fr);
+    }
+
+    .prg-btn-alertas {
+        margin-inline-start: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .prg-bandeja {
+        transition: none;
+    }
+}
+
+@media (forced-colors: active) {
+    .prg-barra-item.is-selected,
+    .prg-slot--verde,
+    .prg-slot--ambar,
+    .prg-slot--rojo {
+        outline: 2px solid Highlight;
+    }
+}

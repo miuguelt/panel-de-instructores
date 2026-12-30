@@ -59,9 +59,12 @@ from app.services.programacion_consultas import (
 )
 from app.services.programacion_choques import (
     detalle_choques,
+    detalle_choques_ficha,
     detectar_choques,
+    detectar_choques_ficha,
     jornadas_libres_en_rango,
     mensaje_choque,
+    mensaje_choque_ficha,
 )
 from app.services.programacion_disponibilidad import disponibilidad_en_rango
 
@@ -75,6 +78,7 @@ def validar_datos(datos: dict[str, Any]) -> dict[str, Any]:
         instructor_id = ficha_id = 0
     competencia_raw = ' '.join(str(datos.get('competencia') or '').split())
     es_apoyo_transversal = parsear_booleano(datos.get('es_apoyo_transversal'))
+    permitir_traslape_ficha = parsear_booleano(datos.get('permitir_traslape_ficha'))
     fecha_inicio = parsear_fecha(datos.get('fecha_inicio'))
     modo = datos.get('modo') or 'semanas'
     fecha_fin = fecha_inicio if modo == 'dia' else parsear_fecha(datos.get('fecha_fin'))
@@ -117,6 +121,7 @@ def validar_datos(datos: dict[str, Any]) -> dict[str, Any]:
         'ficha_id': ficha_id,
         'competencia': competencia,
         'es_apoyo_transversal': es_apoyo_transversal,
+        'permitir_traslape_ficha': permitir_traslape_ficha,
         'fecha_inicio': fecha_inicio,
         'fecha_fin': fecha_fin,
         'dias_semana': dias_semana,
@@ -140,6 +145,11 @@ def guardar_asignacion(
         raise ErrorProgramacion(mensaje_choque(choques, detalle), codigo='choque', detalle=detalle)
     if not fechas_de_asignacion(_Rango(limpio)):
         raise ErrorProgramacion('Las fechas y días elegidos no incluyen ningún día hábil.')
+    if not limpio['permitir_traslape_ficha']:
+        choques_ficha = detectar_choques_ficha(limpio, excluir_id=excluir_id)
+        if choques_ficha:
+            detalle_f = detalle_choques_ficha(limpio, choques_ficha)
+            raise ErrorProgramacion(mensaje_choque_ficha(choques_ficha), codigo='choque_ficha', detalle=detalle_f)
 
     anterior = (asignacion.ficha_id, asignacion.competencia) if asignacion else None
     if asignacion is None:

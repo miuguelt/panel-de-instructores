@@ -353,7 +353,7 @@ class VisibilidadTest(BaseProgramacion):
         inactivo.activo = False
         db.session.commit()
         pi.guardar_asignacion(self.datos(instructor_id=self.beto.id, competencia='Ética'), None)
-        pi.guardar_asignacion(self.datos(instructor_id=inactivo.id, competencia='Comunicación'), None)
+        pi.guardar_asignacion(self.datos(instructor_id=inactivo.id, competencia='Comunicación', jornada='tarde'), None)
         visibles, propios = pi.instructores_visibles(self.ana, LUNES, SABADO)
         self.assertEqual([i.nombre for i in visibles], ['Ana Sistemas', 'Beto Agrícola'])
         self.assertEqual(propios, {self.sistemas.id})

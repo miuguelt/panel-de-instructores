@@ -142,8 +142,8 @@
         const opts = opciones || {};
         const vacio = {
             estado: 'sin_datos', bloquearGuardar: false, nivelAlerta: null, mensaje: '',
-            requiereApoyoTransversal: false, bloqueoEquipoTecnica: false, cruceEquipo: false,
-            jornadasLibres: [], info: null,
+            requiereApoyoTransversal: false, requiereTraslapeFicha: false, bloqueoEquipoTecnica: false,
+            cruceEquipo: false, jornadasLibres: [], info: null,
         };
         if (!payload || typeof payload !== 'object' || !payload.instructores) return vacio;
         if (payload.valido === false) {
@@ -157,26 +157,31 @@
         if (!info) return vacio;
 
         const esApoyo = Boolean(opts.esApoyoTransversal);
+        const permitirTraslape = Boolean(opts.permitirTraslapeFicha);
         const choques = Array.isArray(info.choques) ? info.choques : [];
         const bloqueadoPorChoque = info.estado === 'bloqueado' || choques.length > 0;
         const bloqueoEquipoTecnica = Boolean(info.bloqueo_equipo_tecnica);
         const cruceEquipo = Boolean(info.cruce_equipo);
         const requiereApoyo = Boolean(info.requiere_apoyo_transversal);
+        const requiereTraslape = Boolean(info.requiere_confirmacion_traslape || (info.choque_ficha && !permitirTraslape));
         const jornadasLibres = Array.isArray(info.jornadas_libres) ? info.jornadas_libres : [];
         const base = {
-            requiereApoyoTransversal: requiereApoyo, bloqueoEquipoTecnica: bloqueoEquipoTecnica,
-            cruceEquipo: cruceEquipo, jornadasLibres: jornadasLibres, info: info,
+            requiereApoyoTransversal: requiereApoyo, requiereTraslapeFicha: Boolean(info.choque_ficha),
+            bloqueoEquipoTecnica: bloqueoEquipoTecnica, cruceEquipo: cruceEquipo,
+            jornadasLibres: jornadasLibres, info: info,
         };
 
         if (bloqueadoPorChoque) {
             return Object.assign({}, base, {
-                estado: 'bloqueado', bloquearGuardar: true, nivelAlerta: 'danger', requiereApoyoTransversal: false,
+                estado: 'bloqueado', bloquearGuardar: true, nivelAlerta: 'danger',
+                requiereApoyoTransversal: false, requiereTraslapeFicha: false,
                 mensaje: construirMensajeChoque(info, choques, formatearJornadasLibres(jornadasLibres)),
             });
         }
         if (bloqueoEquipoTecnica) {
             return Object.assign({}, base, {
-                estado: 'bloqueado', bloquearGuardar: true, nivelAlerta: 'danger', requiereApoyoTransversal: false,
+                estado: 'bloqueado', bloquearGuardar: true, nivelAlerta: 'danger',
+                requiereApoyoTransversal: false, requiereTraslapeFicha: false,
                 mensaje: info.resumen || 'Este instructor pertenece a otro equipo ejecutor: entre equipos solo se programan transversales.',
             });
         }
@@ -184,6 +189,20 @@
             return Object.assign({}, base, {
                 estado: 'requiere_confirmacion', bloquearGuardar: true, nivelAlerta: 'warning', cruceEquipo: true,
                 mensaje: info.resumen || 'El instructor es de otro equipo ejecutor. Marca «Confirmar apoyo transversal en otro equipo» o indica una competencia transversal.',
+            });
+        }
+        if (requiereTraslape && !permitirTraslape) {
+            return Object.assign({}, base, {
+                estado: 'requiere_confirmacion', bloquearGuardar: true, nivelAlerta: 'warning',
+                requiereTraslapeFicha: true,
+                mensaje: info.mensaje_choque_ficha || 'Esta ficha ya tiene otro instructor en el mismo día y jornada. Activa «Permitir traslape / co-docencia» si es intencional.',
+            });
+        }
+        if (info.choque_ficha && permitirTraslape) {
+            return Object.assign({}, base, {
+                estado: 'disponible', bloquearGuardar: false, nivelAlerta: 'info',
+                requiereTraslapeFicha: true,
+                mensaje: 'Traslape / co-docencia confirmado para esta ficha.',
             });
         }
         if (cruceEquipo && esApoyo) {

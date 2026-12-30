@@ -11,7 +11,6 @@ from sqlalchemy.orm import joinedload
 from app import db
 from app.models.ficha import Ficha
 from app.models.instructor import Instructor
-from app.models.juicio import FichaCompetenciaProgramacion, JuicioEvaluativo
 from app.models.programacion import DIAS_SEMANA, JORNADAS, AsignacionProgramacion
 from app.services.festivos import nombre_festivo_colombia
 from app.services.programacion_base import (
@@ -20,27 +19,26 @@ from app.services.programacion_base import (
     NIVEL_PARCIAL,
     NIVEL_SIN_DIAS_HABILES,
     NIVEL_SIN_PROGRAMACION,
-    TIPOS_ENTRE_EQUIPOS,
     es_cruce_de_equipo,
     es_dia_laborable,
     es_transversal,
     fechas_de_asignacion,
     lunes_de,
-    tipo_de_competencia,
 )
 
 
 def competencias_de_ficha(ficha_id: int) -> list[dict[str, Any]]:
-    """Competencias conocidas de la ficha (juicios, planeación y asignaciones) con su tipo."""
-    nombres = set()
-    for modelo in (JuicioEvaluativo, FichaCompetenciaProgramacion, AsignacionProgramacion):
-        filas = db.session.query(modelo.competencia).filter(modelo.ficha_id == ficha_id).distinct()
-        nombres.update(c for (c,) in filas if c)
+    """Competencias conocidas de la ficha (PDF, planeación, juicios y asignaciones) con su tipo."""
+    from app.services.programacion_catalogo_comp import competencias_enriquecidas_de_ficha
+
     resultado = []
-    for nombre in sorted(nombres):
-        tipo = tipo_de_competencia(ficha_id, nombre)
-        resultado.append({'nombre': nombre, 'tipo': tipo, 'transversal': tipo in TIPOS_ENTRE_EQUIPOS})
-    return resultado
+    for item in competencias_enriquecidas_de_ficha(ficha_id):
+        resultado.append({
+            'nombre': item['nombre'],
+            'tipo': item['tipo'],
+            'transversal': bool(item['transversal']),
+        })
+    return sorted(resultado, key=lambda c: c['nombre'])
 
 
 def asignaciones_en_rango(instructor_ids: Iterable[int], desde: date, hasta: date) -> list[AsignacionProgramacion]:
