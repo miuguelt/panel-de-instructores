@@ -16,7 +16,8 @@
 <div class="prg-form"
      data-url-crear="{{ url_for('programacion.crear_asignacion') }}"
      data-url-competencias="{{ url_for('programacion.competencias_ficha', ficha_id=0) }}"
-     data-url-disponibilidad="{{ url_for('programacion.disponibilidad') }}">
+     data-url-disponibilidad="{{ url_for('programacion.disponibilidad') }}"
+     data-horas-jornada='{{ (horas_por_jornada|default({"manana": 6.0, "tarde": 6.0, "noche": 4.0}))|tojson }}'>
 
     {# 1) Semanas rápidas S1..S5 + Modo + Fechas Desde/Hasta + Días L-S #}
     {% if semanas_form %}
@@ -63,7 +64,7 @@
         </div>
     </fieldset>
 
-    {# 2) Jornada (M / T / N) #}
+    {# 2) Jornada (M / T / N) y horas por sesión opcionales #}
     <fieldset class="prg-fieldset">
         <legend>Jornada</legend>
         <div class="prg-opciones">
@@ -72,6 +73,14 @@
             {% endfor %}
         </div>
     </fieldset>
+
+    <div class="form-group">
+        <label for="prg-horas-sesion">Horas por sesión (opcional)</label>
+        <input type="number" id="prg-horas-sesion" name="horas_sesion" class="form-control"
+               min="0.5" max="24" step="0.5" placeholder="Por defecto: 6 h (M/T) · 4 h (N)"
+               aria-describedby="prg-horas-sesion-ayuda">
+        <small id="prg-horas-sesion-ayuda" class="text-muted">Déjalo vacío para aplicar el estándar: 6 h en mañana o tarde y 4 h en noche.</small>
+    </div>
 
     {# 3) Instructor agrupado por equipo ejecutor (prioriza el equipo del líder) #}
     {% set propios_ids = equipos_propios_ids if equipos_propios_ids is defined and equipos_propios_ids else () %}
@@ -144,8 +153,9 @@
         </select>
     </div>
 
-    {# 5) Alerta preventiva inline + confirmación condicional de apoyo transversal #}
+    {# 5) Alerta preventiva inline + aviso no bloqueante de horas + confirmación de apoyo transversal #}
     <div id="prg-alerta-disponibilidad" class="alert prg-alerta-inline" data-prg-alerta role="alert" aria-live="assertive" hidden></div>
+    <div id="prg-alerta-horas" class="alert prg-alerta-inline" data-prg-alerta-horas role="status" aria-live="polite" hidden></div>
 
     <div class="prg-apoyo-transversal" data-prg-apoyo-transversal hidden>
         <label class="checkbox-label">

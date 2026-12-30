@@ -89,6 +89,20 @@
         });
     }
 
+    function actualizarPlaceholderHoras(form) {
+        const horasEl = campo(form, 'horas_sesion');
+        if (!horasEl) return;
+        const contenedor = typeof form.querySelector === 'function' ? form.querySelector('[data-horas-jornada]') : null;
+        let mapa = { manana: 6, tarde: 6, noche: 4 };
+        if (contenedor && contenedor.dataset && contenedor.dataset.horasJornada) {
+            try { mapa = JSON.parse(contenedor.dataset.horasJornada); } catch (e) { /* mantiene estándar */ }
+        }
+        const elegida = opciones(form, 'jornada').find(function (o) { return o.checked; });
+        const clave = elegida ? elegida.value : 'manana';
+        const val = mapa[clave] !== undefined ? mapa[clave] : 6;
+        horasEl.placeholder = 'Estándar de la jornada: ' + String(val).replace('.', ',') + ' h';
+    }
+
     function limpiarEstadoDisponibilidad(form) {
         if (!form) return;
         if (form.dataset) form.dataset.asignacionId = '';
@@ -97,6 +111,7 @@
         if (disp) {
             disp.actualizarOpcionesInstructores(campo(form, 'instructor_id'), null, null, '');
             disp.mostrarAlertaInline(form, null, '');
+            if (disp.mostrarAlertaHorasInline) disp.mostrarAlertaHorasInline(form, null);
             disp.actualizarBloqueApoyoTransversal(form, false, false);
             if (disp.actualizarBloqueTraslapeFicha) disp.actualizarBloqueTraslapeFicha(form, false, false);
             disp.actualizarBotonGuardar(form, false);
@@ -138,6 +153,7 @@
         if (info.instructor && campo(form, 'instructor_id')) campo(form, 'instructor_id').value = info.instructor;
         if (info.ficha && campo(form, 'ficha_id')) campo(form, 'ficha_id').value = info.ficha;
         if (info.jornada) marcar(form, 'jornada', [info.jornada]);
+        if (campo(form, 'horas_sesion')) campo(form, 'horas_sesion').value = '';
 
         const tieneRango = Boolean(info.inicio && info.fin && info.fin !== info.inicio);
         if (tieneRango) {
@@ -156,6 +172,7 @@
         mostrarQuitar(form, null);
         prepararCamposTramo(form, {});
         aplicarModo(form);
+        actualizarPlaceholderHoras(form);
         return form;
     }
 
@@ -170,6 +187,7 @@
         if (campo(form, 'fecha_inicio')) campo(form, 'fecha_inicio').value = info.inicio || '';
         if (campo(form, 'fecha_fin')) campo(form, 'fecha_fin').value = info.fin || '';
         if (campo(form, 'observacion')) campo(form, 'observacion').value = info.observacion || '';
+        if (campo(form, 'horas_sesion')) campo(form, 'horas_sesion').value = info.horasSesion || '';
         const esApoyo = info.apoyoTransversal === '1' || info.apoyoTransversal === 'true';
         const esTraslape = info.permitirTraslape === '1' || info.permitirTraslape === 'true';
         const disp = obtenerModulo(raiz, 'ProgramacionDisponibilidad', './programacion_disponibilidad.js');
@@ -183,6 +201,7 @@
         mostrarQuitar(form, info.urlEliminar);
         prepararCamposTramo(form, info);
         aplicarModo(form);
+        actualizarPlaceholderHoras(form);
         return form;
     }
 
@@ -352,7 +371,14 @@
             });
         });
         opciones(form, 'dias_semana').forEach(function (op) { op.addEventListener('change', refrescarDisponibilidad); });
-        opciones(form, 'jornada').forEach(function (op) { op.addEventListener('change', refrescarDisponibilidad); });
+        opciones(form, 'jornada').forEach(function (op) {
+            op.addEventListener('change', function () { actualizarPlaceholderHoras(form); refrescarDisponibilidad(); });
+        });
+        const campoHoras = campo(form, 'horas_sesion');
+        if (campoHoras) {
+            campoHoras.addEventListener('change', refrescarDisponibilidad);
+            campoHoras.addEventListener('input', refrescarDisponibilidad);
+        }
 
         form.addEventListener('submit', function (evento) {
             if (estado.ultimoPayload && dispApi) {
@@ -374,11 +400,13 @@
                     aplicarModo(form);
                     estado.ultimoPayload = null;
                     limpiarEstadoDisponibilidad(form);
+                    actualizarPlaceholderHoras(form);
                 });
             }
         });
 
         aplicarModo(form);
+        actualizarPlaceholderHoras(form);
         return form;
     }
 
@@ -394,7 +422,7 @@
 
     const dispMod = obtenerModulo(raiz, 'ProgramacionDisponibilidad', './programacion_disponibilidad.js');
     const api = {
-        diasDesdeMascara, aplicarModo, prepararNuevo, prepararEdicion, llenarCompetencias, cargarCompetencias,
+        diasDesdeMascara, aplicarModo, actualizarPlaceholderHoras, prepararNuevo, prepararEdicion, llenarCompetencias, cargarCompetencias,
         seleccionarSemana, filtrarSelectFichas, aplicarRangoVisual,
         cargarDisponibilidad: dispMod ? dispMod.cargarDisponibilidad : function () { return Promise.resolve(null); },
         aplicarDisponibilidad: dispMod ? dispMod.aplicarDisponibilidad : function () { return null; },

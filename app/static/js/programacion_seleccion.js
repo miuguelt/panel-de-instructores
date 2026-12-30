@@ -137,13 +137,28 @@
         return detalle || 'El instructor tiene choque de horario en el tramo elegido.';
     }
 
+    /** Convierte la proyección de horas del backend en un aviso inline no bloqueante. */
+    function evaluarAlertaHoras(infoInstructor) {
+        const alerta = infoInstructor && infoInstructor.alerta_horas;
+        if (!alerta || typeof alerta !== 'object' || !alerta.tiene_alerta) return null;
+        const nivel = alerta.es_exceso ? 'danger' : 'warning';
+        const etiqueta = alerta.etiqueta || 'Alerta de horas';
+        const sufijoNorma = alerta.norma_corta ? ' Norma: ' + alerta.norma_corta + '.' : '';
+        return {
+            nivel: nivel,
+            esExceso: Boolean(alerta.es_exceso),
+            etiqueta: etiqueta,
+            texto: (etiqueta + ': ' + (alerta.mensaje || '') + sufijoNorma).trim(),
+        };
+    }
+
     /** Evalúa disponibilidad y reglas de cruce desde el JSON de /programacion/disponibilidad. */
     function evaluarDisponibilidadInstructor(payload, instructorId, opciones) {
         const opts = opciones || {};
         const vacio = {
             estado: 'sin_datos', bloquearGuardar: false, nivelAlerta: null, mensaje: '',
             requiereApoyoTransversal: false, requiereTraslapeFicha: false, bloqueoEquipoTecnica: false,
-            cruceEquipo: false, jornadasLibres: [], info: null,
+            cruceEquipo: false, jornadasLibres: [], info: null, alertaHoras: null,
         };
         if (!payload || typeof payload !== 'object' || !payload.instructores) return vacio;
         if (payload.valido === false) {
@@ -169,6 +184,7 @@
             requiereApoyoTransversal: requiereApoyo, requiereTraslapeFicha: Boolean(info.choque_ficha),
             bloqueoEquipoTecnica: bloqueoEquipoTecnica, cruceEquipo: cruceEquipo,
             jornadasLibres: jornadasLibres, info: info,
+            alertaHoras: evaluarAlertaHoras(info),
         };
 
         if (bloqueadoPorChoque) {
@@ -232,10 +248,12 @@
         if (infoInstructor.bloqueo_equipo_tecnica) {
             return { texto: base + ' · Otro equipo (solo transversal)', disabled: true };
         }
+        const alerta = evaluarAlertaHoras(infoInstructor);
+        const sufijoHoras = alerta ? ' · ' + alerta.etiqueta : '';
         if (infoInstructor.requiere_apoyo_transversal) {
-            return { texto: base + ' · Otro equipo (apoyo transversal)', disabled: false };
+            return { texto: base + ' · Otro equipo (apoyo transversal)' + sufijoHoras, disabled: false };
         }
-        return { texto: base, disabled: false };
+        return { texto: base + sufijoHoras, disabled: false };
     }
 
     function resumirDisponibilidad(payload) {
@@ -255,7 +273,7 @@
     const api = {
         esFechaIso, normalizarRangoFechas, calcularSemanasMes, normalizarSeleccionCeldas,
         celdaEnRangoSeleccionado, diasSeleccionadosEnRango, formatearJornadasLibres,
-        evaluarDisponibilidadInstructor, etiquetaOpcionInstructor, resumirDisponibilidad,
+        evaluarAlertaHoras, evaluarDisponibilidadInstructor, etiquetaOpcionInstructor, resumirDisponibilidad,
     };
 
     if (typeof module !== 'undefined' && module.exports) module.exports = api;

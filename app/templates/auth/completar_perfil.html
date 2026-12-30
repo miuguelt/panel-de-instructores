@@ -40,6 +40,43 @@
                 <input type="text" id="carrera_otra" name="carrera_otra" maxlength="150">
             </div>
 
+            <div class="form-group">
+                <label for="tipo_vinculacion">Tipo de vinculación (opcional)</label>
+                <select id="tipo_vinculacion" name="tipo_vinculacion" class="form-control">
+                    <option value="">Por definir por coordinación</option>
+                    {% for clave, etiqueta in tipos_vinculacion.items() %}
+                    <option value="{{ clave }}">{{ etiqueta }}</option>
+                    {% endfor %}
+                </select>
+                <small class="form-hint">Coordinación puede confirmar o ajustar estos datos después.</small>
+            </div>
+
+            <div class="form-group">
+                <label for="modalidad_horas">Si eres contratista (OPS), dedicación mensual (opcional)</label>
+                <select id="modalidad_horas" name="modalidad_horas" class="form-control">
+                    <option value="">160 h/mes (estándar)</option>
+                    {% for h in modalidades_contratista %}
+                    <option value="{{ h }}">{{ h }} h/mes</option>
+                    {% endfor %}
+                    <option value="personalizada">Personalizada</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="horas_objetivo">Horas mensuales personalizadas (solo si aplica)</label>
+                <input type="number" id="horas_objetivo" name="horas_objetivo" class="form-control" min="1" max="300" step="0.5">
+            </div>
+
+            <div class="form-group">
+                <label for="contrato_inicio">Inicio de contrato OPS (opcional)</label>
+                <input type="date" id="contrato_inicio" name="contrato_inicio" class="form-control">
+            </div>
+
+            <div class="form-group">
+                <label for="contrato_fin">Fin de contrato OPS (opcional)</label>
+                <input type="date" id="contrato_fin" name="contrato_fin" class="form-control">
+            </div>
+
             <button type="submit" class="btn btn-primary btn-full">Guardar y entrar</button>
         </form>
 

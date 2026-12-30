@@ -19,6 +19,16 @@
 </div>
 {% endif %}
 
+{% if sin_vinculacion_count|default(0) %}
+<div class="alert alert-info prg-alerta-banner" role="status">
+    <i data-lucide="scale" class="icon-sm" aria-hidden="true"></i>
+    <span class="alert-content">
+        Hay <strong>{{ sin_vinculacion_count }}</strong> instructor{{ 'es' if sin_vinculacion_count != 1 }} sin vinculación definida (planta o contratista OPS).
+        <a href="{{ url_for('admin.listar_instructores', vinculacion='sin_definir') }}">Clasificar vinculación</a>
+    </span>
+</div>
+{% endif %}
+
 <div class="prg-equipos-grid">
     <section class="card" aria-labelledby="prg-nuevo-equipo">
         <h2 id="prg-nuevo-equipo">Nuevo equipo</h2>

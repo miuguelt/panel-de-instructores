@@ -73,6 +73,14 @@
                     </td>
                     <td>
                         <span>{{ c.resumen }}</span>
+                        {% if c.despues_json and c.despues_json.get('alerta_horas') %}
+                        {% set ah = c.despues_json.get('alerta_horas') %}
+                        <span class="prg-alerta-detalle">
+                            <span class="badge badge-danger">{{ ah.etiqueta }}</span>
+                            {{ ah.mensaje }}
+                            <span class="prg-alerta-norma">{{ ah.norma_corta }}</span>
+                        </span>
+                        {% endif %}
                         {% if c.motivo %}<span class="prg-alerta-detalle"><strong>Motivo:</strong> {{ c.motivo }}</span>{% endif %}
                     </td>
                     <td>

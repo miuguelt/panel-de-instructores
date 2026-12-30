@@ -8,6 +8,17 @@ from app.helpers import utc_now
 ROLES = {'colaborador': 'Instructor', 'coordinacion': 'Coordinación', 'admin': 'Administrador'}
 ROLES_COORDINACION = {'coordinacion', 'admin'}
 
+VINCULACION_PLANTA = 'planta'
+VINCULACION_CONTRATISTA = 'contratista'
+TIPOS_VINCULACION = {
+    VINCULACION_PLANTA: 'Funcionario de planta',
+    VINCULACION_CONTRATISTA: 'Contratista (OPS)',
+}
+HORAS_PLANTA_DIRECTAS_SEMANA = 32.0
+HORAS_PLANTA_JORNADA_SEMANA = 42.5
+MODALIDADES_CONTRATISTA_HORAS = (160, 120, 80)
+HORAS_CONTRATISTA_DEFECTO_MES = 160.0
+
 
 def metodo_hash_password():
     """Método configurado para generar hashes; None deja el de Werkzeug (scrypt)."""
@@ -44,6 +55,11 @@ class Instructor(UserMixin, db.Model):
     carrera_otra = db.Column(db.String(150), nullable=True)
     # Existing accounts are complete; new sign-ups must declare their career first.
     perfil_completo = db.Column(db.Boolean, nullable=False, default=True, server_default=sa.true())
+    tipo_vinculacion = db.Column(db.String(20), nullable=True, index=True)
+    horas_objetivo = db.Column(db.Float, nullable=True)
+    contrato_inicio = db.Column(db.Date, nullable=True)
+    contrato_fin = db.Column(db.Date, nullable=True)
+    observacion_horas = db.Column(db.String(300), nullable=True)
 
     carrera = db.relationship('Carrera', foreign_keys=[carrera_id])
     equipo = db.relationship('EquipoEjecutor', foreign_keys=[equipo_id], back_populates='miembros')
@@ -71,6 +87,28 @@ class Instructor(UserMixin, db.Model):
     def es_coordinacion(self):
         """Coordinación académica programa a todos los instructores; el administrador también."""
         return self.rol in ROLES_COORDINACION
+
+    @property
+    def vinculacion_etiqueta(self):
+        return TIPOS_VINCULACION.get(self.tipo_vinculacion, 'Sin definir')
+
+    @property
+    def es_planta(self):
+        return self.tipo_vinculacion == VINCULACION_PLANTA
+
+    @property
+    def es_contratista(self):
+        return self.tipo_vinculacion == VINCULACION_CONTRATISTA
+
+    @property
+    def horas_objetivo_efectivas(self):
+        if self.horas_objetivo is not None and self.horas_objetivo > 0:
+            return float(self.horas_objetivo)
+        if self.tipo_vinculacion == VINCULACION_PLANTA:
+            return HORAS_PLANTA_DIRECTAS_SEMANA
+        if self.tipo_vinculacion == VINCULACION_CONTRATISTA:
+            return HORAS_CONTRATISTA_DEFECTO_MES
+        return None
 
     @property
     def equipos_liderados(self):

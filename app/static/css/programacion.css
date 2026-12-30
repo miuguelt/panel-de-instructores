@@ -906,3 +906,91 @@ button.prg-chip:focus-visible {
     background: var(--status-warning-bg);
 }
 
+/* --- Alertas normativas de horas y vinculación laboral --- */
+.prg-alerta--con-sustento {
+    display: grid;
+    gap: 0.5rem;
+    align-items: stretch;
+}
+
+.prg-alerta-fila {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+}
+
+.prg-badge-vinc {
+    margin-inline-start: 0.35rem;
+    font-size: 0.72rem;
+}
+
+.prg-alerta-norma,
+.prg-horas-norma {
+    display: block;
+    margin-block-start: 0.15rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.prg-inst-meta {
+    display: block;
+    margin-block-start: 0.25rem;
+}
+
+.prg-enlace-definir {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--accent-primary);
+}
+
+.prg-horas-celda {
+    display: grid;
+    gap: 0.2rem;
+    margin-block-start: 0.45rem;
+    padding-block-start: 0.35rem;
+    border-block-start: 1px solid var(--border-divider);
+}
+
+.prg-horas-resumen {
+    font-size: 0.85rem;
+    color: var(--text-strong);
+}
+
+.prg-mi-balance {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.75rem;
+    padding: 0.75rem;
+    margin-block-end: 0.75rem;
+    border: 1px solid var(--border-data);
+    border-radius: var(--radius-md);
+    background: var(--surface-data);
+}
+
+.prg-mi-balance .prg-alerta-detalle,
+.prg-mi-balance .prg-alerta-norma,
+.prg-mi-balance .prg-sustento-horas {
+    flex-basis: 100%;
+}
+
+.prg-sustento-horas {
+    margin-block-start: 0.15rem;
+}
+
+.prg-sustento-riesgo {
+    margin: 0.35rem 0;
+    color: var(--text-strong);
+    font-size: 0.875rem;
+}
+
+.prg-sustento-nota {
+    margin: 0 0 0.4rem;
+    font-size: 0.82rem;
+}
+
+.prg-fila--exceso_horas > th.prg-col-instructor {
+    box-shadow: inset 3px 0 0 var(--status-danger-solid);
+}

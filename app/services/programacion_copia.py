@@ -15,7 +15,11 @@ from app.models.ficha import Ficha
 from app.models.instructor import Instructor
 from app.models.programacion import AsignacionProgramacion
 from app.routes.programacion_soporte import rango_de_vista
-from app.services.coordinacion_notificaciones import notificar_copia_programacion
+from app.services.coordinacion_notificaciones import (
+    capturar_estados_horas,
+    notificar_copia_programacion,
+    notificar_desbalance_horas,
+)
 from app.services.permisos import ids_equipos_liderados, puede_programar
 from app.services.programacion_base import (
     ErrorProgramacion,
@@ -134,9 +138,13 @@ def copiar_programacion_periodo(
     creadas = 0
     omitidas: list[dict[str, str]] = []
     instructores_conteo: dict[int, int] = {}
+    instructores_afectados: dict[int, Instructor] = {}
     competencias_sync: set[tuple[int, str | None]] = set()
     lideres_cruzados: dict[int, tuple[EquipoEjecutor, Instructor]] = {}
     motivo_limpio = limpiar_motivo(motivo)
+    estados_previos = capturar_estados_horas(
+        (orig.instructor for orig in origenes), destino_desde, destino_hasta,
+    )
 
     for orig in origenes:
         if not orig.instructor or not orig.instructor.activo or not orig.ficha:
@@ -163,6 +171,7 @@ def copiar_programacion_periodo(
             'fecha_fin': n_fin,
             'dias_semana': orig.dias_semana,
             'jornada': orig.jornada,
+            'horas_sesion': orig.horas_sesion,
             'observacion': orig.observacion,
         }
         if detectar_choques(datos_nueva):
@@ -175,6 +184,7 @@ def copiar_programacion_periodo(
         db.session.add(AsignacionProgramacion(creado_por_id=usuario.id, **datos_nueva))
         creadas += 1
         instructores_conteo[orig.instructor_id] = instructores_conteo.get(orig.instructor_id, 0) + 1
+        instructores_afectados[orig.instructor_id] = orig.instructor
         competencias_sync.add((orig.ficha_id, orig.competencia))
         _registrar_lideres_cruzados(orig, equipo_obj.id if equipo_obj else None, lideres_cruzados)
 
@@ -204,6 +214,15 @@ def copiar_programacion_periodo(
             instructores_conteo=instructores_conteo,
             lideres_cruzados=lideres_cruzados.values(),
             clave_lote=f'{cambio.id}-{uuid4().hex[:8]}',
+        )
+        db.session.commit()
+        notificar_desbalance_horas(
+            usuario,
+            instructores_afectados.values(),
+            destino_desde,
+            destino_hasta,
+            accion='copiar_bloque',
+            estados_previos=estados_previos,
         )
         db.session.commit()
         for fid, comp in competencias_sync:

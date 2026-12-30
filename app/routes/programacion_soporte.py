@@ -189,6 +189,7 @@ def normalizar_disponibilidad(res: dict[str, Any]) -> dict[str, Any]:
         'jornada': res['jornada'],
         'permitir_traslape_ficha': bool(res.get('permitir_traslape_ficha', False)),
         'choques_ficha': res.get('choques_ficha', []),
+        'horas_sesion': res.get('horas_sesion'),
         'instructores': instructores_map,
         'lista_instructores': res['instructores'],
         'disponibles': res['disponibles'],

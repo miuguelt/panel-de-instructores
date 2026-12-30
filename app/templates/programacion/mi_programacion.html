@@ -28,7 +28,20 @@
 </nav>
 
 <section class="card prg-equipo">
+    {% set bal = fila.balance_horas if fila.balance_horas is defined else none %}
     <div class="prg-equipo-barra">{{ barra(fila.porcentaje, 'Días hábiles con programación', detalle=fila.dias_programados ~ ' de ' ~ fila.dias_laborables ~ ' días') }}</div>
+    {% if bal and bal.tipo_vinculacion %}
+    <div class="prg-mi-balance">
+        <span class="badge badge-secondary">{{ bal.vinculacion_etiqueta }}</span>
+        <strong>{{ bal.horas_programadas_texto }}</strong>
+        <span class="text-muted">/ {{ bal.horas_referencia_texto }}{% if bal.tipo_vinculacion == 'contratista' %} mes{% else %} sem.{% endif %}</span>
+        {{ semaforo(bal.tono, bal.etiqueta) }}
+        <span class="prg-alerta-detalle">{{ bal.periodo_texto }} · {{ bal.mensaje }}</span>
+        <span class="prg-alerta-norma">{{ bal.norma_corta }}</span>
+        {% set balance = bal %}
+        {% include 'programacion/_sustento_normativo_horas.html' %}
+    </div>
+    {% endif %}
     <div class="table-responsive prg-tabla-contenedor" data-manual-filters tabindex="0" role="region" aria-label="Tu semana">
         <table class="prg-tabla">
             <caption class="sr-only">Tu programación, {{ titulo_rango }}</caption>

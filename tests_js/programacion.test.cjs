@@ -76,6 +76,7 @@ function entorno({ conContenedor = true, conEliminar = true, completo = false } 
     const panelTramo = new Nodo({ hidden: true });
     const apoyoContenedor = new Nodo({ hidden: true });
     const alertaInline = new Nodo({ hidden: true, textContent: '' });
+    const alertaHoras = new Nodo({ hidden: true, textContent: '' });
     const resumenDisp = new Nodo({ textContent: '' });
     const botonGuardar = new Nodo({ type: 'submit', disabled: false });
     const chipsSemana = [
@@ -87,6 +88,7 @@ function entorno({ conContenedor = true, conEliminar = true, completo = false } 
             urlCrear: '/programacion/asignaciones',
             urlCompetencias: '/programacion/fichas/0/competencias',
             urlDisponibilidad: '/programacion/disponibilidad',
+            horasJornada: JSON.stringify({ manana: 6, tarde: 6, noche: 4 }),
         },
     });
 
@@ -113,6 +115,7 @@ function entorno({ conContenedor = true, conEliminar = true, completo = false } 
         competencia: new Nodo({ tagName: 'INPUT' }),
         fecha_inicio: new Nodo({ tagName: 'INPUT' }),
         fecha_fin: new Nodo({ tagName: 'INPUT' }),
+        horas_sesion: new Nodo({ tagName: 'INPUT', placeholder: '' }),
         observacion: new Nodo({ tagName: 'INPUT' }),
         es_apoyo_transversal: new Nodo({ tagName: 'INPUT', type: 'checkbox', checked: false }),
         modo: grupo('modo', ['dia', 'semanas'], ['semanas']),
@@ -133,6 +136,7 @@ function entorno({ conContenedor = true, conEliminar = true, completo = false } 
 
     if (completo) {
         documento.ids['prg-alerta-disponibilidad'] = alertaInline;
+        documento.ids['prg-alerta-horas'] = alertaHoras;
         documento.ids['prg-disponibilidad-resumen'] = resumenDisp;
         documento.ids['prg-ficha-filtro'] = filtroFicha;
         documento.ids['prg-tramo-desde'] = tramoDesde;
@@ -149,7 +153,7 @@ function entorno({ conContenedor = true, conEliminar = true, completo = false } 
         ownerDocument: documento,
         reset() {
             this.resets = (this.resets || 0) + 1;
-            for (const nombre of ['instructor_id', 'ficha_id', 'competencia', 'fecha_inicio', 'fecha_fin', 'observacion']) {
+            for (const nombre of ['instructor_id', 'ficha_id', 'competencia', 'fecha_inicio', 'fecha_fin', 'horas_sesion', 'observacion']) {
                 elements[nombre].value = '';
             }
             elements.es_apoyo_transversal.checked = false;
@@ -170,6 +174,7 @@ function entorno({ conContenedor = true, conEliminar = true, completo = false } 
                 '[data-url-crear]': conContenedor ? contenedor : null,
                 '[data-url-competencias]': conContenedor ? contenedor : null,
                 '[data-url-disponibilidad]': conContenedor && completo ? contenedor : null,
+                '[data-horas-jornada]': conContenedor ? contenedor : null,
                 '[data-prg-apoyo-transversal]': completo ? apoyoContenedor : null,
                 '[data-prg-guardar], button[type="submit"]': completo ? botonGuardar : null,
             };
@@ -179,7 +184,7 @@ function entorno({ conContenedor = true, conEliminar = true, completo = false } 
     documento.ids['form-asignacion'] = form;
     return {
         documento, form, elements, soloSemanas, etiqueta, quitar, panelTramo,
-        eliminar, datalist, apoyoContenedor, alertaInline, resumenDisp, botonGuardar,
+        eliminar, datalist, apoyoContenedor, alertaInline, alertaHoras, resumenDisp, botonGuardar,
         chipsSemana, filtroFicha, tramoDesde, tramoHasta, reempInstructor, reempDesde,
         reempHasta, reempApoyo,
     };
@@ -781,5 +786,132 @@ test('permitir_traslape_ficha muestra advertencia, desbloquea al confirmar y rea
         json: async () => ({ ok: false, codigo: 'choque_ficha', error: 'Choque de ficha.' }),
     }), {});
     assert.equal(bloqueTraslape.hidden, false);
+});
+
+test('evaluarAlertaHoras y etiquetaOpcionInstructor exponen avisos de horas sin bloquear guardado', () => {
+    assert.equal(S.evaluarAlertaHoras(null), null);
+    assert.equal(S.evaluarAlertaHoras({ alerta_horas: { tiene_alerta: false } }), null);
+
+    const exceso = S.evaluarAlertaHoras({
+        alerta_horas: {
+            tiene_alerta: true,
+            es_exceso: true,
+            etiqueta: 'Pasado de horas',
+            mensaje: '35 h de 32 h directas semanales.',
+            norma_corta: 'Res. SENA 0642/2004, art. 1°',
+        },
+    });
+    assert.equal(exceso.nivel, 'danger');
+    assert.equal(exceso.esExceso, true);
+    assert.match(exceso.texto, /Pasado de horas: 35 h/);
+    assert.match(exceso.texto, /0642\/2004/);
+
+    const bajo = S.evaluarAlertaHoras({
+        alerta_horas: {
+            tiene_alerta: true,
+            es_exceso: false,
+            etiqueta: 'Bajo de horas',
+            mensaje: '24 h de 32 h.',
+            norma_corta: 'Res. SENA 0642/2004',
+        },
+    });
+    assert.equal(bajo.nivel, 'warning');
+    assert.equal(bajo.esExceso, false);
+
+    const opcion = S.etiquetaOpcionInstructor('Ana Sistemas', {
+        estado: 'disponible',
+        alerta_horas: { tiene_alerta: true, es_exceso: true, etiqueta: 'Pasado de horas' },
+    });
+    assert.equal(opcion.disabled, false);
+    assert.equal(opcion.texto, 'Ana Sistemas · Pasado de horas');
+
+    const opcionCruce = S.etiquetaOpcionInstructor('Beto Agrícola', {
+        estado: 'disponible',
+        requiere_apoyo_transversal: true,
+        alerta_horas: { tiene_alerta: true, es_exceso: false, etiqueta: 'Bajo de horas' },
+    });
+    assert.equal(opcionCruce.disabled, false);
+    assert.equal(opcionCruce.texto, 'Beto Agrícola · Otro equipo (apoyo transversal) · Bajo de horas');
+});
+
+test('aplicarDisponibilidad muestra aviso no bloqueante de horas y enviar horas_sesion en la consulta', async () => {
+    const D = require('../app/static/js/programacion_disponibilidad.js');
+    const { form, elements, alertaHoras, botonGuardar } = entorno({ completo: true });
+    elements.instructor_id.value = '1';
+    elements.fecha_inicio.value = '2026-11-09';
+    elements.fecha_fin.value = '2026-11-13';
+    elements.horas_sesion.value = '7';
+
+    const payload = {
+        valido: true,
+        instructores: {
+            '1': {
+                estado: 'disponible',
+                choques: [],
+                alerta_horas: {
+                    tiene_alerta: true,
+                    es_exceso: true,
+                    etiqueta: 'Pasado de horas',
+                    mensaje: '35 h de 32 h directas semanales.',
+                    norma_corta: 'Res. SENA 0642/2004, art. 1°',
+                },
+            },
+        },
+    };
+    const ev = D.aplicarDisponibilidad(form, payload, {});
+    assert.equal(ev.bloquearGuardar, false);
+    assert.equal(botonGuardar.disabled, false);
+    assert.equal(alertaHoras.hidden, false);
+    assert.ok(alertaHoras.classList.contains('alert-error'));
+    assert.match(alertaHoras.textContent, /Pasado de horas/);
+
+    D.mostrarAlertaHorasInline(form, null);
+    assert.equal(alertaHoras.hidden, true);
+    assert.equal(alertaHoras.textContent, '');
+
+    let urlConsultada = '';
+    const fetchMock = url => {
+        urlConsultada = url;
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(payload) });
+    };
+    await D.cargarDisponibilidad(form, fetchMock, {}, { actual: null });
+    assert.match(urlConsultada, /horas_sesion=7/);
+});
+
+test('actualizarPlaceholderHoras, prepararEdicion con horasSesion y listeners de jornada/horas', () => {
+    const { documento, form, elements } = entorno({ completo: true });
+    P.actualizarPlaceholderHoras(form);
+    assert.match(elements.horas_sesion.placeholder, /6 h/);
+
+    P.prepararEdicion(form, {
+        url: '/programacion/asignaciones/12',
+        instructor: '1',
+        ficha: '10',
+        inicio: '2026-11-09',
+        fin: '2026-11-13',
+        dias: '31',
+        jornada: 'noche',
+        horasSesion: '3.5',
+    });
+    assert.equal(elements.horas_sesion.value, '3.5');
+    assert.match(elements.horas_sesion.placeholder, /4 h/);
+
+    let llamadas = 0;
+    const ventana = {
+        fetch: () => {
+            llamadas += 1;
+            return Promise.resolve({ ok: true, json: () => Promise.resolve({ valido: true, instructores: {} }) });
+        },
+        requestAnimationFrame(cb) { cb(); },
+    };
+    P.initProgramacion(documento, ventana);
+    elements.jornada[0].checked = true;
+    elements.jornada[2].checked = false;
+    elements.jornada[0].emitir('change');
+    assert.match(elements.horas_sesion.placeholder, /6 h/);
+    elements.horas_sesion.value = '8';
+    elements.horas_sesion.emitir('input');
+    elements.horas_sesion.emitir('change');
+    assert.ok(llamadas >= 2);
 });
 

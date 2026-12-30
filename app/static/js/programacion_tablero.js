@@ -106,6 +106,8 @@
                 ocupacion: root.querySelector('[data-prg-kpi="ocupacion"]'),
                 sin_programacion: root.querySelector('[data-prg-kpi="sin_programacion"]'),
                 con_dias_libres: root.querySelector('[data-prg-kpi="con_dias_libres"]'),
+                pasados_de_horas: root.querySelector('[data-prg-kpi="pasados_de_horas"]'),
+                bajos_de_horas: root.querySelector('[data-prg-kpi="bajos_de_horas"]'),
                 fichas_sin_cobertura: root.querySelector('[data-prg-kpi="fichas_sin_cobertura"]'),
             },
         };

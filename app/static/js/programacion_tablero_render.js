@@ -33,6 +33,16 @@
         setKpi('ocupacion', pct === null || pct === undefined ? 'Sin datos' : pct + '%');
         setKpi('sin_programacion', res.sin_programacion || 0);
         setKpi('con_dias_libres', res.con_dias_libres || 0);
+        const pasados = res.pasados_de_horas || 0;
+        const bajos = res.bajos_de_horas || 0;
+        setKpi('pasados_de_horas', pasados);
+        setKpi('bajos_de_horas', bajos);
+        if (dom.kpis && dom.kpis.pasados_de_horas && dom.kpis.pasados_de_horas.parentNode && dom.kpis.pasados_de_horas.parentNode.classList) {
+            dom.kpis.pasados_de_horas.parentNode.classList.toggle('is-danger', pasados > 0);
+        }
+        if (dom.kpis && dom.kpis.bajos_de_horas && dom.kpis.bajos_de_horas.parentNode && dom.kpis.bajos_de_horas.parentNode.classList) {
+            dom.kpis.bajos_de_horas.parentNode.classList.toggle('is-warning', bajos > 0);
+        }
         setKpi('fichas_sin_cobertura', res.fichas_sin_cobertura || 0);
 
         const alertas = (tablero && tablero.alertas) || [];
@@ -45,6 +55,7 @@
                 dom.alertasLista.appendChild(crearEl(dom.doc, 'p', 'text-muted prg-texto-vacio', 'Todos los instructores y fichas están cubiertos en este periodo.'));
             } else {
                 alertas.forEach(function (al) {
+                    const wrap = crearEl(dom.doc, 'div', 'prg-alerta-wrapper');
                     const btn = crearEl(dom.doc, 'button', 'prg-alerta-item');
                     btn.type = 'button';
                     btn.dataset.prgAlertaTipo = al.tipo;
@@ -54,8 +65,38 @@
                     const cuerpo = crearEl(dom.doc, 'span', 'prg-alerta-cuerpo');
                     cuerpo.appendChild(crearEl(dom.doc, 'strong', '', al.titulo));
                     cuerpo.appendChild(crearEl(dom.doc, 'small', '', al.detalle));
+                    if (al.norma_corta) {
+                        cuerpo.appendChild(crearEl(dom.doc, 'span', 'prg-alerta-norma', al.norma_corta));
+                    }
                     btn.appendChild(cuerpo);
-                    dom.alertasLista.appendChild(btn);
+                    wrap.appendChild(btn);
+                    if (Array.isArray(al.sustento_normativo) && al.sustento_normativo.length) {
+                        const det = crearEl(dom.doc, 'details', 'fundamento-normativo prg-sustento-horas');
+                        det.appendChild(crearEl(dom.doc, 'summary', '', 'Ver sustento normativo'));
+                        if (al.explicacion_riesgo) {
+                            det.appendChild(crearEl(dom.doc, 'p', 'prg-sustento-riesgo', al.explicacion_riesgo));
+                        }
+                        if (al.nota_vigencia) {
+                            det.appendChild(crearEl(dom.doc, 'p', 'prg-sustento-nota text-muted', al.nota_vigencia));
+                        }
+                        const lista = crearEl(dom.doc, 'ul', 'fundamento-lista');
+                        al.sustento_normativo.forEach(function (norma) {
+                            const li = crearEl(dom.doc, 'li', 'fundamento-item');
+                            li.appendChild(crearEl(dom.doc, 'strong', '', norma.titulo || ''));
+                            if (norma.cita) li.appendChild(crearEl(dom.doc, 'p', 'devbrain-prose', norma.cita));
+                            if (norma.url_oficial) {
+                                const enlace = crearEl(dom.doc, 'a', 'btn btn-sm btn-outline', norma.etiqueta_enlace || 'Ver norma');
+                                enlace.href = norma.url_oficial;
+                                enlace.target = '_blank';
+                                enlace.rel = 'noopener noreferrer';
+                                li.appendChild(enlace);
+                            }
+                            lista.appendChild(li);
+                        });
+                        det.appendChild(lista);
+                        wrap.appendChild(det);
+                    }
+                    dom.alertasLista.appendChild(wrap);
                 });
             }
         }
@@ -339,14 +380,20 @@
         } else {
             (tablero.equipos || []).forEach(function (eq) {
                 const filas = (eq.instructores || [])
-                    .filter(function (i) { return !ui.soloHuecos || i.nivel === 'sin_programacion' || i.nivel === 'parcial'; })
+                    .filter(function (i) {
+                        return !ui.soloHuecos || i.nivel === 'exceso_horas' || i.nivel === 'sin_programacion' || i.nivel === 'parcial';
+                    })
                     .map(function (i) {
+                        const esExceso = i.nivel === 'exceso_horas';
+                        const metaHoras = (i.tipo_vinculacion && i.horas_programadas_texto && i.horas_referencia_texto)
+                            ? (i.vinculacion_etiqueta + ' · ' + i.horas_programadas_texto + ' / ' + i.horas_referencia_texto)
+                            : '';
                         return {
                             id: i.id,
                             titulo: i.nombre,
-                            subtitulo: i.externo ? 'De otro equipo' : (i.dias_programados + ' / ' + i.dias_laborables + ' días'),
-                            badge: i.porcentaje === null ? 'Sin datos' : i.porcentaje + '%',
-                            badgeClase: i.nivel === 'completo' ? 'badge-success' : (i.nivel === 'sin_programacion' ? 'badge-danger' : 'badge-warning'),
+                            subtitulo: i.externo ? 'De otro equipo' : (metaHoras || (i.dias_programados + ' / ' + i.dias_laborables + ' días')),
+                            badge: esExceso ? (i.etiqueta_nivel || 'Exceso de horas') : (i.porcentaje === null ? 'Sin datos' : i.porcentaje + '%'),
+                            badgeClase: i.nivel === 'completo' ? 'badge-success' : ((esExceso || i.nivel === 'sin_programacion') ? 'badge-danger' : 'badge-warning'),
                         };
                     });
                 if (filas.length) {

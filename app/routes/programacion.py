@@ -11,7 +11,7 @@ from sqlalchemy.orm import joinedload
 from app import db
 from app.models.ficha import Ficha
 from app.models.instructor import Instructor
-from app.models.programacion import DIAS_SEMANA, JORNADAS, AsignacionProgramacion
+from app.models.programacion import DIAS_SEMANA, HORAS_POR_JORNADA, JORNADAS, AsignacionProgramacion
 from app.routes.programacion_soporte import (
     NOMBRES_MES,
     VISTAS,
@@ -32,7 +32,11 @@ from app.routes.programacion_soporte import (
 from app.routes.programacion_gestion import registrar_rutas_gestion
 from app.routes.programacion_tablero_api import registrar_rutas_tablero
 from app.services import programacion_instructores as pi
-from app.services.coordinacion_notificaciones import notificar_cambio_programacion
+from app.services.coordinacion_notificaciones import (
+    capturar_estados_horas,
+    notificar_cambio_programacion,
+    notificar_desbalance_horas,
+)
 from app.services.permisos import ids_equipos_liderados, puede_entrar_a_coordinacion, puede_programar
 from app.services.programacion_catalogo_comp import competencias_enriquecidas_de_ficha
 from app.services.programacion_copia import sugerir_origen_periodo
@@ -42,6 +46,7 @@ from app.services.programacion_historial import (
     registrar_cambio_programacion,
     snapshot_asignacion,
 )
+from app.services.programacion_horas import evaluar_balance_instructor, periodos_afectados_por_rango
 from app.services.programacion_perspectivas import (
     PERSPECTIVAS,
     construir_matriz_jornadas,
@@ -84,6 +89,35 @@ def _resumen_cambio(verbo: str, instructor: Instructor | None, ficha: Ficha | No
     )
 
 
+def _alerta_exceso_en_rango(instructor: Instructor | None, rango_inicio: date, rango_fin: date) -> dict | None:
+    if not instructor:
+        return None
+    periodos = periodos_afectados_por_rango(instructor, rango_inicio, rango_fin)
+    if not periodos:
+        return None
+    asigs = pi.asignaciones_en_rango([instructor.id], periodos[0][0], periodos[-1][1])
+    excesos = [
+        ev for p_ini, p_fin in periodos
+        if (ev := evaluar_balance_instructor(instructor, asigs, p_ini, p_fin))['es_exceso']
+    ]
+    if not excesos:
+        return None
+    peor = sorted(excesos, key=lambda e: (0 if e['estado'] == 'exceso_critico' else 1, e['periodo_clave']))[0]
+    return {
+        'estado': peor['estado'],
+        'etiqueta': peor['etiqueta'],
+        'periodo_clave': peor['periodo_clave'],
+        'periodo_texto': peor['periodo_texto'],
+        'horas_programadas': peor['horas_programadas'],
+        'horas_programadas_texto': peor['horas_programadas_texto'],
+        'horas_maximo': peor['horas_maximo'],
+        'horas_maximo_texto': peor['horas_maximo_texto'],
+        'diferencia_texto': peor['diferencia_texto'],
+        'mensaje': peor['mensaje'],
+        'norma_corta': peor['norma_corta'],
+    }
+
+
 def _registrar_y_notificar(
     accion: str,
     resumen: str,
@@ -96,7 +130,17 @@ def _registrar_y_notificar(
     antes: dict | None = None,
     despues: dict | None = None,
     motivo: str | None = None,
-) -> None:
+    rango_inicio: date | None = None,
+    rango_fin: date | None = None,
+    estados_previos: dict[tuple[int, str], str] | None = None,
+) -> dict | None:
+    alerta_exceso = None
+    if rango_inicio and rango_fin and instructor and accion in ('crear', 'editar', 'reemplazar', 'duplicar', 'intercambiar'):
+        alerta_exceso = _alerta_exceso_en_rango(instructor, rango_inicio, rango_fin)
+        if alerta_exceso is not None:
+            despues = dict(despues or {})
+            despues['alerta_horas'] = alerta_exceso
+
     eq_ficha = ficha.equipo if ficha else None
     eq_inst = instructor.equipo if instructor else None
     equipo_id = (eq_ficha.id if eq_ficha else None) or (eq_inst.id if eq_inst else None)
@@ -123,7 +167,27 @@ def _registrar_y_notificar(
         equipo_instructor=eq_inst,
         equipo_anterior=equipo_anterior,
     )
+    if rango_inicio and rango_fin:
+        notificar_desbalance_horas(
+            current_user,
+            (instructor, instructor_anterior),
+            rango_inicio,
+            rango_fin,
+            accion=accion,
+            ficha=ficha,
+            estados_previos=estados_previos,
+        )
     db.session.commit()
+    return alerta_exceso
+
+
+def _sufijo_alerta_exceso(alerta_exceso: dict | None) -> str:
+    if not alerta_exceso:
+        return ''
+    return (
+        f" Atención ({alerta_exceso['etiqueta']}): {alerta_exceso['mensaje']} "
+        f"Norma: {alerta_exceso['norma_corta']}."
+    )
 
 
 def _ordenar_para_lider(items, propios_ids: set[int]):
@@ -133,7 +197,7 @@ def _ordenar_para_lider(items, propios_ids: set[int]):
 @programacion_bp.route('/', methods=['GET'])
 @login_required
 def calendario():
-    """Vista panorámica: perspectivas mensual/semanal, disponibilidad y programación."""
+    """Vista panorámica: perspectivas mensual/semanal, disponibilidad, horas y programación."""
     if not puede_entrar_a_coordinacion():
         return redirect(url_for('programacion.mi_programacion'))
     params = _parametros_vista(request.args)
@@ -177,7 +241,10 @@ def calendario():
         perspectiva_programas=perspectiva_programas,
         matriz_jornadas=matriz_jornadas,
         programas_filtro=perspectiva_programas['programas_disponibles'],
-        alertas=pi.alertas(filas), resumen=pi.resumen(filas), equipos=equipos_del_usuario(),
+        alertas=pi.alertas(filas),
+        alertas_horas=pi.alertas_horas(filas),
+        instructores_sin_vinculacion=pi.instructores_sin_vinculacion(filas),
+        resumen={**pi.resumen(filas), **pi.resumen_horas(filas)}, equipos=equipos_del_usuario(),
         instructores_form=instructores_form,
         fichas=fichas,
         equipos_propios_ids=propios_lider,
@@ -185,7 +252,8 @@ def calendario():
         total_cambios_pendientes=contar_cambios_pendientes(current_user),
         origen_copia_sugerido=sugerir_origen_periodo(params['vista'], desde),
         tablero_inicial=tablero_inicial,
-        dias_semana=DIAS_SEMANA, jornadas=JORNADAS, hoy=date.today(), puede_programar=puede_programar,
+        dias_semana=DIAS_SEMANA, jornadas=JORNADAS, horas_por_jornada=HORAS_POR_JORNADA,
+        hoy=date.today(), puede_programar=puede_programar,
     )
 
 
@@ -233,8 +301,12 @@ def mi_equipo():
         perspectiva_general=None, perspectiva_programas=None,
         matriz_jornadas=None, programas_filtro=[],
         cambios_pendientes_ids=set(), total_cambios_pendientes=0,
-        alertas=pi.alertas(filas), resumen=pi.resumen(filas), equipos=[equipo],
-        dias_semana=DIAS_SEMANA, hoy=date.today(), puede_programar=None,
+        alertas=pi.alertas(filas),
+        alertas_horas=pi.alertas_horas(filas),
+        instructores_sin_vinculacion=[],
+        resumen={**pi.resumen(filas), **pi.resumen_horas(filas)}, equipos=[equipo],
+        dias_semana=DIAS_SEMANA, horas_por_jornada=HORAS_POR_JORNADA,
+        hoy=date.today(), puede_programar=None,
     )
 
 
@@ -254,7 +326,7 @@ def competencias_ficha(ficha_id):
 @programacion_bp.route('/disponibilidad', methods=['GET'])
 @login_required
 def disponibilidad():
-    """Consulta inmediata de disponibilidad y conflictos por instructor en un rango."""
+    """Consulta inmediata de disponibilidad, conflictos y proyección horaria en un rango."""
     if not puede_entrar_a_coordinacion():
         abort(403)
     dias_raw = []
@@ -272,6 +344,7 @@ def disponibilidad():
             es_apoyo_transversal=request.args.get('es_apoyo_transversal'),
             excluir_id=request.args.get('excluir_id'),
             permitir_traslape_ficha=request.args.get('permitir_traslape_ficha'),
+            horas_sesion=request.args.get('horas_sesion'),
         )
     except pi.ErrorProgramacion as error:
         return jsonify(valido=False, error=str(error), instructores={})
@@ -318,12 +391,19 @@ def crear_asignacion():
     fuente = (request.get_json(silent=True) or {}) if request.is_json else request.form
     params = _parametros_vista(fuente, desde_post=True)
     datos = _datos_formulario()
+    inst_prev = db.session.get(Instructor, _entero(datos.get('instructor_id')) or 0)
+    f_ini_prev = pi.parsear_fecha(datos.get('fecha_inicio'))
+    f_fin_prev = f_ini_prev if datos.get('modo') == 'dia' else pi.parsear_fecha(datos.get('fecha_fin'))
+    estados_previos = (
+        capturar_estados_horas([inst_prev], f_ini_prev, f_fin_prev)
+        if inst_prev and f_ini_prev and f_fin_prev else {}
+    )
     try:
         autorizar_datos(datos)
         asignacion = pi.guardar_asignacion(datos, creado_por_id=current_user.id)
     except pi.ErrorProgramacion as error:
         return responder_error(params, error)
-    _registrar_y_notificar(
+    alerta_exceso = _registrar_y_notificar(
         'crear',
         _resumen_cambio('Programó a', asignacion.instructor, asignacion.ficha, asignacion),
         asignacion=asignacion,
@@ -331,9 +411,15 @@ def crear_asignacion():
         instructor=asignacion.instructor,
         despues=snapshot_asignacion(asignacion),
         motivo=fuente.get('motivo'),
+        rango_inicio=asignacion.fecha_inicio,
+        rango_fin=asignacion.fecha_fin,
+        estados_previos=estados_previos,
     )
     fecha_destino = asignacion.fecha_inicio if params['vista'] == 'semana' else None
-    mensaje = f'Programaste a {asignacion.instructor.nombre} en la ficha {asignacion.ficha.codigo}.'
+    mensaje = (
+        f'Programaste a {asignacion.instructor.nombre} en la ficha {asignacion.ficha.codigo}.'
+        f'{_sufijo_alerta_exceso(alerta_exceso)}'
+    )
     if es_peticion_inline():
         return _responder_inline(
             params, mensaje, asignacion_id=asignacion.id,
@@ -353,13 +439,21 @@ def editar_asignacion(asignacion_id):
     antes = snapshot_asignacion(asignacion)
     inst_anterior = asignacion.instructor
     eq_anterior = inst_anterior.equipo if inst_anterior else None
+    r_ini_ant, r_fin_ant = asignacion.fecha_inicio, asignacion.fecha_fin
+    inst_nuevo_prev = db.session.get(Instructor, _entero(datos.get('instructor_id')) or 0)
+    f_ini_prev = pi.parsear_fecha(datos.get('fecha_inicio')) or r_ini_ant
+    f_fin_prev = (
+        f_ini_prev if datos.get('modo') == 'dia' else (pi.parsear_fecha(datos.get('fecha_fin')) or r_fin_ant)
+    )
+    r_ini_eval, r_fin_eval = min(r_ini_ant, f_ini_prev), max(r_fin_ant, f_fin_prev)
+    estados_previos = capturar_estados_horas((inst_anterior, inst_nuevo_prev), r_ini_eval, r_fin_eval)
     try:
         autorizar_datos(datos)
         pi.guardar_asignacion(datos, creado_por_id=current_user.id, asignacion=asignacion)
     except pi.ErrorProgramacion as error:
         return responder_error(params, error)
     cambio_inst = inst_anterior if (inst_anterior and inst_anterior.id != asignacion.instructor_id) else None
-    _registrar_y_notificar(
+    alerta_exceso = _registrar_y_notificar(
         'editar',
         _resumen_cambio('Editó la asignación de', asignacion.instructor, asignacion.ficha, asignacion),
         asignacion=asignacion,
@@ -370,8 +464,11 @@ def editar_asignacion(asignacion_id):
         antes=antes,
         despues=snapshot_asignacion(asignacion),
         motivo=fuente.get('motivo'),
+        rango_inicio=min(r_ini_eval, asignacion.fecha_inicio),
+        rango_fin=max(r_fin_eval, asignacion.fecha_fin),
+        estados_previos=estados_previos,
     )
-    mensaje = 'Guardaste los cambios de la asignación.'
+    mensaje = f'Guardaste los cambios de la asignación.{_sufijo_alerta_exceso(alerta_exceso)}'
     if es_peticion_inline():
         return _responder_inline(
             params, mensaje, asignacion_id=asignacion.id,
@@ -391,6 +488,8 @@ def eliminar_asignacion(asignacion_id):
     ficha = asignacion.ficha
     antes = snapshot_asignacion(asignacion)
     nombre = instructor.nombre
+    r_ini, r_fin = asignacion.fecha_inicio, asignacion.fecha_fin
+    estados_previos = capturar_estados_horas([instructor], r_ini, r_fin)
     pi.eliminar_asignacion(asignacion)
     _registrar_y_notificar(
         'eliminar',
@@ -400,6 +499,9 @@ def eliminar_asignacion(asignacion_id):
         instructor=instructor,
         antes=antes,
         motivo=fuente.get('motivo'),
+        rango_inicio=r_ini,
+        rango_fin=r_fin,
+        estados_previos=estados_previos,
     )
     mensaje = f'Quitaste la asignación de {nombre}.'
     if es_peticion_inline():
@@ -420,6 +522,8 @@ def liberar_tramo(asignacion_id):
     instructor = asignacion.instructor
     ficha = asignacion.ficha
     antes = snapshot_asignacion(asignacion)
+    r_ini, r_fin = asignacion.fecha_inicio, asignacion.fecha_fin
+    estados_previos = capturar_estados_horas([instructor], r_ini, r_fin)
     try:
         res = liberar_tramo_asignacion(
             asignacion,
@@ -442,6 +546,9 @@ def liberar_tramo(asignacion_id):
         antes=antes,
         despues=despues,
         motivo=fuente.get('motivo'),
+        rango_inicio=r_ini,
+        rango_fin=r_fin,
+        estados_previos=estados_previos,
     )
     mensaje = _MENSAJES_LIBERAR[res['accion']]
     if es_peticion_inline():
@@ -471,6 +578,8 @@ def reemplazar_instructor(asignacion_id):
     eq_anterior = inst_anterior.equipo if inst_anterior else None
     ficha = asignacion.ficha
     antes = snapshot_asignacion(asignacion)
+    r_ini, r_fin = asignacion.fecha_inicio, asignacion.fecha_fin
+    estados_previos = capturar_estados_horas((inst_anterior, nuevo), r_ini, r_fin)
     try:
         autorizar_par(nuevo, ficha)
         res = reemplazar_instructor_asignacion(
@@ -485,7 +594,7 @@ def reemplazar_instructor(asignacion_id):
         return responder_error(params, error)
     reemplazo = res['reemplazo']
     extras = [a.id for a in [reemplazo, *res.get('restantes', [])] if a.id != asignacion_id]
-    _registrar_y_notificar(
+    alerta_exceso = _registrar_y_notificar(
         'reemplazar',
         f'Reemplazó a {inst_anterior.nombre} por {reemplazo.instructor.nombre} en ficha {ficha.codigo} '
         f'({reemplazo.fecha_inicio:%d/%m/%Y} al {reemplazo.fecha_fin:%d/%m/%Y}).',
@@ -497,8 +606,11 @@ def reemplazar_instructor(asignacion_id):
         antes=antes,
         despues=snapshot_asignacion(reemplazo),
         motivo=fuente.get('motivo'),
+        rango_inicio=r_ini,
+        rango_fin=r_fin,
+        estados_previos=estados_previos,
     )
-    mensaje = f'Reemplazaste el instructor por {nombre_nuevo} en el tramo elegido.'
+    mensaje = f'Reemplazaste el instructor por {nombre_nuevo} en el tramo elegido.{_sufijo_alerta_exceso(alerta_exceso)}'
     if es_peticion_inline():
         return _responder_inline(
             params, mensaje, asignacion_id=reemplazo.id,

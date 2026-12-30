@@ -59,8 +59,15 @@ def listar():
     fichas_por_equipo: dict[int | None, list[Ficha]] = {}
     for ficha in fichas:
         fichas_por_equipo.setdefault(ficha.equipo_id, []).append(ficha)
+    from app.models.instructor import TIPOS_VINCULACION
+
+    sin_vinculacion_count = sum(
+        1 for i in instructores
+        if i.rol != 'coordinacion' and i.tipo_vinculacion not in TIPOS_VINCULACION
+    )
     return render_template('programacion/equipos.html', equipos=equipos, instructores=instructores,
                            sin_equipo=[i for i in instructores if not i.equipo_id],
+                           sin_vinculacion_count=sin_vinculacion_count,
                            equipos_sin_lider=[e for e in equipos if e.activo and not e.lider_id],
                            fichas=fichas, fichas_por_equipo=fichas_por_equipo,
                            fichas_sin_equipo=fichas_por_equipo.get(None, []))

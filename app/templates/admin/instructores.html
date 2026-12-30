@@ -21,11 +21,21 @@
                        placeholder="Buscar instructor por nombre o correo institucional..."
                        class="form-control">
             </div>
+            <div class="form-group">
+                <label for="filtro-vinculacion" class="sr-only">Vinculación</label>
+                <select id="filtro-vinculacion" name="vinculacion" class="form-control">
+                    <option value="">Todas las vinculaciones</option>
+                    <option value="sin_definir" {% if vinculacion_filtro == 'sin_definir' %}selected{% endif %}>Sin definir</option>
+                    {% for clave, etiqueta in tipos_vinculacion.items() %}
+                    <option value="{{ clave }}" {% if vinculacion_filtro == clave %}selected{% endif %}>{{ etiqueta }}</option>
+                    {% endfor %}
+                </select>
+            </div>
             <button type="submit" class="btn btn-primary">
                 <i data-lucide="search" class="icon-sm" aria-hidden="true"></i>
                 <span>Buscar</span>
             </button>
-            {% if q %}
+            {% if q or vinculacion_filtro %}
             <a href="{{ url_for('admin.listar_instructores') }}" class="btn btn-outline">
                 Limpiar filtro
             </a>
@@ -33,6 +43,18 @@
         </div>
     </form>
 </div>
+
+{% if sin_vinculacion_count|default(0) %}
+<div class="alert alert-info" role="status">
+    <i data-lucide="scale" class="icon-sm" aria-hidden="true"></i>
+    <span class="alert-content">
+        Hay <strong>{{ sin_vinculacion_count }}</strong> instructor{{ 'es' if sin_vinculacion_count != 1 }} activo{{ 's' if sin_vinculacion_count != 1 }} sin vinculación definida (planta o contratista OPS).
+        {% if vinculacion_filtro != 'sin_definir' %}
+        <a href="{{ url_for('admin.listar_instructores', vinculacion='sin_definir') }}">Ver sin definir</a>
+        {% endif %}
+    </span>
+</div>
+{% endif %}
 
 <!-- Tabla de instructores -->
 <div class="table-container">
@@ -44,6 +66,7 @@
                     <th scope="col">Instructor</th>
                     <th scope="col">Correo Institucional</th>
                     <th scope="col">Perfil</th>
+                    <th scope="col">Vinculación</th>
                     <th scope="col">Equipo</th>
                     <th scope="col">Última conexión</th>
                     <th scope="col">Estado</th>
@@ -65,6 +88,24 @@
                     </td>
                     <td>
                         <span class="badge badge-info">{{ roles.get(inst.rol, 'Instructor') }}</span>
+                    </td>
+                    <td>
+                        {% if inst.tipo_vinculacion %}
+                        <span class="badge badge-secondary">{{ inst.vinculacion_etiqueta }}</span>
+                        <br>
+                        <small class="text-muted">
+                            {% if inst.es_contratista %}
+                                {{ inst.horas_objetivo_efectivas|int }} h/mes
+                                {% if inst.contrato_inicio or inst.contrato_fin %}
+                                · {{ inst.contrato_inicio.strftime('%d/%m/%Y') if inst.contrato_inicio else '…' }} a {{ inst.contrato_fin.strftime('%d/%m/%Y') if inst.contrato_fin else '…' }}
+                                {% endif %}
+                            {% else %}
+                                {{ inst.horas_objetivo_efectivas|int }} h dir./sem.
+                            {% endif %}
+                        </small>
+                        {% else %}
+                        <span class="badge badge-warning">Sin definir</span>
+                        {% endif %}
                     </td>
                     <td>
                         {% if inst.equipo %}{{ inst.equipo.nombre }}{% else %}<span class="text-muted">Sin equipo</span>{% endif %}
@@ -95,6 +136,59 @@
                             <i data-lucide="user" class="icon-sm" aria-hidden="true"></i>
                             <span>Ver perfil</span>
                         </a>
+                        <details class="dropdown-restablecer">
+                            <summary class="btn btn-sm btn-outline">
+                                <i data-lucide="scale" class="icon-sm" aria-hidden="true"></i>
+                                <span>Vinculación</span>
+                            </summary>
+                            <div class="card form-card">
+                                <form method="POST" action="{{ url_for('admin.actualizar_vinculacion_instructor', instructor_id=inst.id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="vinculacion_filtro" value="{{ vinculacion_filtro or '' }}">
+                                    <div class="form-group">
+                                        <label for="tipo_vinc_{{ inst.id }}">Tipo de vinculación</label>
+                                        <select id="tipo_vinc_{{ inst.id }}" name="tipo_vinculacion" class="form-control">
+                                            <option value="">Sin definir</option>
+                                            {% for clave, etiqueta in tipos_vinculacion.items() %}
+                                            <option value="{{ clave }}" {% if inst.tipo_vinculacion == clave %}selected{% endif %}>{{ etiqueta }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="mod_horas_{{ inst.id }}">Modalidad contratista (OPS)</label>
+                                        <select id="mod_horas_{{ inst.id }}" name="modalidad_horas" class="form-control">
+                                            <option value="">Por defecto (160 h/mes)</option>
+                                            {% for h in modalidades_contratista %}
+                                            <option value="{{ h }}" {% if inst.es_contratista and inst.horas_objetivo == h %}selected{% endif %}>{{ h }} h/mes</option>
+                                            {% endfor %}
+                                            <option value="personalizada" {% if inst.es_contratista and inst.horas_objetivo and inst.horas_objetivo not in modalidades_contratista %}selected{% endif %}>Personalizada</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="horas_obj_{{ inst.id }}">Horas (personalizada o excepción planta)</label>
+                                        <input type="number" id="horas_obj_{{ inst.id }}" name="horas_objetivo" class="form-control"
+                                               min="1" max="300" step="0.5"
+                                               value="{{ inst.horas_objetivo if inst.horas_objetivo is not none else '' }}">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="c_ini_{{ inst.id }}">Inicio contrato OPS (opcional)</label>
+                                        <input type="date" id="c_ini_{{ inst.id }}" name="contrato_inicio" class="form-control"
+                                               value="{{ inst.contrato_inicio.isoformat() if inst.contrato_inicio else '' }}">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="c_fin_{{ inst.id }}">Fin contrato OPS (opcional)</label>
+                                        <input type="date" id="c_fin_{{ inst.id }}" name="contrato_fin" class="form-control"
+                                               value="{{ inst.contrato_fin.isoformat() if inst.contrato_fin else '' }}">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="obs_h_{{ inst.id }}">Observación (opcional)</label>
+                                        <input type="text" id="obs_h_{{ inst.id }}" name="observacion_horas" class="form-control"
+                                               maxlength="300" value="{{ inst.observacion_horas or '' }}">
+                                    </div>
+                                    <button type="submit" class="btn btn-primary btn-sm btn-full">Guardar vinculación</button>
+                                </form>
+                            </div>
+                        </details>
                         {% if current_user.es_admin and inst.activo %}
                         <details class="dropdown-restablecer">
                             <summary class="btn btn-sm btn-outline">
@@ -128,7 +222,7 @@
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="8" class="text-center">
+                    <td colspan="9" class="text-center">
                         <p class="text-muted">No se encontraron instructores registrados{% if q %} para el criterio "{{ q }}"{% endif %}.</p>
                     </td>
                 </tr>

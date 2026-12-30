@@ -47,6 +47,7 @@ def _clonar_tramo(
         fecha_fin=fecha_fin,
         dias_semana=asignacion.dias_semana,
         jornada=asignacion.jornada,
+        horas_sesion=asignacion.horas_sesion,
         observacion=asignacion.observacion,
         creado_por_id=creado_por_id if creado_por_id is not None else asignacion.creado_por_id,
     )

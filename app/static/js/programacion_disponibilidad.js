@@ -54,6 +54,28 @@
         return alerta;
     }
 
+    function mostrarAlertaHorasInline(form, alertaHoras) {
+        const doc = form && form.ownerDocument;
+        const el = (doc && doc.getElementById && doc.getElementById('prg-alerta-horas'))
+            || (typeof form.querySelector === 'function' && form.querySelector('[data-prg-alerta-horas]'))
+            || null;
+        if (!el) return null;
+        if (!alertaHoras || !alertaHoras.texto) {
+            el.hidden = true;
+            el.textContent = '';
+            if (el.classList) el.classList.remove('alert-error', 'alert-warning', 'alert-info', 'alert-success');
+            return el;
+        }
+        const claseNivel = alertaHoras.nivel === 'danger' ? 'alert-error' : 'alert-warning';
+        el.hidden = false;
+        el.textContent = alertaHoras.texto;
+        if (el.classList) {
+            el.classList.remove('alert-error', 'alert-warning', 'alert-info', 'alert-success');
+            el.classList.add(claseNivel);
+        }
+        return el;
+    }
+
     function actualizarBloqueApoyoTransversal(form, visible, marcadoOpcional) {
         const bloque = typeof form.querySelector === 'function' ? form.querySelector('[data-prg-apoyo-transversal]') : null;
         const check = campo(form, 'es_apoyo_transversal');
@@ -126,6 +148,7 @@
             competencia: compInput ? compInput.value : '',
         });
         mostrarAlertaInline(form, evaluacion.nivelAlerta, evaluacion.mensaje);
+        mostrarAlertaHorasInline(form, evaluacion.alertaHoras || null);
         actualizarBloqueApoyoTransversal(form, evaluacion.requiereApoyoTransversal);
         actualizarBloqueTraslapeFicha(form, evaluacion.requiereTraslapeFicha);
         actualizarBotonGuardar(form, evaluacion.bloquearGuardar);
@@ -143,6 +166,8 @@
         params.set('fecha_fin', fin);
         const jornada = valorRadio(form, 'jornada', '');
         if (jornada) params.set('jornada', jornada);
+        const horasSesion = campo(form, 'horas_sesion') ? String(campo(form, 'horas_sesion').value || '').trim() : '';
+        if (horasSesion) params.set('horas_sesion', horasSesion);
         const fichaId = campo(form, 'ficha_id') ? campo(form, 'ficha_id').value : '';
         if (fichaId) params.set('ficha_id', fichaId);
         const competencia = campo(form, 'competencia') ? campo(form, 'competencia').value : '';
@@ -339,7 +364,7 @@
     }
 
     const api = {
-        mostrarAlertaInline, actualizarBloqueApoyoTransversal, actualizarBloqueTraslapeFicha, actualizarBotonGuardar,
+        mostrarAlertaInline, mostrarAlertaHorasInline, actualizarBloqueApoyoTransversal, actualizarBloqueTraslapeFicha, actualizarBotonGuardar,
         actualizarOpcionesInstructores, aplicarDisponibilidad, cargarDisponibilidad,
         prepararCamposTramo, enviarFormularioResiliente, ejecutarAccionTramo,
     };

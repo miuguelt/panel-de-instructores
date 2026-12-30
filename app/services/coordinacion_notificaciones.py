@@ -279,3 +279,110 @@ def notificar_cambio_equipo(
         ):
             total += 1
     return total
+
+
+def capturar_estados_horas(
+    instructores: Iterable[Instructor | None],
+    rango_inicio: date,
+    rango_fin: date,
+) -> dict[tuple[int, str], str]:
+    """Registra el estado horario previo por (instructor, periodo) para detectar caídas."""
+    from app.models.instructor import VINCULACION_CONTRATISTA, VINCULACION_PLANTA
+    from app.services.programacion_consultas import asignaciones_en_rango
+    from app.services.programacion_horas import evaluar_balance_instructor, periodos_afectados_por_rango
+
+    estados: dict[tuple[int, str], str] = {}
+    clasificados = [
+        inst for inst in {i.id: i for i in instructores if i and i.activo}.values()
+        if inst.tipo_vinculacion in (VINCULACION_PLANTA, VINCULACION_CONTRATISTA)
+    ]
+    if not clasificados:
+        return estados
+    for inst in clasificados:
+        periodos = periodos_afectados_por_rango(inst, rango_inicio, rango_fin)
+        if not periodos:
+            continue
+        asigs = asignaciones_en_rango([inst.id], periodos[0][0], periodos[-1][1])
+        for p_ini, p_fin in periodos:
+            ev = evaluar_balance_instructor(inst, asigs, p_ini, p_fin)
+            estados[(inst.id, ev['periodo_clave'])] = ev['estado']
+    return estados
+
+
+def _debe_notificar_balance(
+    ev: dict,
+    *,
+    accion: str,
+    previo: str | None,
+) -> bool:
+    if not ev['tiene_alerta']:
+        return False
+    if ev['es_exceso']:
+        return True
+    if accion in ('editar', 'eliminar', 'liberar_tramo', 'reemplazar'):
+        return True
+    return previo == 'cumple'
+
+
+def notificar_desbalance_horas(
+    actor: Instructor,
+    instructores: Iterable[Instructor | None],
+    rango_inicio: date,
+    rango_fin: date,
+    *,
+    accion: str,
+    ficha: Ficha | None = None,
+    estados_previos: dict[tuple[int, str], str] | None = None,
+) -> int:
+    """Emite alertas in-app deduplicadas con norma legal a coordinación y líder del equipo."""
+    from app.models.instructor import VINCULACION_CONTRATISTA, VINCULACION_PLANTA
+    from app.services.programacion_consultas import asignaciones_en_rango
+    from app.services.programacion_horas import evaluar_balance_instructor, periodos_afectados_por_rango
+
+    clasificados = [
+        inst for inst in {i.id: i for i in instructores if i and i.activo}.values()
+        if inst.tipo_vinculacion in (VINCULACION_PLANTA, VINCULACION_CONTRATISTA)
+    ]
+    if not clasificados:
+        return 0
+    previos = estados_previos or {}
+    ficha_id = ficha.id if ficha else None
+    coordinadores = usuarios_coordinacion_activos(excluir_id=actor.id)
+    total = 0
+
+    for inst in clasificados:
+        periodos = periodos_afectados_por_rango(inst, rango_inicio, rango_fin)
+        if not periodos:
+            continue
+        asigs = asignaciones_en_rango([inst.id], periodos[0][0], periodos[-1][1])
+        lider = _lider_activo(inst.equipo)
+        for p_ini, p_fin in periodos:
+            ev = evaluar_balance_instructor(inst, asigs, p_ini, p_fin)
+            if not _debe_notificar_balance(ev, accion=accion, previo=previos.get((inst.id, ev['periodo_clave']))):
+                continue
+            url_destino = (
+                f"/programacion/?vista=semana&perspectiva=equipos&fecha={p_ini.isoformat()}"
+                if inst.es_planta else
+                f"/programacion/?vista=mes&perspectiva=general&fecha={p_ini.isoformat()}"
+            )
+            mensaje = (
+                f"Alerta de horas ({ev['etiqueta']}): {inst.nombre} ({ev['vinculacion_etiqueta']}) · "
+                f"{ev['periodo_texto']} — {ev['mensaje']} Norma: {ev['norma_corta']}."
+            )
+            enviados: set[int] = set()
+            for coord in coordinadores:
+                clave = f"prog-horas:{inst.id}:{ev['periodo_clave']}:{ev['estado']}:coord:{coord.id}"
+                if _notificar(
+                    coord.id, mensaje, 'programacion', clave, url_destino,
+                    ficha_id=ficha_id, enviados=enviados, excluir_id=actor.id,
+                ):
+                    total += 1
+            if lider:
+                clave = f"prog-horas:{inst.id}:{ev['periodo_clave']}:{ev['estado']}:lider:{lider.id}"
+                if _notificar(
+                    lider.id, mensaje, 'programacion', clave, url_destino,
+                    ficha_id=ficha_id, enviados=enviados, excluir_id=actor.id,
+                ):
+                    total += 1
+    return total
+

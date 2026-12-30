@@ -19,12 +19,14 @@ NIVEL_SIN_PROGRAMACION = 'sin_programacion'
 NIVEL_PARCIAL = 'parcial'
 NIVEL_COMPLETO = 'completo'
 NIVEL_SIN_DIAS_HABILES = 'sin_dias_habiles'
+NIVEL_EXCESO_HORAS = 'exceso_horas'
 
 ETIQUETAS_NIVEL = {
     NIVEL_SIN_PROGRAMACION: 'Sin programación',
     NIVEL_PARCIAL: 'Días libres',
     NIVEL_COMPLETO: 'Programado',
     NIVEL_SIN_DIAS_HABILES: 'Sin días hábiles',
+    NIVEL_EXCESO_HORAS: 'Pasado de horas',
 }
 
 TIPO_TECNICA = 'tecnica'
@@ -52,6 +54,26 @@ class _Rango:
         self.fecha_inicio = datos['fecha_inicio']
         self.fecha_fin = datos['fecha_fin']
         self.dias_semana = datos['dias_semana']
+        self.jornada = datos.get('jornada', 'manana')
+        self.horas_sesion = datos.get('horas_sesion')
+
+
+def parsear_horas_sesion(valor: Any) -> float | None:
+    """Valida horas opcionales por sesión en (0, 24]; vacío devuelve None (usa estándar)."""
+    if valor is None:
+        return None
+    if isinstance(valor, bool):
+        raise ErrorProgramacion('Indica un número válido de horas por sesión (entre 0,5 y 24).')
+    texto = str(valor).strip().replace(',', '.')
+    if not texto:
+        return None
+    try:
+        numero = float(texto)
+    except ValueError as exc:
+        raise ErrorProgramacion('Indica un número válido de horas por sesión (entre 0,5 y 24).') from exc
+    if numero <= 0 or numero > 24:
+        raise ErrorProgramacion('Las horas por sesión deben ser mayores que 0 y hasta 24.')
+    return round(numero, 2)
 
 
 def lunes_de(fecha: date) -> date:

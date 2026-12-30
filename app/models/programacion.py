@@ -14,6 +14,7 @@ MASCARA_LUNES_A_VIERNES = 0b011111
 MASCARA_MAXIMA = 0b111111
 
 JORNADAS = {'manana': 'Mañana', 'tarde': 'Tarde', 'noche': 'Noche'}
+HORAS_POR_JORNADA = {'manana': 6.0, 'tarde': 6.0, 'noche': 4.0}
 
 
 class AsignacionProgramacion(db.Model):
@@ -29,6 +30,7 @@ class AsignacionProgramacion(db.Model):
     fecha_fin = db.Column(db.Date, nullable=False, index=True)
     dias_semana = db.Column(db.Integer, nullable=False, default=MASCARA_LUNES_A_VIERNES)
     jornada = db.Column(db.String(10), nullable=False, default='manana')
+    horas_sesion = db.Column(db.Float, nullable=True)
     observacion = db.Column(db.String(300), nullable=True)
     creado_por_id = db.Column(db.Integer, db.ForeignKey('instructores.id'), nullable=True)
     creado_en = db.Column(db.DateTime, nullable=False, default=utc_now)
@@ -44,6 +46,10 @@ class AsignacionProgramacion(db.Model):
         db.CheckConstraint('fecha_fin >= fecha_inicio', name='ck_asignacion_fechas'),
         db.CheckConstraint('dias_semana > 0 AND dias_semana < 64', name='ck_asignacion_dias'),
         db.CheckConstraint("jornada IN ('manana', 'tarde', 'noche')", name='ck_asignacion_jornada'),
+        db.CheckConstraint(
+            'horas_sesion IS NULL OR (horas_sesion > 0 AND horas_sesion <= 24)',
+            name='ck_asignacion_horas_sesion',
+        ),
         db.Index('ix_asig_inst_jornada_fechas', 'instructor_id', 'jornada', 'fecha_inicio', 'fecha_fin'),
         db.Index('ix_asig_ficha_fechas', 'ficha_id', 'fecha_inicio', 'fecha_fin'),
     )
@@ -55,6 +61,13 @@ class AsignacionProgramacion(db.Model):
     @property
     def jornada_etiqueta(self) -> str:
         return JORNADAS.get(self.jornada, self.jornada)
+
+    @property
+    def horas_sesion_efectivas(self) -> float:
+        """Horas por sesión: valor puntual si existe o duración estándar de la jornada."""
+        if self.horas_sesion is not None and self.horas_sesion > 0:
+            return float(self.horas_sesion)
+        return float(HORAS_POR_JORNADA.get(self.jornada, 6.0))
 
     @property
     def dias_etiqueta(self) -> str:

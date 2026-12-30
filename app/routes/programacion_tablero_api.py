@@ -16,6 +16,7 @@ from app.routes.programacion_soporte import (
     responder_error,
 )
 from app.services import programacion_instructores as pi
+from app.services.coordinacion_notificaciones import capturar_estados_horas
 from app.services.permisos import puede_entrar_a_coordinacion, puede_programar
 from app.services.programacion_historial import snapshot_asignacion
 from app.services.programacion_tablero import construir_estado_tablero
@@ -74,6 +75,9 @@ def registrar_rutas_tablero(bp, registrar_y_notificar) -> None:
         antes_a = snapshot_asignacion(asig_a)
         antes_b = snapshot_asignacion(asig_b)
         inst_a, inst_b = asig_a.instructor, asig_b.instructor
+        r_ini = min(asig_a.fecha_inicio, asig_b.fecha_inicio)
+        r_fin = max(asig_a.fecha_fin, asig_b.fecha_fin)
+        estados_previos = capturar_estados_horas([inst_a, inst_b], r_ini, r_fin)
         try:
             autorizar_par(inst_b, asig_a.ficha)
             autorizar_par(inst_a, asig_b.ficha)
@@ -99,6 +103,9 @@ def registrar_rutas_tablero(bp, registrar_y_notificar) -> None:
             antes={'a': antes_a, 'b': antes_b},
             despues={'a': snapshot_asignacion(asig_a), 'b': snapshot_asignacion(asig_b)},
             motivo=datos.get('motivo'),
+            rango_inicio=r_ini,
+            rango_fin=r_fin,
+            estados_previos=estados_previos,
         )
         return jsonify(
             ok=True,
@@ -120,6 +127,12 @@ def registrar_rutas_tablero(bp, registrar_y_notificar) -> None:
         params = _params_payload(datos)
         inst_dest_id = _entero(datos.get('instructor_id')) or asignacion.instructor_id
         inst_dest = db.session.get(Instructor, inst_dest_id)
+        f_ini_prev = pi.parsear_fecha(datos.get('fecha_inicio'))
+        f_fin_prev = pi.parsear_fecha(datos.get('fecha_fin'))
+        estados_previos = (
+            capturar_estados_horas([inst_dest], f_ini_prev, f_fin_prev)
+            if inst_dest and f_ini_prev and f_fin_prev else {}
+        )
         try:
             autorizar_par(inst_dest, asignacion.ficha)
             copia = duplicar_asignacion(
@@ -147,6 +160,9 @@ def registrar_rutas_tablero(bp, registrar_y_notificar) -> None:
             instructor=copia.instructor,
             despues=snapshot_asignacion(copia),
             motivo=datos.get('motivo'),
+            rango_inicio=copia.fecha_inicio,
+            rango_fin=copia.fecha_fin,
+            estados_previos=estados_previos,
         )
         return jsonify(
             ok=True,
@@ -163,6 +179,13 @@ def registrar_rutas_tablero(bp, registrar_y_notificar) -> None:
             abort(403)
         datos = _leer_payload()
         params = _params_payload(datos)
+        inst_dest = db.session.get(Instructor, _entero(datos.get('instructor_id')) or 0)
+        f_ini_prev = pi.parsear_fecha(datos.get('fecha_inicio'))
+        f_fin_prev = f_ini_prev if datos.get('modo') == 'dia' else pi.parsear_fecha(datos.get('fecha_fin'))
+        estados_previos = (
+            capturar_estados_horas([inst_dest], f_ini_prev, f_fin_prev)
+            if inst_dest and f_ini_prev and f_fin_prev else {}
+        )
         try:
             autorizar_datos(datos)
             res = guardar_solo_dias_libres(datos, creado_por_id=current_user.id)
@@ -183,6 +206,9 @@ def registrar_rutas_tablero(bp, registrar_y_notificar) -> None:
                 instructor=asig.instructor,
                 despues=snapshot_asignacion(asig),
                 motivo=datos.get('motivo') or 'Solo días libres',
+                rango_inicio=asig.fecha_inicio,
+                rango_fin=asig.fecha_fin,
+                estados_previos=estados_previos,
             )
         omitidas = res['fechas_omitidas']
         mensaje = f'Programaste los días libres de {primera.instructor.nombre} en ficha {primera.ficha.codigo}.'

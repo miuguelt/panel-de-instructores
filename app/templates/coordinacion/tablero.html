@@ -28,6 +28,12 @@
         <span class="coord-kpi-etiqueta">Cambios sin revisar</span>
         <span class="coord-kpi-detalle">Movimientos recientes de líderes</span>
     </a>
+    <a class="coord-kpi-link{% if p.pasados_de_horas|default(0) %} coord-kpi-link--danger{% endif %}"
+       href="{{ url_for('programacion.calendario', vista='semana', perspectiva='general') }}">
+        <strong class="coord-kpi-valor tabular-nums">{{ p.pasados_de_horas|default(0) }}</strong>
+        <span class="coord-kpi-etiqueta">Pasados de horas</span>
+        <span class="coord-kpi-detalle">{{ p.bajos_de_horas|default(0) }} bajos de horas</span>
+    </a>
     <a class="coord-kpi-link{% if p.sin_programacion %} coord-kpi-link--danger{% endif %}"
        href="{{ url_for('programacion.calendario', vista='semana', perspectiva='equipos') }}">
         <strong class="coord-kpi-valor tabular-nums">{{ p.sin_programacion }}</strong>
@@ -52,6 +58,47 @@
         <span class="coord-kpi-etiqueta">Por certificar / cierre</span>
         <span class="coord-kpi-detalle">{{ cert.fichas_con_pendientes }} ficha{{ 's' if cert.fichas_con_pendientes != 1 }} con pendientes</span>
     </a>
+</section>
+
+{% if p.instructores_sin_vinculacion|default([]) %}
+<div class="alert alert-info coord-alerta-banner" role="status">
+    <i data-lucide="scale" class="icon-sm" aria-hidden="true"></i>
+    <span class="alert-content">
+        Hay <strong>{{ p.instructores_sin_vinculacion|length }}</strong> instructor{{ 'es' if p.instructores_sin_vinculacion|length != 1 }} sin vinculación definida (planta o contratista OPS). Clasifícalos para activar las alertas normativas de horas.
+        <a href="{{ url_for('admin.listar_instructores', vinculacion='sin_definir') }}">Clasificar vinculación</a>
+    </span>
+</div>
+{% endif %}
+
+<section class="card coord-horas-card" aria-labelledby="coord-horas-titulo">
+    <div class="coord-card-header">
+        <h2 id="coord-horas-titulo">Alertas de horas de instructores</h2>
+        <a href="{{ url_for('programacion.calendario', vista='semana', perspectiva='general') }}" class="btn btn-ghost btn-sm">Ir a programación</a>
+    </div>
+    {% if p.alertas_horas|default([]) %}
+    <ul class="coord-lista">
+        {% for f in p.alertas_horas %}
+        {% set bal = f.balance_horas %}
+        <li class="coord-lista-item coord-lista-item--horas">
+            <div class="coord-horas-fila">
+                <div class="coord-lista-copy">
+                    <span class="badge {% if bal.es_exceso %}badge-danger{% else %}badge-warning{% endif %}">{{ bal.etiqueta }}</span>
+                    <strong>{{ f.instructor.nombre }}</strong>
+                    {% if f.instructor.equipo %}<span class="text-muted">· {{ f.instructor.equipo.nombre }}</span>{% endif %}
+                    <span class="badge badge-secondary">{{ bal.vinculacion_etiqueta }}</span>
+                    <span class="coord-lista-meta">{{ bal.periodo_texto }} · {{ bal.mensaje }}</span>
+                    <span class="coord-lista-norma">{{ bal.norma_corta }}</span>
+                </div>
+                <a href="{{ url_for('programacion.calendario', vista='semana', perspectiva='equipos', fecha=bal.fecha_accion or tablero.semana_desde.isoformat(), equipo=f.instructor.equipo_id) }}" class="btn btn-outline btn-sm">Ver semana</a>
+            </div>
+            {% set balance = bal %}
+            {% include 'programacion/_sustento_normativo_horas.html' %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    {{ vacio('Sin desbalances de horas', 'Todos los instructores clasificados cumplen sus horas legales en el periodo actual.', icono='check-circle-2') }}
+    {% endif %}
 </section>
 
 <div class="coord-grid">

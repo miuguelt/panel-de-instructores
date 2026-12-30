@@ -60,6 +60,78 @@
     </div>
 </div>
 
+<!-- Vinculación y balance de horas -->
+<section class="card form-card" aria-labelledby="perfil-vinculacion-titulo">
+    <h2 id="perfil-vinculacion-titulo">Vinculación laboral y control horario</h2>
+    {% if balance_horas is defined and balance_horas %}
+    <p>
+        <span class="badge badge-secondary">{{ balance_horas.vinculacion_etiqueta }}</span>
+        <span class="badge {% if balance_horas.es_exceso %}badge-danger{% elif balance_horas.es_bajo %}badge-warning{% elif balance_horas.estado == 'cumple' %}badge-success{% else %}badge-info{% endif %}">{{ balance_horas.etiqueta }}</span>
+        <strong>{{ balance_horas.horas_programadas_texto }}</strong>
+        {% if balance_horas.tipo_vinculacion %}
+        <span class="text-muted">/ {{ balance_horas.horas_referencia_texto }} · {{ balance_horas.periodo_texto }}</span>
+        {% endif %}
+    </p>
+    <p class="text-muted">{{ balance_horas.mensaje }}</p>
+    {% if balance_horas.norma_corta %}
+    <p><small><strong>Norma aplicable:</strong> {{ balance_horas.norma_corta }}</small></p>
+    {% endif %}
+    {% set balance = balance_horas %}
+    {% include 'programacion/_sustento_normativo_horas.html' %}
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('admin.actualizar_vinculacion_instructor', instructor_id=instructor.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="volver" value="perfil">
+        <div class="form-row">
+            <div class="form-group">
+                <label for="perfil-tipo-vinculacion">Tipo de vinculación</label>
+                <select id="perfil-tipo-vinculacion" name="tipo_vinculacion" class="form-control">
+                    <option value="">Sin definir</option>
+                    {% for clave, etiqueta in tipos_vinculacion.items() %}
+                    <option value="{{ clave }}" {% if instructor.tipo_vinculacion == clave %}selected{% endif %}>{{ etiqueta }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="perfil-modalidad-horas">Modalidad contratista (OPS)</label>
+                <select id="perfil-modalidad-horas" name="modalidad_horas" class="form-control">
+                    <option value="">Por defecto (160 h/mes)</option>
+                    {% for h in modalidades_contratista %}
+                    <option value="{{ h }}" {% if instructor.es_contratista and instructor.horas_objetivo == h %}selected{% endif %}>{{ h }} h/mes</option>
+                    {% endfor %}
+                    <option value="personalizada" {% if instructor.es_contratista and instructor.horas_objetivo and instructor.horas_objetivo not in modalidades_contratista %}selected{% endif %}>Personalizada</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="perfil-horas-objetivo">Horas pactadas / excepción planta</label>
+                <input type="number" id="perfil-horas-objetivo" name="horas_objetivo" class="form-control"
+                       min="1" max="300" step="0.5"
+                       value="{{ instructor.horas_objetivo if instructor.horas_objetivo is not none else '' }}">
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label for="perfil-contrato-inicio">Inicio de contrato OPS (opcional)</label>
+                <input type="date" id="perfil-contrato-inicio" name="contrato_inicio" class="form-control"
+                       value="{{ instructor.contrato_inicio.isoformat() if instructor.contrato_inicio else '' }}">
+            </div>
+            <div class="form-group">
+                <label for="perfil-contrato-fin">Fin de contrato OPS (opcional)</label>
+                <input type="date" id="perfil-contrato-fin" name="contrato_fin" class="form-control"
+                       value="{{ instructor.contrato_fin.isoformat() if instructor.contrato_fin else '' }}">
+            </div>
+            <div class="form-group flex-grow">
+                <label for="perfil-observacion-horas">Observación de excepción / contrato</label>
+                <input type="text" id="perfil-observacion-horas" name="observacion_horas" class="form-control"
+                       maxlength="300" value="{{ instructor.observacion_horas or '' }}"
+                       placeholder="Ej.: dedicación a proyecto curricular (Res. 0642/2004, art. 3°)">
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Guardar vinculación</button>
+    </form>
+</section>
+
 <!-- Fichas cargadas por el usuario -->
 <div class="table-container">
     <h2>Fichas cargadas por {{ instructor.nombre }}</h2>

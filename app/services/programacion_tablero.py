@@ -135,6 +135,8 @@ def _serializar_asignacion(
         'es_lv_completo': asig.dias_semana == MASCARA_LUNES_A_VIERNES,
         'jornada': asig.jornada,
         'jornada_etiqueta': asig.jornada_etiqueta,
+        'horas_sesion': asig.horas_sesion,
+        'horas_sesion_efectivas': asig.horas_sesion_efectivas,
         'observacion': asig.observacion or '',
         'puede_editar': bool(puede_programar(inst, ficha, usuario)),
         'cambio_pendiente': asig.id in cambios_pendientes_ids,
@@ -153,8 +155,9 @@ def _serializar_asignacion(
 
 
 def _serializar_alertas(general: dict[str, Any]) -> list[dict[str, Any]]:
-    return [
-        {
+    salida = []
+    for item in general.get('alertas', ()):
+        entrada = {
             'tipo': item['tipo'],
             'prioridad': item['prioridad'],
             'titulo': item['titulo'],
@@ -167,36 +170,57 @@ def _serializar_alertas(general: dict[str, Any]) -> list[dict[str, Any]]:
             'inicio_iso': item['inicio_iso'],
             'fin_iso': item['fin_iso'],
         }
-        for item in general.get('alertas', ())
-    ]
+        if item['tipo'] == 'instructor':
+            bal = ((item.get('datos') or {}).get('balance_horas')) or {}
+            if bal.get('tiene_alerta'):
+                entrada['detalle'] = bal.get('mensaje') or item['detalle']
+                entrada.update({
+                    'vinculacion_etiqueta': bal.get('vinculacion_etiqueta'),
+                    'norma_corta': bal.get('norma_corta'),
+                    'explicacion_riesgo': bal.get('explicacion_riesgo'),
+                    'nota_vigencia': bal.get('nota_vigencia'),
+                    'sustento_normativo': list(bal.get('sustento_normativo') or ()),
+                    'es_exceso': bool(bal.get('es_exceso')),
+                })
+        salida.append(entrada)
+    return salida
 
 
 def _serializar_grupos_equipos(grupos: list[dict[str, Any]]) -> list[dict[str, Any]]:
     salida = []
     for g in grupos:
         eq = g['equipo']
+        instructores_out = []
+        for f in g['filas']:
+            bal = f.get('balance_horas') or {}
+            instructores_out.append({
+                'id': f['instructor'].id,
+                'nombre': f['instructor'].nombre,
+                'equipo_id': f['instructor'].equipo_id,
+                'equipo_nombre': f['instructor'].equipo.nombre if f['instructor'].equipo else None,
+                'externo': bool(f.get('externo', False)),
+                'porcentaje': f['porcentaje'],
+                'nivel': f['nivel'],
+                'etiqueta_nivel': f['etiqueta_nivel'],
+                'dias_laborables': f['dias_laborables'],
+                'dias_programados': f['dias_programados'],
+                'dias_libres': [d.isoformat() for d in f['dias_libres']],
+                'tipo_vinculacion': bal.get('tipo_vinculacion'),
+                'vinculacion_etiqueta': bal.get('vinculacion_etiqueta'),
+                'horas_programadas_texto': bal.get('horas_programadas_texto'),
+                'horas_referencia_texto': bal.get('horas_referencia_texto'),
+                'horas_etiqueta': bal.get('etiqueta'),
+                'horas_tono': bal.get('tono'),
+                'horas_tiene_alerta': bool(bal.get('tiene_alerta')),
+                'horas_norma_corta': bal.get('norma_corta'),
+            })
         salida.append({
             'equipo_id': eq.id if eq else None,
             'nombre': g['nombre'],
             'lider_nombre': eq.lider.nombre if (eq and eq.lider) else None,
             'porcentaje': g['porcentaje'],
             'alertas': g['alertas'],
-            'instructores': [
-                {
-                    'id': f['instructor'].id,
-                    'nombre': f['instructor'].nombre,
-                    'equipo_id': f['instructor'].equipo_id,
-                    'equipo_nombre': f['instructor'].equipo.nombre if f['instructor'].equipo else None,
-                    'externo': bool(f.get('externo', False)),
-                    'porcentaje': f['porcentaje'],
-                    'nivel': f['nivel'],
-                    'etiqueta_nivel': f['etiqueta_nivel'],
-                    'dias_laborables': f['dias_laborables'],
-                    'dias_programados': f['dias_programados'],
-                    'dias_libres': [d.isoformat() for d in f['dias_libres']],
-                }
-                for f in g['filas']
-            ],
+            'instructores': instructores_out,
             'semanas': [
                 {'clave': s['clave'], 'etiqueta': s['etiqueta'], 'porcentaje': s['porcentaje'], 'nivel': s['nivel']}
                 for s in g.get('semanas', ())
@@ -335,6 +359,11 @@ def construir_estado_tablero(usuario, params: dict[str, Any]) -> dict[str, Any]:
             'fichas_total': resumen['fichas_total'],
             'fichas_sin_cobertura': resumen['fichas_sin_cobertura'],
             'porcentaje_cobertura': resumen['porcentaje_cobertura'],
+            'pasados_de_horas': resumen.get('pasados_de_horas', 0),
+            'bajos_de_horas': resumen.get('bajos_de_horas', 0),
+            'cumplen_horas': resumen.get('cumplen_horas', 0),
+            'sin_vinculacion': resumen.get('sin_vinculacion', 0),
+            'alertas_horas_total': resumen.get('alertas_horas_total', 0),
         },
         'alertas': _serializar_alertas(general),
         'resumen_programas_semanas': [

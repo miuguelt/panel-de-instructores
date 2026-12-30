@@ -3,13 +3,27 @@
 import secrets
 import string
 
+from datetime import date, timedelta
+
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from sqlalchemy import or_
+
 from app import db
 from app.models.archivo_ficha import ETIQUETAS_TIPO, ArchivoFichaVersion
 from app.models.ficha import Ficha
 from app.models.ficha_instructor import FichaInstructor
-from app.models.instructor import ROLES, Instructor
+from app.models.instructor import (
+    MODALIDADES_CONTRATISTA_HORAS,
+    ROLES,
+    TIPOS_VINCULACION,
+    VINCULACION_CONTRATISTA,
+    VINCULACION_PLANTA,
+    Instructor,
+)
 from app.services.permisos import admin_required, coordinacion_required, puede_gestionar_ficha
+from app.services.programacion_base import lunes_de, parsear_fecha
+from app.services.programacion_consultas import asignaciones_en_rango
+from app.services.programacion_horas import evaluar_balance_instructor, rango_consulta_horas
 
 admin_bp = Blueprint('admin', __name__)
 
@@ -20,23 +34,145 @@ def generar_clave_temporal(longitud=8):
     return ''.join(secrets.choice(caracteres) for _ in range(longitud))
 
 
+def _parsear_horas_objetivo(valor: str, *, maximo: float, etiqueta: str) -> tuple[float | None, str | None]:
+    texto = (valor or '').strip().replace(',', '.')
+    if not texto:
+        return None, None
+    try:
+        numero = float(texto)
+    except ValueError:
+        return None, f'Indica un número válido para {etiqueta}.'
+    if numero <= 0 or numero > maximo:
+        return None, f'{etiqueta.capitalize()} debe ser mayor que 0 y hasta {int(maximo)}.'
+    return round(numero, 2), None
+
+
+def _resolver_vinculacion_contratista(form, permitir_ajuste_excepcional: bool) -> tuple[dict, list[str]]:
+    errores: list[str] = []
+    modalidad = (form.get('modalidad_horas') or '').strip()
+    horas_raw = (form.get('horas_objetivo') or '').strip()
+    if modalidad in {'160', '120', '80'}:
+        horas_objetivo = float(modalidad)
+    elif modalidad == 'personalizada' or horas_raw:
+        horas_objetivo, err_h = _parsear_horas_objetivo(horas_raw, maximo=300.0, etiqueta='las horas mensuales')
+        if err_h:
+            errores.append(err_h)
+        elif horas_objetivo is None:
+            errores.append('Indica las horas mensuales pactadas para la modalidad personalizada.')
+    else:
+        horas_objetivo = 160.0
+
+    inicio_raw = (form.get('contrato_inicio') or '').strip()
+    fin_raw = (form.get('contrato_fin') or '').strip()
+    c_inicio = parsear_fecha(inicio_raw) if inicio_raw else None
+    c_fin = parsear_fecha(fin_raw) if fin_raw else None
+    if inicio_raw and c_inicio is None:
+        errores.append('Indica una fecha válida de inicio de contrato.')
+    if fin_raw and c_fin is None:
+        errores.append('Indica una fecha válida de finalización de contrato.')
+    if c_inicio and c_fin and c_fin < c_inicio:
+        errores.append('La fecha de fin de contrato no puede ser anterior a la de inicio.')
+
+    obs = ' '.join((form.get('observacion_horas') or '').split())[:300] or None if permitir_ajuste_excepcional else None
+    return {
+        'tipo_vinculacion': VINCULACION_CONTRATISTA,
+        'horas_objetivo': horas_objetivo,
+        'contrato_inicio': c_inicio,
+        'contrato_fin': c_fin,
+        'observacion_horas': obs,
+    }, errores
+
+
+def validar_y_aplicar_vinculacion(
+    instructor: Instructor,
+    form,
+    *,
+    permitir_ajuste_excepcional: bool,
+) -> list[str]:
+    """Valida y actualiza vinculación, horas pactadas y vigencia de contrato en memoria."""
+    tipo = (form.get('tipo_vinculacion') or '').strip()
+    if not tipo:
+        instructor.tipo_vinculacion = None
+        instructor.horas_objetivo = None
+        instructor.contrato_inicio = None
+        instructor.contrato_fin = None
+        if permitir_ajuste_excepcional:
+            instructor.observacion_horas = None
+        return []
+    if tipo not in TIPOS_VINCULACION:
+        return ['Elige un tipo de vinculación válido: planta o contratista (OPS).']
+
+    if tipo == VINCULACION_PLANTA:
+        errores: list[str] = []
+        horas_obj = None
+        obs = None
+        if permitir_ajuste_excepcional:
+            horas_obj, err_h = _parsear_horas_objetivo(
+                form.get('horas_objetivo') or '',
+                maximo=60.0,
+                etiqueta='las horas semanales de excepción',
+            )
+            if err_h:
+                errores.append(err_h)
+            obs = ' '.join((form.get('observacion_horas') or '').split())[:300] or None
+        if not errores:
+            instructor.tipo_vinculacion = VINCULACION_PLANTA
+            instructor.horas_objetivo = horas_obj
+            instructor.contrato_inicio = None
+            instructor.contrato_fin = None
+            if permitir_ajuste_excepcional:
+                instructor.observacion_horas = obs
+        return errores
+
+    datos, errores = _resolver_vinculacion_contratista(form, permitir_ajuste_excepcional)
+    if not errores:
+        for campo, valor in datos.items():
+            if campo == 'observacion_horas' and not permitir_ajuste_excepcional:
+                continue
+            setattr(instructor, campo, valor)
+    return errores
+
+
 @admin_bp.route('/instructores', methods=['GET'], endpoint='instructores')
 @admin_bp.route('/instructores', methods=['GET'], endpoint='listar_instructores')
 @coordinacion_required
 def listar_instructores():
-    """Listado institucional de instructores y su estado de acceso."""
+    """Listado institucional de instructores, vinculación laboral y estado de acceso."""
     q = (request.args.get('q') or '').strip()
+    vinculacion_filtro = (request.args.get('vinculacion') or '').strip()
     consulta = Instructor.query
     if q:
         termino = f'%{q}%'
         consulta = consulta.filter(
             (Instructor.nombre.ilike(termino)) | (Instructor.correo.ilike(termino))
         )
+    if vinculacion_filtro == 'sin_definir':
+        consulta = consulta.filter(
+            or_(
+                Instructor.tipo_vinculacion.is_(None),
+                ~Instructor.tipo_vinculacion.in_(tuple(TIPOS_VINCULACION)),
+            )
+        )
+    elif vinculacion_filtro in TIPOS_VINCULACION:
+        consulta = consulta.filter(Instructor.tipo_vinculacion == vinculacion_filtro)
+
     instructores = consulta.order_by(Instructor.nombre.asc()).all()
+    sin_vinculacion_count = Instructor.query.filter(
+        Instructor.activo.is_(True),
+        Instructor.rol != 'coordinacion',
+        or_(
+            Instructor.tipo_vinculacion.is_(None),
+            ~Instructor.tipo_vinculacion.in_(tuple(TIPOS_VINCULACION)),
+        ),
+    ).count()
     return render_template(
         'admin/instructores.html',
         instructores=instructores,
         q=q,
+        vinculacion_filtro=vinculacion_filtro,
+        sin_vinculacion_count=sin_vinculacion_count,
+        tipos_vinculacion=TIPOS_VINCULACION,
+        modalidades_contratista=MODALIDADES_CONTRATISTA_HORAS,
         roles=ROLES,
     )
 
@@ -44,7 +180,7 @@ def listar_instructores():
 @admin_bp.route('/instructores/<int:instructor_id>', methods=['GET'])
 @coordinacion_required
 def perfil_instructor(instructor_id):
-    """Perfil detallado del usuario con su última conexión y las fichas que ha cargado."""
+    """Perfil detallado del usuario con su vinculación, balance horario y fichas cargadas."""
     instructor = db.session.get(Instructor, instructor_id)
     if not instructor:
         abort(404)
@@ -105,6 +241,12 @@ def perfil_instructor(instructor_id):
         if v.ficha and v.ficha_id not in fichas_por_id
     ]
 
+    lunes = lunes_de(date.today())
+    sabado = lunes + timedelta(days=5)
+    q_desde, q_hasta = rango_consulta_horas([instructor], lunes, sabado)
+    asigs = asignaciones_en_rango([instructor.id], q_desde, q_hasta)
+    balance_horas = evaluar_balance_instructor(instructor, asigs, lunes, sabado)
+
     return render_template(
         'admin/perfil_instructor.html',
         instructor=instructor,
@@ -113,7 +255,39 @@ def perfil_instructor(instructor_id):
         fichas_cargadas=fichas_cargadas,
         fichas_colaborador=fichas_colaborador,
         archivos_cargados=archivos_cargados,
+        balance_horas=balance_horas,
+        tipos_vinculacion=TIPOS_VINCULACION,
+        modalidades_contratista=MODALIDADES_CONTRATISTA_HORAS,
     )
+
+
+@admin_bp.route('/instructores/<int:instructor_id>/vinculacion', methods=['POST'])
+@coordinacion_required
+def actualizar_vinculacion_instructor(instructor_id):
+    """Actualiza vinculación (planta/contratista), horas pactadas y fechas de contrato."""
+    instructor = db.session.get(Instructor, instructor_id)
+    if not instructor:
+        abort(404)
+    errores = validar_y_aplicar_vinculacion(
+        instructor,
+        request.form,
+        permitir_ajuste_excepcional=True,
+    )
+    destino = (
+        url_for('admin.perfil_instructor', instructor_id=instructor.id)
+        if request.form.get('volver') == 'perfil'
+        else url_for('admin.listar_instructores', vinculacion=request.form.get('vinculacion_filtro') or None)
+    )
+    if errores:
+        for err in errores:
+            flash(err, 'error')
+        return redirect(destino)
+    db.session.commit()
+    flash(
+        f'Actualizaste la vinculación de {instructor.nombre}: {instructor.vinculacion_etiqueta}.',
+        'success',
+    )
+    return redirect(destino)
 
 
 @admin_bp.route('/instructores/<int:instructor_id>/restablecer-clave', methods=['POST'])

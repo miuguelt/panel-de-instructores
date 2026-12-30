@@ -42,6 +42,7 @@ def _datos_desde_asignacion(asig: AsignacionProgramacion, instructor_id: int, pe
         'fecha_fin': asig.fecha_fin,
         'dias_semana': asig.dias_semana,
         'jornada': asig.jornada,
+        'horas_sesion': asig.horas_sesion,
         'observacion': asig.observacion,
     }
 
@@ -118,6 +119,7 @@ def duplicar_asignacion(
         'fecha_fin': fecha_fin,
         'dias_semana': dias_semana if dias_semana not in (None, '', []) else asignacion.dias_semana,
         'jornada': jornada or asignacion.jornada,
+        'horas_sesion': asignacion.horas_sesion,
         'observacion': asignacion.observacion if observacion is None else observacion,
         'modo': 'semanas',
     }
@@ -170,6 +172,7 @@ def _recrear_desde_snapshot(snap: dict[str, Any], creado_por_id: int | None) -> 
         'fecha_fin': snap.get('fecha_fin'),
         'dias_semana': snap.get('dias_semana') or MASCARA_LUNES_A_VIERNES,
         'jornada': snap.get('jornada') or 'manana',
+        'horas_sesion': snap.get('horas_sesion'),
         'observacion': snap.get('observacion') or '',
         'modo': 'semanas',
     }

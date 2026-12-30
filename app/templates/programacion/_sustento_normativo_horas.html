@@ -1,0 +1,24 @@
+{#- Sustento normativo desplegable para alertas de horas de planta y contratistas (OPS).
+    Espera `balance` (dict retornado por app.services.programacion_horas). -#}
+{% if balance and balance.sustento_normativo %}
+<details class="fundamento-normativo prg-sustento-horas">
+    <summary>{{ titulo_sustento or 'Ver sustento normativo' }}</summary>
+    {% if balance.explicacion_riesgo %}
+    <p class="prg-sustento-riesgo">{{ balance.explicacion_riesgo }}</p>
+    {% endif %}
+    {% if balance.nota_vigencia %}
+    <p class="prg-sustento-nota text-muted">{{ balance.nota_vigencia }}</p>
+    {% endif %}
+    <ul class="fundamento-lista">
+        {% for norma in balance.sustento_normativo %}
+        <li class="fundamento-item">
+            <strong>{{ norma.titulo }}</strong>
+            <p class="devbrain-prose">{{ norma.cita }}</p>
+            {% if norma.url_oficial %}
+            <a href="{{ norma.url_oficial }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline">{{ norma.etiqueta_enlace }}</a>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+</details>
+{% endif %}

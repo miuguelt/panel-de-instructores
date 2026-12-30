@@ -54,9 +54,12 @@ def construir_tablero_coordinacion(usuario: Instructor, hoy: date | None = None)
         'semana_hasta': sem_hasta,
         'programacion': {
             **resumen_sem,
+            **pi.resumen_horas(filas_sem),
             'fichas_sin_cobertura': perspectiva_prog['fichas_sin_cobertura'],
             'fichas_total': perspectiva_prog['fichas_total'],
             'alertas_fichas': perspectiva_prog['alertas_fichas'][:6],
+            'alertas_horas': pi.alertas_horas(filas_sem),
+            'instructores_sin_vinculacion': pi.instructores_sin_vinculacion(filas_sem),
         },
         'cambios_pendientes': listar_cambios_programacion(usuario, solo_pendientes=True, limite=8),
         'total_cambios_pendientes': contar_cambios_pendientes(usuario),

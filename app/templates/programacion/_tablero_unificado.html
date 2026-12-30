@@ -34,6 +34,14 @@
                 <span class="prg-kpi-etiqueta">Con días libres</span>
                 <strong class="prg-kpi-valor" data-prg-kpi="con_dias_libres">{{ t_res.con_dias_libres|default(0) }}</strong>
             </div>
+            <div class="prg-kpi-pill{% if t_res.pasados_de_horas|default(0) %} is-danger{% endif %}">
+                <span class="prg-kpi-etiqueta">Pasados de horas</span>
+                <strong class="prg-kpi-valor" data-prg-kpi="pasados_de_horas">{{ t_res.pasados_de_horas|default(0) }}</strong>
+            </div>
+            <div class="prg-kpi-pill{% if t_res.bajos_de_horas|default(0) %} is-warning{% endif %}">
+                <span class="prg-kpi-etiqueta">Bajos de horas</span>
+                <strong class="prg-kpi-valor" data-prg-kpi="bajos_de_horas">{{ t_res.bajos_de_horas|default(0) }}</strong>
+            </div>
             <div class="prg-kpi-pill{% if t_res.fichas_sin_cobertura|default(0) %} is-warning{% endif %}">
                 <span class="prg-kpi-etiqueta">Fichas por cubrir</span>
                 <strong class="prg-kpi-valor" data-prg-kpi="fichas_sin_cobertura">{{ t_res.fichas_sin_cobertura|default(0) }}</strong>
@@ -54,16 +62,25 @@
                     <div id="prg-alertas-lista" class="prg-alertas-compactas">
                         {% if ti.alertas|default([]) %}
                             {% for al in ti.alertas %}
-                            <button type="button" class="prg-alerta-item"
-                                    data-prg-alerta-tipo="{{ al.tipo }}"
-                                    data-prg-alerta-instructor="{{ al.instructor_id or '' }}"
-                                    data-prg-alerta-ficha="{{ al.ficha_id or '' }}">
-                                <span class="badge {{ 'badge-danger' if al.prioridad == 0 else 'badge-warning' }}">{{ al.etiqueta_nivel }}</span>
-                                <span class="prg-alerta-cuerpo">
-                                    <strong>{{ al.titulo }}</strong>
-                                    <small>{{ al.detalle }}</small>
-                                </span>
-                            </button>
+                            <div class="prg-alerta-wrapper">
+                                <button type="button" class="prg-alerta-item"
+                                        data-prg-alerta-tipo="{{ al.tipo }}"
+                                        data-prg-alerta-instructor="{{ al.instructor_id or '' }}"
+                                        data-prg-alerta-ficha="{{ al.ficha_id or '' }}">
+                                    <span class="badge {{ 'badge-danger' if al.prioridad == 0 else 'badge-warning' }}">{{ al.etiqueta_nivel }}</span>
+                                    <span class="prg-alerta-cuerpo">
+                                        <strong>{{ al.titulo }}</strong>
+                                        <small>{{ al.detalle }}</small>
+                                        {% if al.norma_corta %}
+                                        <span class="prg-alerta-norma">{{ al.norma_corta }}</span>
+                                        {% endif %}
+                                    </span>
+                                </button>
+                                {% if al.sustento_normativo %}
+                                    {% set balance = al %}
+                                    {% include 'programacion/_sustento_normativo_horas.html' %}
+                                {% endif %}
+                            </div>
                             {% endfor %}
                         {% else %}
                             <p class="text-muted prg-texto-vacio">Todos los instructores y fichas están cubiertos en este periodo.</p>

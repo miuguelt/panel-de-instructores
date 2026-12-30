@@ -532,4 +532,97 @@ test('render, paneles, gestos y controlador interactivo cubren el 100% de funcio
     assert.ok(env.llamadas.length >= 1);
 });
 
+test('renderiza KPIs de horas, sustento normativo desplegable y exceso_horas en filas de instructores', () => {
+    const t = crearTableroFixture({
+        resumen: {
+            porcentaje_ocupacion: 80,
+            sin_programacion: 0,
+            con_dias_libres: 0,
+            fichas_sin_cobertura: 0,
+            pasados_de_horas: 1,
+            bajos_de_horas: 1,
+        },
+        alertas: [
+            {
+                tipo: 'instructor',
+                prioridad: 0,
+                titulo: 'Paula Planta',
+                etiqueta_nivel: 'Pasado de horas',
+                detalle: 'Tiene 35 h frente al tope de 32 h semanales.',
+                norma_corta: 'Res. SENA 0642/2004',
+                explicacion_riesgo: 'Supera la dedicación directa máxima semanal.',
+                nota_vigencia: 'Semana normal L–V.',
+                sustento_normativo: [
+                    {
+                        titulo: 'Resolución SENA 0642 de 2004',
+                        cita: 'Dedicación de 32 horas semanales en formación directa.',
+                        url_oficial: 'https://normograma.sena.edu.co/',
+                        etiqueta_enlace: 'Ver resolución',
+                    },
+                ],
+                instructor_id: 1,
+                ficha_id: null,
+            },
+        ],
+        equipos: [
+            {
+                equipo_id: 1,
+                nombre: 'Sistemas',
+                porcentaje: 80,
+                instructores: [
+                    {
+                        id: 1,
+                        nombre: 'Paula Planta',
+                        externo: false,
+                        dias_programados: 5,
+                        dias_laborables: 5,
+                        porcentaje: 100,
+                        nivel: 'exceso_horas',
+                        etiqueta_nivel: 'Pasado de horas',
+                        tipo_vinculacion: 'planta',
+                        vinculacion_etiqueta: 'Funcionario de planta',
+                        horas_programadas_texto: '35 h',
+                        horas_referencia_texto: '32 h',
+                    },
+                ],
+            },
+        ],
+    });
+    const env = crearEntorno(t);
+    const pillPasados = new ElMock('DIV', env.doc, { className: 'prg-kpi-pill' });
+    const kpiPasados = new ElMock('STRONG', env.doc);
+    pillPasados.appendChild(kpiPasados);
+    const pillBajos = new ElMock('DIV', env.doc, { className: 'prg-kpi-pill' });
+    const kpiBajos = new ElMock('STRONG', env.doc);
+    pillBajos.appendChild(kpiBajos);
+
+    Render.renderizarResumenYAlertas({
+        doc: env.doc,
+        kpis: { pasados_de_horas: kpiPasados, bajos_de_horas: kpiBajos },
+        alertasConteo: env.ids['prg-alertas-conteo'],
+        alertasLista: env.ids['prg-alertas-lista'],
+        resumenProgramas: env.ids['prg-resumen-programas'],
+    }, t);
+
+    assert.equal(kpiPasados.textContent, '1');
+    assert.equal(kpiBajos.textContent, '1');
+    assert.equal(pillPasados.classList.contains('is-danger'), true);
+    assert.equal(pillBajos.classList.contains('is-warning'), true);
+    const detalles = env.ids['prg-alertas-lista'].querySelector('details');
+    assert.ok(detalles);
+    assert.equal(detalles.querySelector('summary').textContent, 'Ver sustento normativo');
+    const enlace = detalles.querySelector('a');
+    assert.equal(enlace.href, 'https://normograma.sena.edu.co/');
+    assert.equal(enlace.target, '_blank');
+    assert.equal(enlace.rel, 'noopener noreferrer');
+
+    Render.renderizarTablero(env.ids['prg-tablero-contenido'], t, { soloHuecos: true });
+    const sub = env.ids['prg-tablero-contenido'].querySelector('.prg-gantt-fila-sub');
+    assert.equal(sub.textContent, 'Funcionario de planta · 35 h / 32 h');
+    const badge = env.ids['prg-tablero-contenido'].querySelector('.badge-danger');
+    assert.ok(badge);
+    assert.equal(badge.textContent, 'Pasado de horas');
+});
+
+
 

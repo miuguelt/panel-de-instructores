@@ -20,6 +20,7 @@ from app.services.programacion_base import (
     normalizar_mascara_dias,
     parsear_booleano,
     parsear_fecha,
+    parsear_horas_sesion,
 )
 from app.services.programacion_choques import (
     _asignaciones_solapadas_ficha,
@@ -31,6 +32,7 @@ from app.services.programacion_choques import (
     mensaje_choque_ficha,
 )
 from app.services.programacion_consultas import asignaciones_en_rango, instructores_visibles
+from app.services.programacion_horas import proyectar_cambio_horas, rango_consulta_horas
 
 
 def _resolver_entero_opcional(valor: Any) -> int | None:
@@ -102,11 +104,12 @@ def _evaluar_instructor(
     existentes_ficha: list[AsignacionProgramacion],
     equipos_propios: set[int] | None,
     excluir_int: int | None,
+    horas_sesion: float | None = None,
 ) -> dict[str, Any]:
     choques = choques_desde_existentes(existentes, f_ini, f_fin, fechas_set, jornada)
     datos_inst = {
         'instructor_id': inst.id, 'fecha_inicio': f_ini, 'fecha_fin': f_fin,
-        'dias_semana': mascara, 'jornada': jornada,
+        'dias_semana': mascara, 'jornada': jornada, 'horas_sesion': horas_sesion,
     }
     detalle = detalle_choques(datos_inst, choques, excluir_id=excluir_int, existentes=existentes)
     choques_ficha_inst = (
@@ -138,6 +141,11 @@ def _evaluar_instructor(
         )
     estado = 'bloqueado' if motivos else 'disponible'
     msg_ficha = mensaje_choque_ficha(choques_ficha_inst) if choques_ficha_inst else None
+    propuesta = _Rango({
+        'fecha_inicio': f_ini, 'fecha_fin': f_fin, 'dias_semana': mascara,
+        'jornada': jornada, 'horas_sesion': horas_sesion,
+    })
+    alerta_horas = proyectar_cambio_horas(inst, existentes, propuesta, excluir_id=excluir_int)
     return {
         'instructor_id': inst.id,
         'nombre': inst.nombre,
@@ -161,6 +169,7 @@ def _evaluar_instructor(
         'requiere_confirmacion_traslape': bool(choques_ficha_inst and not permitir_traslape),
         'choques_ficha': detalle_ficha['choques'] if detalle_ficha else [],
         'mensaje_choque_ficha': msg_ficha,
+        'alerta_horas': alerta_horas,
     }
 
 
@@ -175,11 +184,13 @@ def disponibilidad_en_rango(
     es_apoyo_transversal: Any = False,
     excluir_id: Any = None,
     permitir_traslape_ficha: Any = False,
+    horas_sesion: Any = None,
 ) -> dict[str, Any]:
-    """Devuelve disponibilidad inmediata y conflictos por cada instructor visible en el rango."""
+    """Devuelve disponibilidad inmediata, conflictos y proyección horaria por instructor visible."""
     f_ini, f_fin, mascara, fechas_solicitadas, ficha, comp_limpia, excluir_int = _validar_parametros_disponibilidad(
         fecha_inicio, fecha_fin, dias_semana, jornada, ficha_id, competencia, excluir_id,
     )
+    horas_val = parsear_horas_sesion(horas_sesion)
     apoyo = parsear_booleano(es_apoyo_transversal)
     permitir_traslape = parsear_booleano(permitir_traslape_ficha)
     comp_transversal = es_transversal(ficha.id, comp_limpia) if (ficha and comp_limpia) else False
@@ -202,7 +213,12 @@ def disponibilidad_en_rango(
         )
 
     por_instructor: dict[int, list[AsignacionProgramacion]] = {i.id: [] for i in visibles}
-    for asig in asignaciones_en_rango(por_instructor, f_ini, f_fin):
+    q_desde, q_hasta = rango_consulta_horas(visibles, f_ini, f_fin)
+    # También cubrimos el mes de f_fin cuando un contratista cruza cambio de mes.
+    from calendar import monthrange
+    fin_mes_fin = f_fin.replace(day=monthrange(f_fin.year, f_fin.month)[1])
+    q_hasta = max(q_hasta, fin_mes_fin)
+    for asig in asignaciones_en_rango(por_instructor, q_desde, q_hasta):
         if excluir_int is None or asig.id != excluir_int:
             por_instructor[asig.instructor_id].append(asig)
 
@@ -226,6 +242,7 @@ def disponibilidad_en_rango(
             inst, ficha, comp_limpia, comp_transversal, apoyo, permitir_traslape, jornada,
             f_ini, f_fin, mascara, fechas_set, por_instructor[inst.id], existentes_ficha,
             equipos_propios, excluir_int,
+            horas_sesion=horas_val,
         )
         for inst in visibles
     ]
@@ -234,6 +251,7 @@ def disponibilidad_en_rango(
         'fecha_fin': f_fin.isoformat(),
         'dias_semana': dias_desde_mascara(mascara),
         'jornada': jornada,
+        'horas_sesion': horas_val,
         'ficha_id': ficha.id if ficha else None,
         'competencia': comp_limpia,
         'es_apoyo_transversal': apoyo,

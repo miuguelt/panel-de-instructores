@@ -9,7 +9,8 @@
     {% endif %}
     {% for a in asignaciones %}
     {% set comp_texto = a.etiqueta_competencia if a.etiqueta_competencia is defined else (a.competencia or ('Apoyo transversal' if a.es_apoyo_transversal else 'Formación en ficha')) %}
-    {% set texto = 'Ficha ' ~ (a.ficha.codigo if a.ficha else '') ~ ' · ' ~ comp_texto ~ ' · ' ~ a.jornada_etiqueta ~ ' · ' ~ a.dias_etiqueta ~ (' · ' ~ a.observacion if a.observacion else '') %}
+    {% set horas_texto = ('%.2f'|format(a.horas_sesion_efectivas)).rstrip('0').rstrip('.').replace('.', ',') ~ ' h/sesión' %}
+    {% set texto = 'Ficha ' ~ (a.ficha.codigo if a.ficha else '') ~ ' · ' ~ comp_texto ~ ' · ' ~ a.jornada_etiqueta ~ ' (' ~ horas_texto ~ ') · ' ~ a.dias_etiqueta ~ (' · ' ~ a.observacion if a.observacion else '') %}
     {% set puede_editar = puede_programar is not none and puede_programar(a.instructor, a.ficha) %}
     {% set cambio_lider = a.id in (cambios_pendientes_ids if cambios_pendientes_ids is defined and cambios_pendientes_ids else ()) %}
     {% if puede_editar %}
@@ -24,7 +25,9 @@
             data-instructor="{{ a.instructor_id }}" data-ficha="{{ a.ficha_id }}" data-competencia="{{ a.competencia or '' }}"
             data-apoyo-transversal="{{ '1' if a.es_apoyo_transversal else '0' }}"
             data-inicio="{{ a.fecha_inicio.isoformat() }}" data-fin="{{ a.fecha_fin.isoformat() }}"
-            data-dias="{{ a.dias_semana }}" data-jornada="{{ a.jornada }}" data-observacion="{{ a.observacion or '' }}">
+            data-dias="{{ a.dias_semana }}" data-jornada="{{ a.jornada }}"
+            data-horas-sesion="{{ a.horas_sesion if a.horas_sesion is not none else '' }}"
+            data-observacion="{{ a.observacion or '' }}">
     {% else %}
     <span class="prg-chip prg-chip--{{ a.jornada }}{% if compacta %} prg-chip--compacto{% endif %}{% if a.es_apoyo_transversal %} prg-chip--transversal{% endif %}{% if cambio_lider %} prg-chip--cambio-lider{% endif %}" title="{{ texto }}">
     {% endif %}

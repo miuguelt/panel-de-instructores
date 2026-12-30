@@ -117,6 +117,17 @@
     color: var(--text-main);
 }
 
+.prg-alerta-wrapper {
+    display: grid;
+    gap: 0.35rem;
+    min-inline-size: 0;
+}
+
+.prg-alerta-wrapper .prg-sustento-horas {
+    margin-block-start: 0;
+    padding-inline-start: 0.35rem;
+}
+
 .prg-resumen-prog-fila {
     display: flex;
     align-items: center;

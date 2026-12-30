@@ -48,6 +48,8 @@ def snapshot_asignacion(asignacion: AsignacionProgramacion | None) -> dict[str, 
         'dias_etiqueta': asignacion.dias_etiqueta,
         'jornada': asignacion.jornada,
         'jornada_etiqueta': asignacion.jornada_etiqueta,
+        'horas_sesion': asignacion.horas_sesion,
+        'horas_sesion_efectivas': asignacion.horas_sesion_efectivas,
         'observacion': asignacion.observacion,
     }
 

@@ -18,6 +18,7 @@ from app.services.programacion_base import (
     ETIQUETAS_NIVEL,
     MAX_DIAS_ASIGNACION,
     NIVEL_COMPLETO,
+    NIVEL_EXCESO_HORAS,
     NIVEL_PARCIAL,
     NIVEL_SIN_DIAS_HABILES,
     NIVEL_SIN_PROGRAMACION,
@@ -37,6 +38,7 @@ from app.services.programacion_base import (
     normalizar_mascara_dias,
     parsear_booleano,
     parsear_fecha,
+    parsear_horas_sesion,
     tipo_de_competencia,
     validar_cruce_de_equipo,
 )
@@ -45,17 +47,20 @@ from app.services.programacion_consultas import (
     _con_externos,
     agrupar_por_equipo,
     alertas,
+    alertas_horas,
     asignaciones_en_rango,
     asignaciones_fuera_de_equipo,
     competencias_de_ficha,
     contar_alertas_semana,
     dias_del_rango,
     instructores_del_equipo,
+    instructores_sin_vinculacion,
     instructores_visibles,
     nivel_ocupacion,
     ocupacion,
     porcentaje,
     resumen,
+    resumen_horas,
 )
 from app.services.programacion_choques import (
     detalle_choques,
@@ -83,6 +88,7 @@ def validar_datos(datos: dict[str, Any]) -> dict[str, Any]:
     modo = datos.get('modo') or 'semanas'
     fecha_fin = fecha_inicio if modo == 'dia' else parsear_fecha(datos.get('fecha_fin'))
     jornada = datos.get('jornada') or ''
+    horas_sesion = parsear_horas_sesion(datos.get('horas_sesion'))
     observacion = ' '.join(str(datos.get('observacion') or '').split())[:300] or None
 
     instructor = db.session.get(Instructor, instructor_id) if instructor_id else None
@@ -126,6 +132,7 @@ def validar_datos(datos: dict[str, Any]) -> dict[str, Any]:
         'fecha_fin': fecha_fin,
         'dias_semana': dias_semana,
         'jornada': jornada,
+        'horas_sesion': horas_sesion,
         'observacion': observacion,
     }
 

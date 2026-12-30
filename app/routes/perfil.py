@@ -8,6 +8,8 @@ from flask_login import current_user
 from app import db
 from app.domain.catalogo_formacion import normalizar
 from app.models.catalogo_formacion import Carrera
+from app.models.instructor import MODALIDADES_CONTRATISTA_HORAS, TIPOS_VINCULACION
+from app.routes.admin import validar_y_aplicar_vinculacion
 from app.services.catalogo_formacion import asegurar_catalogo
 
 OPCION_OTRA = 'Otra'
@@ -45,6 +47,12 @@ def registrar_rutas_perfil(bp):
             return redirect(destino_inicio_usuario(current_user))
         asegurar_catalogo()
         carreras = [c.nombre for c in Carrera.query.order_by(Carrera.nombre).all()]
+        opciones_ctx = {
+            'carreras': carreras,
+            'opcion_otra': OPCION_OTRA,
+            'tipos_vinculacion': TIPOS_VINCULACION,
+            'modalidades_contratista': MODALIDADES_CONTRATISTA_HORAS,
+        }
         if request.method == 'POST':
             nombre = (request.form.get('nombre') or '').strip()
             carrera = (request.form.get('carrera') or '').strip()
@@ -56,12 +64,21 @@ def registrar_rutas_perfil(bp):
                 errores.append('Escribe tu nombre completo (máximo 150 caracteres).')
             if not carrera or len(carrera) > 150:
                 errores.append('Indica tu carrera o profesión (máximo 150 caracteres).')
+            usuario = current_user._get_current_object()
+            if (request.form.get('tipo_vinculacion') or '').strip():
+                errores.extend(
+                    validar_y_aplicar_vinculacion(
+                        usuario,
+                        request.form,
+                        permitir_ajuste_excepcional=False,
+                    )
+                )
             if errores:
+                db.session.rollback()
                 for error in errores:
                     flash(error, 'error')
-                return render_template('completar_perfil.html', carreras=carreras, opcion_otra=OPCION_OTRA,
+                return render_template('completar_perfil.html', **opciones_ctx,
                                        nombre=nombre, carrera=carrera), 400
-            usuario = current_user._get_current_object()
             usuario.nombre = nombre
             equipo = asignar_carrera(usuario, carrera)
             usuario.perfil_completo = True
@@ -74,5 +91,5 @@ def registrar_rutas_perfil(bp):
             from app.services.permisos import destino_inicio_usuario
 
             return redirect(destino_inicio_usuario(usuario))
-        return render_template('completar_perfil.html', carreras=carreras, opcion_otra=OPCION_OTRA,
+        return render_template('completar_perfil.html', **opciones_ctx,
                                nombre=current_user.nombre, carrera='')

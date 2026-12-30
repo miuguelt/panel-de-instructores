@@ -63,10 +63,20 @@
             </thead>
             <tbody>
                 {% for f in g.filas %}
+                {% set bal = f.balance_horas if f.balance_horas is defined else none %}
                 <tr class="prg-fila prg-fila--{{ f.nivel }}">
                     <th scope="row" class="prg-col-instructor">
                         <span class="prg-nombre">{{ f.instructor.nombre }}</span>
                         {% if f.externo %}<span class="badge badge-secondary">De otro equipo</span>{% endif %}
+                        {% if bal and bal.tipo_vinculacion %}
+                        <span class="prg-inst-meta">
+                            <span class="badge badge-secondary prg-badge-vinc">{{ bal.vinculacion_etiqueta }}</span>
+                        </span>
+                        {% elif not solo_lectura and current_user.es_coordinacion %}
+                        <span class="prg-inst-meta">
+                            <a href="{{ url_for('admin.perfil_instructor', instructor_id=f.instructor.id) }}" class="prg-enlace-definir">Sin definir vinculación</a>
+                        </span>
+                        {% endif %}
                     </th>
                     {% if compacta and semanas %}
                         {% for s in semanas %}
@@ -77,6 +87,18 @@
                     {% endif %}
                     <td class="prg-col-ocupacion">
                         {{ barra(f.porcentaje, f.dias_programados ~ ' de ' ~ f.dias_laborables ~ ' días', estado=niveles[f.nivel] if f.nivel != 'sin_dias_habiles' else None) }}
+                        {% if bal and bal.tipo_vinculacion %}
+                        <div class="prg-horas-celda">
+                            <span class="prg-horas-resumen">
+                                <strong>{{ bal.horas_programadas_texto }}</strong>
+                                <span class="text-muted">/ {{ bal.horas_referencia_texto }}{% if bal.tipo_vinculacion == 'contratista' %} mes{% else %} sem.{% endif %}</span>
+                            </span>
+                            {{ semaforo(bal.tono, bal.etiqueta) }}
+                            {% if bal.tiene_alerta and bal.norma_corta %}
+                            <small class="prg-horas-norma">{{ bal.norma_corta }}</small>
+                            {% endif %}
+                        </div>
+                        {% endif %}
                     </td>
                 </tr>
                 {% endfor %}

@@ -18,7 +18,7 @@
 {% set jornada_actual = params.jornada if params.jornada is defined else none %}
 {% set semanas = semanas|default([]) %}
 {% set programas_filtro = programas_filtro|default([]) %}
-{% set niveles = {'sin_programacion': 'danger', 'parcial': 'warning', 'completo': 'success', 'sin_dias_habiles': 'neutral'} %}
+{% set niveles = {'exceso_horas': 'danger', 'sin_programacion': 'danger', 'parcial': 'warning', 'completo': 'success', 'sin_dias_habiles': 'neutral'} %}
 
 {% if solo_lectura %}
 {{ page_header('Equipo ' ~ equipo_vista.nombre, subtitulo='Qué le toca a cada compañero, quién viene de otro equipo a orientar transversales y quién falta por programar.', icono='users') }}
@@ -50,6 +50,16 @@
     <span class="alert-content">
         Hay <strong>{{ total_cambios_pendientes }}</strong> cambio{{ 's' if total_cambios_pendientes != 1 }} reciente{{ 's' if total_cambios_pendientes != 1 }} realizado{{ 's' if total_cambios_pendientes != 1 }} por líderes sin revisar.
         <a href="{{ url_for('programacion.cambios_recientes', solo_pendientes='1') }}">Revisar cambios</a>
+    </span>
+</div>
+{% endif %}
+
+{% if not solo_lectura and current_user.es_coordinacion and instructores_sin_vinculacion|default([]) %}
+<div class="alert alert-info prg-alerta-banner" role="status">
+    <i data-lucide="scale" class="icon-sm" aria-hidden="true"></i>
+    <span class="alert-content">
+        Hay <strong>{{ instructores_sin_vinculacion|length }}</strong> instructor{{ 'es' if instructores_sin_vinculacion|length != 1 }} sin vinculación definida (planta o contratista OPS). Define su vinculación para activar las alertas normativas de horas.
+        <a href="{{ url_for('admin.listar_instructores', vinculacion='sin_definir') }}">Clasificar vinculación</a>
     </span>
 </div>
 {% endif %}
@@ -87,21 +97,32 @@
     {% if alertas %}
     <ul class="prg-alertas-lista">
         {% for f in alertas %}
-        <li class="prg-alerta">
-            {{ semaforo(niveles[f.nivel], f.etiqueta_nivel) }}
-            <span class="prg-alerta-texto">
-                <strong>{{ f.instructor.nombre }}</strong>
-                {% if f.instructor.equipo %}<span class="text-muted">· {{ f.instructor.equipo.nombre }}</span>{% endif %}
-                <span class="prg-alerta-detalle">
-                    {% if f.nivel == 'sin_programacion' %}No tiene asignaciones en {{ f.dias_laborables }} días hábiles.
-                    {% else %}{{ f.dias_libres|length }} de {{ f.dias_laborables }} días hábiles libres{% if not compacta %}: {% for d in f.dias_libres %}{{ dias_semana[d.weekday()][2]|lower }} {{ d.day }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}.{% endif %}
+        {% set bal = f.balance_horas if f.balance_horas is defined else none %}
+        <li class="prg-alerta prg-alerta--con-sustento">
+            <div class="prg-alerta-fila">
+                {{ semaforo(niveles.get(f.nivel, 'neutral'), f.etiqueta_nivel) }}
+                <span class="prg-alerta-texto">
+                    <strong>{{ f.instructor.nombre }}</strong>
+                    {% if f.instructor.equipo %}<span class="text-muted">· {{ f.instructor.equipo.nombre }}</span>{% endif %}
+                    <span class="prg-alerta-detalle">
+                        {% if bal and bal.tiene_alerta %}{{ bal.mensaje }}
+                        {% elif f.nivel == 'sin_programacion' %}No tiene asignaciones en {{ f.dias_laborables }} días hábiles.
+                        {% else %}{{ f.dias_libres|length }} de {{ f.dias_laborables }} días hábiles libres{% if not compacta and f.dias_libres %}: {% for d in f.dias_libres %}{{ dias_semana[d.weekday()][2]|lower }} {{ d.day }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}.{% endif %}
+                    </span>
+                    {% if bal and bal.tiene_alerta and bal.norma_corta %}
+                    <span class="prg-alerta-norma">{{ bal.norma_corta }}</span>
+                    {% endif %}
                 </span>
-            </span>
+            </div>
+            {% if bal and bal.tiene_alerta %}
+                {% set balance = bal %}
+                {% include 'programacion/_sustento_normativo_horas.html' %}
+            {% endif %}
         </li>
         {% endfor %}
     </ul>
     {% else %}
-    {{ vacio('Todos tienen programación', 'Cada instructor tiene asignación en todos los días hábiles de este periodo.', icono='check-circle-2') }}
+    {{ vacio('Todos tienen programación', 'Cada instructor cumple sus horas o tiene asignación en los días hábiles de este periodo.', icono='check-circle-2') }}
     {% endif %}
 </section>
 {% endif %}

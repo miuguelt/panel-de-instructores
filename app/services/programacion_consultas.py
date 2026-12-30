@@ -10,12 +10,13 @@ from sqlalchemy.orm import joinedload
 
 from app import db
 from app.models.ficha import Ficha
-from app.models.instructor import Instructor
+from app.models.instructor import VINCULACION_CONTRATISTA, VINCULACION_PLANTA, Instructor
 from app.models.programacion import DIAS_SEMANA, JORNADAS, AsignacionProgramacion
 from app.services.festivos import nombre_festivo_colombia
 from app.services.programacion_base import (
     ETIQUETAS_NIVEL,
     NIVEL_COMPLETO,
+    NIVEL_EXCESO_HORAS,
     NIVEL_PARCIAL,
     NIVEL_SIN_DIAS_HABILES,
     NIVEL_SIN_PROGRAMACION,
@@ -24,6 +25,13 @@ from app.services.programacion_base import (
     es_transversal,
     fechas_de_asignacion,
     lunes_de,
+)
+from app.services.programacion_horas import (
+    ESTADO_HORAS_CUMPLE,
+    ESTADO_HORAS_EXCESO_CRITICO,
+    ESTADO_HORAS_FUERA_VIGENCIA,
+    evaluar_balance_instructor,
+    rango_consulta_horas,
 )
 
 
@@ -88,25 +96,47 @@ def porcentaje(parte: int, total: int) -> int | None:
     return round(100 * min(parte, total) / total)
 
 
+def _armonizar_nivel(balance: dict[str, Any], dias_laborables: int, dias_programados: int) -> tuple[str, str]:
+    if balance['tipo_vinculacion'] in (VINCULACION_PLANTA, VINCULACION_CONTRATISTA):
+        if balance['es_exceso']:
+            return NIVEL_EXCESO_HORAS, balance['etiqueta']
+        if balance['es_bajo']:
+            if balance['horas_programadas'] <= 0:
+                return NIVEL_SIN_PROGRAMACION, 'Sin programación'
+            return NIVEL_PARCIAL, balance['etiqueta']
+        if balance['estado'] in (ESTADO_HORAS_CUMPLE, ESTADO_HORAS_FUERA_VIGENCIA):
+            etiqueta = 'Fuera de vigencia' if balance['estado'] == ESTADO_HORAS_FUERA_VIGENCIA else 'Al día'
+            return NIVEL_COMPLETO, etiqueta
+        return NIVEL_SIN_DIAS_HABILES, ETIQUETAS_NIVEL[NIVEL_SIN_DIAS_HABILES]
+    nivel = nivel_ocupacion(dias_laborables, dias_programados)
+    return nivel, ETIQUETAS_NIVEL[nivel]
+
+
 def ocupacion(instructores: Iterable[Instructor], desde: date, hasta: date) -> list[dict[str, Any]]:
-    """Fila de calendario por instructor con sus asignaciones por día y su nivel de alerta."""
+    """Fila de calendario por instructor con sus asignaciones por día, balance horario y nivel."""
     instructores = list(instructores)
     por_instructor: dict[int, list[AsignacionProgramacion]] = {i.id: [] for i in instructores}
-    for asignacion in asignaciones_en_rango(por_instructor, desde, hasta):
+    q_desde, q_hasta = rango_consulta_horas(instructores, desde, hasta)
+    for asignacion in asignaciones_en_rango(por_instructor, q_desde, q_hasta):
         por_instructor[asignacion.instructor_id].append(asignacion)
 
     laborables = [d['fecha'] for d in dias_del_rango(desde, hasta) if d['laborable']]
     filas = []
     for instructor in instructores:
+        en_vista = [
+            a for a in por_instructor[instructor.id]
+            if a.fecha_inicio <= hasta and a.fecha_fin >= desde
+        ]
         celdas: dict[date, list[AsignacionProgramacion]] = {}
-        for asignacion in por_instructor[instructor.id]:
+        for asignacion in en_vista:
             for fecha in fechas_de_asignacion(asignacion, desde, hasta):
                 celdas.setdefault(fecha, []).append(asignacion)
         for lista in celdas.values():
             lista.sort(key=lambda a: list(JORNADAS).index(a.jornada))
         programados = sum(1 for fecha in laborables if fecha in celdas)
         libres = [fecha for fecha in laborables if fecha not in celdas]
-        nivel = nivel_ocupacion(len(laborables), programados)
+        balance = evaluar_balance_instructor(instructor, por_instructor[instructor.id], desde, hasta)
+        nivel, etiqueta_nivel = _armonizar_nivel(balance, len(laborables), programados)
         filas.append({
             'instructor': instructor,
             'celdas': celdas,
@@ -115,8 +145,9 @@ def ocupacion(instructores: Iterable[Instructor], desde: date, hasta: date) -> l
             'dias_libres': libres,
             'porcentaje': porcentaje(programados, len(laborables)),
             'nivel': nivel,
-            'etiqueta_nivel': ETIQUETAS_NIVEL[nivel],
-            'asignaciones': por_instructor[instructor.id],
+            'etiqueta_nivel': etiqueta_nivel,
+            'asignaciones': en_vista,
+            'balance_horas': balance,
         })
     return filas
 
@@ -132,12 +163,18 @@ def agrupar_por_equipo(filas: list[dict[str, Any]], equipos_visibles: set[int] |
         grupo = grupos.setdefault(clave, {
             'equipo': equipo, 'nombre': equipo.nombre if equipo else 'Sin equipo asignado',
             'filas': [], 'laborables': 0, 'programados': 0, 'alertas': 0,
+            'bajos_de_horas': 0, 'pasados_de_horas': 0,
         })
         grupo['filas'].append(fila)
         grupo['laborables'] += fila['dias_laborables']
         grupo['programados'] += fila['dias_programados']
-        if fila['nivel'] in (NIVEL_SIN_PROGRAMACION, NIVEL_PARCIAL):
+        balance = fila.get('balance_horas') or {}
+        if fila['nivel'] in (NIVEL_EXCESO_HORAS, NIVEL_SIN_PROGRAMACION, NIVEL_PARCIAL):
             grupo['alertas'] += 1
+        if balance.get('es_exceso'):
+            grupo['pasados_de_horas'] += 1
+        elif balance.get('es_bajo'):
+            grupo['bajos_de_horas'] += 1
     resultado = list(grupos.values())
     for grupo in resultado:
         grupo['porcentaje'] = porcentaje(grupo['programados'], grupo['laborables'])
@@ -145,10 +182,28 @@ def agrupar_por_equipo(filas: list[dict[str, Any]], equipos_visibles: set[int] |
 
 
 def alertas(filas: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Instructores sin programación primero, luego con días libres."""
-    orden = {NIVEL_SIN_PROGRAMACION: 0, NIVEL_PARCIAL: 1}
+    """Instructores pasados de horas primero, luego sin programación, luego con déficit/días libres."""
+    orden = {NIVEL_EXCESO_HORAS: 0, NIVEL_SIN_PROGRAMACION: 1, NIVEL_PARCIAL: 2}
     pendientes = [f for f in filas if f['nivel'] in orden]
     return sorted(pendientes, key=lambda f: (orden[f['nivel']], f['instructor'].nombre))
+
+
+def alertas_horas(filas: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Instructores clasificados con déficit o exceso frente a la norma aplicable."""
+    orden_estado = {ESTADO_HORAS_EXCESO_CRITICO: 0, 'pasado_horas': 1, 'bajo_horas': 2}
+    pendientes = [f for f in filas if (f.get('balance_horas') or {}).get('tiene_alerta')]
+    return sorted(
+        pendientes,
+        key=lambda f: (orden_estado.get(f['balance_horas']['estado'], 3), f['instructor'].nombre),
+    )
+
+
+def instructores_sin_vinculacion(filas: list[dict[str, Any]]) -> list[Instructor]:
+    """Instructores visibles cuya vinculación (planta o contratista) aún no se ha definido."""
+    return [
+        f['instructor'] for f in filas
+        if f['instructor'].tipo_vinculacion not in (VINCULACION_PLANTA, VINCULACION_CONTRATISTA)
+    ]
 
 
 def resumen(filas: list[dict[str, Any]]) -> dict[str, Any]:
@@ -161,6 +216,24 @@ def resumen(filas: list[dict[str, Any]]) -> dict[str, Any]:
         'con_dias_libres': sum(1 for f in filas if f['nivel'] == NIVEL_PARCIAL),
         'completos': sum(1 for f in filas if f['nivel'] == NIVEL_COMPLETO),
         'porcentaje': porcentaje(programados, laborables),
+    }
+
+
+def resumen_horas(filas: list[dict[str, Any]]) -> dict[str, Any]:
+    """Consolida los indicadores normativos de horas y cuentas sin vinculación."""
+    bajos = sum(1 for f in filas if (f.get('balance_horas') or {}).get('es_bajo'))
+    pasados = sum(1 for f in filas if (f.get('balance_horas') or {}).get('es_exceso'))
+    cumplen = sum(1 for f in filas if (f.get('balance_horas') or {}).get('estado') == ESTADO_HORAS_CUMPLE)
+    sin_vinc = sum(
+        1 for f in filas
+        if f['instructor'].tipo_vinculacion not in (VINCULACION_PLANTA, VINCULACION_CONTRATISTA)
+    )
+    return {
+        'bajos_de_horas': bajos,
+        'pasados_de_horas': pasados,
+        'cumplen_horas': cumplen,
+        'sin_vinculacion': sin_vinc,
+        'alertas_horas_total': bajos + pasados,
     }
 
 

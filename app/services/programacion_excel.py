@@ -17,6 +17,7 @@ COLUMNAS_ASIGNACIONES = (
 COLUMNAS_OCUPACION = (
     'Equipo', 'Instructor', 'Estado', 'Días programados', 'Días hábiles',
     'Días libres', 'Porcentaje ocupación',
+    'Vinculación', 'Horas programadas', 'Meta horaria', 'Estado horario', 'Norma aplicable',
 )
 COLUMNAS_PROGRAMAS = (
     'Programa', 'Código programa', 'Ficha', 'Equipo ficha',
@@ -58,14 +59,26 @@ def _filas_ocupacion(grupos: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
     for grupo in grupos:
         for fila in grupo.get('filas', []):
             pct = f"{fila['porcentaje']}%" if fila['porcentaje'] is not None else 'Sin datos'
+            balance = fila.get('balance_horas') or {}
+            inst = fila['instructor']
+            meta_txt = (
+                f"{balance.get('horas_minimo_texto', '—')} a {balance.get('horas_maximo_texto', '—')}"
+                if balance.get('tipo_vinculacion') == 'planta'
+                else (balance.get('horas_maximo_texto', '—') if balance.get('tipo_vinculacion') == 'contratista' else 'Sin definir')
+            )
             resultado.append((
                 grupo['nombre'],
-                fila['instructor'].nombre,
+                inst.nombre,
                 fila['etiqueta_nivel'],
                 fila['dias_programados'],
                 fila['dias_laborables'],
                 len(fila['dias_libres']),
                 pct,
+                balance.get('vinculacion_etiqueta') or getattr(inst, 'vinculacion_etiqueta', 'Sin definir'),
+                balance.get('horas_programadas_texto', '—'),
+                meta_txt,
+                balance.get('etiqueta', 'Sin definir'),
+                balance.get('norma_corta', '—'),
             ))
     return resultado
 

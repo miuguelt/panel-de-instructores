@@ -315,15 +315,25 @@ def construir_matriz_jornadas(
 def _construir_alertas_unificadas(alertas_instructores: list[dict[str, Any]], alertas_fichas: list[dict[str, Any]]) -> list[dict[str, Any]]:
     unificadas = []
     for f in alertas_instructores:
+        balance = f.get('balance_horas') or {}
+        exceso = f['nivel'] == 'exceso_horas'
         sin_prog = f['nivel'] == NIVEL_SIN_PROGRAMACION
-        detalle = (f"No tiene asignaciones en {f['dias_laborables']} días hábiles."
-                   if sin_prog else f"{len(f['dias_libres'])} de {f['dias_laborables']} días hábiles libres.")
+        if balance.get('tiene_alerta'):
+            detalle = f"{balance['mensaje']} ({balance['norma_corta']})"
+            inicio_iso = balance.get('fecha_accion') or (f['dias_libres'][0].isoformat() if f['dias_libres'] else None)
+            fin_iso = balance.get('fin_iso') or (f['dias_libres'][-1].isoformat() if f['dias_libres'] else inicio_iso)
+        else:
+            detalle = (f"No tiene asignaciones en {f['dias_laborables']} días hábiles."
+                       if sin_prog else f"{len(f['dias_libres'])} de {f['dias_laborables']} días hábiles libres.")
+            inicio_iso = f['dias_libres'][0].isoformat() if f['dias_libres'] else None
+            fin_iso = f['dias_libres'][-1].isoformat() if f['dias_libres'] else inicio_iso
+        prioridad = 0 if (exceso or sin_prog) else 1
         unificadas.append({
-            'tipo': 'instructor', 'prioridad': 0 if sin_prog else 1, 'titulo': f['instructor'].nombre,
+            'tipo': 'instructor', 'prioridad': prioridad, 'titulo': f['instructor'].nombre,
             'subtitulo': f['instructor'].equipo.nombre if f['instructor'].equipo else 'Sin equipo asignado',
             'nivel': f['nivel'], 'etiqueta_nivel': f['etiqueta_nivel'], 'detalle': detalle,
             'instructor_id': f['instructor'].id, 'ficha_id': None,
-            'inicio_iso': f['dias_libres'][0].isoformat(), 'fin_iso': f['dias_libres'][-1].isoformat(), 'datos': f,
+            'inicio_iso': inicio_iso, 'fin_iso': fin_iso, 'datos': f,
         })
     for af in alertas_fichas:
         sin_cob = af['cobertura_pct'] == 0
@@ -353,11 +363,17 @@ def construir_perspectiva_general(
     perspectiva_programas: dict[str, Any], semanas: list[dict[str, Any]],
 ) -> dict[str, Any]:
     """Consolida KPIs del mes, resúmenes semanales por equipo/programa y alertas accionables."""
-    resumen_inst = resumen(filas)
+    from app.services.programacion_instructores import (
+        alertas_horas, instructores_sin_vinculacion, resumen_horas,
+    )
+
+    resumen_inst = {**resumen(filas), **resumen_horas(filas)}
     fichas_items = [f for prog in perspectiva_programas.get('programas', []) for f in prog.get('fichas', [])]
     habiles_fichas = sum(f['dias_habiles'] for f in fichas_items)
     cubiertos_fichas = sum(f['dias_cubiertos'] for f in fichas_items)
     alertas_instructores = alertas(filas)
+    alertas_de_horas = alertas_horas(filas)
+    sin_vinculacion = instructores_sin_vinculacion(filas)
     alertas_fichas = list(perspectiva_programas.get('alertas_fichas', []))
 
     resumen_equipos_semanas = [
@@ -388,7 +404,8 @@ def construir_perspectiva_general(
             'fichas_sin_cobertura': perspectiva_programas.get('fichas_sin_cobertura', len(alertas_fichas)),
             'porcentaje_cobertura': porcentaje(cubiertos_fichas, habiles_fichas),
         },
-        'alertas_instructores': alertas_instructores, 'alertas_fichas': alertas_fichas,
+        'alertas_instructores': alertas_instructores, 'alertas_horas': alertas_de_horas,
+        'instructores_sin_vinculacion': sin_vinculacion, 'alertas_fichas': alertas_fichas,
         'alertas': _construir_alertas_unificadas(alertas_instructores, alertas_fichas),
         'resumen_equipos_semanas': resumen_equipos_semanas, 'resumen_programas_semanas': resumen_programas_semanas,
     }
