@@ -156,7 +156,9 @@ def main():
         with app.app_context():
             try:
                 from app.services.notificaciones_push import procesar_push_pendientes
+                from app.services.notificaciones_panel_push import procesar_push_instructores_pendientes
                 procesar_push_pendientes()
+                procesar_push_instructores_pendientes()
             except Exception:
                 db.session.rollback()
                 log.exception('No se pudieron despachar todos los avisos Web Push pendientes.')

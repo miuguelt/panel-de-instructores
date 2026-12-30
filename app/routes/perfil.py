@@ -40,7 +40,9 @@ def registrar_rutas_perfil(bp):
         if not current_user.is_authenticated:
             return redirect(url_for('auth.login'))
         if current_user.perfil_completo:
-            return redirect(url_for('instructor.dashboard'))
+            from app.services.permisos import destino_inicio_usuario
+
+            return redirect(destino_inicio_usuario(current_user))
         asegurar_catalogo()
         carreras = [c.nombre for c in Carrera.query.order_by(Carrera.nombre).all()]
         if request.method == 'POST':
@@ -69,6 +71,8 @@ def registrar_rutas_perfil(bp):
                       'coordinación puede moverte si corresponde.', 'success')
             else:
                 flash('Perfil completo. Coordinación te asignará a tu equipo ejecutor.', 'success')
-            return redirect(url_for('instructor.dashboard'))
+            from app.services.permisos import destino_inicio_usuario
+
+            return redirect(destino_inicio_usuario(usuario))
         return render_template('completar_perfil.html', carreras=carreras, opcion_otra=OPCION_OTRA,
                                nombre=current_user.nombre, carrera='')

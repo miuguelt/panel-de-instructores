@@ -7,7 +7,7 @@ from openpyxl import Workbook
 
 from app.models.comite import ESTADO_CUMPLIMIENTO, ESTADO_RADICADA
 from app.services.debido_proceso import ReglaDebidoProceso
-from app.services.remisiones_comite import _notificar_instructor, registrar_citacion
+from app.services.remisiones_comite import _notificar_instructor, _notificar_lider_equipo, registrar_citacion
 from app.services.reporte_coordinacion import _hoja
 from app.services.seguimiento_casos import DECISIONES_COMITE
 
@@ -26,14 +26,18 @@ def cumplimientos_vencidos(remisiones, hoy=None):
 
 
 def avisar_cumplimientos_vencidos(remisiones, hoy=None):
-    """Notifica una sola vez al instructor cada plazo de cumplimiento vencido. Devuelve cuántas revisó."""
+    """Notifica una sola vez al instructor y líder del equipo cada plazo vencido."""
     vencidas = cumplimientos_vencidos(remisiones, hoy)
     for remision in vencidas:
-        _notificar_instructor(
-            remision,
+        mensaje = (
             f'Venció el plazo de cumplimiento de {remision.aprendiz.nombre_completo} '
-            f'({remision.fecha_limite_cumplimiento:%d/%m/%Y}): verifique y saque al aprendiz del comité.',
-            f'remision-cumplimiento-vencido:{remision.id}:{remision.fecha_limite_cumplimiento}',
+            f'({remision.fecha_limite_cumplimiento:%d/%m/%Y}): verifique y saque al aprendiz del comité.'
+        )
+        clave = f'remision-cumplimiento-vencido:{remision.id}:{remision.fecha_limite_cumplimiento}'
+        _notificar_instructor(remision, mensaje, clave)
+        _notificar_lider_equipo(
+            remision, mensaje, clave,
+            excluir_ids={remision.creada_por} if remision.creada_por else (),
         )
     return len(vencidas)
 

@@ -310,9 +310,13 @@ class TestAseoNoCumplidoYReabrir(unittest.TestCase):
     def test_renderizado_vista_turnos_aseo_muestra_botones_y_totales(self):
         cliente = self._cliente_instructor()
 
+        fecha_prog, fecha_nocump = next(
+            (a, b) for a, b in zip(self.fechas, self.fechas[1:])
+            if (a.year, a.month) == (b.year, b.month)
+        )
         turno_prog = TurnoAseo(
             ficha_id=self.ficha.id,
-            fecha=self.fechas[0],
+            fecha=fecha_prog,
             aprendiz_1_id=self.aprendices[0].id,
             aprendiz_2_id=self.aprendices[1].id,
             estado='programado',
@@ -320,7 +324,7 @@ class TestAseoNoCumplidoYReabrir(unittest.TestCase):
         )
         turno_nocump = TurnoAseo(
             ficha_id=self.ficha.id,
-            fecha=self.fechas[1],
+            fecha=fecha_nocump,
             aprendiz_1_id=self.aprendices[2].id,
             aprendiz_2_id=self.aprendices[3].id,
             estado='no_cumplido',
@@ -329,7 +333,7 @@ class TestAseoNoCumplidoYReabrir(unittest.TestCase):
         db.session.add_all([turno_prog, turno_nocump])
         db.session.commit()
 
-        resp = cliente.get(f'/instructor/fichas/{self.ficha.id}/turnos-aseo?mes={self.fechas[0].strftime("%Y-%m")}')
+        resp = cliente.get(f'/instructor/fichas/{self.ficha.id}/turnos-aseo?mes={fecha_prog.strftime("%Y-%m")}')
         self.assertEqual(resp.status_code, 200)
         contenido = resp.get_data(as_text=True)
         self.assertIn('✓ Cumplir', contenido)

@@ -26,6 +26,7 @@ from app.services.auth_recuperacion import (
     enviar_correo_recuperacion,
     url_publica_configurada as _url_publica_configurada,  # noqa: F401
 )
+from app.services.permisos import destino_inicio_usuario
 
 auth_bp = Blueprint('auth', __name__, template_folder='../templates/auth')
 
@@ -40,7 +41,7 @@ def login():
     if current_user.is_authenticated:
         if getattr(current_user, 'debe_cambiar_password', False):
             return redirect(url_for('auth.cambiar_password_obligatorio'))
-        return redirect(url_for('instructor.dashboard'))
+        return redirect(destino_inicio_usuario(current_user))
 
     if request.method == 'POST':
         correo = request.form.get('correo', '').strip().lower()
@@ -63,7 +64,7 @@ def login():
             if getattr(instructor, 'debe_cambiar_password', False):
                 return redirect(url_for('auth.cambiar_password_obligatorio'))
             next_page = _destino_interno(request.args.get('next'))
-            return redirect(next_page or url_for('instructor.dashboard'))
+            return redirect(next_page or destino_inicio_usuario(instructor))
         flash('Correo o contraseña incorrectos.', 'error')
 
     return render_template('login.html')
@@ -76,7 +77,7 @@ def cambiar_password_obligatorio():
         return redirect(url_for('auth.login'))
 
     if not getattr(current_user, 'debe_cambiar_password', False):
-        return redirect(url_for('instructor.dashboard'))
+        return redirect(destino_inicio_usuario(current_user))
 
     if request.method == 'POST':
         nueva_password = (
@@ -109,7 +110,7 @@ def cambiar_password_obligatorio():
         login_user(usuario, remember=True)
         session.permanent = True
         flash('Contraseña actualizada correctamente. Bienvenido al panel.', 'success')
-        return redirect(url_for('instructor.dashboard'))
+        return redirect(destino_inicio_usuario(usuario))
 
     return render_template('cambiar_password_obligatorio.html')
 

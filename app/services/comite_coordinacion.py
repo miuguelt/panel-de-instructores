@@ -91,6 +91,17 @@ def indicadores(hoy=None):
     }
 
 
+def contar_pendientes_comite(hoy=None):
+    """Total único de remisiones radicadas por citar o activas con plazo vencido."""
+    hoy = hoy or date.today()
+    activas = RemisionComite.query.filter(RemisionComite.estado.in_(ESTADOS_ACTIVOS)).all()
+    pendientes = {
+        r.id for r in activas
+        if r.estado == ESTADO_RADICADA or semaforo_plazo(r, hoy)['nivel'] == 'danger'
+    }
+    return len(pendientes)
+
+
 def estado_por_ficha(aprendiz):
     """Situación del aprendiz en cada ficha donde está matriculado (mismo documento)."""
     from app.services.alertas_timeline import obtener_indicadores_caso

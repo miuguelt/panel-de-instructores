@@ -66,9 +66,27 @@
                                 <span class="prg-carril-estado">Disponible</span>
                             </button>
                             {% elif j_parcial %}
+                            {% set asig_j = j_info.asignacion if j_info.asignacion is defined else none %}
+                            {% set puede_editar_j = asig_j and puede_programar is not none and puede_programar(asig_j.instructor, asig_j.ficha) %}
                             <div class="prg-carril prg-carril--parcial">
                                 <span class="prg-carril-clave">{{ j_letra }}</span>
+                                {% if puede_editar_j %}
+                                <button type="button" class="prg-carril-estado prg-carril-editar"
+                                        aria-haspopup="dialog" aria-controls="modal-asignacion"
+                                        data-prg-editar data-id="{{ asig_j.id }}"
+                                        data-url="{{ url_for('programacion.editar_asignacion', asignacion_id=asig_j.id) }}"
+                                        data-url-eliminar="{{ url_for('programacion.eliminar_asignacion', asignacion_id=asig_j.id) }}"
+                                        data-url-liberar="{{ url_for('programacion.liberar_tramo', asignacion_id=asig_j.id) }}"
+                                        data-url-reemplazar="{{ url_for('programacion.reemplazar_instructor', asignacion_id=asig_j.id) }}"
+                                        data-instructor="{{ asig_j.instructor_id }}" data-ficha="{{ asig_j.ficha_id }}"
+                                        data-competencia="{{ asig_j.competencia or '' }}"
+                                        data-apoyo-transversal="{{ '1' if asig_j.es_apoyo_transversal else '0' }}"
+                                        data-inicio="{{ asig_j.fecha_inicio.isoformat() }}" data-fin="{{ asig_j.fecha_fin.isoformat() }}"
+                                        data-dias="{{ asig_j.dias_semana }}" data-jornada="{{ asig_j.jornada }}"
+                                        data-observacion="{{ asig_j.observacion or '' }}">Parcial{% if j_ficha %} · Ficha {{ j_ficha }}{% endif %}</button>
+                                {% else %}
                                 <span class="prg-carril-estado">Parcial{% if j_ficha %} · Ficha {{ j_ficha }}{% endif %}</span>
+                                {% endif %}
                                 {% if puede_programar is not none %}
                                 <button type="button" class="btn btn-outline btn-xs prg-carril-btn"
                                         data-prg-programar data-instructor="{{ fila.instructor.id }}"
@@ -83,10 +101,32 @@
                                 <span class="prg-carril-estado">{{ j_etiqueta }}: sin días hábiles</span>
                             </div>
                             {% else %}
+                            {% set asig_j = j_info.asignacion if j_info.asignacion is defined else none %}
+                            {% set puede_editar_j = asig_j and puede_programar is not none and puede_programar(asig_j.instructor, asig_j.ficha) %}
+                            {% if puede_editar_j %}
+                            <button type="button" class="prg-carril prg-carril--bloqueado prg-carril--editable"
+                                    title="Bloqueado{% if j_ficha %}: Ficha {{ j_ficha }}{% endif %}{% if j_comp %} · {{ j_comp }}{% endif %} · Clic para editar"
+                                    aria-haspopup="dialog" aria-controls="modal-asignacion"
+                                    data-prg-editar data-id="{{ asig_j.id }}"
+                                    data-url="{{ url_for('programacion.editar_asignacion', asignacion_id=asig_j.id) }}"
+                                    data-url-eliminar="{{ url_for('programacion.eliminar_asignacion', asignacion_id=asig_j.id) }}"
+                                    data-url-liberar="{{ url_for('programacion.liberar_tramo', asignacion_id=asig_j.id) }}"
+                                    data-url-reemplazar="{{ url_for('programacion.reemplazar_instructor', asignacion_id=asig_j.id) }}"
+                                    data-instructor="{{ asig_j.instructor_id }}" data-ficha="{{ asig_j.ficha_id }}"
+                                    data-competencia="{{ asig_j.competencia or '' }}"
+                                    data-apoyo-transversal="{{ '1' if asig_j.es_apoyo_transversal else '0' }}"
+                                    data-inicio="{{ asig_j.fecha_inicio.isoformat() }}" data-fin="{{ asig_j.fecha_fin.isoformat() }}"
+                                    data-dias="{{ asig_j.dias_semana }}" data-jornada="{{ asig_j.jornada }}"
+                                    data-observacion="{{ asig_j.observacion or '' }}">
+                                <span class="prg-carril-clave">{{ j_letra }}</span>
+                                <span class="prg-carril-estado">Bloqueado{% if j_ficha %} · Ficha {{ j_ficha }}{% endif %}</span>
+                            </button>
+                            {% else %}
                             <div class="prg-carril prg-carril--bloqueado" title="Bloqueado{% if j_ficha %}: Ficha {{ j_ficha }}{% endif %}{% if j_comp %} · {{ j_comp }}{% endif %}">
                                 <span class="prg-carril-clave">{{ j_letra }}</span>
                                 <span class="prg-carril-estado">Bloqueado{% if j_ficha %} · Ficha {{ j_ficha }}{% endif %}</span>
                             </div>
+                            {% endif %}
                             {% endif %}
                             {% endfor %}
                         </div>

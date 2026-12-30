@@ -851,3 +851,58 @@ button.prg-chip:focus-visible {
         outline: 2px solid Highlight;
     }
 }
+
+/* --- Cambios recientes de líder y carriles editables --- */
+.prg-chip--cambio-lider {
+    box-shadow: inset 0 0 0 2px var(--status-warning-solid);
+}
+
+.prg-chip-marca {
+    margin-inline-start: 0.1rem;
+    font-weight: 800;
+    color: var(--status-warning-text);
+}
+
+.prg-carril--editable {
+    cursor: pointer;
+    color: var(--text-strong);
+    background: var(--surface-control);
+    border-color: var(--border-control);
+}
+
+.prg-carril--editable:hover,
+.prg-carril--editable:focus-visible {
+    border-color: var(--accent-primary);
+    background: var(--surface-hover);
+    outline: var(--focus-width) solid var(--accent-primary);
+    outline-offset: var(--focus-offset);
+}
+
+.prg-carril-editar {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    text-align: start;
+    padding: 0;
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: transparent;
+}
+
+.prg-carril-editar:hover,
+.prg-carril-editar:focus-visible {
+    text-decoration-color: currentColor;
+    outline: var(--focus-width) solid var(--accent-primary);
+    outline-offset: var(--focus-offset);
+}
+
+.prg-cambios-filtros {
+    margin-block-end: 1rem;
+}
+
+.prg-tabla tr.prg-cambio-pendiente > td {
+    background: var(--status-warning-bg);
+}
+

@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% from "components/_ui.html" import page_header %}
+{% from "components/_viz.html" import barra, vacio %}
+{% block title %}Panel de coordinación - SENA Control{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/coordinacion.css') }}">
+{% endblock %}
+
+{% block content %}
+{% call page_header('Panel de coordinación', subtitulo='Resumen operativo de programación, equipos ejecutores, comité y fichas por certificar.', icono='shield-check') %}
+    <a href="{{ url_for('programacion.calendario') }}" class="btn btn-primary">
+        <i data-lucide="calendar-range" class="icon-sm" aria-hidden="true"></i><span>Abrir programación</span>
+    </a>
+    <a href="{{ url_for('equipos.listar') }}" class="btn btn-outline">
+        <i data-lucide="users" class="icon-sm" aria-hidden="true"></i><span>Equipos</span>
+    </a>
+{% endcall %}
+
+{% set p = tablero.programacion %}
+{% set e = tablero.equipos %}
+{% set c = tablero.comite %}
+{% set cert = tablero.certificar %}
+
+<section class="coord-kpis" aria-label="Indicadores clave de coordinación">
+    <a class="coord-kpi-link{% if tablero.total_cambios_pendientes %} coord-kpi-link--warning{% endif %}"
+       href="{{ url_for('programacion.cambios_recientes', solo_pendientes='1') }}">
+        <strong class="coord-kpi-valor tabular-nums">{{ tablero.total_cambios_pendientes }}</strong>
+        <span class="coord-kpi-etiqueta">Cambios sin revisar</span>
+        <span class="coord-kpi-detalle">Movimientos recientes de líderes</span>
+    </a>
+    <a class="coord-kpi-link{% if p.sin_programacion %} coord-kpi-link--danger{% endif %}"
+       href="{{ url_for('programacion.calendario', vista='semana', perspectiva='equipos') }}">
+        <strong class="coord-kpi-valor tabular-nums">{{ p.sin_programacion }}</strong>
+        <span class="coord-kpi-etiqueta">Sin programación</span>
+        <span class="coord-kpi-detalle">{{ p.con_dias_libres }} con días libres esta semana</span>
+    </a>
+    <a class="coord-kpi-link{% if p.fichas_sin_cobertura %} coord-kpi-link--warning{% endif %}"
+       href="{{ url_for('programacion.calendario', vista='mes', perspectiva='programas') }}">
+        <strong class="coord-kpi-valor tabular-nums">{{ p.fichas_sin_cobertura }}</strong>
+        <span class="coord-kpi-etiqueta">Fichas descubiertas</span>
+        <span class="coord-kpi-detalle">De {{ p.fichas_total }} fichas este mes</span>
+    </a>
+    <a class="coord-kpi-link{% if c.vencidas %} coord-kpi-link--danger{% elif c.por_citar %} coord-kpi-link--warning{% endif %}"
+       href="{{ url_for('coordinacion_comite.bandeja', estado='por_citar' if c.por_citar else 'activas') }}">
+        <strong class="coord-kpi-valor tabular-nums">{{ c.por_citar }}</strong>
+        <span class="coord-kpi-etiqueta">Comité por citar</span>
+        <span class="coord-kpi-detalle">{{ c.vencidas }} con plazo vencido</span>
+    </a>
+    <a class="coord-kpi-link{% if cert.pendientes %} coord-kpi-link--warning{% endif %}"
+       href="{{ url_for('comite.fichas_terminadas') }}">
+        <strong class="coord-kpi-valor tabular-nums">{{ cert.pendientes }}</strong>
+        <span class="coord-kpi-etiqueta">Por certificar / cierre</span>
+        <span class="coord-kpi-detalle">{{ cert.fichas_con_pendientes }} ficha{{ 's' if cert.fichas_con_pendientes != 1 }} con pendientes</span>
+    </a>
+</section>
+
+<div class="coord-grid">
+    <section class="card" aria-labelledby="coord-cambios-titulo">
+        <div class="coord-card-header">
+            <h2 id="coord-cambios-titulo">Cambios recientes de líderes</h2>
+            <a href="{{ url_for('programacion.cambios_recientes') }}" class="btn btn-ghost btn-sm">Ver historial</a>
+        </div>
+        {% if tablero.cambios_pendientes %}
+        <ul class="coord-lista">
+            {% for cambio in tablero.cambios_pendientes %}
+            <li class="coord-lista-item">
+                <div class="coord-lista-copy">
+                    <strong>{{ cambio.resumen }}</strong>
+                    <span class="coord-lista-meta">
+                        {{ cambio.actor.nombre if cambio.actor else 'Líder' }}
+                        {% if cambio.equipo %} · {{ cambio.equipo.nombre }}{% endif %}
+                        · {{ cambio.creado_en|fecha_hora_colombia }}
+                        {% if cambio.motivo %} · Motivo: {{ cambio.motivo }}{% endif %}
+                    </span>
+                </div>
+                <form method="POST" action="{{ url_for('programacion.revisar_cambio', cambio_id=cambio.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="volver" value="tablero">
+                    <button type="submit" class="btn btn-outline btn-sm">Marcar revisado</button>
+                </form>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        {{ vacio('Todo revisado', 'No hay cambios recientes de líderes pendientes de revisión.', icono='check-circle-2') }}
+        {% endif %}
+    </section>
+
+    <section class="card" aria-labelledby="coord-equipos-titulo">
+        <div class="coord-card-header">
+            <h2 id="coord-equipos-titulo">Salud de equipos ejecutores</h2>
+            <a href="{{ url_for('equipos.listar') }}" class="btn btn-ghost btn-sm">Gestionar equipos</a>
+        </div>
+        <p class="coord-resumen-linea">
+            <span><strong>{{ e.total_activos }}</strong> equipos activos</span>
+            <span><strong>{{ e.instructores_sin_equipo }}</strong> instructores sin equipo</span>
+            <span><strong>{{ e.fichas_sin_equipo }}</strong> fichas sin equipo</span>
+        </p>
+        <div class="coord-accesos">
+            {{ barra(p.porcentaje, 'Ocupación semanal de instructores', detalle=tablero.semana_desde.strftime('%d/%m') ~ ' al ' ~ tablero.semana_hasta.strftime('%d/%m')) }}
+        </div>
+        {% if e.sin_lider %}
+        <ul class="coord-lista coord-accesos" aria-label="Equipos sin líder">
+            {% for eq in e.sin_lider[:6] %}
+            <li class="coord-lista-item">
+                <div class="coord-lista-copy">
+                    <strong>{{ eq.nombre }}</strong>
+                    <span class="coord-lista-meta">{{ eq.miembros|length }} instructor{{ 'es' if eq.miembros|length != 1 }} · Sin líder asignado</span>
+                </div>
+                <a href="{{ url_for('equipos.listar') }}" class="btn btn-outline btn-sm">Asignar líder</a>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-muted coord-accesos">Todos los equipos activos tienen un líder asignado.</p>
+        {% endif %}
+    </section>
+</div>
+
+<div class="coord-grid">
+    <section class="card" aria-labelledby="coord-comite-titulo">
+        <div class="coord-card-header">
+            <h2 id="coord-comite-titulo">Comité de evaluación y seguimiento</h2>
+            <a href="{{ url_for('coordinacion_comite.bandeja') }}" class="btn btn-outline btn-sm">Abrir bandeja</a>
+        </div>
+        <p class="coord-resumen-linea">
+            <span><strong>{{ c.por_citar }}</strong> por citar</span>
+            <span><strong>{{ c.citadas }}</strong> citadas</span>
+            <span><strong>{{ c.cumplimiento }}</strong> en cumplimiento</span>
+            <span><strong>{{ c.vencidas }}</strong> vencidas</span>
+        </p>
+        <div class="coord-accesos">
+            <a href="{{ url_for('coordinacion_comite.bandeja', estado='por_citar') }}" class="btn btn-ghost btn-sm">Ver por citar</a>
+            <a href="{{ url_for('coordinacion_comite.bandeja', estado='activas', vencidas='1') }}" class="btn btn-ghost btn-sm">Ver vencidas</a>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="coord-fichas-titulo">
+        <div class="coord-card-header">
+            <h2 id="coord-fichas-titulo">Fichas del centro</h2>
+            <a href="{{ url_for('instructor.dashboard') }}" class="btn btn-outline btn-sm">Consultar fichas</a>
+        </div>
+        <p class="coord-resumen-linea">
+            <span><strong>{{ tablero.total_fichas }}</strong> fichas registradas</span>
+            <span><strong>{{ cert.fichas_con_pendientes }}</strong> terminadas con pendientes</span>
+        </p>
+        <div class="coord-accesos">
+            <a href="{{ url_for('comite.fichas_terminadas') }}" class="btn btn-ghost btn-sm">Fichas por certificar</a>
+            <a href="{{ url_for('admin.listar_instructores') }}" class="btn btn-ghost btn-sm">Cuentas de instructores</a>
+        </div>
+    </section>
+</div>
+{% endblock %}

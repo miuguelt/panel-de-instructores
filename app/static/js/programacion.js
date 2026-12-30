@@ -325,6 +325,11 @@
         if (filtroFicha) {
             filtroFicha.addEventListener('input', function () { filtrarSelectFichas(form, filtroFicha.value); });
         }
+        const campoMotivo = campo(form, 'motivo');
+        const eliminarMotivo = doc.getElementById('prg-eliminar-motivo');
+        if (campoMotivo && eliminarMotivo) {
+            campoMotivo.addEventListener('input', function () { eliminarMotivo.value = campoMotivo.value; });
+        }
         if (campo(form, 'instructor_id')) {
             campo(form, 'instructor_id').addEventListener('change', function () {
                 if (estado.ultimoPayload && dispApi) dispApi.aplicarDisponibilidad(form, estado.ultimoPayload, win);

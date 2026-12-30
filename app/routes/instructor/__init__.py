@@ -59,7 +59,7 @@ from app.services.resumen_ficha import (  # noqa: E402, F401
 
 
 def obtener_fichas():
-    if current_user.es_admin:
+    if current_user.es_coordinacion:
         return Ficha.query.order_by(Ficha.codigo).all()
     return Ficha.query.outerjoin(FichaInstructor, FichaInstructor.ficha_id == Ficha.id).filter(
         or_(Ficha.instructor_id == current_user.id,

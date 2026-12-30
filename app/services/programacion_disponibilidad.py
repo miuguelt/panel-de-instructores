@@ -162,6 +162,22 @@ def disponibilidad_en_rango(
     apoyo = parsear_booleano(es_apoyo_transversal)
     comp_transversal = es_transversal(ficha.id, comp_limpia) if (ficha and comp_limpia) else False
     visibles, equipos_propios = instructores_visibles(usuario, f_ini, f_fin)
+    if (
+        ficha is not None
+        and usuario is not None
+        and getattr(usuario, 'is_authenticated', False)
+        and not usuario.es_coordinacion
+        and equipos_propios
+        and ficha.equipo_id in equipos_propios
+    ):
+        from sqlalchemy.orm import joinedload
+
+        visibles = (
+            Instructor.query.options(joinedload(Instructor.equipo))
+            .filter(Instructor.activo.is_(True), Instructor.rol != 'coordinacion')
+            .order_by(Instructor.nombre)
+            .all()
+        )
 
     por_instructor: dict[int, list[AsignacionProgramacion]] = {i.id: [] for i in visibles}
     for asig in asignaciones_en_rango(por_instructor, f_ini, f_fin):

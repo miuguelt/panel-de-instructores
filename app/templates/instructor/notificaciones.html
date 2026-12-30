@@ -30,11 +30,44 @@
     {% endif %}
 </div>
 
+<section class="card panel-notif-controls" aria-label="Avisos en el navegador" data-panel-notif-controls
+         data-subscription-url="{{ url_for('notificaciones_panel.gestionar_suscripcion_push_instructor') }}"
+         data-service-worker-url="{{ url_for('notificaciones_panel.service_worker_panel') }}"
+         data-vapid-public-key="{{ vapid_public_key|default('') }}"
+         data-push-enabled="{{ push_habilitado|default(false)|string|lower }}"
+         data-csrf-token="{{ csrf_token() }}">
+    <div class="panel-notif-controls-row">
+        <div>
+            <strong>Avisos en el navegador</strong>
+            <p class="text-muted panel-notif-status" data-panel-notif-status role="status" aria-live="polite">
+                Recibe alertas en tiempo real cuando cambie tu programación, tu equipo o tus remisiones a comité.
+            </p>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline" data-panel-toggle-browser aria-pressed="false">
+            Activar avisos en el navegador
+        </button>
+    </div>
+</section>
+
+{% if categorias_notificacion is defined and categorias_notificacion %}
+<nav class="seguimiento-pestanas panel-notif-tabs" aria-label="Filtrar notificaciones por categoría">
+    {% for clave, etiqueta in categorias_notificacion %}
+    {% set total_cat = conteos_categorias.get(clave, 0) if conteos_categorias is defined else 0 %}
+    <a href="{{ url_for('seguimiento.notificaciones_instructor', categoria=clave if clave != 'todas' else None) }}"
+       class="seguimiento-pestana{% if categoria_actual == clave %} is-active{% endif %}"
+       {% if categoria_actual == clave %}aria-current="page"{% endif %}>
+        <span>{{ etiqueta }}</span>
+        <span class="badge badge-subtle badge-sm">{{ total_cat }}</span>
+    </a>
+    {% endfor %}
+</nav>
+{% endif %}
+
 {% if notificaciones %}
 <div class="notification-list">
     {% for notificacion in notificaciones %}
     <article class="notification-item {% if not notificacion.leida %}notification-unread{% endif %}">
-        {% set icono_notificacion = {'alerta': 'alert-triangle', 'tarea': 'file-check', 'calificacion': 'graduation-cap', 'justificacion': 'file-text', 'observador': 'book-open'}.get(notificacion.tipo, 'bell') %}
+        {% set icono_notificacion = {'programacion': 'calendar-range', 'equipos': 'users', 'remision_comite': 'gavel', 'alerta': 'alert-triangle', 'tarea': 'file-check', 'calificacion': 'graduation-cap', 'justificacion': 'file-text', 'observador': 'book-open'}.get(notificacion.tipo, 'bell') %}
         <div class="notification-icon"><i data-lucide="{{ icono_notificacion }}" class="icon-md" aria-hidden="true"></i></div>
         <div class="notification-copy"><p>{{ notificacion.mensaje }}</p><small>{{ notificacion.fecha_creada.strftime('%d/%m/%Y %H:%M') }}</small></div>
         <div class="notification-actions">
@@ -50,7 +83,7 @@
     {% endfor %}
 </div>
 {% else %}
-<div class="empty-state"><div class="empty-icon" aria-hidden="true"><i data-lucide="bell" class="icon-lg"></i></div><h3>No tienes notificaciones</h3><p>Cuando haya un aviso de seguimiento, tareas o calificaciones aparecerá aquí.</p></div>
+<div class="empty-state"><div class="empty-icon" aria-hidden="true"><i data-lucide="bell" class="icon-lg"></i></div><h3>No tienes notificaciones</h3><p>Cuando haya un aviso de programación, equipos, comité o seguimiento aparecerá aquí.</p></div>
 {% endif %}
 {% endif %}
 {% endblock %}

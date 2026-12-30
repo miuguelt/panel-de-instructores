@@ -633,6 +633,10 @@ test('acciones de tramo: liberar tramo y reemplazar instructor validan y gestion
 
 test('initProgramacion abre el formulario desde celdas y asignaciones, y reacciona a cambios y reinicio', async () => {
     const { documento, form, elements } = entorno();
+    const campoMotivo = new Nodo({ value: '' });
+    const eliminarMotivo = new Nodo({ value: '' });
+    elements.motivo = campoMotivo;
+    documento.ids['prg-eliminar-motivo'] = eliminarMotivo;
     const abiertos = [];
     const cuadros = [];
     const ventana = {
@@ -641,6 +645,10 @@ test('initProgramacion abre el formulario desde celdas y asignaciones, y reaccio
         requestAnimationFrame: callback => cuadros.push(callback),
     };
     assert.equal(P.initProgramacion(documento, ventana), form);
+
+    campoMotivo.value = 'Ajuste de horario';
+    campoMotivo.emitir('input');
+    assert.equal(eliminarMotivo.value, 'Ajuste de horario');
 
     const celda = { dataset: { instructor: '3', inicio: '2026-11-19' } };
     const clic = objetivo => documento.listeners.click[0]({ target: { closest: s => objetivo[s] ?? null } });

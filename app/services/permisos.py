@@ -22,15 +22,57 @@ def admin_required(f):
     return decorated_function
 
 
-def puede_gestionar_ficha(ficha):
-    """Permite al dueño, a un colaborador vinculado o a un administrador operar la ficha."""
-    if not ficha or not current_user.is_authenticated:
+def destino_inicio_usuario(usuario=None):
+    """Ruta de inicio tras iniciar sesión según el perfil del usuario."""
+    usuario = usuario or current_user
+    if getattr(usuario, 'es_coordinacion', False):
+        return url_for('coordinacion_tablero.inicio')
+    return url_for('instructor.dashboard')
+
+
+def puede_editar_ficha(ficha, usuario=None):
+    """Permite edición únicamente al dueño, a un colaborador vinculado o a un administrador."""
+    usuario = usuario or current_user
+    if not ficha or not getattr(usuario, 'is_authenticated', False):
         return False
-    if current_user.es_admin or ficha.instructor_id == current_user.id:
+    if usuario.es_admin or ficha.instructor_id == usuario.id:
         return True
     return FichaInstructor.query.filter_by(
-        ficha_id=ficha.id, instructor_id=current_user.id
+        ficha_id=ficha.id, instructor_id=usuario.id
     ).first() is not None
+
+
+def es_solo_lectura_ficha(ficha, usuario=None):
+    """True cuando coordinación consulta una ficha que no le pertenece ni administra."""
+    usuario = usuario or current_user
+    if not ficha or not getattr(usuario, 'is_authenticated', False):
+        return False
+    return getattr(usuario, 'rol', None) == 'coordinacion' and not puede_editar_ficha(ficha, usuario)
+
+
+def puede_consultar_ficha(ficha, usuario=None):
+    """Permite consultar la ficha a su equipo, a administración o a coordinación."""
+    usuario = usuario or current_user
+    if not ficha or not getattr(usuario, 'is_authenticated', False):
+        return False
+    return puede_editar_ficha(ficha, usuario) or getattr(usuario, 'es_coordinacion', False)
+
+
+def puede_gestionar_ficha(ficha):
+    """Permite operar la ficha; coordinación accede en solo lectura a fichas ajenas."""
+    from flask import has_request_context
+
+    if puede_editar_ficha(ficha):
+        return True
+    if (
+        ficha
+        and getattr(current_user, 'is_authenticated', False)
+        and getattr(current_user, 'rol', None) == 'coordinacion'
+        and has_request_context()
+        and request.method in ('GET', 'HEAD')
+    ):
+        return True
+    return False
 
 
 def tareas_visibles(ficha_id, corte_id=None, ver_todas=False, instructor_id=None):
@@ -45,7 +87,12 @@ def tareas_visibles(ficha_id, corte_id=None, ver_todas=False, instructor_id=None
         consulta = consulta.filter(Tarea.corte_id == corte_id)
     if instructor_id is not None:
         consulta = consulta.filter(Tarea.instructor_id == instructor_id)
-    elif not ver_todas and hasattr(current_user, 'is_authenticated') and current_user.is_authenticated and not getattr(current_user, 'es_admin', False):
+    elif (
+        not ver_todas
+        and hasattr(current_user, 'is_authenticated')
+        and current_user.is_authenticated
+        and not getattr(current_user, 'es_coordinacion', False)
+    ):
         if corte_id is None:
             consulta = consulta.filter(Tarea.instructor_id == current_user.id)
     return consulta
@@ -279,3 +326,34 @@ def puede_programar(instructor, ficha, usuario=None):
     if instructor.equipo_id in equipos:
         return True
     return ficha.equipo_id in equipos
+
+
+def bloquear_escritura_coordinacion_en_ficha_ajena():
+    """Hook ``before_request``: impide mutaciones de coordinación sobre fichas en solo lectura."""
+    from flask import flash, jsonify
+
+    if request.method in ('GET', 'HEAD', 'OPTIONS'):
+        return None
+    if request.blueprint == 'comite_remision':
+        return None
+    if not getattr(current_user, 'is_authenticated', False):
+        return None
+    if getattr(current_user, 'rol', None) != 'coordinacion':
+        return None
+    ficha_id = (request.view_args or {}).get('ficha_id')
+    if ficha_id is None:
+        return None
+    ficha = db.session.get(Ficha, ficha_id)
+    if not ficha or not es_solo_lectura_ficha(ficha):
+        return None
+    mensaje = 'Modo consulta: solo el instructor responsable o administración pueden modificar esta ficha.'
+    prefiere_json = (
+        request.is_json
+        or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        or request.accept_mimetypes['application/json'] > request.accept_mimetypes['text/html']
+    )
+    if prefiere_json:
+        return jsonify({'ok': False, 'error': mensaje}), 403
+    flash(mensaje, 'warning')
+    return redirect(url_for('instructor.vision_general', ficha_id=ficha.id))
+

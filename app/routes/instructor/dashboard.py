@@ -58,7 +58,7 @@ def _dashboard_inner():
     now = datetime.utcnow()
     # El administrador ve todas las tareas; el instructor, solo las suyas.
     estadisticas_fichas, estadisticas_extra = calcular_estadisticas_fichas(
-        fichas, cronogramas, instructor_id=None if current_user.es_admin else current_user.id, ahora=now,
+        fichas, cronogramas, instructor_id=None if current_user.es_coordinacion else current_user.id, ahora=now,
     )
 
     cache_planeaciones_prog = {}

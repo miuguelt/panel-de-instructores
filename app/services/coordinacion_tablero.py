@@ -1,0 +1,72 @@
+"""Servicio agregador del tablero inicial de coordinación académica."""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Any
+
+from app.models.equipo import EquipoEjecutor
+from app.models.ficha import Ficha
+from app.models.instructor import Instructor
+from app.routes.programacion_soporte import rango_de_vista
+from app.services import programacion_instructores as pi
+from app.services.comite_coordinacion import indicadores as indicadores_comite
+from app.services.comite_productiva import analizar_fichas_terminadas, resumir_remisiones
+from app.services.programacion_historial import (
+    contar_cambios_pendientes,
+    listar_cambios_programacion,
+)
+from app.services.programacion_perspectivas import (
+    construir_perspectiva_programas,
+    semanas_del_mes,
+)
+
+
+def construir_tablero_coordinacion(usuario: Instructor, hoy: date | None = None) -> dict[str, Any]:
+    """Consolida KPIs y pendientes accionables de programación, equipos, comité y cierres."""
+    hoy = hoy or date.today()
+    sem_desde, sem_hasta, _, _ = rango_de_vista('semana', hoy)
+    mes_desde, mes_hasta, _, _ = rango_de_vista('mes', hoy)
+
+    instructores_sem, _ = pi.instructores_visibles(usuario, sem_desde, sem_hasta)
+    filas_sem = pi.ocupacion(instructores_sem, sem_desde, sem_hasta)
+    resumen_sem = pi.resumen(filas_sem)
+
+    fichas_todas = Ficha.query.order_by(Ficha.codigo).all()
+    dias_mes = pi.dias_del_rango(mes_desde, mes_hasta)
+    semanas_mes = semanas_del_mes(mes_desde, mes_hasta, dias_mes)
+    perspectiva_prog = construir_perspectiva_programas(fichas_todas, mes_desde, mes_hasta, semanas_mes)
+
+    equipos_activos = EquipoEjecutor.query.filter_by(activo=True).order_by(EquipoEjecutor.nombre).all()
+    equipos_sin_lider = [e for e in equipos_activos if not e.lider_id]
+    instructores_sin_equipo = Instructor.query.filter(
+        Instructor.activo.is_(True),
+        Instructor.rol != 'coordinacion',
+        Instructor.equipo_id.is_(None),
+    ).count()
+    fichas_sin_equipo = sum(1 for f in fichas_todas if not f.equipo_id)
+
+    certificar = resumir_remisiones(analizar_fichas_terminadas(fichas_todas, hoy))
+
+    return {
+        'hoy': hoy,
+        'semana_desde': sem_desde,
+        'semana_hasta': sem_hasta,
+        'programacion': {
+            **resumen_sem,
+            'fichas_sin_cobertura': perspectiva_prog['fichas_sin_cobertura'],
+            'fichas_total': perspectiva_prog['fichas_total'],
+            'alertas_fichas': perspectiva_prog['alertas_fichas'][:6],
+        },
+        'cambios_pendientes': listar_cambios_programacion(usuario, solo_pendientes=True, limite=8),
+        'total_cambios_pendientes': contar_cambios_pendientes(usuario),
+        'equipos': {
+            'total_activos': len(equipos_activos),
+            'sin_lider': equipos_sin_lider,
+            'instructores_sin_equipo': instructores_sin_equipo,
+            'fichas_sin_equipo': fichas_sin_equipo,
+        },
+        'comite': indicadores_comite(hoy),
+        'certificar': certificar,
+        'total_fichas': len(fichas_todas),
+    }

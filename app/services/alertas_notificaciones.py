@@ -13,7 +13,8 @@ def _url_panel_aprendiz(ficha_id):
 
 
 def registrar_notificacion(destinatario_tipo, destinatario_id, mensaje, tipo,
-                           clave, ficha_id=None, url=None, contexto=None):
+                           clave, ficha_id=None, url=None, contexto=None,
+                           enviar_correo=True):
     """Crea la notificacion si no existe ya una con la misma clave.
 
     Con ``contexto`` la deteccion de duplicados se resuelve contra el indice de
@@ -60,7 +61,20 @@ def registrar_notificacion(destinatario_tipo, destinatario_id, mensaje, tipo,
                 'No se pudo programar Web Push para la notificación %s.',
                 notificacion.id,
             )
-    _enviar_correo_opcional(destinatario_tipo, destinatario_id, mensaje, ficha_id, contexto)
+    elif destinatario_tipo == 'instructor' and tipo in ('programacion', 'equipos', 'remision_comite'):
+        try:
+            db.session.flush()
+            with db.session.begin_nested():
+                from app.services.notificaciones_panel_push import encolar_push_instructor
+
+                encolar_push_instructor(notificacion)
+        except Exception:
+            current_app.logger.exception(
+                'No se pudo programar Web Push de instructor para la notificación %s.',
+                notificacion.id,
+            )
+    if enviar_correo:
+        _enviar_correo_opcional(destinatario_tipo, destinatario_id, mensaje, ficha_id, contexto)
     return notificacion
 
 

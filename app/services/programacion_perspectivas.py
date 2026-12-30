@@ -258,6 +258,7 @@ def _celda_semana_jornada(fila: dict[str, Any], semana: dict[str, Any], jornada:
         'asignacion_id': primero['asignacion_id'] if primero else None, 'ficha_id': primero['ficha_id'] if primero else None,
         'ficha': primero['ficha'] if primero else None, 'ficha_codigo': primero['ficha_codigo'] if primero else None,
         'competencia': primero['competencia'] if primero else None,
+        'asignacion': primero.get('asignacion') if primero else None,
         'fichas': list(OrderedDict.fromkeys(b['ficha_codigo'] for b in bloqueados if b['ficha_codigo'])),
     }
 

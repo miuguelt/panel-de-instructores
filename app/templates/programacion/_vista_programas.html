@@ -50,8 +50,9 @@
                         {% for a in sw.asignaciones %}
                         {% set comp_texto = a.etiqueta_competencia if a.etiqueta_competencia is defined else (a.competencia or ('Apoyo transversal' if a.es_apoyo_transversal else 'Formación en ficha')) %}
                         {% set puede_editar = puede_programar is not none and puede_programar(a.instructor, a.ficha) %}
+                        {% set cambio_lider = a.id in (cambios_pendientes_ids if cambios_pendientes_ids is defined and cambios_pendientes_ids else ()) %}
                         {% if puede_editar %}
-                        <button type="button" class="prg-chip prg-chip--{{ a.jornada }}"
+                        <button type="button" class="prg-chip prg-chip--{{ a.jornada }}{% if cambio_lider %} prg-chip--cambio-lider{% endif %}"
                                 aria-haspopup="dialog" aria-controls="modal-asignacion"
                                 data-prg-editar data-id="{{ a.id }}"
                                 data-url="{{ url_for('programacion.editar_asignacion', asignacion_id=a.id) }}"
@@ -65,9 +66,9 @@
                                 data-dias="{{ a.dias_semana }}" data-jornada="{{ a.jornada }}"
                                 data-observacion="{{ a.observacion or '' }}">
                         {% else %}
-                        <span class="prg-chip prg-chip--{{ a.jornada }}">
+                        <span class="prg-chip prg-chip--{{ a.jornada }}{% if cambio_lider %} prg-chip--cambio-lider{% endif %}">
                         {% endif %}
-                            <span class="prg-chip-jornada">{{ a.jornada_etiqueta }} · {{ a.dias_etiqueta }}</span>
+                            <span class="prg-chip-jornada">{{ a.jornada_etiqueta }} · {{ a.dias_etiqueta }}{% if cambio_lider %} · <i data-lucide="history" class="icon-sm" aria-hidden="true"></i><span class="sr-only">Cambio reciente del líder sin revisar</span>{% endif %}</span>
                             <span class="prg-chip-ficha">{{ a.instructor.nombre if a.instructor else 'Instructor' }}</span>
                             <span class="prg-chip-competencia">{{ comp_texto }}</span>
                         {% if puede_editar %}</button>{% else %}</span>{% endif %}

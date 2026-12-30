@@ -73,47 +73,74 @@
         </div>
     </fieldset>
 
-    {# 3) Instructor agrupado por equipo ejecutor #}
+    {# 3) Instructor agrupado por equipo ejecutor (prioriza el equipo del líder) #}
+    {% set propios_ids = equipos_propios_ids if equipos_propios_ids is defined and equipos_propios_ids else () %}
     <div class="form-group">
         <label for="prg-instructor">Instructor</label>
         <select id="prg-instructor" name="instructor_id" class="form-control" required>
             <option value="">Elige un instructor</option>
-            {% set ns_inst = namespace(grupos={}) %}
-            {% for inst in instructores_form %}
-                {% set eq_nombre = inst.equipo.nombre if inst.equipo else 'Sin equipo asignado' %}
-                {% if eq_nombre not in ns_inst.grupos %}{% set _ = ns_inst.grupos.update({eq_nombre: []}) %}{% endif %}
-                {% set _ = ns_inst.grupos[eq_nombre].append(inst) %}
-            {% endfor %}
-            {% for eq_nombre, lista in ns_inst.grupos.items()|sort %}
-            <optgroup label="{{ eq_nombre }}">
-                {% for inst in lista %}
-                <option value="{{ inst.id }}" data-equipo-id="{{ inst.equipo_id or '' }}">{{ inst.nombre }}{% if inst.equipo %} · {{ inst.equipo.nombre }}{% endif %}</option>
+            {% if propios_ids %}
+                <optgroup label="Mi equipo">
+                    {% for inst in instructores_form if inst.equipo_id in propios_ids %}
+                    <option value="{{ inst.id }}" data-equipo-id="{{ inst.equipo_id or '' }}">{{ inst.nombre }}{% if inst.equipo %} · {{ inst.equipo.nombre }}{% endif %}</option>
+                    {% endfor %}
+                </optgroup>
+                <optgroup label="Otros equipos (apoyo transversal)">
+                    {% for inst in instructores_form if inst.equipo_id not in propios_ids %}
+                    <option value="{{ inst.id }}" data-equipo-id="{{ inst.equipo_id or '' }}">{{ inst.nombre }}{% if inst.equipo %} · {{ inst.equipo.nombre }}{% endif %}</option>
+                    {% endfor %}
+                </optgroup>
+            {% else %}
+                {% set ns_inst = namespace(grupos={}) %}
+                {% for inst in instructores_form %}
+                    {% set eq_nombre = inst.equipo.nombre if inst.equipo else 'Sin equipo asignado' %}
+                    {% if eq_nombre not in ns_inst.grupos %}{% set _ = ns_inst.grupos.update({eq_nombre: []}) %}{% endif %}
+                    {% set _ = ns_inst.grupos[eq_nombre].append(inst) %}
                 {% endfor %}
-            </optgroup>
-            {% endfor %}
+                {% for eq_nombre, lista in ns_inst.grupos.items()|sort %}
+                <optgroup label="{{ eq_nombre }}">
+                    {% for inst in lista %}
+                    <option value="{{ inst.id }}" data-equipo-id="{{ inst.equipo_id or '' }}">{{ inst.nombre }}{% if inst.equipo %} · {{ inst.equipo.nombre }}{% endif %}</option>
+                    {% endfor %}
+                </optgroup>
+                {% endfor %}
+            {% endif %}
         </select>
         <small id="prg-disponibilidad-resumen" class="prg-disponibilidad-resumen text-muted" aria-live="polite"></small>
     </div>
 
-    {# 4) Ficha agrupada/filtrable con programa #}
+    {# 4) Ficha agrupada/filtrable con programa (prioriza el equipo del líder) #}
     <div class="form-group">
         <label for="prg-ficha">Ficha</label>
         <input type="search" id="prg-ficha-filtro" class="form-control prg-ficha-filtro" placeholder="Filtrar ficha por código o programa..." aria-label="Filtrar ficha por código o programa" autocomplete="off">
         <select id="prg-ficha" name="ficha_id" class="form-control" required>
             <option value="">Elige una ficha</option>
-            {% set ns_fic = namespace(grupos={}) %}
-            {% for f in fichas %}
-                {% set pr_nombre = f.nombre_programa or 'Sin programa' %}
-                {% if pr_nombre not in ns_fic.grupos %}{% set _ = ns_fic.grupos.update({pr_nombre: []}) %}{% endif %}
-                {% set _ = ns_fic.grupos[pr_nombre].append(f) %}
-            {% endfor %}
-            {% for pr_nombre, lista_f in ns_fic.grupos.items()|sort %}
-            <optgroup label="{{ pr_nombre }}">
-                {% for f in lista_f %}
-                <option value="{{ f.id }}">{{ f.codigo }} · {{ f.nombre_programa }}{% if f.equipo %} · {{ f.equipo.nombre }}{% endif %}</option>
+            {% if propios_ids %}
+                <optgroup label="Fichas de mi equipo">
+                    {% for f in fichas if f.equipo_id in propios_ids %}
+                    <option value="{{ f.id }}">{{ f.codigo }} · {{ f.nombre_programa }}{% if f.equipo %} · {{ f.equipo.nombre }}{% endif %}</option>
+                    {% endfor %}
+                </optgroup>
+                <optgroup label="Otras fichas">
+                    {% for f in fichas if f.equipo_id not in propios_ids %}
+                    <option value="{{ f.id }}">{{ f.codigo }} · {{ f.nombre_programa }}{% if f.equipo %} · {{ f.equipo.nombre }}{% endif %}</option>
+                    {% endfor %}
+                </optgroup>
+            {% else %}
+                {% set ns_fic = namespace(grupos={}) %}
+                {% for f in fichas %}
+                    {% set pr_nombre = f.nombre_programa or 'Sin programa' %}
+                    {% if pr_nombre not in ns_fic.grupos %}{% set _ = ns_fic.grupos.update({pr_nombre: []}) %}{% endif %}
+                    {% set _ = ns_fic.grupos[pr_nombre].append(f) %}
                 {% endfor %}
-            </optgroup>
-            {% endfor %}
+                {% for pr_nombre, lista_f in ns_fic.grupos.items()|sort %}
+                <optgroup label="{{ pr_nombre }}">
+                    {% for f in lista_f %}
+                    <option value="{{ f.id }}">{{ f.codigo }} · {{ f.nombre_programa }}{% if f.equipo %} · {{ f.equipo.nombre }}{% endif %}</option>
+                    {% endfor %}
+                </optgroup>
+                {% endfor %}
+            {% endif %}
         </select>
     </div>
 
@@ -140,6 +167,11 @@
     <div class="form-group">
         <label for="prg-observacion">Nota (opcional)</label>
         <input id="prg-observacion" name="observacion" class="form-control" maxlength="300" placeholder="Ambiente, sede u otra indicación">
+    </div>
+
+    <div class="form-group">
+        <label for="prg-motivo">Motivo del cambio (opcional)</label>
+        <input id="prg-motivo" name="motivo" class="form-control" maxlength="300" placeholder="Se incluye en la bitácora y en el aviso a los roles">
     </div>
 
     <div class="prg-form-acciones">
@@ -216,4 +248,5 @@
     <input type="hidden" name="equipo" value="{{ params.equipo or '' }}">
     <input type="hidden" name="programa" value="{{ programa_actual or '' }}">
     <input type="hidden" name="jornada_filtro" value="{{ jornada_actual or '' }}">
+    <input type="hidden" name="motivo" id="prg-eliminar-motivo" value="">
 </form>

@@ -297,7 +297,7 @@ class FlujosWebTestCase(FlujosWebBase):
             data={'correo': self.instructor.correo, 'password': 'clave-segura'},
         )
         self.assertEqual(respuesta.status_code, 302)
-        self.assertTrue(respuesta.headers['Location'].endswith('/instructor/'))
+        self.assertTrue(respuesta.headers['Location'].endswith('/coordinacion/'))
 
         self.assertEqual(cliente.get('/logout').status_code, 405)
         self.assertEqual(cliente.post('/logout').status_code, 302)

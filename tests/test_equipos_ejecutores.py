@@ -284,7 +284,7 @@ class MiEquipoTest(BaseRutas):
     def test_lider_ve_la_pestana_de_calendario(self):
         self.entrar(self.lider)
         html = self.texto(self.client.get(self.URL))
-        self.assertEqual(html.count('class="seguimiento-pestana"'), 2)  # Calendario y Mi semana
+        self.assertEqual(html.count('class="seguimiento-pestana"'), 3)  # Calendario, Mi semana y Cambios recientes
         self.assertIn('Calendario', html)
 
     def test_todos_programados_muestra_estado_vacio(self):

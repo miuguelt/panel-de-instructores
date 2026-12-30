@@ -111,7 +111,9 @@ def registrar_rutas_google(bp):
         if not google_habilitado():
             return _volver_con_error('google_no_configurado')
         if current_user.is_authenticated:
-            return redirect(url_for('instructor.dashboard'))
+            from app.services.permisos import destino_inicio_usuario
+
+            return redirect(destino_inicio_usuario(current_user))
         estado = secrets.token_urlsafe(32)
         verificador, desafio = generar_pkce()
         session[CLAVE_SESION] = {
@@ -166,4 +168,6 @@ def registrar_rutas_google(bp):
         current_app.logger.info('Google %s: instructor %s', accion, instructor.id)
         login_user(instructor, remember=True)
         session.permanent = True
-        return redirect(guardado.get('siguiente') or url_for('instructor.dashboard'))
+        from app.services.permisos import destino_inicio_usuario
+
+        return redirect(guardado.get('siguiente') or destino_inicio_usuario(instructor))

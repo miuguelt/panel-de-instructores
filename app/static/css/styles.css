@@ -12469,3 +12469,73 @@ p.text-center {
     outline: var(--focus-width) solid var(--accent-primary);
     outline-offset: var(--focus-offset);
 }
+
+/* --- Notificaciones en vivo y controles del navegador --- */
+.panel-notif-controls {
+    margin-block-end: 1rem;
+}
+
+.panel-notif-controls-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+}
+
+.panel-notif-status {
+    margin: 0.25rem 0 0;
+    font-size: 0.9rem;
+}
+
+.panel-notif-tabs {
+    margin-block: 0 1rem;
+}
+
+.panel-notif-live {
+    position: fixed;
+    inset-block-end: 1rem;
+    inset-inline-end: 1rem;
+    z-index: 950;
+    display: grid;
+    gap: 0.5rem;
+    max-inline-size: min(24rem, calc(100vw - 2rem));
+}
+
+.panel-notif-toast {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--accent-primary);
+    border-inline-start-width: 4px;
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    color: var(--text-strong);
+    box-shadow: var(--shadow-lg);
+}
+
+.panel-notif-toast p {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--text-main);
+}
+
+.panel-notif-toast-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-block-start: 0.25rem;
+}
+
+/* --- Banner de modo consulta para coordinación --- */
+.modo-consulta-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    margin-block-end: 1rem;
+}
+
+.modo-consulta-ficha [data-solo-edicion] {
+    display: none;
+}
+

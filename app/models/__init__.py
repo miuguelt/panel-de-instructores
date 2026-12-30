@@ -2,7 +2,8 @@ from app.models.instructor import Instructor
 from app.models.ficha import Ficha
 from app.models.equipo import EquipoEjecutor
 from app.models.catalogo_formacion import AreaFormacion, Carrera, NodoFormacion, ProgramaFormacion
-from app.models.programacion import AsignacionProgramacion
+from app.models.programacion import ACCIONES_CAMBIO_PROGRAMACION, AsignacionProgramacion, CambioProgramacion
+from app.models.push_instructor import InstructorPushDispatch, InstructorPushSubscription
 from app.models.corte import Corte
 from app.models.aprendiz import Aprendiz
 from app.models.asistencia import (
@@ -81,7 +82,9 @@ from app.features.experiencia_aprendiz.models import ExperienciaAprendiz
 
 __all__ = [
     'Instructor', 'Ficha', 'Corte', 'Aprendiz', 'EquipoEjecutor',
-    'NodoFormacion', 'AreaFormacion', 'Carrera', 'ProgramaFormacion', 'AsignacionProgramacion',
+    'NodoFormacion', 'AreaFormacion', 'Carrera', 'ProgramaFormacion',
+    'ACCIONES_CAMBIO_PROGRAMACION', 'AsignacionProgramacion', 'CambioProgramacion',
+    'InstructorPushSubscription', 'InstructorPushDispatch',
     'SesionAsistencia', 'RegistroAsistencia', 'JustificacionInasistencia',
     'ESTADOS_ASISTENCIA', 'CAUSALES_JUSTIFICADAS', 'ESTADOS_JUSTIFICACION',
     'Tarea', 'Entrega', 'ProrrogaTarea', 'ConfiguracionAlertas', 'ConfiguracionAlertasComite',

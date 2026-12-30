@@ -11,8 +11,9 @@
     {% set comp_texto = a.etiqueta_competencia if a.etiqueta_competencia is defined else (a.competencia or ('Apoyo transversal' if a.es_apoyo_transversal else 'Formación en ficha')) %}
     {% set texto = 'Ficha ' ~ (a.ficha.codigo if a.ficha else '') ~ ' · ' ~ comp_texto ~ ' · ' ~ a.jornada_etiqueta ~ ' · ' ~ a.dias_etiqueta ~ (' · ' ~ a.observacion if a.observacion else '') %}
     {% set puede_editar = puede_programar is not none and puede_programar(a.instructor, a.ficha) %}
+    {% set cambio_lider = a.id in (cambios_pendientes_ids if cambios_pendientes_ids is defined and cambios_pendientes_ids else ()) %}
     {% if puede_editar %}
-    <button type="button" class="prg-chip prg-chip--{{ a.jornada }}{% if compacta %} prg-chip--compacto{% endif %}{% if a.es_apoyo_transversal %} prg-chip--transversal{% endif %}" title="{{ texto }}"
+    <button type="button" class="prg-chip prg-chip--{{ a.jornada }}{% if compacta %} prg-chip--compacto{% endif %}{% if a.es_apoyo_transversal %} prg-chip--transversal{% endif %}{% if cambio_lider %} prg-chip--cambio-lider{% endif %}" title="{{ texto }}{% if cambio_lider %} · Cambio reciente del líder sin revisar{% endif %}"
             aria-haspopup="dialog" aria-controls="modal-asignacion"
             data-prg-editar
             data-id="{{ a.id }}"
@@ -25,12 +26,12 @@
             data-inicio="{{ a.fecha_inicio.isoformat() }}" data-fin="{{ a.fecha_fin.isoformat() }}"
             data-dias="{{ a.dias_semana }}" data-jornada="{{ a.jornada }}" data-observacion="{{ a.observacion or '' }}">
     {% else %}
-    <span class="prg-chip prg-chip--{{ a.jornada }}{% if compacta %} prg-chip--compacto{% endif %}{% if a.es_apoyo_transversal %} prg-chip--transversal{% endif %}" title="{{ texto }}">
+    <span class="prg-chip prg-chip--{{ a.jornada }}{% if compacta %} prg-chip--compacto{% endif %}{% if a.es_apoyo_transversal %} prg-chip--transversal{% endif %}{% if cambio_lider %} prg-chip--cambio-lider{% endif %}" title="{{ texto }}">
     {% endif %}
         {% if compacta %}
-        {{ a.jornada_etiqueta[:1] }}<span class="sr-only"> {{ texto }}</span>
+        {{ a.jornada_etiqueta[:1] }}{% if cambio_lider %}<span class="prg-chip-marca" aria-hidden="true">*</span><span class="sr-only"> Cambio reciente del líder sin revisar</span>{% endif %}<span class="sr-only"> {{ texto }}</span>
         {% else %}
-        <span class="prg-chip-jornada">{{ a.jornada_etiqueta }}</span>
+        <span class="prg-chip-jornada">{{ a.jornada_etiqueta }}{% if cambio_lider %} · <i data-lucide="history" class="icon-sm" aria-hidden="true"></i><span class="sr-only">Cambio reciente del líder sin revisar</span>{% endif %}</span>
         <span class="prg-chip-ficha">{{ a.ficha.codigo if a.ficha }}</span>
         <span class="prg-chip-competencia">{{ comp_texto }}</span>
         {% endif %}

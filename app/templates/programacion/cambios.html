@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% from "components/_ui.html" import page_header %}
+{% from "components/_viz.html" import vacio %}
+{% block title %}Cambios recientes en programación - SENA Control{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/programacion.css') }}">
+{% endblock %}
+
+{% block content %}
+{% call page_header('Cambios recientes en programación', subtitulo='Historial de movimientos guardados en firme por los líderes de equipo y coordinación.', icono='history', volver=url_for('programacion.calendario')) %}
+    {% if current_user.es_coordinacion and total_pendientes %}
+    <form method="POST" action="{{ url_for('programacion.revisar_todos_cambios') }}" class="prg-form-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="equipo" value="{{ equipo_filtro or '' }}">
+        <button type="submit" class="btn btn-primary btn-sm">
+            <i data-lucide="check-check" class="icon-sm" aria-hidden="true"></i>
+            <span>Marcar todos revisados ({{ total_pendientes }})</span>
+        </button>
+    </form>
+    {% endif %}
+{% endcall %}
+
+{% set programacion_activa = 'cambios' %}
+{% include 'programacion/_pestanas.html' %}
+
+<form method="GET" class="card prg-cambios-filtros" aria-label="Filtrar cambios recientes">
+    <div class="prg-filtro">
+        {% if equipos|length > 1 %}
+        <div class="prg-filtro-campo">
+            <label for="prg-cambios-equipo" class="sr-only">Equipo</label>
+            <select id="prg-cambios-equipo" name="equipo" class="form-control">
+                <option value="">Todos los equipos</option>
+                {% for e in equipos %}
+                <option value="{{ e.id }}" {% if equipo_filtro == e.id %}selected{% endif %}>{{ e.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endif %}
+        <label class="prg-opcion">
+            <input type="checkbox" name="solo_pendientes" value="1" {% if solo_pendientes %}checked{% endif %}>
+            <span>Solo pendientes de revisión</span>
+        </label>
+        <button type="submit" class="btn btn-outline btn-sm">Filtrar</button>
+        <a href="{{ url_for('programacion.cambios_recientes') }}" class="btn btn-ghost btn-sm">Limpiar</a>
+    </div>
+</form>
+
+{% if cambios %}
+<section class="card" aria-label="Bitácora de cambios">
+    <div class="table-responsive prg-tabla-contenedor" data-manual-filters tabindex="0" role="region" aria-label="Cambios recientes en programación">
+        <table class="prg-tabla">
+            <thead>
+                <tr>
+                    <th scope="col">Fecha</th>
+                    <th scope="col">Acción</th>
+                    <th scope="col">Responsable</th>
+                    <th scope="col">Resumen del cambio</th>
+                    <th scope="col">Estado</th>
+                    {% if current_user.es_coordinacion %}<th scope="col"><span class="sr-only">Acciones</span></th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in cambios %}
+                <tr class="{% if c.pendiente_revision and c.actor_rol == 'lider' %}prg-cambio-pendiente{% endif %}">
+                    <td>
+                        <strong>{{ c.creado_en|fecha_hora_colombia }}</strong>
+                        {% if c.equipo %}<span class="prg-alerta-detalle">{{ c.equipo.nombre }}</span>{% endif %}
+                    </td>
+                    <td><span class="badge badge-info">{{ c.accion_etiqueta }}</span></td>
+                    <td>
+                        <strong>{{ c.actor.nombre if c.actor else 'Usuario' }}</strong>
+                        <span class="prg-alerta-detalle">{{ {'lider': 'Líder de equipo', 'coordinacion': 'Coordinación', 'admin': 'Administrador'}.get(c.actor_rol, c.actor_rol) }}</span>
+                    </td>
+                    <td>
+                        <span>{{ c.resumen }}</span>
+                        {% if c.motivo %}<span class="prg-alerta-detalle"><strong>Motivo:</strong> {{ c.motivo }}</span>{% endif %}
+                    </td>
+                    <td>
+                        {% if c.pendiente_revision and c.actor_rol == 'lider' %}
+                        <span class="badge badge-warning">Sin revisar</span>
+                        {% else %}
+                        <span class="badge badge-success">Revisado</span>
+                        {% if c.revisado_por %}<span class="prg-alerta-detalle">{{ c.revisado_por.nombre }}</span>{% endif %}
+                        {% endif %}
+                    </td>
+                    {% if current_user.es_coordinacion %}
+                    <td>
+                        {% if c.pendiente_revision and c.actor_rol == 'lider' %}
+                        <form method="POST" action="{{ url_for('programacion.revisar_cambio', cambio_id=c.id) }}" class="prg-form-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="equipo" value="{{ equipo_filtro or '' }}">
+                            <input type="hidden" name="solo_pendientes" value="{{ '1' if solo_pendientes else '' }}">
+                            <button type="submit" class="btn btn-outline btn-sm">Marcar revisado</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% else %}
+<section class="card">
+    {{ vacio('Sin cambios para mostrar', 'Cuando los líderes o coordinación ajusten la programación, el historial aparecerá aquí.', icono='history') }}
+</section>
+{% endif %}
+{% endblock %}

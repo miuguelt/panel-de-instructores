@@ -1,0 +1,62 @@
+{#- Modal para copiar programación de una semana o mes anterior al periodo seleccionado. -#}
+{% from "components/_modal.html" import render_modal %}
+{% set perspectiva_actual = params.perspectiva if params.perspectiva is defined and params.perspectiva else 'equipos' %}
+{% set programa_actual = params.programa if params.programa is defined else '' %}
+{% set jornada_actual = params.jornada if params.jornada is defined else '' %}
+{% set origen_defecto = origen_copia_sugerido.isoformat() if origen_copia_sugerido is defined and origen_copia_sugerido else params.fecha.isoformat() %}
+
+{% call render_modal('modal-copiar-programacion', 'Copiar programación', eyebrow='Programación', form_id='form-copiar-programacion', form_action=url_for('programacion.copiar_periodo')) %}
+<input type="hidden" name="vista" value="{{ params.vista }}">
+<input type="hidden" name="perspectiva" value="{{ perspectiva_actual }}">
+<input type="hidden" name="fecha" value="{{ params.fecha.isoformat() }}">
+<input type="hidden" name="equipo" value="{{ params.equipo or '' }}">
+<input type="hidden" name="programa" value="{{ programa_actual or '' }}">
+<input type="hidden" name="jornada_filtro" value="{{ jornada_actual or '' }}">
+
+<div class="prg-form">
+    <p class="text-muted">Se copian los bloques sin choque, saltando festivos. Recibirán una sola notificación resumida quienes queden afectados y coordinación.</p>
+
+    <fieldset class="prg-fieldset">
+        <legend>Tipo de periodo</legend>
+        <div class="prg-opciones">
+            <label class="prg-opcion"><input type="radio" name="modo_copia" value="semana" {% if params.vista == 'semana' %}checked{% endif %}> <span>Semana</span></label>
+            <label class="prg-opcion"><input type="radio" name="modo_copia" value="mes" {% if params.vista == 'mes' %}checked{% endif %}> <span>Mes</span></label>
+        </div>
+    </fieldset>
+
+    <div class="prg-fechas">
+        <div class="form-group">
+            <label for="prg-copia-origen">Fecha dentro del periodo origen</label>
+            <input type="date" id="prg-copia-origen" name="origen_fecha" class="form-control" value="{{ origen_defecto }}" required>
+        </div>
+        <div class="form-group">
+            <label for="prg-copia-destino">Fecha dentro del periodo destino</label>
+            <input type="date" id="prg-copia-destino" name="destino_fecha" class="form-control" value="{{ desde.isoformat() }}" required>
+        </div>
+    </div>
+
+    {% if equipos %}
+    <div class="form-group">
+        <label for="prg-copia-equipo">Equipo ejecutor</label>
+        <select id="prg-copia-equipo" name="equipo_copia" class="form-control">
+            {% if current_user.es_coordinacion %}
+            <option value="">Todos los equipos</option>
+            {% endif %}
+            {% for e in equipos %}
+            <option value="{{ e.id }}" {% if params.equipo == e.id or (not current_user.es_coordinacion and loop.first) %}selected{% endif %}>{{ e.nombre }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    {% endif %}
+
+    <div class="form-group">
+        <label for="prg-copia-motivo">Motivo (opcional)</label>
+        <input type="text" id="prg-copia-motivo" name="motivo" class="form-control" maxlength="300" placeholder="Ej.: Continuidad de programación del mes anterior">
+    </div>
+
+    <div class="prg-form-acciones">
+        <button type="submit" class="btn btn-primary">Copiar periodo</button>
+        <button type="button" class="btn btn-ghost" onclick="cerrarModal('modal-copiar-programacion')">Cancelar</button>
+    </div>
+</div>
+{% endcall %}

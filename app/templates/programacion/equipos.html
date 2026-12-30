@@ -10,6 +10,15 @@
 {% call page_header('Equipos ejecutores', subtitulo='Cada instructor y cada ficha pertenecen a un equipo. Todo el equipo ve su programación; entre equipos solo se programan transversales.', icono='users', volver=url_for('programacion.calendario')) %}
 {% endcall %}
 
+{% if equipos_sin_lider is defined and equipos_sin_lider %}
+<div class="alert alert-warning prg-alerta-banner" role="status">
+    <i data-lucide="alert-triangle" class="icon-sm" aria-hidden="true"></i>
+    <span class="alert-content">
+        Hay <strong>{{ equipos_sin_lider|length }}</strong> equipo{{ 's' if equipos_sin_lider|length != 1 }} activo{{ 's' if equipos_sin_lider|length != 1 }} sin líder asignado: {{ equipos_sin_lider|map(attribute='nombre')|join(', ') }}.
+    </span>
+</div>
+{% endif %}
+
 <div class="prg-equipos-grid">
     <section class="card" aria-labelledby="prg-nuevo-equipo">
         <h2 id="prg-nuevo-equipo">Nuevo equipo</h2>
@@ -86,7 +95,7 @@
 <section class="card prg-equipo{% if not e.activo %} prg-equipo--archivado{% endif %}" aria-labelledby="equipo-{{ e.id }}">
     <header class="prg-equipo-cabecera">
         <h2 id="equipo-{{ e.id }}">{{ e.nombre }}</h2>
-        {% if not e.activo %}<span class="badge badge-secondary">Archivado</span>{% endif %}
+        {% if not e.activo %}<span class="badge badge-secondary">Archivado</span>{% elif not e.lider %}<span class="badge badge-warning">Sin líder</span>{% endif %}
         <span class="text-muted">{{ e.miembros|length }} instructor{{ 'es' if e.miembros|length != 1 }}{% if e.lider %} · Líder: {{ e.lider.nombre }}{% endif %}</span>
     </header>
     {% if e.descripcion %}<p>{{ e.descripcion }}</p>{% endif %}

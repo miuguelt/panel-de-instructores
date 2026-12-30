@@ -213,15 +213,27 @@ def _notificar_coordinacion(remision):
     from app.models.instructor import Instructor, ROLES_COORDINACION
     from app.services.alertas_notificaciones import registrar_notificacion
 
+    notificados = set()
     for usuario in Instructor.query.filter(Instructor.rol.in_(tuple(ROLES_COORDINACION)),
                                            Instructor.activo.is_(True)).all():
+        notificados.add(usuario.id)
         registrar_notificacion(
             'instructor', usuario.id,
             f'Nueva remisión a comité: {remision.aprendiz.nombre_completo} '
             f'(ficha {remision.ficha.codigo}).',
             'remision_comite', f'remision-radicada:{remision.id}:{usuario.id}',
             remision.ficha_id, f'/coordinacion/comite/{remision.id}',
+            enviar_correo=False,
         )
+    if remision.creada_por:
+        notificados.add(remision.creada_por)
+    _notificar_lider_equipo(
+        remision,
+        f'Nueva remisión a comité en tu equipo: {remision.aprendiz.nombre_completo} '
+        f'(ficha {remision.ficha.codigo}).',
+        f'remision-radicada-lider:{remision.id}',
+        excluir_ids=notificados,
+    )
 
 
 def _notificar_instructor(remision, mensaje, clave):
@@ -231,7 +243,23 @@ def _notificar_instructor(remision, mensaje, clave):
         registrar_notificacion(
             'instructor', remision.creada_por, mensaje, 'remision_comite', clave,
             remision.ficha_id, f'/instructor/fichas/{remision.ficha_id}/comite',
+            enviar_correo=False,
         )
+
+
+def _notificar_lider_equipo(remision, mensaje, clave, excluir_ids=()):
+    """Avisa al líder activo del equipo ejecutor de la ficha si no fue notificado ya."""
+    from app.services.alertas_notificaciones import registrar_notificacion
+
+    equipo = remision.ficha.equipo if remision.ficha else None
+    lider = equipo.lider if (equipo and equipo.lider_id) else None
+    if not lider or not lider.activo or lider.id in excluir_ids:
+        return
+    registrar_notificacion(
+        'instructor', lider.id, mensaje, 'remision_comite', f'{clave}:lider:{lider.id}',
+        remision.ficha_id, f'/instructor/fichas/{remision.ficha_id}/comite',
+        enviar_correo=False,
+    )
 
 
 # ---------------------------------------------------------------- comité
@@ -254,8 +282,16 @@ def registrar_citacion(remision, fecha_citacion, lugar_hora, actor_id):
     if remision.fecha_informe and fecha_citacion > plazos_comite(remision.fecha_informe)['sesion_limite']:
         nota += ' Advertencia: supera los diez días hábiles del Art. 51.'
     registrar_evento(remision, 'citada', actor_id, nota=nota, estado_anterior=anterior)
-    _notificar_instructor(remision, f'Comité programado para {remision.aprendiz.nombre_completo}: '
-                          f'{fecha_citacion:%d/%m/%Y}.', f'remision-citada:{remision.id}:{fecha_citacion}')
+    msg_citacion = (
+        f'Comité programado para {remision.aprendiz.nombre_completo}: '
+        f'{fecha_citacion:%d/%m/%Y}.'
+    )
+    clave_citacion = f'remision-citada:{remision.id}:{fecha_citacion}'
+    _notificar_instructor(remision, msg_citacion, clave_citacion)
+    _notificar_lider_equipo(
+        remision, msg_citacion, clave_citacion,
+        excluir_ids={x for x in (actor_id, remision.creada_por) if x},
+    )
     return remision
 
 
@@ -290,8 +326,16 @@ def registrar_decision(remision, decision, acta, detalle, condiciones, fecha_lim
         alerta.decision_comite = decision
     registrar_evento(remision, 'decision', actor_id, estado_anterior=anterior,
                      nota=f'{DECISIONES_COMITE[decision]} (acta {remision.acta_numero}).')
-    _notificar_instructor(remision, f'Decisión del comité para {remision.aprendiz.nombre_completo}: '
-                          f'{DECISIONES_COMITE[decision]}.', f'remision-decision:{remision.id}:{decision}')
+    msg_decision = (
+        f'Decisión del comité para {remision.aprendiz.nombre_completo}: '
+        f'{DECISIONES_COMITE[decision]}.'
+    )
+    clave_decision = f'remision-decision:{remision.id}:{decision}'
+    _notificar_instructor(remision, msg_decision, clave_decision)
+    _notificar_lider_equipo(
+        remision, msg_decision, clave_decision,
+        excluir_ids={x for x in (actor_id, remision.creada_por) if x},
+    )
     return remision
 
 

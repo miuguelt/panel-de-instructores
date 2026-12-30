@@ -65,10 +65,29 @@ def _notificacion_destino(url_fallback=None):
 @seguimiento_bp.route('/notificaciones')
 @login_required
 def notificaciones_instructor():
-    notificaciones = Notificacion.query.filter_by(
+    from app.routes.notificaciones_panel import (
+        CATEGORIAS_NOTIFICACION,
+        filtrar_notificaciones_por_categoria,
+    )
+
+    todas = Notificacion.query.filter_by(
         destinatario_tipo='instructor', destinatario_id=current_user.id
-    ).order_by(Notificacion.fecha_creada.desc()).limit(100).all()
-    return render_template('notificaciones.html', notificaciones=notificaciones, aprendiz=False)
+    ).order_by(Notificacion.fecha_creada.desc(), Notificacion.id.desc()).limit(200).all()
+    categoria_actual, notificaciones, conteos_categorias = filtrar_notificaciones_por_categoria(
+        todas, (request.args.get('categoria') or '').strip().lower()
+    )
+    cursor_inicial = max((item.id for item in todas), default=0)
+    return render_template(
+        'notificaciones.html',
+        notificaciones=notificaciones,
+        aprendiz=False,
+        categorias_notificacion=CATEGORIAS_NOTIFICACION,
+        categoria_actual=categoria_actual,
+        conteos_categorias=conteos_categorias,
+        notification_cursor=cursor_inicial,
+        push_habilitado=_push_habilitado(),
+        vapid_public_key=current_app.config.get('VAPID_PUBLIC_KEY', ''),
+    )
 
 
 @seguimiento_bp.route('/notificaciones/<int:notificacion_id>/leer', methods=['POST'])

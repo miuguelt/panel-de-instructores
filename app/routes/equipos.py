@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
-from flask_login import login_required
+from flask_login import current_user
 from sqlalchemy import func
+from uuid import uuid4
 
 from app import db
 from app.models.equipo import EquipoEjecutor
 from app.models.ficha import Ficha
 from app.models.instructor import Instructor
+from app.services.coordinacion_notificaciones import notificar_cambio_equipo
 from app.services.programacion_instructores import asignaciones_fuera_de_equipo
 from app.services.permisos import coordinacion_required
 
@@ -59,6 +61,7 @@ def listar():
         fichas_por_equipo.setdefault(ficha.equipo_id, []).append(ficha)
     return render_template('programacion/equipos.html', equipos=equipos, instructores=instructores,
                            sin_equipo=[i for i in instructores if not i.equipo_id],
+                           equipos_sin_lider=[e for e in equipos if e.activo and not e.lider_id],
                            fichas=fichas, fichas_por_equipo=fichas_por_equipo,
                            fichas_sin_equipo=fichas_por_equipo.get(None, []))
 
@@ -82,6 +85,12 @@ def crear():
         db.session.rollback()
         flash(str(error), 'error')
         return redirect(url_for('equipos.listar'))
+    if equipo.lider_id:
+        notificar_cambio_equipo(
+            current_user, 'lider_actualizado',
+            equipo=equipo, lider_nuevo=equipo.lider,
+            clave_evento=f'{equipo.id}-{uuid4().hex[:8]}',
+        )
     db.session.commit()
     flash(f'Creaste el equipo {equipo.nombre}.', 'success')
     return redirect(url_for('equipos.listar'))
@@ -113,6 +122,8 @@ def editar(equipo_id):
     if _nombre_repetido(nombre, equipo.id):
         flash(f'Ya existe un equipo llamado «{nombre}».', 'error')
         return redirect(url_for('equipos.listar'))
+    lider_anterior_id = equipo.lider_id
+    lider_anterior = equipo.lider
     equipo.nombre = nombre
     equipo.descripcion = _texto('descripcion', 300) or None
     try:
@@ -121,6 +132,13 @@ def editar(equipo_id):
         db.session.rollback()
         flash(str(error), 'error')
         return redirect(url_for('equipos.listar'))
+    if equipo.lider_id != lider_anterior_id:
+        lider_nuevo = db.session.get(Instructor, equipo.lider_id) if equipo.lider_id else None
+        notificar_cambio_equipo(
+            current_user, 'lider_actualizado',
+            equipo=equipo, lider_anterior=lider_anterior, lider_nuevo=lider_nuevo,
+            clave_evento=f'{equipo.id}-{uuid4().hex[:8]}',
+        )
     db.session.commit()
     flash(f'Guardaste los cambios del equipo {equipo.nombre}.', 'success')
     return redirect(url_for('equipos.listar'))
@@ -148,12 +166,20 @@ def asignar_miembro():
     if not valido:
         flash('Elige un equipo activo.', 'error')
         return redirect(url_for('equipos.listar'))
+    equipo_anterior = instructor.equipo
+    equipo_anterior_id = instructor.equipo_id
     instructor.equipo_id = equipo.id if equipo else None
     destino = f'al equipo {equipo.nombre}' if equipo else 'sin equipo'
     # Quien lidera un equipo y sale de él deja de liderarlo.
     for liderado in EquipoEjecutor.query.filter_by(lider_id=instructor.id).all():
         if liderado.id != instructor.equipo_id:
             liderado.lider_id = None
+    if instructor.equipo_id != equipo_anterior_id:
+        notificar_cambio_equipo(
+            current_user, 'miembro_movido',
+            equipo=equipo, equipo_anterior=equipo_anterior, instructor=instructor,
+            clave_evento=f'{instructor.id}-{uuid4().hex[:8]}',
+        )
     db.session.commit()
     flash(f'{instructor.nombre} quedó {destino}.', 'success')
     _avisar_asignaciones_fuera_de_equipo(instructor)
@@ -184,7 +210,15 @@ def asignar_ficha():
     if not valido:
         flash('Elige un equipo activo.', 'error')
         return redirect(url_for('equipos.listar'))
+    equipo_anterior = ficha.equipo
+    equipo_anterior_id = ficha.equipo_id
     ficha.equipo_id = equipo.id if equipo else None
+    if ficha.equipo_id != equipo_anterior_id:
+        notificar_cambio_equipo(
+            current_user, 'ficha_movida',
+            equipo=equipo, equipo_anterior=equipo_anterior, ficha=ficha,
+            clave_evento=f'{ficha.id}-{uuid4().hex[:8]}',
+        )
     db.session.commit()
     destino = f'en el equipo {equipo.nombre}' if equipo else 'sin equipo'
     flash(f'La ficha {ficha.codigo} quedó {destino}.', 'success')

@@ -64,7 +64,7 @@
     <header class="app-header">
         <nav class="navbar" aria-label="Navegación principal">
             <div class="nav-shell">
-                <a class="nav-brand" href="{{ url_for('instructor.dashboard') if current_user.is_authenticated else url_for('auth.login') }}">
+                <a class="nav-brand" href="{{ url_for('coordinacion_tablero.inicio') if (current_user.is_authenticated and current_user.es_coordinacion) else (url_for('instructor.dashboard') if current_user.is_authenticated else url_for('auth.login')) }}">
                     <span class="nav-logo" aria-hidden="true">S</span>
                     <span class="nav-brand-copy">
                         <span class="nav-title-line">
@@ -83,22 +83,26 @@
 
                 {% if current_user.is_authenticated %}
                 {% set ep_general = request.endpoint %}
-                {% set enlaces_generales = [
+                {% set enlaces_generales = [] %}
+                {% if current_user.es_coordinacion %}
+                {% set enlaces_generales = enlaces_generales + [{'label': 'Coordinación', 'icon': 'shield-check', 'url': url_for('coordinacion_tablero.inicio'), 'activo': request.blueprint == 'coordinacion_tablero', 'contador': cambios_programacion_pendientes|default(0)}] %}
+                {% endif %}
+                {% set enlaces_generales = enlaces_generales + [
                     {'label': 'Mis fichas', 'icon': 'layout-grid', 'url': url_for('instructor.dashboard'), 'activo': ep_general in ('instructor.dashboard', 'instructor.fichas', 'instructor.importar_reporte_ficha')},
                     {'label': 'Informes y formatos', 'icon': 'file-text', 'url': url_for('formatos.index'), 'activo': request.blueprint == 'formatos' and (ficha is not defined or not ficha)},
                     {'label': 'Fichas por certificar', 'icon': 'award', 'url': url_for('comite.fichas_terminadas'), 'activo': ep_general == 'comite.fichas_terminadas'},
                 ] %}
                 {% set enlaces_generales = enlaces_generales + [{'label': 'Programación', 'icon': 'calendar-range', 'url': url_for('programacion.calendario'), 'activo': request.blueprint in ('programacion', 'equipos'), 'contador': alertas_programacion}] %}
                 {% if current_user.es_coordinacion %}
-                {% set enlaces_generales = enlaces_generales + [{'label': 'Comité', 'icon': 'gavel', 'url': url_for('coordinacion_comite.bandeja'), 'activo': request.blueprint == 'coordinacion_comite'}] %}
-                {% set enlaces_generales = enlaces_generales + [{'label': 'Administración', 'icon': 'shield-check', 'url': url_for('admin.listar_instructores'), 'activo': request.blueprint == 'admin'}] %}
+                {% set enlaces_generales = enlaces_generales + [{'label': 'Comité', 'icon': 'gavel', 'url': url_for('coordinacion_comite.bandeja'), 'activo': request.blueprint == 'coordinacion_comite', 'contador': pendientes_comite|default(0)}] %}
+                {% set enlaces_generales = enlaces_generales + [{'label': 'Administración', 'icon': 'user-cog', 'url': url_for('admin.listar_instructores'), 'activo': request.blueprint == 'admin'}] %}
                 {% endif %}
                 <div class="nav-primary" aria-label="Secciones generales">
                     {% for e in enlaces_generales %}
                     <a href="{{ e.url }}" class="nav-link {% if e.activo %}is-active{% endif %}"{% if e.activo %} aria-current="page"{% endif %}>
                         <i data-lucide="{{ e.icon }}" class="nav-link-icon" aria-hidden="true"></i>
                         <span>{{ e.label }}</span>
-                        {% if e.contador %}<span class="nav-link-count" title="Instructores con días sin programar esta semana">{{ e.contador|contador_compacto }}<span class="sr-only"> instructores con días sin programar</span></span>{% endif %}
+                        {% if e.contador %}<span class="nav-link-count" title="{% if e.label == 'Programación' %}Instructores con días sin programar esta semana{% elif e.label == 'Comité' %}Remisiones por citar o con plazo vencido{% else %}Cambios de líderes sin revisar{% endif %}">{{ e.contador|contador_compacto }}<span class="sr-only">{% if e.label == 'Programación' %} instructores con días sin programar{% elif e.label == 'Comité' %} pendientes de comité{% else %} cambios sin revisar{% endif %}</span></span>{% endif %}
                     </a>
                     {% endfor %}
                 </div>
@@ -108,6 +112,7 @@
                 <div class="nav-user">
                     <a href="{{ url_for('seguimiento.notificaciones_instructor') }}"
                        class="nav-icon-button"
+                       data-panel-notif-bell
                        aria-label="Notificaciones{% if notificaciones_no_leidas %}: {{ notificaciones_no_leidas }} sin leer{% endif %}"
                        title="Notificaciones">
                         <i data-lucide="bell" class="icon-md" aria-hidden="true"></i>
@@ -133,7 +138,7 @@
                                 {% if e.contador %}<span class="app-popover-count">{{ e.contador|contador_compacto }}</span>{% endif %}
                             </a>
                             {% endfor %}
-                            <a href="{{ url_for('seguimiento.notificaciones_instructor') }}" class="app-popover-item">
+                            <a href="{{ url_for('seguimiento.notificaciones_instructor') }}" class="app-popover-item" data-panel-notif-mobile>
                                 <i data-lucide="bell" class="icon-sm" aria-hidden="true"></i>
                                 <span>Notificaciones</span>
                                 {% if notificaciones_no_leidas %}<span class="app-popover-count">{{ notificaciones_no_leidas|contador_compacto }}</span>{% endif %}
@@ -192,11 +197,31 @@
     <span id="theme-float-status" class="sr-only" aria-live="polite"></span>
     {% endif %}
 
-    <main id="contenido-principal" class="container" tabindex="-1">
+    {% set solo_consulta_coord = current_user.is_authenticated and ficha is defined and ficha and es_solo_lectura_ficha(ficha) %}
+    <main id="contenido-principal" class="container{% if solo_consulta_coord %} modo-consulta-ficha{% endif %}" tabindex="-1">
         {% include 'components/_flash_messages.html' %}
+        {% if solo_consulta_coord %}
+        <div class="alert alert-info modo-consulta-banner" role="status">
+            <i data-lucide="eye" class="icon-sm" aria-hidden="true"></i>
+            <span class="alert-content"><strong>Modo consulta (Coordinación):</strong> puedes revisar esta ficha, pero solo su instructor responsable o administración pueden modificarla.</span>
+        </div>
+        {% endif %}
 
         {% block content %}{% endblock %}
     </main>
+
+    {% if current_user.is_authenticated %}
+    <div id="panel-notificaciones-live" class="panel-notif-live" role="status" aria-live="polite" aria-atomic="false"
+         data-panel-notifications
+         data-poll-url="{{ url_for('notificaciones_panel.notificaciones_nuevas_instructor') }}"
+         data-centro-url="{{ url_for('seguimiento.notificaciones_instructor') }}"
+         data-notification-cursor="{{ notificaciones_cursor_inicial|default(0) }}"
+         data-subscription-url="{{ url_for('notificaciones_panel.gestionar_suscripcion_push_instructor') }}"
+         data-service-worker-url="{{ url_for('notificaciones_panel.service_worker_panel') }}"
+         data-vapid-public-key="{{ vapid_public_key|default('') }}"
+         data-push-enabled="{{ push_habilitado|default(false)|string|lower }}"
+         data-csrf-token="{{ csrf_token() }}"></div>
+    {% endif %}
 
     <script src="{{ url_for('static', filename='js/filter-view.js') }}" defer></script>
     {% block scripts %}{% endblock %}
@@ -207,6 +232,9 @@
     <script src="{{ url_for('static', filename='js/uploads.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/modal-system.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/portapapeles.js') }}" defer></script>
+    {% if current_user.is_authenticated %}
+    <script src="{{ url_for('static', filename='js/notificaciones_panel.js') }}" defer></script>
+    {% endif %}
     <script src="{{ url_for('static', filename='js/base-runtime.js') }}" defer></script>
 
     <dialog id="modal-confirmacion" class="app-modal-overlay app-confirm-modal" aria-modal="true" aria-labelledby="modal-confirmacion-titulo" aria-describedby="modal-confirmacion-mensaje" data-confirm-dialog>

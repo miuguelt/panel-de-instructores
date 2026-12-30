@@ -52,6 +52,8 @@ def registrar_blueprints(app):
     _register('app.tyt.vistas', 'tyt_bp', url_prefix='/instructor')
     _register('app.routes.programacion', 'programacion_bp', url_prefix='/programacion')
     _register('app.routes.equipos', 'equipos_bp', url_prefix='/programacion/equipos')
+    _register('app.routes.notificaciones_panel', 'notificaciones_panel_bp', url_prefix='/instructor')
+    _register('app.routes.coordinacion_tablero', 'coordinacion_tablero_bp', url_prefix='/coordinacion')
 
     from app.services.cargas_confirmacion import registrar_confirmaciones
     registrar_confirmaciones(app)
@@ -64,6 +66,10 @@ def registrar_blueprints(app):
 
 
 def registrar_before_teardown(app, db):
+    from app.services.permisos import bloquear_escritura_coordinacion_en_ficha_ajena
+
+    app.before_request(bloquear_escritura_coordinacion_en_ficha_ajena)
+
     @app.before_request
     def interceptar_cambio_password_obligatorio():
         nombre_remember = app.config.get('REMEMBER_COOKIE_NAME', 'remember_token')
@@ -157,8 +163,11 @@ def registrar_filtros_y_contexto(app, db):
             log.warning('No se pudieron cargar alertas de aprendiz (ficha_id=%s, aprendiz_id=%s).', ficha_id, aprendiz_id, exc_info=True)
             return []
 
+    from app.services.permisos import es_solo_lectura_ficha
+
     app.jinja_env.globals['alertas_modulo'] = _alertas_modulo
     app.jinja_env.globals['alertas_aprendiz'] = _alertas_aprendiz
+    app.jinja_env.globals['es_solo_lectura_ficha'] = es_solo_lectura_ficha
     registrar_filtros_jinja(app)
 
     from app.navegacion import registrar as registrar_navegacion
@@ -169,27 +178,46 @@ def registrar_filtros_y_contexto(app, db):
     @app.context_processor
     def inyectar_alertas_programacion():
         if not has_request_context():
-            return {'alertas_programacion': 0}
-        if 'panel.alertas_programacion' in request.environ:
-            return {'alertas_programacion': request.environ['panel.alertas_programacion']}
+            return {
+                'alertas_programacion': 0,
+                'cambios_programacion_pendientes': 0,
+                'pendientes_comite': 0,
+            }
+        if 'panel.alertas_coordinacion' in request.environ:
+            return request.environ['panel.alertas_coordinacion']
         total = 0
+        cambios_pend = 0
+        pend_comite = 0
         try:
             from app.services.permisos import puede_entrar_a_coordinacion
             if current_user.is_authenticated and puede_entrar_a_coordinacion():
                 from app.services.programacion_instructores import contar_alertas_semana
                 total = contar_alertas_semana(current_user)
+            if current_user.is_authenticated and getattr(current_user, 'es_coordinacion', False):
+                from app.services.comite_coordinacion import contar_pendientes_comite
+                from app.services.programacion_historial import contar_cambios_pendientes
+                cambios_pend = contar_cambios_pendientes(current_user)
+                pend_comite = contar_pendientes_comite()
         except Exception:
-            log.warning('No se pudieron contar las alertas de programación; se muestra 0.', exc_info=True)
+            log.warning('No se pudieron contar los indicadores de coordinación; se muestra 0.', exc_info=True)
             db.session.rollback()
-        request.environ['panel.alertas_programacion'] = total
-        return {'alertas_programacion': total}
+        datos = {
+            'alertas_programacion': total,
+            'cambios_programacion_pendientes': cambios_pend,
+            'pendientes_comite': pend_comite,
+        }
+        request.environ['panel.alertas_coordinacion'] = datos
+        return datos
 
     @app.context_processor
     def inyectar_notificaciones():
         no_leidas = 0
+        cursor_inicial = 0
+        push_habilitado = False
+        vapid_public_key = ''
         if current_user.is_authenticated:
-            if hasattr(g, '_notificaciones_no_leidas'):
-                no_leidas = g._notificaciones_no_leidas
+            if hasattr(g, '_notificaciones_resumen'):
+                no_leidas, cursor_inicial = g._notificaciones_resumen
             else:
                 try:
                     from app.models.alertas import Notificacion
@@ -198,10 +226,22 @@ def registrar_filtros_y_contexto(app, db):
                         destinatario_id=current_user.id,
                         leida=False,
                     ).count()
-                    g._notificaciones_no_leidas = no_leidas
+                    cursor_inicial = (
+                        db.session.query(db.func.max(Notificacion.id))
+                        .filter_by(destinatario_tipo='instructor', destinatario_id=current_user.id)
+                        .scalar()
+                        or 0
+                    )
+                    g._notificaciones_resumen = (no_leidas, cursor_inicial)
                 except Exception:
                     log.warning('No se pudo contar notificaciones; se muestra 0.', exc_info=True)
                     db.session.rollback()
+            try:
+                from app.services.notificaciones_push import configuracion_push_disponible
+                push_habilitado = bool(configuracion_push_disponible())
+                vapid_public_key = app.config.get('VAPID_PUBLIC_KEY', '') if push_habilitado else ''
+            except Exception:
+                push_habilitado = False
 
         static_v = _static_v_cache.get('v')
         if static_v is None or app.debug:
@@ -219,6 +259,9 @@ def registrar_filtros_y_contexto(app, db):
 
         return {
             'notificaciones_no_leidas': no_leidas,
+            'notificaciones_cursor_inicial': cursor_inicial,
+            'push_habilitado': push_habilitado,
+            'vapid_public_key': vapid_public_key,
             'datetime': datetime,
             'max_upload_bytes': (app.config.get('MAX_RESUMABLE_UPLOAD_BYTES')
                                  if app.config.get('CARGAS_REANUDABLES_ENABLED')

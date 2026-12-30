@@ -65,3 +65,83 @@ class AsignacionProgramacion(db.Model):
         if self.competencia and self.competencia.strip():
             return self.competencia
         return 'Apoyo transversal' if self.es_apoyo_transversal else 'Formación en ficha'
+
+
+ACCIONES_CAMBIO_PROGRAMACION = {
+    'crear': 'Creación',
+    'editar': 'Edición',
+    'liberar_tramo': 'Tramo liberado',
+    'reemplazar': 'Reemplazo',
+    'eliminar': 'Eliminación',
+    'copiar_bloque': 'Copia de periodo',
+}
+
+
+class CambioProgramacion(db.Model):
+    """Bitácora persistente de cambios realizados sobre la programación de instructores."""
+
+    __tablename__ = 'cambios_programacion'
+
+    id = db.Column(db.Integer, primary_key=True)
+    asignacion_id = db.Column(
+        db.Integer,
+        db.ForeignKey('asignaciones_programacion.id', ondelete='SET NULL', name='fk_cambio_prog_asignacion'),
+        nullable=True, index=True,
+    )
+    equipo_id = db.Column(
+        db.Integer,
+        db.ForeignKey('equipos_ejecutores.id', ondelete='SET NULL', name='fk_cambio_prog_equipo'),
+        nullable=True, index=True,
+    )
+    ficha_id = db.Column(
+        db.Integer,
+        db.ForeignKey('fichas.id', ondelete='SET NULL', name='fk_cambio_prog_ficha'),
+        nullable=True, index=True,
+    )
+    instructor_id = db.Column(
+        db.Integer,
+        db.ForeignKey('instructores.id', ondelete='SET NULL', name='fk_cambio_prog_instructor'),
+        nullable=True, index=True,
+    )
+    instructor_anterior_id = db.Column(
+        db.Integer,
+        db.ForeignKey('instructores.id', ondelete='SET NULL', name='fk_cambio_prog_inst_anterior'),
+        nullable=True, index=True,
+    )
+    accion = db.Column(db.String(30), nullable=False, index=True)
+    actor_id = db.Column(
+        db.Integer,
+        db.ForeignKey('instructores.id', ondelete='SET NULL', name='fk_cambio_prog_actor'),
+        nullable=True, index=True,
+    )
+    actor_rol = db.Column(db.String(20), nullable=False, default='lider')
+    resumen = db.Column(db.String(300), nullable=False)
+    motivo = db.Column(db.String(300), nullable=True)
+    antes_json = db.Column(db.JSON, nullable=True)
+    despues_json = db.Column(db.JSON, nullable=True)
+    creado_en = db.Column(db.DateTime, nullable=False, default=utc_now, index=True)
+    revisado_en = db.Column(db.DateTime, nullable=True, index=True)
+    revisado_por_id = db.Column(
+        db.Integer,
+        db.ForeignKey('instructores.id', ondelete='SET NULL', name='fk_cambio_prog_revisado_por'),
+        nullable=True,
+    )
+
+    asignacion = db.relationship('AsignacionProgramacion', foreign_keys=[asignacion_id])
+    equipo = db.relationship('EquipoEjecutor', foreign_keys=[equipo_id])
+    ficha = db.relationship('Ficha', foreign_keys=[ficha_id])
+    instructor = db.relationship('Instructor', foreign_keys=[instructor_id])
+    instructor_anterior = db.relationship('Instructor', foreign_keys=[instructor_anterior_id])
+    actor = db.relationship('Instructor', foreign_keys=[actor_id])
+    revisado_por = db.relationship('Instructor', foreign_keys=[revisado_por_id])
+
+    @property
+    def pendiente_revision(self) -> bool:
+        """Indica si el cambio aún no ha sido marcado como revisado por coordinación."""
+        return self.revisado_en is None
+
+    @property
+    def accion_etiqueta(self) -> str:
+        """Etiqueta legible en español de la acción registrada."""
+        return ACCIONES_CAMBIO_PROGRAMACION.get(self.accion, self.accion)
+

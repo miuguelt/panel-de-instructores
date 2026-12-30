@@ -28,8 +28,17 @@ from app.routes.programacion_soporte import (
     titulo_de_rango,
     url_calendario,
 )
+from app.routes.programacion_gestion import registrar_rutas_gestion
 from app.services import programacion_instructores as pi
-from app.services.permisos import puede_entrar_a_coordinacion, puede_programar
+from app.services.coordinacion_notificaciones import notificar_cambio_programacion
+from app.services.permisos import ids_equipos_liderados, puede_entrar_a_coordinacion, puede_programar
+from app.services.programacion_copia import sugerir_origen_periodo
+from app.services.programacion_historial import (
+    contar_cambios_pendientes,
+    ids_asignaciones_con_cambios_pendientes,
+    registrar_cambio_programacion,
+    snapshot_asignacion,
+)
 from app.services.programacion_perspectivas import (
     PERSPECTIVAS,
     construir_matriz_jornadas,
@@ -56,6 +65,67 @@ __all__ = (
 )
 
 
+def _resumen_cambio(verbo: str, instructor: Instructor | None, ficha: Ficha | None, asig: AsignacionProgramacion | None, snap: dict | None = None) -> str:
+    nombre = instructor.nombre if instructor else (snap or {}).get('instructor_nombre') or 'Instructor'
+    codigo = ficha.codigo if ficha else (snap or {}).get('ficha_codigo') or ''
+    if asig is not None:
+        return (
+            f'{verbo} {nombre} en ficha {codigo} '
+            f'({asig.fecha_inicio:%d/%m/%Y} al {asig.fecha_fin:%d/%m/%Y}, {asig.jornada_etiqueta.lower()}).'
+        )
+    s = snap or {}
+    return (
+        f'{verbo} {nombre} en ficha {codigo} '
+        f"({s.get('fecha_inicio', '')} al {s.get('fecha_fin', '')}, {str(s.get('jornada_etiqueta', '')).lower()})."
+    )
+
+
+def _registrar_y_notificar(
+    accion: str,
+    resumen: str,
+    *,
+    asignacion: AsignacionProgramacion | None,
+    ficha: Ficha | None,
+    instructor: Instructor | None,
+    instructor_anterior: Instructor | None = None,
+    equipo_anterior=None,
+    antes: dict | None = None,
+    despues: dict | None = None,
+    motivo: str | None = None,
+) -> None:
+    eq_ficha = ficha.equipo if ficha else None
+    eq_inst = instructor.equipo if instructor else None
+    equipo_id = (eq_ficha.id if eq_ficha else None) or (eq_inst.id if eq_inst else None)
+    cambio = registrar_cambio_programacion(
+        current_user,
+        accion,
+        asignacion=asignacion,
+        ficha_id=ficha.id if ficha else None,
+        instructor_id=instructor.id if instructor else None,
+        instructor_anterior_id=instructor_anterior.id if instructor_anterior else None,
+        equipo_id=equipo_id,
+        antes=antes,
+        despues=despues,
+        resumen=resumen,
+        motivo=motivo,
+    )
+    notificar_cambio_programacion(
+        cambio,
+        actor=current_user,
+        ficha=ficha,
+        instructor=instructor,
+        instructor_anterior=instructor_anterior,
+        equipo_ficha=eq_ficha,
+        equipo_instructor=eq_inst,
+        equipo_anterior=equipo_anterior,
+    )
+    db.session.commit()
+
+
+def _ordenar_para_lider(items, propios_ids: set[int]):
+    return sorted(items, key=lambda item: (0 if item.equipo_id in propios_ids else 1))
+
+
 @programacion_bp.route('/', methods=['GET'])
 @login_required
 def calendario():
@@ -74,6 +144,25 @@ def calendario():
     )
     matriz_jornadas = construir_matriz_jornadas(filas, semanas, jornada_filtro=params['jornada'])
     perspectiva_general = construir_perspectiva_general(filas, grupos, perspectiva_programas, semanas)
+    asig_ids = {a.id for f in filas for a in f['asignaciones']}
+    for prog in perspectiva_programas.get('programas', []):
+        for fi in prog.get('fichas', []):
+            for sw in fi.get('semanas', []):
+                asig_ids.update(a.id for a in sw.get('asignaciones', []))
+    cambios_pendientes_ids = (
+        ids_asignaciones_con_cambios_pendientes(asig_ids)
+        if current_user.es_coordinacion else set()
+    )
+    instructores_form = (
+        Instructor.query.options(joinedload(Instructor.equipo))
+        .filter(Instructor.activo.is_(True), Instructor.rol != 'coordinacion')
+        .order_by(Instructor.nombre).all()
+    )
+    fichas = Ficha.query.options(joinedload(Ficha.equipo)).order_by(Ficha.codigo).all()
+    propios_lider = ids_equipos_liderados() if not current_user.es_coordinacion else set()
+    if propios_lider:
+        instructores_form = _ordenar_para_lider(instructores_form, propios_lider)
+        fichas = _ordenar_para_lider(fichas, propios_lider)
     return render_template(
         'programacion/calendario.html',
         params=params, desde=desde, hasta=hasta, anterior=anterior, siguiente=siguiente,
@@ -84,12 +173,12 @@ def calendario():
         matriz_jornadas=matriz_jornadas,
         programas_filtro=perspectiva_programas['programas_disponibles'],
         alertas=pi.alertas(filas), resumen=pi.resumen(filas), equipos=equipos_del_usuario(),
-        instructores_form=(
-            Instructor.query.options(joinedload(Instructor.equipo))
-            .filter(Instructor.activo.is_(True), Instructor.rol != 'coordinacion')
-            .order_by(Instructor.nombre).all()
-        ),
-        fichas=Ficha.query.options(joinedload(Ficha.equipo)).order_by(Ficha.codigo).all(),
+        instructores_form=instructores_form,
+        fichas=fichas,
+        equipos_propios_ids=propios_lider,
+        cambios_pendientes_ids=cambios_pendientes_ids,
+        total_cambios_pendientes=contar_cambios_pendientes(current_user),
+        origen_copia_sugerido=sugerir_origen_periodo(params['vista'], desde),
         dias_semana=DIAS_SEMANA, jornadas=JORNADAS, hoy=date.today(), puede_programar=puede_programar,
     )
 
@@ -137,6 +226,7 @@ def mi_equipo():
         dias=dias, semanas=semanas, grupos=construir_perspectiva_equipos(filas, semanas, {equipo.id}),
         perspectiva_general=None, perspectiva_programas=None,
         matriz_jornadas=None, programas_filtro=[],
+        cambios_pendientes_ids=set(), total_cambios_pendientes=0,
         alertas=pi.alertas(filas), resumen=pi.resumen(filas), equipos=[equipo],
         dias_semana=DIAS_SEMANA, hoy=date.today(), puede_programar=None,
     )
@@ -207,6 +297,15 @@ def crear_asignacion():
         asignacion = pi.guardar_asignacion(datos, creado_por_id=current_user.id)
     except pi.ErrorProgramacion as error:
         return responder_error(params, error)
+    _registrar_y_notificar(
+        'crear',
+        _resumen_cambio('Programó a', asignacion.instructor, asignacion.ficha, asignacion),
+        asignacion=asignacion,
+        ficha=asignacion.ficha,
+        instructor=asignacion.instructor,
+        despues=snapshot_asignacion(asignacion),
+        motivo=request.form.get('motivo'),
+    )
     fecha_destino = asignacion.fecha_inicio if params['vista'] == 'semana' else None
     return responder_exito(
         params,
@@ -222,11 +321,27 @@ def editar_asignacion(asignacion_id):
     asignacion = _asignacion_autorizada(asignacion_id)
     params = _parametros_vista(request.form, desde_post=True)
     datos = _datos_formulario()
+    antes = snapshot_asignacion(asignacion)
+    inst_anterior = asignacion.instructor
+    eq_anterior = inst_anterior.equipo if inst_anterior else None
     try:
         autorizar_datos(datos)
         pi.guardar_asignacion(datos, creado_por_id=current_user.id, asignacion=asignacion)
     except pi.ErrorProgramacion as error:
         return responder_error(params, error)
+    cambio_inst = inst_anterior if (inst_anterior and inst_anterior.id != asignacion.instructor_id) else None
+    _registrar_y_notificar(
+        'editar',
+        _resumen_cambio('Editó la asignación de', asignacion.instructor, asignacion.ficha, asignacion),
+        asignacion=asignacion,
+        ficha=asignacion.ficha,
+        instructor=asignacion.instructor,
+        instructor_anterior=cambio_inst,
+        equipo_anterior=eq_anterior if cambio_inst else None,
+        antes=antes,
+        despues=snapshot_asignacion(asignacion),
+        motivo=request.form.get('motivo'),
+    )
     return responder_exito(params, 'Guardaste los cambios de la asignación.')
 
 
@@ -236,8 +351,20 @@ def eliminar_asignacion(asignacion_id):
     """Elimina una asignación autorizada (HTML o JSON)."""
     asignacion = _asignacion_autorizada(asignacion_id)
     params = _parametros_vista(request.form, desde_post=True)
-    nombre = asignacion.instructor.nombre
+    instructor = asignacion.instructor
+    ficha = asignacion.ficha
+    antes = snapshot_asignacion(asignacion)
+    nombre = instructor.nombre
     pi.eliminar_asignacion(asignacion)
+    _registrar_y_notificar(
+        'eliminar',
+        _resumen_cambio('Quitó la asignación de', instructor, ficha, None, antes),
+        asignacion=None,
+        ficha=ficha,
+        instructor=instructor,
+        antes=antes,
+        motivo=request.form.get('motivo'),
+    )
     return responder_exito(params, f'Quitaste la asignación de {nombre}.')
 
 
@@ -247,6 +374,9 @@ def liberar_tramo(asignacion_id):
     """Libera un tramo de fechas dentro de una asignación existente."""
     asignacion = _asignacion_autorizada(asignacion_id)
     params = _parametros_vista(request.form, desde_post=True)
+    instructor = asignacion.instructor
+    ficha = asignacion.ficha
+    antes = snapshot_asignacion(asignacion)
     try:
         res = liberar_tramo_asignacion(
             asignacion,
@@ -256,6 +386,19 @@ def liberar_tramo(asignacion_id):
         )
     except pi.ErrorProgramacion as error:
         return responder_error(params, error)
+    restante = res['asignaciones'][0] if res['asignaciones'] else None
+    despues = snapshot_asignacion(restante) if restante else None
+    rango_lib = f"{request.form.get('fecha_desde') or ''} al {request.form.get('fecha_hasta') or ''}"
+    _registrar_y_notificar(
+        'liberar_tramo',
+        f'Liberó tramo ({rango_lib}) de {instructor.nombre} en ficha {ficha.codigo}.',
+        asignacion=restante,
+        ficha=ficha,
+        instructor=instructor,
+        antes=antes,
+        despues=despues,
+        motivo=request.form.get('motivo'),
+    )
     return responder_exito(params, _MENSAJES_LIBERAR[res['accion']])
 
 
@@ -268,9 +411,13 @@ def reemplazar_instructor(asignacion_id):
     nuevo_id = _entero(request.form.get('nuevo_instructor_id')) or 0
     nuevo = db.session.get(Instructor, nuevo_id) if nuevo_id else None
     nombre_nuevo = nuevo.nombre if nuevo else 'el nuevo instructor'
+    inst_anterior = asignacion.instructor
+    eq_anterior = inst_anterior.equipo if inst_anterior else None
+    ficha = asignacion.ficha
+    antes = snapshot_asignacion(asignacion)
     try:
-        autorizar_par(nuevo, asignacion.ficha)
-        reemplazar_instructor_asignacion(
+        autorizar_par(nuevo, ficha)
+        res = reemplazar_instructor_asignacion(
             asignacion,
             request.form.get('nuevo_instructor_id'),
             fecha_desde=request.form.get('fecha_desde'),
@@ -280,4 +427,22 @@ def reemplazar_instructor(asignacion_id):
         )
     except pi.ErrorProgramacion as error:
         return responder_error(params, error)
+    reemplazo = res['reemplazo']
+    _registrar_y_notificar(
+        'reemplazar',
+        f'Reemplazó a {inst_anterior.nombre} por {reemplazo.instructor.nombre} en ficha {ficha.codigo} '
+        f'({reemplazo.fecha_inicio:%d/%m/%Y} al {reemplazo.fecha_fin:%d/%m/%Y}).',
+        asignacion=reemplazo,
+        ficha=ficha,
+        instructor=reemplazo.instructor,
+        instructor_anterior=inst_anterior,
+        equipo_anterior=eq_anterior,
+        antes=antes,
+        despues=snapshot_asignacion(reemplazo),
+        motivo=request.form.get('motivo'),
+    )
     return responder_exito(params, f'Reemplazaste el instructor por {nombre_nuevo} en el tramo elegido.')
+
+
+registrar_rutas_gestion(programacion_bp)
+

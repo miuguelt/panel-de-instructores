@@ -280,6 +280,7 @@ class SincronizacionFichasCompartidasTestCase(unittest.TestCase):
         usuario_b = MagicMock()
         usuario_b.is_authenticated = True
         usuario_b.es_admin = False
+        usuario_b.es_coordinacion = False
         usuario_b.id = self.instructor_b.id
         with patch('app.services.permisos.current_user', usuario_b):
             resultado_b = tareas_visibles(self.ficha.id).all()
@@ -417,6 +418,7 @@ class SincronizacionFichasCompartidasTestCase(unittest.TestCase):
         usuario = MagicMock()
         usuario.is_authenticated = True
         usuario.es_admin = False
+        usuario.es_coordinacion = False
         usuario.id = intruso.id
         with patch('app.services.permisos.current_user', usuario):
             resultado = tareas_visibles(self.ficha.id).all()
@@ -548,6 +550,7 @@ class SincronizacionFichasCompartidasTestCase(unittest.TestCase):
         usuario_b = MagicMock()
         usuario_b.is_authenticated = True
         usuario_b.es_admin = False
+        usuario_b.es_coordinacion = False
         usuario_b.id = self.instructor_b.id
         with patch('app.routes.instructor.current_user', usuario_b):
             fichas_b = obtener_fichas()
@@ -559,6 +562,7 @@ class SincronizacionFichasCompartidasTestCase(unittest.TestCase):
         usuario_a = MagicMock()
         usuario_a.is_authenticated = True
         usuario_a.es_admin = False
+        usuario_a.es_coordinacion = False
         usuario_a.id = self.instructor_a.id
         with patch('app.routes.instructor.current_user', usuario_a):
             fichas_a = obtener_fichas()
