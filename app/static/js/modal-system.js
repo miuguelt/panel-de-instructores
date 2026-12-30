@@ -47,7 +47,8 @@
         if (focosDeRetorno.has(modal)) return;
         const controles = (activadorPendiente && activadorPendiente.getAttribute('aria-controls') || '').split(/\s+/);
         const activadorRelacionado = activadorPendiente && (!controles[0] || controles.includes(modal.id));
-        focosDeRetorno.set(modal, activadorRelacionado ? activadorPendiente : document.activeElement);
+        const activadorVisible = activadorRelacionado && !(activadorPendiente.closest && activadorPendiente.closest('[hidden]'));
+        focosDeRetorno.set(modal, activadorVisible ? activadorPendiente : document.activeElement);
         estadosOcultos.set(modal, Boolean(modal.hidden));
     }
 

@@ -83,6 +83,7 @@
 .pl-page .pl-gantt-cell.is-en_curso { background: color-mix(in srgb, var(--accent-primary) 8%, var(--bg-surface)); }
 .pl-page .pl-gantt-cell.is-productiva { background: color-mix(in srgb, var(--warning) 12%, var(--bg-surface)); }
 
+/* text-layout-exception: barra proporcional compacta del cronograma; el porcentaje y detalle completo se muestran en el tooltip y en el inspector lateral */
 .pl-page .pl-gantt-bar-unica { position: absolute; top: 50%; transform: translateY(-50%); height: 24px; min-width: 14px; max-width: 100%; border-radius: 7px; border: 1.5px solid color-mix(in srgb, var(--pl-tone, var(--accent-primary)) 65%, var(--border-divider)); background: color-mix(in srgb, var(--pl-tone, var(--accent-primary)) 12%, var(--bg-card)); overflow: hidden; display: flex; align-items: center; padding: 0 .4rem; z-index: 2; pointer-events: none; box-sizing: border-box; }
 .pl-page .pl-gantt-bar-unica.is-sugerida { border-style: dashed; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--text-muted) 12%, var(--bg-card)) 0 5px, color-mix(in srgb, var(--text-muted) 4%, var(--bg-card)) 5px 10px); }
 .pl-page .pl-gantt-bar-unica .pl-gantt-fill { position: absolute; inset: 0 auto 0 0; width: calc(var(--pl-avance, 0) * 1%); background: color-mix(in srgb, var(--pl-tone, var(--accent-primary)) 72%, transparent); opacity: .78; border-radius: 0; z-index: 0; }
@@ -121,7 +122,7 @@
 .pl-gantt-drawer-nav .pl-eval-close { margin-left: auto; min-height: 38px; padding: .35rem .75rem; }
 
 .pl-gantt-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; padding: .5rem 0; margin-bottom: .6rem; border-bottom: 1px solid var(--border-divider); }
-.pl-gantt-tabs button { font-size: .78rem; line-height: 1.3; padding: .5rem .55rem; border-radius: 8px; min-height: 40px; }
+.pl-gantt-tabs button { font-size: .78rem; line-height: 1.3; padding: .5rem .55rem; border-radius: 8px; min-height: 44px; }
 .pl-gantt-tabs [aria-selected="true"] { color: var(--accent-primary); background: color-mix(in srgb, var(--accent-primary) 12%, var(--bg-card)); border-color: var(--accent-primary); box-shadow: inset 0 -2px var(--accent-primary); }
 [data-gantt-pane][hidden] { display: none; }
 [data-gantt-pane] { min-height: 12rem; padding: .15rem 0 .5rem; }
@@ -133,11 +134,11 @@
 .pl-gantt-ficha-btn { display: inline-flex; align-items: center; gap: .35rem; min-height: 38px; font-size: .78rem; }
 
 /* Aprendices en línea dentro del inspector */
-.pl-drawer-aprendices-controles { display: grid; gap: .5rem; margin: .75rem 0; }
+.pl-drawer-aprendices-controles { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; margin: .75rem 0; }
 .pl-drawer-aprendices-filtros { display: flex; flex-wrap: wrap; gap: .35rem; }
 .pl-drawer-aprendices-filtros button { min-height: 34px; padding: .3rem .65rem; border: 1px solid var(--border-divider); border-radius: 999px; background: var(--bg-surface); color: var(--text-muted); font: inherit; font-size: .76rem; font-weight: 600; cursor: pointer; }
 .pl-drawer-aprendices-filtros button[aria-pressed="true"] { background: var(--accent-primary); border-color: var(--accent-primary); color: var(--button-on-accent); }
-.pl-drawer-aprendices-lista { display: grid; gap: .55rem; max-height: 26rem; overflow-y: auto; padding-right: .15rem; }
+.pl-drawer-aprendices-lista { display: grid; grid-template-columns: minmax(0, 1fr); gap: .55rem; max-height: 26rem; overflow-y: auto; padding-right: .15rem; }
 .pl-drawer-aprendiz-card { padding: .65rem .75rem; border: 1px solid var(--border-divider); border-radius: 10px; background: var(--bg-surface); display: grid; gap: .25rem; }
 .pl-drawer-aprendiz-top { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; }
 .pl-drawer-aprendiz-top strong { font-size: .84rem; color: var(--text-strong); }
@@ -145,7 +146,7 @@
 
 /* Ficha pedagógica integrada en el inspector */
 .pl-drawer-ficha-toolbar { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .75rem; }
-.pl-drawer-ficha-search { flex: 1 1 12rem; min-height: 38px; padding: .35rem .65rem; border: 1px solid var(--border-divider); border-radius: 8px; background: var(--bg-surface); color: var(--text-strong); font: inherit; font-size: .82rem; }
+.pl-drawer-ficha-search { flex: 1 1 12rem; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; min-height: 38px; padding: .35rem .65rem; border: 1px solid var(--border-divider); border-radius: 8px; background: var(--bg-surface); color: var(--text-strong); font: inherit; font-size: .82rem; }
 .pl-drawer-ficha-inline .pl-competencia-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin-bottom: .75rem; }
 .pl-drawer-ficha-inline .pl-modal-section-card { margin-bottom: .65rem; }
 

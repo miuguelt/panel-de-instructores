@@ -211,11 +211,19 @@ function initPlaneacionGantt(doc = document) {
         actualizarNavegacionDrawer();
     }
 
+    if (drawer.querySelectorAll) {
+        for (const btnPed of drawer.querySelectorAll('[data-pedagogico-target]')) {
+            btnPed.addEventListener('click', cerrarDrawer);
+        }
+    }
     for (const boton of seccion.querySelectorAll('[data-gantt-target]')) boton.addEventListener('click', function () { abrirPanel(boton); });
     if (botonCerrar) botonCerrar.addEventListener('click', cerrarDrawer);
     if (botonPrev) botonPrev.addEventListener('click', function () { const l = botonesVisibles(); const i = l.indexOf(origen); if (i > 0) abrirPanel(l[i - 1]); });
     if (botonNext) botonNext.addEventListener('click', function () { const l = botonesVisibles(); const i = l.indexOf(origen); if (i >= 0 && i < l.length - 1) abrirPanel(l[i + 1]); });
-    doc.addEventListener('keydown', function (evento) { if (evento.key === 'Escape' && !drawer.hidden) cerrarDrawer(); });
+    doc.addEventListener('keydown', function (evento) {
+        const modalAbierto = doc.querySelector && (doc.querySelector('dialog[open]') || doc.querySelector('#modal-pedagogico.is-open'));
+        if (evento.key === 'Escape' && !drawer.hidden && !modalAbierto) cerrarDrawer();
+    });
 
     function ocultarTooltip() { if (tooltip) tooltip.hidden = true; }
 

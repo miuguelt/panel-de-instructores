@@ -112,7 +112,7 @@ test('Las tarjetas, los RAP y el diálogo caben desde 320 px y al ampliar al 200
         if (width === 390) await page.screenshot({ path: path.join(raiz, 'test-results', 'evaluaciones-mobile.png') });
         if (width === 1440) await page.screenshot({ path: path.join(raiz, 'test-results', 'evaluaciones-desktop.png') });
         await page.keyboard.press('Escape');
-        assert.equal(await page.locator('#pl-gantt-evento').evaluate(d => d.open), true);
+        assert.equal(await page.locator('#pl-gantt-evento').evaluate(d => !d.hidden), true);
         const detalle = await page.locator('#pl-gantt-evento').evaluate(d => ({ width: d.getBoundingClientRect().width, scroll: d.scrollWidth, client: d.clientWidth }));
         assert.ok(detalle.width <= width && detalle.scroll <= detalle.client + 1, `El detalle del evento desborda a ${width} px`);
         if (width === 1440) await page.locator('#pl-gantt-evento').screenshot({ path: path.join(raiz, 'test-results', 'cronograma-evento.png') });
@@ -154,18 +154,19 @@ test('El cronograma reserva el ancho para la línea de tiempo y abre eventos des
     const track = page.locator('[data-gantt-target="evento-0-0"]');
     const ancho = await track.evaluate(e => e.clientWidth);
     await track.click({ position: { x: ancho - 30, y: 25 } });
-    assert.equal(await page.locator('#pl-gantt-evento').evaluate(e => e.open), true);
+    assert.equal(await page.locator('#pl-gantt-evento').evaluate(e => !e.hidden), true);
     assert.equal(await page.locator('#pl-gantt-evento-titulo').innerText(), 'Inducción');
     assert.match(await page.locator('#evento-0-0').innerText(), /Periodo planeado/);
     await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(() => document.activeElement.dataset.ganttTarget), 'evento-0-0');
     await page.keyboard.press('Enter');
-    assert.equal(await page.locator('#pl-gantt-evento').evaluate(e => e.open), true);
+    assert.equal(await page.locator('#pl-gantt-evento').evaluate(e => !e.hidden), true);
     await page.locator('#pl-gantt-evento-cerrar').click();
     await page.keyboard.press('Space');
-    assert.equal(await page.locator('#pl-gantt-evento').evaluate(e => e.open), true);
+    assert.equal(await page.locator('#pl-gantt-evento').evaluate(e => !e.hidden), true);
+    await page.locator('#evento-0-0 [data-gantt-tab="ficha"]').click();
     await page.locator('#evento-0-0 [data-pedagogico-target]').click();
-    assert.equal(await page.locator('#pl-gantt-evento').evaluate(e => e.open), false);
+    assert.equal(await page.locator('#pl-gantt-evento').evaluate(e => !e.hidden), false);
     await page.waitForFunction(() => document.querySelector('#modal-pedagogico').getAttribute('aria-hidden') === 'false', null, { timeout: 2000 });
     assert.equal(await page.locator('#modal-pedagogico').getAttribute('aria-hidden'), 'false');
     await page.waitForFunction(() => document.querySelector('#modal-pedagogico').contains(document.activeElement), null, { timeout: 2000 });
@@ -175,6 +176,7 @@ test('El cronograma reserva el ancho para la línea de tiempo y abre eventos des
     assert.equal(await page.evaluate(() => document.activeElement.dataset.ganttTarget), 'evento-0-0');
     for (let repeticion = 0; repeticion < 3; repeticion++) {
         await track.click();
+        await page.locator('#evento-0-0 [data-gantt-tab="ficha"]').click();
         await page.locator('#evento-0-0 [data-pedagogico-target]').click();
         await page.waitForFunction(() => document.querySelector('#modal-pedagogico').contains(document.activeElement), null, { timeout: 2000 });
         await page.keyboard.press('Escape');
@@ -192,7 +194,7 @@ test('Ocultar la columna amplía el calendario, conserva los nombres y permite n
         const control = page.locator('#pl-gantt-columnas');
         assert.equal(await control.count(), 1, 'El cronograma necesita un control para la columna');
         assert.ok(await page.locator('#contenido-principal').evaluate(e => e.getBoundingClientRect().width >= innerWidth * .95), 'La vista debe usar el ancho de pantalla');
-        if (width >= 800) await control.click();
+        if (width >= 600) await control.click();
         assert.equal(await control.getAttribute('aria-expanded'), 'false');
         assert.equal(await page.locator('.pl-gantt-label').first().isVisible(), false);
         const fila = page.locator('.pl-gantt-row').first();
@@ -204,15 +206,15 @@ test('Ocultar la columna amplía el calendario, conserva los nombres y permite n
         assert.equal(await page.locator('.pl-gantt-label').first().isVisible(), true);
         await fila.locator('.pl-gantt-track').click();
         const tabs = page.locator('#evento-0-0 [role="tab"]');
-        assert.equal(await tabs.count(), 3);
+        assert.equal(await tabs.count(), 4);
         await tabs.first().focus();
         await page.keyboard.press('ArrowRight');
         assert.equal(await tabs.nth(1).getAttribute('aria-selected'), 'true');
         assert.equal(await page.locator('#evento-0-0-resultados-pane').isVisible(), true);
         assert.equal(await page.locator('#evento-0-0-resumen-pane').isVisible(), false);
         await page.keyboard.press('End');
-        assert.equal(await tabs.nth(2).getAttribute('aria-selected'), 'true');
-        assert.equal(await page.locator('#evento-0-0-aprendices-pane').isVisible(), true);
+        assert.equal(await tabs.nth(3).getAttribute('aria-selected'), 'true');
+        assert.equal(await page.locator('#evento-0-0-ficha-pane').isVisible(), true);
         await page.keyboard.press('Home');
         assert.equal(await tabs.first().getAttribute('aria-selected'), 'true');
         for (const tab of await tabs.all()) {

@@ -105,7 +105,8 @@ function entorno() {
         '.pl-gantt-grupo': grupos,
     })[selector] || [];
     ids['seccion-gantt'].querySelector = sel => sel === '[data-gantt-reset]' ? reset : null;
-    ids['pl-gantt-evento'].querySelectorAll = () => paneles;
+    const btnPed = new Elemento();
+    ids['pl-gantt-evento'].querySelectorAll = sel => sel === '[data-pedagogico-target]' ? [btnPed] : paneles;
 
     const doc = new Elemento();
     doc.getElementById = id => ids[id] ?? null;
@@ -114,7 +115,7 @@ function entorno() {
     doc.media.matches = false;
     doc.defaultView = { matchMedia: () => doc.media, innerWidth: 1280 };
 
-    return { ids, paneles, abrir, filas, grupos, filtros, reset, doc };
+    return { ids, paneles, abrir, filas, grupos, filtros, reset, doc, btnPed };
 }
 
 test('El inspector lateral abre la competencia, navega entre visibles, cierra con Escape y devuelve el foco', () => {
@@ -297,6 +298,38 @@ test('El inspector renderiza en línea aprendices y ficha pedagógica cuando exi
     renderFichaInline(doc, panel, pedCat, fakeWin);
     assert.equal(fichaSlot.dataset.montado, '1');
     assert.equal(fichaSlot.children[1].innerHTML, '<p>Construcción:</p>');
+});
+
+test('Cubre fallback sin matchMedia, JSON válido/inválido, tooltip posicionado, Escape con modal y botón pedagógico', () => {
+    const e = entorno();
+    const evalJson = new Elemento();
+    evalJson.textContent = '{"tramo-1":{"aprendices":[]}}';
+    const catJson = new Elemento();
+    catJson.textContent = '{malformed';
+    const origGet = e.doc.getElementById;
+    e.doc.getElementById = id => id === 'pl-evaluaciones-json' ? evalJson : (id === 'pl-catalogo-json' ? catJson : origGet(id));
+    e.doc.defaultView = { innerWidth: 800 };
+    e.abrir[0].getBoundingClientRect = () => ({ left: 400, width: 100, top: 20, bottom: 60 });
+    e.ids['pl-gantt-tooltip'].getBoundingClientRect = () => ({ width: 200, height: 80 });
+    e.abrir[1].getBoundingClientRect = () => ({ left: 50, width: 100, top: 300, bottom: 340 });
+
+    initPlaneacionGantt(e.doc);
+    e.abrir[0].dispatch('mouseenter');
+    assert.equal(e.ids['pl-gantt-tooltip'].style.top, '70px');
+    e.abrir[1].dispatch('focus');
+    assert.equal(e.ids['pl-gantt-tooltip'].style.top, '210px');
+
+    // Con dialog[open] abierto, Escape NO cierra el inspector.
+    e.abrir[0].click();
+    assert.equal(e.ids['pl-gantt-evento'].hidden, false);
+    e.doc.querySelector = sel => sel === 'dialog[open]' ? {} : null;
+    e.doc.dispatch('keydown', e.doc, { key: 'Escape' });
+    assert.equal(e.ids['pl-gantt-evento'].hidden, false);
+
+    // Clic en [data-pedagogico-target] dentro del inspector lo cierra y devuelve foco.
+    e.btnPed.click();
+    assert.equal(e.ids['pl-gantt-evento'].hidden, true);
+    assert.equal(e.abrir[0].focused, true);
 });
 
 test('El cronograma se inicializa al cargarlo en el navegador', () => {

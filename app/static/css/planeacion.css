@@ -1149,6 +1149,7 @@
 .pl-modal-backdrop.is-open {
     opacity: 1;
     visibility: visible;
+    transition: opacity 0.2s ease, visibility 0s;
 }
 .pl-modal {
     width: 100%;
