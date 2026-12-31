@@ -99,6 +99,11 @@ def asistencia(ficha_id):
     )
 
     ambientes_catalogo = listar_ambientes(incluir_inactivos=False)
+    if sesion and sesion.ambiente_id and all(a.id != sesion.ambiente_id for a in ambientes_catalogo):
+        from app.models.ambiente import Ambiente
+        amb_sesion = db.session.get(Ambiente, sesion.ambiente_id)
+        if amb_sesion:
+            ambientes_catalogo.append(amb_sesion)
     jornada_sesion = sesion.jornada if (sesion and sesion.jornada) else None
     ambiente_hoy = ambiente_hoy_para_ficha(ficha, fecha_obj, jornada=jornada_sesion)
     jornada_actual = ambiente_hoy['jornada'] or jornada_actual_colombia()

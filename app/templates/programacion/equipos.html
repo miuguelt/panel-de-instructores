@@ -79,7 +79,7 @@
     <section class="card" aria-labelledby="prg-asignar-ficha">
         <h2 id="prg-asignar-ficha">Cambiar el equipo de una ficha</h2>
         <p class="text-muted">El equipo de la ficha orienta sus competencias técnicas; los instructores de otros equipos solo orientan transversales.</p>
-        {% if fichas_sin_equipo %}<p class="text-muted">{{ fichas_sin_equipo|length }} ficha{{ 's' if fichas_sin_equipo|length != 1 }} sin equipo: {{ fichas_sin_equipo|map(attribute='codigo')|join(', ') }}.</p>{% endif %}
+        {% if fichas_sin_equipo %}<p class="text-muted">{{ fichas_sin_equipo|length }} ficha{{ 's' if fichas_sin_equipo|length != 1 }} sin equipo: {% for f in fichas_sin_equipo %}{{ f.codigo }}{% if f.ambiente %} ({{ f.ambiente.etiqueta_completa }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %} · <a href="{{ url_for('ambientes.catalogo') }}">Asignar ambientes</a>.</p>{% endif %}
         <form method="POST" action="{{ url_for('equipos.asignar_ficha') }}" class="prg-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="form-group">

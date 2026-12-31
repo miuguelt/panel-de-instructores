@@ -132,6 +132,10 @@ def construir_indicadores_ambientes(
     for a in asigs:
         if a.ficha_id not in fichas_alcance:
             continue
+        if sede:
+            amb_ef = a.ambiente_efectivo
+            if not amb_ef or amb_ef.id not in amb_ids:
+                continue
         for f_d in fechas_de_asignacion(a, fecha_desde, fecha_hasta):
             bloques_prog.add((a.ficha_id, f_d, a.jornada))
     if fichas_alcance:
