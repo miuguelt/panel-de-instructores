@@ -14,6 +14,7 @@ from app.models.instructor import Instructor
 from app.models.programacion import JORNADAS, AsignacionProgramacion
 from app.services.ambientes_horarios import ORDEN_JORNADAS, construir_ocupacion_dia
 from app.services.ambientes_notificaciones import notificar_recordatorio_llamado_lista
+from app.services.festivos import nombre_festivo_colombia
 from app.services.permisos import ids_equipos_liderados
 from app.services.programacion_base import fechas_de_asignacion
 
@@ -87,6 +88,8 @@ def construir_control_jornada(
     if not ficha_ids:
         return {
             'fecha': fecha,
+            'es_domingo': fecha.weekday() == 6,
+            'festivo_nombre': nombre_festivo_colombia(fecha),
             'filas': [],
             'resumen': {
                 'total': 0,
@@ -226,6 +229,8 @@ def construir_control_jornada(
 
     return {
         'fecha': fecha,
+        'es_domingo': fecha.weekday() == 6,
+        'festivo_nombre': nombre_festivo_colombia(fecha),
         'filas': filas_filtradas,
         'resumen': {
             'total': total,

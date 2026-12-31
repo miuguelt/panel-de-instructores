@@ -18,7 +18,7 @@ from app.services.ambientes_catalogo import (
     evaluar_aforo,
     listar_ambientes,
 )
-from app.services.festivos import es_festivo_colombia
+from app.services.festivos import es_festivo_colombia, nombre_festivo_colombia
 from app.services.programacion_base import _Rango, fechas_de_asignacion, lunes_de
 
 ZONA_BOGOTA = ZoneInfo('America/Bogota')
@@ -324,6 +324,7 @@ def construir_ocupacion_dia(
     liberados_set: dict[tuple[int, str], dict[str, Any]] = {}
     cambios_hoy: list[dict[str, Any]] = []
     fichas_con_sesion_reubicada: set[tuple[int, str]] = set()
+    fichas_colocadas: set[tuple[int, str]] = set()
 
     for asig in asigs_dia:
         amb_prog = asig.ambiente_efectivo
@@ -344,6 +345,7 @@ def construir_ocupacion_dia(
             continue
         if not amb_prog_id:
             continue
+        fichas_colocadas.add((asig.ficha_id, asig.jornada))
         aforo = evaluar_aforo(aprendices_map.get(asig.ficha_id, 0), amb_prog)
         celdas.setdefault((amb_prog_id, asig.jornada), []).append({
             'tipo': 'ficha',
@@ -362,23 +364,22 @@ def construir_ocupacion_dia(
         })
 
     for ses in sesiones_dia:
-        if not ses.cambio_ambiente:
-            continue
         jornada_ses = ses.jornada or jornada_actual_colombia(ses.creada_en)
         amb_real = ses.ambiente
-        cambios_hoy.append({
-            'sesion_id': ses.id,
-            'ficha_id': ses.ficha_id,
-            'ficha_codigo': ses.ficha.codigo if ses.ficha else '',
-            'jornada': jornada_ses,
-            'jornada_etiqueta': JORNADAS.get(jornada_ses, jornada_ses),
-            'programado': ses.ambiente_programado.etiqueta_completa if ses.ambiente_programado else 'Sin ambiente',
-            'real': ses.etiqueta_ambiente or 'Sin especificar',
-            'motivo': ses.motivo_cambio_ambiente or '',
-            'registrado_por': ses.registrado_por.nombre if ses.registrado_por else '',
-            'hora': ses.creada_en,
-        })
-        if amb_real is not None:
+        if ses.cambio_ambiente:
+            cambios_hoy.append({
+                'sesion_id': ses.id,
+                'ficha_id': ses.ficha_id,
+                'ficha_codigo': ses.ficha.codigo if ses.ficha else '',
+                'jornada': jornada_ses,
+                'jornada_etiqueta': JORNADAS.get(jornada_ses, jornada_ses),
+                'programado': ses.ambiente_programado.etiqueta_completa if ses.ambiente_programado else 'Sin ambiente',
+                'real': ses.etiqueta_ambiente or 'Sin especificar',
+                'motivo': ses.motivo_cambio_ambiente or '',
+                'registrado_por': ses.registrado_por.nombre if ses.registrado_por else '',
+                'hora': ses.creada_en,
+            })
+        if amb_real is not None and (ses.cambio_ambiente or (ses.ficha_id, jornada_ses) not in fichas_colocadas):
             aforo = evaluar_aforo(aprendices_map.get(ses.ficha_id, 0), amb_real)
             celdas.setdefault((amb_real.id, jornada_ses), []).append({
                 'tipo': 'ficha',
@@ -388,12 +389,15 @@ def construir_ocupacion_dia(
                 'ficha_programa': ses.ficha.nombre_programa if ses.ficha else '',
                 'instructor_id': ses.registrado_por_id,
                 'instructor_nombre': ses.registrado_por.nombre if ses.registrado_por else 'Instructor',
-                'competencia': 'Cambio registrado en llamado a lista',
+                'competencia': 'Cambio registrado en llamado a lista' if ses.cambio_ambiente else 'Llamado a lista registrado',
                 'permitir_compartir_ambiente': False,
                 'motivo_compartido': ses.motivo_cambio_ambiente or '',
-                'cambio_ambiente': True,
+                'cambio_ambiente': bool(ses.cambio_ambiente),
                 'aforo': aforo,
-                'etiqueta_corta': f'Ficha {ses.ficha.codigo if ses.ficha else ""} (reubicada)',
+                'etiqueta_corta': (
+                    f"Ficha {ses.ficha.codigo if ses.ficha else ''} "
+                    f"({'reubicada' if ses.cambio_ambiente else 'en sesión'})"
+                ),
             })
 
     for res in reservas_dia:
@@ -520,6 +524,8 @@ def construir_vista_hoy(
 
     return {
         'fecha': fecha,
+        'es_domingo': fecha.weekday() == 6,
+        'festivo_nombre': nombre_festivo_colombia(fecha),
         'jornada_actual': jornada_actual_colombia(),
         'jornadas_visibles': [(j, JORNADAS[j]) for j in jornadas_visibles],
         'tarjetas': tarjetas,
@@ -797,8 +803,10 @@ def ambiente_hoy_para_ficha(
 
 def contar_alertas_ambientes_hoy(fecha: date | None = None) -> int:
     """Cuenta alertas activas de hoy: cruces, mantenimiento con uso y novedades críticas."""
+    if not db.session.query(Ambiente.id).first():
+        return 0
     hoy = fecha or date.today()
-    ocupacion = construir_ocupacion_dia(hoy)
+    ocupacion = construir_ocupacion_dia(hoy, conteos_aprendices={})
     cruces = len(ocupacion['cruces'])
     ambs_mant = {
         a.id for a in Ambiente.query.filter(Ambiente.estado == 'mantenimiento').all()

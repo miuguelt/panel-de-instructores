@@ -15,6 +15,7 @@ from app.models.programacion import JORNADAS
 from app.services.ambientes_catalogo import ErrorAmbiente
 from app.services.ambientes_horarios import detectar_choques_ambiente
 from app.services.ambientes_notificaciones import notificar_reserva_ambiente
+from app.services.festivos import nombre_festivo_colombia
 from app.services.permisos import puede_gestionar_reserva
 from app.services.programacion_base import parsear_fecha
 
@@ -58,6 +59,9 @@ def crear_reserva(datos: dict[str, Any], usuario) -> ReservaAmbiente:
         raise ErrorAmbiente('Indica una fecha válida para la reserva.')
     if fecha.weekday() == 6:
         raise ErrorAmbiente('No se crean reservas para el día domingo.')
+    festivo = nombre_festivo_colombia(fecha)
+    if festivo:
+        raise ErrorAmbiente(f'No se crean reservas en festivo de Colombia ({festivo}).')
 
     jornada = (datos.get('jornada') or '').strip()
     if jornada not in JORNADAS:
@@ -151,6 +155,9 @@ def reubicar_reserva(
     nueva_fecha = parsear_fecha(nueva_fecha_raw) or reserva.fecha
     if nueva_fecha.weekday() == 6:
         raise ErrorAmbiente('No se puede reubicar una reserva al día domingo.')
+    festivo = nombre_festivo_colombia(nueva_fecha)
+    if festivo:
+        raise ErrorAmbiente(f'No se puede reubicar una reserva a un festivo de Colombia ({festivo}).')
     jornada_dest = (nueva_jornada or reserva.jornada).strip()
     if jornada_dest not in JORNADAS:
         raise ErrorAmbiente('Selecciona una jornada válida.')
@@ -172,6 +179,7 @@ def reubicar_reserva(
         )
 
     ambiente_anterior = reserva.ambiente
+    reserva.ambiente = ambiente_dest
     reserva.ambiente_id = ambiente_dest.id
     reserva.fecha = nueva_fecha
     reserva.jornada = jornada_dest

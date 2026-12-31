@@ -99,8 +99,9 @@ def asistencia(ficha_id):
     )
 
     ambientes_catalogo = listar_ambientes(incluir_inactivos=False)
-    jornada_actual = (sesion.jornada if (sesion and sesion.jornada) else None) or jornada_actual_colombia()
-    ambiente_hoy = ambiente_hoy_para_ficha(ficha, fecha_obj, jornada_actual)
+    jornada_sesion = sesion.jornada if (sesion and sesion.jornada) else None
+    ambiente_hoy = ambiente_hoy_para_ficha(ficha, fecha_obj, jornada=jornada_sesion)
+    jornada_actual = ambiente_hoy['jornada'] or jornada_actual_colombia()
     amb_eval_id = (
         sesion.ambiente_id if (sesion and sesion.ambiente_id)
         else ambiente_hoy.get('ambiente_id')

@@ -55,6 +55,8 @@ def construir_indicadores_ambientes(
     reservas = reservas_activas_en_rango(fecha_desde, fecha_hasta)
     sesiones = sesiones_con_ambiente_en_rango(fecha_desde, fecha_hasta)
 
+    amb_ids = {a.id for a in ambientes}
+    sesiones_por_id = {s.id: s for s in sesiones}
     franjas_posibles_por_amb = len(dias_habiles) * len(ORDEN_JORNADAS)
     ocupadas_amb: dict[int, int] = {a.id: 0 for a in ambientes}
     ocupadas_jornada: dict[str, int] = {j: 0 for j in ORDEN_JORNADAS}
@@ -68,8 +70,14 @@ def construir_indicadores_ambientes(
             reservas_rango=reservas,
             sesiones_rango=sesiones,
         )
-        total_cruces += len(oc['cruces'])
-        total_cambios += len(oc['cambios_hoy'])
+        total_cruces += sum(1 for c in oc['cruces'] if not sede or c['ambiente_id'] in amb_ids)
+        if not sede:
+            total_cambios += len(oc['cambios_hoy'])
+        else:
+            for cambio in oc['cambios_hoy']:
+                ses_c = sesiones_por_id.get(cambio['sesion_id'])
+                if ses_c and (ses_c.ambiente_id in amb_ids or ses_c.ambiente_programado_id in amb_ids):
+                    total_cambios += 1
         for amb in ambientes:
             for j in ORDEN_JORNADAS:
                 if oc['celdas'].get((amb.id, j)):
@@ -142,8 +150,23 @@ def construir_indicadores_ambientes(
 
     total_ocup = sum(ocupadas_amb.values())
     total_posible = franjas_posibles_por_amb * len(ambientes)
-    novedades_abiertas = NovedadAmbiente.query.filter(NovedadAmbiente.estado != 'resuelta').count()
-    novedades_resueltas = NovedadAmbiente.query.filter(NovedadAmbiente.estado == 'resuelta').count()
+    reservas_alcance = [r for r in reservas if not sede or r.ambiente_id in amb_ids]
+    if sede:
+        if amb_ids:
+            novedades_abiertas = NovedadAmbiente.query.filter(
+                NovedadAmbiente.ambiente_id.in_(amb_ids),
+                NovedadAmbiente.estado != 'resuelta',
+            ).count()
+            novedades_resueltas = NovedadAmbiente.query.filter(
+                NovedadAmbiente.ambiente_id.in_(amb_ids),
+                NovedadAmbiente.estado == 'resuelta',
+            ).count()
+        else:
+            novedades_abiertas = 0
+            novedades_resueltas = 0
+    else:
+        novedades_abiertas = NovedadAmbiente.query.filter(NovedadAmbiente.estado != 'resuelta').count()
+        novedades_resueltas = NovedadAmbiente.query.filter(NovedadAmbiente.estado == 'resuelta').count()
 
     return {
         'desde': fecha_desde,
@@ -154,7 +177,7 @@ def construir_indicadores_ambientes(
         'resumen_sedes': resumen_sedes,
         'resumen_jornadas': resumen_jornadas,
         'total_cruces': total_cruces,
-        'total_reservas': len(reservas),
+        'total_reservas': len(reservas_alcance),
         'total_cambios_ambiente': total_cambios,
         'novedades_abiertas': novedades_abiertas,
         'novedades_resueltas': novedades_resueltas,

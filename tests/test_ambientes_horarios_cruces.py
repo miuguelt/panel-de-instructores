@@ -302,3 +302,53 @@ def test_jornada_colombia_y_choques_ambiente_vs_codocencia(escenario):
     }, headers={'X-Prg-Inline': '1'})
     assert r_409.status_code == 409
     assert r_409.get_json()['codigo'] == 'choque_ambiente'
+
+    # Sesión no programada con cambio_ambiente=False sí ocupa el ambiente y evita falsos libres
+    dia_no_prog = lunes + timedelta(days=28)
+    db.session.add(SesionAsistencia(
+        ficha_id=ficha1.id,
+        fecha=dia_no_prog,
+        jornada='noche',
+        ambiente_id=amb2.id,
+        cambio_ambiente=False,
+        registrado_por_id=inst1.id,
+    ))
+    db.session.commit()
+    oc_np = construir_vista_hoy(dia_no_prog)
+    assert not any(
+        item['ambiente'].id == amb2.id and item['jornada'] == 'noche'
+        for item in oc_np['libres_hoy']
+    )
+    assert detectar_choque_asistencia_en_fecha(amb2.id, ficha2.id, dia_no_prog, 'noche')['hay_choque'] is True
+
+    # Navegación mensual en 31 de enero y 31 de marzo nunca salta ni repite febrero
+    html_ene = cliente.get('/ambientes/parrilla?vista=mes&fecha=2026-01-31').get_data(as_text=True)
+    assert 'fecha=2025-12-01' in html_ene
+    assert 'fecha=2026-02-01' in html_ene
+    html_mar = cliente.get('/ambientes/parrilla?vista=mes&fecha=2026-03-31').get_data(as_text=True)
+    assert 'fecha=2026-02-01' in html_mar
+    assert 'fecha=2026-04-01' in html_mar
+
+    # Banderas de festivo y domingo en vista Hoy
+    vista_fest = construir_vista_hoy(date(2027, 5, 1))
+    assert vista_fest['festivo_nombre'] == 'Día del Trabajo'
+    assert vista_fest['es_domingo'] is False
+    vista_dom = construir_vista_hoy(date(2027, 5, 2))
+    assert vista_dom['es_domingo'] is True
+    assert cliente.get('/ambientes/?fecha=2027-05-01').status_code == 200
+    assert cliente.get('/ambientes/?fecha=2027-05-02').status_code == 200
+
+
+def test_contar_alertas_ambientes_con_catalogo_vacio():
+    app = create_app({
+        'TESTING': True,
+        'SQLALCHEMY_DATABASE_URI': 'sqlite:///:memory:',
+        'SQLALCHEMY_ENGINE_OPTIONS': {},
+        'WTF_CSRF_ENABLED': False,
+        'RATELIMIT_ENABLED': False,
+    })
+    with app.app_context():
+        db.create_all()
+        assert contar_alertas_ambientes_hoy(date(2026, 12, 30)) == 0
+        db.session.remove()
+        db.drop_all()

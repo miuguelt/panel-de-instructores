@@ -21,18 +21,18 @@
 
 <nav class="amb-nav-periodo" aria-label="Periodo de la parrilla">
     <div class="amb-nav-controles">
-        <a class="btn btn-outline btn-sm" href="{{ url_for('ambientes.parrilla', vista=parrilla.vista, fecha=anterior, sede=filtros.sede, tipo=filtros.tipo, jornada=filtros.jornada) }}">
+        <a class="btn btn-outline btn-sm" href="{{ url_for('ambientes.parrilla', vista=parrilla.vista, fecha=anterior, sede=filtros.sede, tipo=filtros.tipo, jornada=filtros.jornada, capacidad_min=filtros.capacidad_min, solo_libres='1' if filtros.solo_libres else none, solo_cruces='1' if filtros.solo_cruces else none) }}">
             <i data-lucide="chevron-left" class="icon-sm" aria-hidden="true"></i><span>Anterior</span>
         </a>
-        <a class="btn btn-outline btn-sm" href="{{ url_for('ambientes.parrilla', vista=parrilla.vista) }}">Hoy</a>
-        <a class="btn btn-outline btn-sm" href="{{ url_for('ambientes.parrilla', vista=parrilla.vista, fecha=siguiente, sede=filtros.sede, tipo=filtros.tipo, jornada=filtros.jornada) }}">
+        <a class="btn btn-outline btn-sm" href="{{ url_for('ambientes.parrilla', vista=parrilla.vista, sede=filtros.sede, tipo=filtros.tipo, jornada=filtros.jornada, capacidad_min=filtros.capacidad_min, solo_libres='1' if filtros.solo_libres else none, solo_cruces='1' if filtros.solo_cruces else none) }}">Hoy</a>
+        <a class="btn btn-outline btn-sm" href="{{ url_for('ambientes.parrilla', vista=parrilla.vista, fecha=siguiente, sede=filtros.sede, tipo=filtros.tipo, jornada=filtros.jornada, capacidad_min=filtros.capacidad_min, solo_libres='1' if filtros.solo_libres else none, solo_cruces='1' if filtros.solo_cruces else none) }}">
             <span>Siguiente</span><i data-lucide="chevron-right" class="icon-sm" aria-hidden="true"></i>
         </a>
         <strong class="tabular-nums">{{ parrilla.desde.strftime('%d/%m/%Y') }} al {{ parrilla.hasta.strftime('%d/%m/%Y') }}</strong>
     </div>
     <div class="amb-nav-controles">
-        <a class="btn btn-sm {{ 'btn-primary' if parrilla.vista == 'semana' else 'btn-outline' }}" href="{{ url_for('ambientes.parrilla', vista='semana', fecha=parrilla.fecha_ref.isoformat(), sede=filtros.sede, tipo=filtros.tipo, jornada=filtros.jornada) }}">Semana</a>
-        <a class="btn btn-sm {{ 'btn-primary' if parrilla.vista == 'mes' else 'btn-outline' }}" href="{{ url_for('ambientes.parrilla', vista='mes', fecha=parrilla.fecha_ref.isoformat(), sede=filtros.sede, tipo=filtros.tipo, jornada=filtros.jornada) }}">Mes</a>
+        <a class="btn btn-sm {{ 'btn-primary' if parrilla.vista == 'semana' else 'btn-outline' }}" href="{{ url_for('ambientes.parrilla', vista='semana', fecha=parrilla.fecha_ref.isoformat(), sede=filtros.sede, tipo=filtros.tipo, jornada=filtros.jornada, capacidad_min=filtros.capacidad_min, solo_libres='1' if filtros.solo_libres else none, solo_cruces='1' if filtros.solo_cruces else none) }}">Semana</a>
+        <a class="btn btn-sm {{ 'btn-primary' if parrilla.vista == 'mes' else 'btn-outline' }}" href="{{ url_for('ambientes.parrilla', vista='mes', fecha=parrilla.fecha_ref.isoformat(), sede=filtros.sede, tipo=filtros.tipo, jornada=filtros.jornada, capacidad_min=filtros.capacidad_min, solo_libres='1' if filtros.solo_libres else none, solo_cruces='1' if filtros.solo_cruces else none) }}">Mes</a>
         {% if parrilla.total_cruces %}<span class="badge badge-danger">{{ parrilla.total_cruces }} cruce{{ 's' if parrilla.total_cruces != 1 }}</span>{% endif %}
     </div>
 </nav>
@@ -99,6 +99,7 @@
                     <th scope="col">
                         <div>{{ col.etiqueta }}</div>
                         <small class="text-muted">{{ col.rango_texto }}</small>
+                        {% if col.festivo %}<span class="badge badge-secondary badge-sm">Festivo</span>{% endif %}
                     </th>
                     {% endfor %}
                 </tr>
@@ -117,6 +118,15 @@
                     <td>
                         <div class="amb-celda-stack">
                             {% for sj in celda.jornadas %}
+                            {% set enlazable = parrilla.vista == 'semana' and (sj.libre or sj.liberado) and not sj.eventos %}
+                            {% if enlazable %}
+                            <a class="amb-celda-bloque{% if sj.liberado %} amb-celda-bloque--liberado{% else %} amb-celda-bloque--libre{% endif %}"
+                               href="{{ url_for('ambientes.reservas', ambiente_id=amb.id, fecha=celda.col_clave, jornada=sj.jornada) }}"
+                               title="Reservar {{ amb.etiqueta_completa }} ({{ sj.jornada_etiqueta }})">
+                                <span class="amb-celda-sigla">{{ sj.jornada_sigla }}</span>
+                                <span class="amb-celda-texto">{{ 'Liberado' if sj.liberado else 'Libre' }}</span>
+                            </a>
+                            {% else %}
                             <div class="amb-celda-bloque{% if sj.en_cruce %} amb-celda-bloque--cruce{% elif sj.eventos %} amb-celda-bloque--ocupado{% elif sj.liberado %} amb-celda-bloque--liberado{% elif sj.libre %} amb-celda-bloque--libre{% endif %}">
                                 <span class="amb-celda-sigla">{{ sj.jornada_sigla }}</span>
                                 {% if sj.en_cruce %}
@@ -132,6 +142,7 @@
                                 {% endif %}
                                 {% if sj.excede_aforo %}<span class="badge badge-danger badge-sm">Aforo</span>{% endif %}
                             </div>
+                            {% endif %}
                             {% endfor %}
                         </div>
                     </td>

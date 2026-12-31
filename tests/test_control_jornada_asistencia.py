@@ -208,3 +208,19 @@ def test_asistencia_ambiente_hora_inmutable_control_jornada_y_aprendiz(entorno):
     _login(cliente, coord)
     assert cliente.post('/ambientes/control-jornada/recordar', data={'fecha': dia.isoformat()}).status_code == 302
     assert eq1.id > 0 and ap2.id > 0
+
+    # Ficha2 programada solo en 'manana' preselecciona Mañana en el formulario de asistencia
+    _login(cliente, inst2)
+    r_asis2 = cliente.get(f'/instructor/fichas/{ficha2.id}/asistencia?fecha={dia.isoformat()}')
+    assert r_asis2.status_code == 200
+    assert b'value="manana" selected' in r_asis2.data
+
+    # Control de jornada marca domingo y festivo correctamente
+    cj_fest = construir_control_jornada(coord, date(2027, 5, 1))
+    assert cj_fest['festivo_nombre'] == 'Día del Trabajo'
+    assert cj_fest['es_domingo'] is False
+    cj_dom = construir_control_jornada(coord, date(2027, 5, 2))
+    assert cj_dom['es_domingo'] is True
+    _login(cliente, coord)
+    assert cliente.get('/ambientes/control-jornada?fecha=2027-05-01').status_code == 200
+    assert cliente.get('/ambientes/control-jornada?fecha=2027-05-02').status_code == 200

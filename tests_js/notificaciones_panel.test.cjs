@@ -297,6 +297,8 @@ test('toggle de avisos del navegador y ciclo Web Push (suscribir, recuperar y re
 
 test('panel-service-worker normaliza rutas, muestra push en segundo plano y enfoca o abre pestaña', async () => {
     assert.equal(SW.normalizarRutaPanel('/programacion/cambios'), '/programacion/cambios');
+    assert.equal(SW.normalizarRutaPanel('/ambientes/hoy'), '/ambientes/hoy');
+    assert.equal(SW.normalizarRutaPanel('/ambientes/control-jornada?fecha=2026-12-31'), '/ambientes/control-jornada?fecha=2026-12-31');
     assert.equal(SW.normalizarRutaPanel('https://evil.example/x'), '/instructor/notificaciones');
 
     const listeners = {};

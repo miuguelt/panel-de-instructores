@@ -336,6 +336,7 @@ def asignar_ambiente_a_ficha(
         ambiente = db.session.get(Ambiente, int(valor))
         if ambiente is None or ambiente.estado == 'inactivo':
             raise ErrorAmbiente('El ambiente elegido no existe o está inactivo.')
+    ficha.ambiente = ambiente
     ficha.ambiente_id = ambiente.id if ambiente else None
     db.session.commit()
     conteo = aprendices_activos_por_ficha([ficha.id]).get(ficha.id, 0)

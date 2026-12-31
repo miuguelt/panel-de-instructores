@@ -79,6 +79,7 @@ from app.services.permisos import (
     puede_gestionar_reserva,
     puede_ver_control_jornada,
 )
+from app.services.festivos import nombre_festivo_colombia
 from app.services.programacion_base import parsear_fecha
 
 ambientes_bp = Blueprint('ambientes', __name__)
@@ -148,13 +149,19 @@ def parrilla():
     filtros = _filtros_comunes()
     solo_cruces = request.args.get('solo_cruces') in ('1', 'true', 'on')
     datos = construir_parrilla_ambientes(vista, fecha, solo_cruces=solo_cruces, **filtros)
-    salto = timedelta(days=30 if vista == 'mes' else 7)
+    if vista == 'mes':
+        primero = fecha.replace(day=1)
+        anterior_fecha = (primero - timedelta(days=1)).replace(day=1)
+        siguiente_fecha = (primero.replace(day=28) + timedelta(days=4)).replace(day=1)
+    else:
+        anterior_fecha = fecha - timedelta(days=7)
+        siguiente_fecha = fecha + timedelta(days=7)
     return render_template(
         'ambientes/parrilla.html',
         parrilla=datos,
         filtros={**filtros, 'solo_cruces': solo_cruces},
-        anterior=(fecha - salto).isoformat(),
-        siguiente=(fecha + salto).isoformat(),
+        anterior=anterior_fecha.isoformat(),
+        siguiente=siguiente_fecha.isoformat(),
         sedes=sedes_registradas(),
         tipos_ambiente=TIPOS_AMBIENTE,
         jornadas=JORNADAS,
@@ -662,6 +669,19 @@ def api_verificar_ocupacion():
             'hay_choque': bool(res['hay_choque']),
             'mensaje': res['mensaje'],
             'alerta_mantenimiento': res['alerta_mantenimiento'],
+        })
+    if fecha.weekday() == 6:
+        return jsonify({
+            'hay_choque': True,
+            'mensaje': 'No se crean reservas para el día domingo.',
+            'alerta_mantenimiento': '',
+        })
+    festivo = nombre_festivo_colombia(fecha)
+    if festivo:
+        return jsonify({
+            'hay_choque': True,
+            'mensaje': f'No se crean reservas en festivo de Colombia ({festivo}).',
+            'alerta_mantenimiento': '',
         })
     res = detectar_choques_ambiente(amb_id, None, fecha, fecha, 1 << fecha.weekday(), jornada)
     return jsonify({

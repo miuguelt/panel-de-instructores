@@ -96,6 +96,19 @@
     </div>
 </form>
 
+{% if panel.es_domingo or panel.festivo_nombre %}
+<section class="alert alert-info amb-banner" role="status">
+    <i data-lucide="calendar-off" class="icon-sm" aria-hidden="true"></i>
+    <div class="alert-content">
+        {% if panel.es_domingo %}
+        <strong>Día no hábil: domingo.</strong> No se programan llamados a lista ordinarios.
+        {% else %}
+        <strong>Festivo en Colombia: {{ panel.festivo_nombre }}.</strong> No se programan llamados a lista ordinarios.
+        {% endif %}
+    </div>
+</section>
+{% endif %}
+
 <section class="card" aria-labelledby="cj-tabla-titulo">
     <h2 id="cj-tabla-titulo">Estado del {{ fecha.strftime('%d/%m/%Y') }}</h2>
     {% if panel.filas %}
@@ -186,6 +199,13 @@
             <input type="date" id="h-hasta" name="hasta" class="form-control" value="{{ hasta.isoformat() }}">
         </div>
         <div class="form-group">
+            <label for="h-equipo">Equipo</label>
+            <select id="h-equipo" name="equipo_id" class="form-control">
+                <option value="">Todos</option>
+                {% for eq in equipos %}<option value="{{ eq.id }}" {% if equipo_id == eq.id %}selected{% endif %}>{{ eq.nombre }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
             <label for="h-ficha">Ficha</label>
             <select id="h-ficha" name="ficha_id" class="form-control">
                 <option value="">Todas</option>
@@ -229,12 +249,13 @@
                     <td>{{ h.jornada_etiqueta }}</td>
                     <td class="tabular-nums">
                         {{ h.hora_primer_llamado|fecha_hora_colombia }}
-                        {% if h.hora_ultima_edicion %}<div class="text-muted">Editado: {{ h.hora_ultima_edicion|fecha_hora_colombia }}</div>{% endif %}
+                        {% if h.hora_ultima_edicion %}<div class="text-muted">Editado: {{ h.hora_ultima_edicion|fecha_hora_colombia }}{% if h.actualizado_por %} ({{ h.actualizado_por }}){% endif %}</div>{% endif %}
                     </td>
                     <td>{{ h.registrado_por or '—' }}</td>
                     <td>
                         {{ h.ambiente_real }}
                         {% if h.cambio_ambiente %}<span class="badge badge-warning badge-sm">Cambio desde {{ h.ambiente_programado }}</span>{% endif %}
+                        {% if h.motivo_cambio %}<div class="text-muted">{{ h.motivo_cambio }}</div>{% endif %}
                     </td>
                     <td class="tabular-nums">{{ h.conteo.asiste }}A · {{ h.conteo.falta }}F · {{ h.conteo.justificada }}J · {{ h.conteo.tardanza }}T</td>
                 </tr>

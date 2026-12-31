@@ -66,10 +66,19 @@ test('ambientes.js alterna modo de lote y verifica reservas en vivo', async () =
     assert.equal(await amb.verificarReservaEnVivo({}, null), null);
 
     ambEl.value = '5';
-    const win = { document: doc, fetch: async () => ({ ok: true, async json() { return {}; } }) };
+    let llamadasIniciales = 0;
+    const win = {
+        document: doc,
+        fetch: async () => {
+            llamadasIniciales += 1;
+            return { ok: true, async json() { return {}; } };
+        },
+    };
     assert.equal(amb.arrancar(win), true);
+    assert.equal(llamadasIniciales, 1);
     selectLote.disparar('change');
     ambEl.disparar('change');
+    assert.equal(llamadasIniciales, 2);
 
     const docLoading = { readyState: 'loading', addEventListener() {} };
     assert.equal(amb.arrancar({ document: docLoading }), false);

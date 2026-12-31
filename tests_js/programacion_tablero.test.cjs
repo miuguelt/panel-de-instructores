@@ -626,5 +626,29 @@ test('renderiza KPIs de horas, sustento normativo desplegable y exceso_horas en 
     assert.equal(badge.textContent, 'Pasado de horas');
 });
 
+test('mover una barra conserva ambiente_id, compartir ambiente y horas_sesion en el POST inline', async () => {
+    const t = crearTableroFixture();
+    t.asignaciones[0].ambiente_id = 7;
+    t.asignaciones[0].permitir_compartir_ambiente = true;
+    t.asignaciones[0].motivo_ambiente_compartido = 'Actividad conjunta';
+    t.asignaciones[0].horas_sesion = 4;
+    const env = crearEntorno(t);
+    const ctrl = Tablero.initTablero(env.doc, env.win);
+    const slotDestino = env.ids['prg-tablero-contenido']
+        .querySelectorAll('[data-prg-slot]')
+        .find(s => s.dataset.instructorId === '1' && s.dataset.jornada === 'noche');
+    assert.ok(slotDestino);
+    ctrl.state.modoMover = Object.assign({ tipo: 'barra' }, t.asignaciones[0]);
+    env.root.emitir('click', { target: slotDestino });
+    await new Promise(resolve => setImmediate(resolve));
+    const llamada = env.llamadas.find(c => String(c[0]).includes('/programacion/asignaciones/100'));
+    assert.ok(llamada);
+    const body = JSON.parse(llamada[1].body);
+    assert.equal(body.ambiente_id, '7');
+    assert.equal(body.permitir_compartir_ambiente, '1');
+    assert.equal(body.motivo_ambiente_compartido, 'Actividad conjunta');
+    assert.equal(body.horas_sesion, '4');
+});
+
 
 

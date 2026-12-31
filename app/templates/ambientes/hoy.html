@@ -90,6 +90,19 @@
     </div>
 </form>
 
+{% if tablero.es_domingo or tablero.festivo_nombre %}
+<section class="alert alert-info amb-banner" role="status">
+    <i data-lucide="calendar-off" class="icon-sm" aria-hidden="true"></i>
+    <div class="alert-content">
+        {% if tablero.es_domingo %}
+        <strong>Día no hábil: domingo.</strong> No se programan sesiones formativas.
+        {% else %}
+        <strong>Festivo en Colombia: {{ tablero.festivo_nombre }}.</strong> No se programan sesiones formativas.
+        {% endif %}
+    </div>
+</section>
+{% endif %}
+
 {% if tablero.cruces %}
 <section class="alert alert-error amb-banner" role="alert">
     <i data-lucide="alert-triangle" class="icon-sm" aria-hidden="true"></i>

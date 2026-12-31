@@ -309,3 +309,61 @@ def test_reservas_novedades_y_mantenimiento_con_notificaciones(entorno):
     assert cliente.post(f'/ambientes/novedades/{nov.id}/actualizar', data={'estado': 'en_atencion'}).status_code == 302
     assert cliente.post(f'/ambientes/novedades/{nov.id}/actualizar', data={'estado': 'invalido'}).status_code == 302
     assert cliente.post('/ambientes/novedades/99999/actualizar', data={'estado': 'resuelta'}).status_code == 404
+
+    # Festivo de Colombia: crear_reserva, reubicar_reserva y API en vivo rechazan domingo y festivo
+    with pytest.raises(ErrorAmbiente, match='festivo'):
+        crear_reserva({
+            'ambiente_id': amb2.id,
+            'fecha': '2027-05-01',
+            'jornada': 'manana',
+            'tipo_actividad': 'reunion',
+            'titulo': 'No debe crearse',
+        }, inst)
+    res_reloc = crear_reserva({
+        'ambiente_id': amb2.id,
+        'fecha': (fecha + timedelta(days=7)).isoformat(),
+        'jornada': 'manana',
+        'tipo_actividad': 'reunion',
+        'titulo': 'Reubicable',
+    }, inst)
+    with pytest.raises(ErrorAmbiente, match='festivo'):
+        reubicar_reserva(res_reloc, amb2.id, '2027-05-01', 'manana', coord)
+
+    # Reubicar a otro ambiente actualiza inmediatamente la relación en memoria y la notificación/flash
+    amb3, _ = guardar_ambiente({'nombre': 'Sala Nueva Reloc', 'tipo': 'aula', 'observaciones': 'Ventilador nuevo'}, coord)
+    reubicar_reserva(res_reloc, amb3.id, (fecha + timedelta(days=7)).isoformat(), 'tarde', coord, motivo='Aire')
+    assert res_reloc.ambiente.id == amb3.id
+    notif_reloc = Notificacion.query.filter_by(destinatario_id=inst.id, tipo='ambientes').order_by(Notificacion.id.desc()).first()
+    assert 'Sala Nueva Reloc' in notif_reloc.mensaje
+
+    amb3_dup, _ = guardar_ambiente({'nombre': 'Sala Nueva Reloc', 'tipo': 'aula', 'observaciones': 'Ventilador nuevo'}, coord, ambiente=amb3)
+    assert amb3_dup.observaciones == 'Ventilador nuevo'
+
+    # Flash HTTP de reubicación y preservación de observaciones via POST
+    amb4, _ = guardar_ambiente({'nombre': 'Sala Flash Dest', 'tipo': 'aula', 'observaciones': 'Nota original'}, coord)
+    resp_reloc = cliente.post(
+        f'/ambientes/reservas/{res_reloc.id}/reubicar',
+        data={'ambiente_id': amb4.id, 'fecha': (fecha + timedelta(days=7)).isoformat(), 'jornada': 'noche', 'motivo': 'Logística'},
+        follow_redirects=True,
+    )
+    assert resp_reloc.status_code == 200
+    assert b'Sala Flash Dest' in resp_reloc.data
+
+    cliente.post(f'/ambientes/catalogo/{amb4.id}', data={
+        'nombre': amb4.nombre, 'tipo': amb4.tipo, 'estado': 'disponible', 'observaciones': 'Nota conservada',
+    })
+    db.session.refresh(amb4)
+    assert amb4.observaciones == 'Nota conservada'
+
+    # API verificar-ocupacion en domingo y festivo
+    r_dom = cliente.get('/ambientes/api/verificar-ocupacion', query_string={
+        'ambiente_id': amb4.id, 'fecha': '2027-05-02', 'jornada': 'manana',
+    })
+    assert r_dom.get_json()['hay_choque'] is True
+    assert 'domingo' in r_dom.get_json()['mensaje'].lower()
+
+    r_fest = cliente.get('/ambientes/api/verificar-ocupacion', query_string={
+        'ambiente_id': amb4.id, 'fecha': '2027-05-01', 'jornada': 'manana',
+    })
+    assert r_fest.get_json()['hay_choque'] is True
+    assert 'festivo' in r_fest.get_json()['mensaje'].lower()

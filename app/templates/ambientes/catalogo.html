@@ -165,6 +165,7 @@
                                 </select>
                                 <input type="number" name="capacidad" class="form-control" min="1" value="{{ amb.capacidad or '' }}" placeholder="Capacidad">
                                 <input type="text" name="dotacion" class="form-control" value="{{ amb.dotacion or '' }}" placeholder="Dotación">
+                                <input type="text" name="observaciones" class="form-control" maxlength="400" value="{{ amb.observaciones or '' }}" placeholder="Observaciones">
                                 <select name="estado" class="form-control">
                                     {% for clave, etiq in estados_ambiente.items() %}<option value="{{ clave }}" {% if amb.estado == clave %}selected{% endif %}>{{ etiq }}</option>{% endfor %}
                                 </select>

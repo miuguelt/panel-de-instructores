@@ -76,6 +76,8 @@
                 const el = doc.getElementById(id);
                 if (el) el.addEventListener('change', revisar);
             });
+            const ambInicial = doc.getElementById('res-ambiente');
+            if (ambInicial && ambInicial.value) revisar();
         }
         return true;
     }

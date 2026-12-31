@@ -284,6 +284,7 @@
     border-radius: var(--radius-sm);
     border: 1px solid var(--border-data);
     background: var(--surface-data);
+    text-decoration: none;
     overflow-wrap: break-word;
     word-break: normal;
 }

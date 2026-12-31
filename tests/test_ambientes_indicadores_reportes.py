@@ -139,3 +139,49 @@ def test_indicadores_reportes_excel_pdf_y_notificaciones(entorno):
     r_pdf_c = cliente.get(f'/ambientes/exportar/control-jornada?formato=pdf&modo=historial&desde={hoy.isoformat()}&hasta={hoy.isoformat()}')
     assert r_pdf_c.status_code == 200
     assert r_pdf_c.data.startswith(b'%PDF')
+
+    # Verificar columna Fecha en Excel de control de jornada
+    encabezados_c = [c.value for c in wb_c['Control de jornada'][1]]
+    assert encabezados_c[0] == 'Fecha'
+
+    # Verificar filtrado estricto por sede (incluye sede con otro ambiente y sede vacía)
+    from app.services.ambientes_indicadores import construir_indicadores_ambientes
+
+    amb_sur = Ambiente(codigo='S-1', nombre='Aula Sur', sede='Sur', tipo='aula', capacidad=20)
+    db.session.add(amb_sur)
+    db.session.flush()
+    db.session.add(ReservaAmbiente(
+        ambiente_id=amb_sur.id, fecha=hoy, jornada='manana', tipo_actividad='reunion',
+        titulo='Reunión Sur', solicitante_id=coord.id,
+    ))
+    db.session.add(NovedadAmbiente(
+        ambiente_id=amb_sur.id, reportado_por_id=inst.id, categoria='red',
+        severidad='alta', descripcion='Sin wifi en Sur', estado='abierta',
+    ))
+    db.session.commit()
+
+    ind_norte = construir_indicadores_ambientes(coord, hoy, hoy, sede='Norte')
+    assert ind_norte['total_reservas'] == 1
+    assert ind_norte['novedades_abiertas'] == 0
+    assert ind_norte['novedades_resueltas'] == 1
+
+    ind_sur = construir_indicadores_ambientes(coord, hoy, hoy, sede='Sur')
+    assert ind_sur['total_reservas'] == 1
+    assert ind_sur['novedades_abiertas'] == 1
+    assert ind_sur['novedades_resueltas'] == 0
+
+    ind_vacia = construir_indicadores_ambientes(coord, hoy, hoy, sede='Inexistente')
+    assert ind_vacia['total_reservas'] == 0
+    assert ind_vacia['novedades_abiertas'] == 0
+    assert ind_vacia['novedades_resueltas'] == 0
+    assert ind_vacia['total_cruces'] == 0
+    assert ind_vacia['total_cambios_ambiente'] == 0
+
+    # Filtrado de cambio de ambiente por sede
+    ficha_c = Ficha.query.filter_by(codigo='R100').one()
+    ses_c = SesionAsistencia.query.filter_by(ficha_id=ficha_c.id, fecha=hoy).one()
+    ses_c.cambio_ambiente = True
+    ses_c.ambiente_programado_id = ses_c.ambiente_id
+    db.session.commit()
+    assert construir_indicadores_ambientes(coord, hoy, hoy, sede='Norte')['total_cambios_ambiente'] == 1
+    assert construir_indicadores_ambientes(coord, hoy, hoy, sede='Sur')['total_cambios_ambiente'] == 0

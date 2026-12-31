@@ -96,6 +96,13 @@ jobs:
       - name: Verificar el calendario de programación y cobertura de funciones
         run: node --experimental-test-coverage --test-coverage-functions=100 --test-coverage-include=app/static/js/programacion.js --test-reporter=spec --test tests_js/programacion.test.cjs
 
+      - name: Verificar ambientes, disponibilidad y avisos del panel (cobertura de funciones)
+        run: |
+          node --experimental-test-coverage --test-coverage-functions=100 --test-coverage-include=app/static/js/ambientes.js --test-coverage-include=app/static/js/asistencia_ambiente.js --test tests_js/ambientes.test.cjs
+          node --experimental-test-coverage --test-coverage-functions=100 --test-coverage-include=app/static/js/programacion_disponibilidad.js --test tests_js/programacion.test.cjs
+          node --experimental-test-coverage --test-coverage-functions=100 --test-coverage-include=app/static/js/programacion_tablero_paneles.js --test-coverage-include=app/static/js/programacion_tablero_render.js --test tests_js/programacion_tablero.test.cjs
+          node --experimental-test-coverage --test-coverage-functions=100 --test-coverage-include=app/static/js/notificaciones_panel.js --test-coverage-include=app/static/js/panel-service-worker.js --test tests_js/notificaciones_panel.test.cjs
+
       - name: Verificar la disposición del panel de grupos
         run: node --test tests_js/grupos_layout.test.cjs
 

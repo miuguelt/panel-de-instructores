@@ -126,6 +126,7 @@
                                     <option value="{{ clave }}" {% if clave == res.jornada %}selected{% endif %}>{{ etiq }}</option>
                                     {% endfor %}
                                 </select>
+                                <input type="text" name="motivo" class="form-control" maxlength="300" placeholder="Motivo de reubicación (opcional)">
                                 <button type="submit" class="btn btn-primary btn-sm">Reubicar</button>
                             </form>
                             {% endif %}

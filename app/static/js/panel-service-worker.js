@@ -1,6 +1,6 @@
 'use strict';
 
-const RUTA_PANEL_SEGURA = /^\/(?:programacion|coordinacion|instructor)(?:[/?#].*)?$/;
+const RUTA_PANEL_SEGURA = /^\/(?:programacion|coordinacion|instructor|ambientes)(?:[/?#].*)?$/;
 
 function normalizarRutaPanel(ruta) {
     return typeof ruta === 'string' && RUTA_PANEL_SEGURA.test(ruta)

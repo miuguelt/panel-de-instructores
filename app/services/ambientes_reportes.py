@@ -92,7 +92,7 @@ def generar_pdf_horarios_ambientes(parrilla: dict[str, Any]) -> bytes:
     datos_tabla = [encabezado]
     for fila in parrilla['filas']:
         amb = fila['ambiente']
-        linea = [amb.etiqueta_completa, amb.ubicacion_resumen or '—', str(amb.capacidad or '—')]
+        linea = [amb.etiqueta_completa[:28], (amb.ubicacion_resumen or '—')[:22], str(amb.capacidad or '—')]
         for celda in fila['celdas']:
             resumen_col = []
             for sj in celda['jornadas']:
@@ -126,7 +126,7 @@ def generar_pdf_horarios_ambientes(parrilla: dict[str, Any]) -> bytes:
 def generar_excel_control_jornada(filas: list[dict[str, Any]], resumen: dict[str, Any], titulo_periodo: str) -> bytes:
     """Exporta a Excel el control de jornada con horas exactas de llamado a lista."""
     columnas = (
-        'Ficha', 'Programa', 'Jornada', 'Instructor(es)', 'Ambiente programado',
+        'Fecha', 'Ficha', 'Programa', 'Jornada', 'Instructor(es)', 'Ambiente programado',
         'Ambiente real', 'Cambio ambiente', 'Motivo cambio', 'Estado',
         'Hora primer llamado (Colombia)', 'Registrado por', 'Última edición', 'Actualizado por',
         'Asiste', 'Falta', 'Justificadas', 'Tardanza',
@@ -135,7 +135,9 @@ def generar_excel_control_jornada(filas: list[dict[str, Any]], resumen: dict[str
     for f in filas:
         conteo = f['conteo'] or {}
         insts = ', '.join(i.nombre for i in f.get('instructores', [])) if 'instructores' in f else (f.get('registrado_por') or '')
+        fecha_txt = f['fecha'].strftime('%d/%m/%Y') if f.get('fecha') else titulo_periodo
         datos.append((
+            fecha_txt,
             f['ficha'].codigo,
             f['ficha'].nombre_programa,
             f['jornada_etiqueta'],
@@ -190,19 +192,21 @@ def generar_pdf_control_jornada(filas: list[dict[str, Any]], resumen: dict[str, 
         Spacer(1, 12),
     ]
     datos_tabla = [[
-        'Ficha', 'Jornada', 'Estado', 'Hora primer llamado', 'Registrado por', 'Ambiente programado', 'Ambiente real',
+        'Fecha', 'Ficha', 'Jornada', 'Estado', 'Hora primer llamado', 'Registrado por', 'Ambiente programado', 'Ambiente real',
     ]]
     for f in filas:
+        fecha_txt = f['fecha'].strftime('%d/%m/%Y') if f.get('fecha') else titulo_periodo
         datos_tabla.append([
+            fecha_txt,
             f['ficha'].codigo,
             f['jornada_etiqueta'],
             f.get('estado_etiqueta', 'Llamada'),
             _formatear_hora(f.get('hora_primer_llamado')),
-            f.get('registrado_por') or '—',
-            f['ambiente_programado'],
-            f['ambiente_real'] + (' (Cambio)' if f['cambio_ambiente'] else ''),
+            (f.get('registrado_por') or '—')[:28],
+            (f['ambiente_programado'] or '')[:28],
+            (f['ambiente_real'] + (' (Cambio)' if f['cambio_ambiente'] else ''))[:28],
         ])
-    anchos = [doc.width * p for p in (0.10, 0.10, 0.10, 0.17, 0.17, 0.18, 0.18)]
+    anchos = [doc.width * p for p in (0.09, 0.09, 0.09, 0.09, 0.16, 0.15, 0.16, 0.17)]
     tabla = Table(datos_tabla, colWidths=anchos, repeatRows=1)
     tabla.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#39A900')),

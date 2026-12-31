@@ -55,7 +55,10 @@ def asignaciones_en_rango(instructor_ids: Iterable[int], desde: date, hasta: dat
     if not ids:
         return []
     return (AsignacionProgramacion.query
-            .options(joinedload(AsignacionProgramacion.ficha))
+            .options(
+                joinedload(AsignacionProgramacion.ambiente),
+                joinedload(AsignacionProgramacion.ficha).joinedload(Ficha.ambiente),
+            )
             .filter(AsignacionProgramacion.instructor_id.in_(ids),
                     AsignacionProgramacion.fecha_inicio <= hasta,
                     AsignacionProgramacion.fecha_fin >= desde)

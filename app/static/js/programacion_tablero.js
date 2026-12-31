@@ -299,6 +299,10 @@
                 dias_semana: destino.dias_semana || [0, 1, 2, 3, 4], jornada: destino.jornada, modo: 'semanas',
                 es_apoyo_transversal: (destino.es_apoyo_transversal || extra.es_apoyo_transversal) ? '1' : '',
                 permitir_traslape_ficha: (destino.permitir_traslape_ficha || extra.permitir_traslape_ficha) ? '1' : '',
+                ambiente_id: origen.ambiente_id ? String(origen.ambiente_id) : '',
+                permitir_compartir_ambiente: origen.permitir_compartir_ambiente ? '1' : '',
+                motivo_ambiente_compartido: origen.motivo_ambiente_compartido || '',
+                horas_sesion: origen.horas_sesion != null ? String(origen.horas_sesion) : '',
                 observacion: origen.observacion || '',
             };
             if (extra.soloLibres) return postInline(root.dataset.urlSoloLibres || '/programacion/asignaciones/solo-libres', body);
