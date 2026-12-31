@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "components/_ui.html" import page_header %}
+{% block title %}Plan ENI - SENA Control{% endblock %}
+{% block content %}
+{% call page_header('Plan de formación ENI', subtitulo='Seguimiento anual de metas pedagógicas de instructores (Res. 309 de 2026, GOR-F-012).', icono='graduation-cap') %}
+    <a href="{{ url_for('torre_control.torre') }}" class="btn btn-outline">Torre de control</a>
+{% endcall %}
+
+<section class="card">
+    <h2>Registrar meta ENI</h2>
+    <form method="post" class="stack-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Instructor
+            <select name="instructor_id" required>
+                {% for i in instructores %}<option value="{{ i.id }}">{{ i.nombre }}</option>{% endfor %}
+            </select>
+        </label>
+        <label>Vigencia
+            <input type="number" name="vigencia" value="{{ anio_actual }}" min="2024" max="2035" required>
+        </label>
+        <label>Curso o ruta pedagógica
+            <input type="text" name="curso_titulo" required placeholder="Ej. Didáctica activa para ambientes presenciales">
+        </label>
+        <label>Horas meta
+            <input type="number" name="horas_meta" value="40" min="1" required>
+        </label>
+        <label>Horas cumplidas
+            <input type="number" name="horas_cumplidas" value="0" min="0" required>
+        </label>
+        <label>Estado
+            <select name="estado">
+                {% for clave, etiqueta in estados_eni.items() %}
+                <option value="{{ clave }}">{{ etiqueta }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <button type="submit" class="btn btn-primary">Guardar meta</button>
+    </form>
+</section>
+
+<section class="card mt-3">
+    <h2>Metas registradas ({{ planes|length }})</h2>
+    {% if planes %}
+    <div class="table-responsive">
+        <table class="table">
+            <thead><tr><th>Vigencia</th><th>Instructor</th><th>Curso</th><th>Avance</th><th>Estado</th></tr></thead>
+            <tbody>
+                {% for p in planes %}
+                <tr>
+                    <td class="tabular-nums">{{ p.vigencia }}</td>
+                    <td>{{ p.instructor.nombre if p.instructor else p.instructor_id }}</td>
+                    <td>{{ p.curso_titulo }}</td>
+                    <td class="tabular-nums">{{ p.horas_cumplidas }}/{{ p.horas_meta }} h</td>
+                    <td>{{ estados_eni.get(p.estado, p.estado) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="text-muted">Todavía no hay metas ENI registradas.</p>
+    {% endif %}
+</section>
+{% endblock %}

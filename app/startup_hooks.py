@@ -56,6 +56,7 @@ def registrar_blueprints(app):
     _register('app.routes.notificaciones_panel', 'notificaciones_panel_bp', url_prefix='/instructor')
     _register('app.routes.coordinacion_tablero', 'coordinacion_tablero_bp', url_prefix='/coordinacion')
     _register('app.routes.torre_control', 'torre_control_bp')
+    _register('app.routes.fase3_institucional', 'fase3_bp')
     _register('app.routes.ambientes', 'ambientes_bp', url_prefix='/ambientes')
 
     from app.services.cargas_confirmacion import registrar_confirmaciones

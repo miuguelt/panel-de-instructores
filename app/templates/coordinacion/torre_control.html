@@ -53,4 +53,15 @@
         {{ kpi('Sin reporte cargado', data.capa_trazabilidad.fichas_sin_reporte, estado='danger' if data.capa_trazabilidad.fichas_sin_reporte else 'success', icono='file-x') }}
     </div>
 </section>
+
+<section class="card" aria-labelledby="capa-5-titulo">
+    <h2 id="capa-5-titulo">Gestión institucional</h2>
+    <p class="text-muted">Accesos directos a seguimiento confidencial, formación docente, calidad y encuestas anónimas.</p>
+    <div class="header-actions">
+        <a href="{{ url_for('fase3.bienestar_y_voceros') }}" class="btn btn-outline">Bienestar y voceros</a>
+        <a href="{{ url_for('fase3.plan_eni') }}" class="btn btn-outline">Plan ENI</a>
+        <a href="{{ url_for('fase3.epc') }}" class="btn btn-outline">Control EPC</a>
+        <a href="{{ url_for('fase3.encuesta_docente_resultados') }}" class="btn btn-outline">Encuesta docente</a>
+    </div>
+</section>
 {% endblock %}

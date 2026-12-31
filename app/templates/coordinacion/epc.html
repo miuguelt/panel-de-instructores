@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "components/_ui.html" import page_header %}
+{% block title %}Control EPC - SENA Control{% endblock %}
+{% block content %}
+{% call page_header('Control EPC', subtitulo='Seguimiento de elementos de protección y calidad por ficha (Res. 184 de 2013).', icono='shield') %}
+    <a href="{{ url_for('torre_control.torre') }}" class="btn btn-outline">Torre de control</a>
+{% endcall %}
+
+<section class="card">
+    <h2>Registrar verificación EPC</h2>
+    <form method="post" class="stack-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Ficha
+            <select name="ficha_id" required>
+                {% for f in fichas %}<option value="{{ f.id }}">{{ f.codigo }}</option>{% endfor %}
+            </select>
+        </label>
+        <label>Elemento
+            <input type="text" name="elemento" required placeholder="Ej. Gafas de seguridad o extintor">
+        </label>
+        <label>Cantidad
+            <input type="number" name="cantidad" value="1" min="1" required>
+        </label>
+        <label>Estado
+            <select name="estado">
+                {% for clave, etiqueta in estados_epc.items() %}
+                <option value="{{ clave }}">{{ etiqueta }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Responsable
+            <input type="text" name="responsable" placeholder="Nombre del responsable">
+        </label>
+        <label>Fecha de verificación
+            <input type="date" name="fecha_verificacion">
+        </label>
+        <button type="submit" class="btn btn-primary">Guardar registro</button>
+    </form>
+</section>
+
+<section class="card mt-3">
+    <h2>Registros EPC ({{ registros|length }})</h2>
+    {% if registros %}
+    <div class="table-responsive">
+        <table class="table">
+            <thead><tr><th>Ficha</th><th>Elemento</th><th>Cantidad</th><th>Estado</th><th>Responsable</th><th>Fecha</th></tr></thead>
+            <tbody>
+                {% for r in registros %}
+                <tr>
+                    <td>{{ r.ficha_id }}</td>
+                    <td>{{ r.elemento }}</td>
+                    <td class="tabular-nums">{{ r.cantidad }}</td>
+                    <td>{{ estados_epc.get(r.estado, r.estado) }}</td>
+                    <td>{{ r.responsable or '—' }}</td>
+                    <td>{{ r.fecha_verificacion or '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="text-muted">No hay verificaciones EPC registradas todavía.</p>
+    {% endif %}
+</section>
+{% endblock %}

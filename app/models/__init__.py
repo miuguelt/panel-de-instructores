@@ -96,6 +96,14 @@ from app.models.planeacion_pedagogica import (
 )
 from app.features.personalizacion_aprendiz.models import PersonalizacionAprendiz
 from app.features.experiencia_aprendiz.models import ExperienciaAprendiz
+from app.models.fase3_institucional import (
+    BienestarRegistro,
+    BitacoraProductiva,
+    EncuestaDocenteRespuesta,
+    EpcRegistro,
+    PlanEni,
+    VoceroFicha,
+)
 
 __all__ = [
     'Instructor', 'Ficha', 'Corte', 'Aprendiz', 'EquipoEjecutor',
@@ -130,4 +138,6 @@ __all__ = [
     'CLASIFICACIONES_INFORMACION',
     'PersonalizacionAprendiz',
     'ExperienciaAprendiz',
+    'BitacoraProductiva', 'BienestarRegistro', 'VoceroFicha',
+    'EncuestaDocenteRespuesta', 'PlanEni', 'EpcRegistro',
 ]

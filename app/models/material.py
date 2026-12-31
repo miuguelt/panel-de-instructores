@@ -10,6 +10,9 @@ class MaterialFicha(db.Model):
     nombre_archivo = db.Column(db.String(255), nullable=False)
     url_archivo = db.Column(db.String(500), nullable=False)
     descripcion = db.Column(db.Text, nullable=True)
+    competencia_codigo = db.Column(db.String(80), nullable=True)
+    rap_codigo = db.Column(db.String(80), nullable=True)
+    fase_proyecto = db.Column(db.String(60), nullable=True)
     subido_en = db.Column(db.DateTime, default=utc_now)
 
     # Relación con el instructor que lo subió

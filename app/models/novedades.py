@@ -80,6 +80,10 @@ class EtapaProductiva(db.Model):
     fecha_aval = db.Column(db.Date, nullable=True)
     instructor_seguimiento = db.Column(db.String(150), nullable=True)
     estado = db.Column(db.String(20), nullable=False, default='por_iniciar')
+    gfpi_f023_url = db.Column(db.String(300), nullable=True)
+    sgva_contrato_id = db.Column(db.String(80), nullable=True)
+    fecha_fin_lectiva = db.Column(db.Date, nullable=True)
+    alerta_vencimiento_estado = db.Column(db.String(25), nullable=True)
     actualizado_en = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
 
     aprendiz = db.relationship('Aprendiz', backref=db.backref('etapa_productiva', uselist=False))

@@ -32,6 +32,10 @@ class Tarea(db.Model):
     )
     creada_en = db.Column(db.DateTime, default=utc_now)
     actualizada_en = db.Column(db.DateTime, nullable=True)
+    competencia_codigo = db.Column(db.String(80), nullable=True)
+    rap_codigo = db.Column(db.String(80), nullable=True)
+    guia_gfpi_f135 = db.Column(db.String(120), nullable=True)
+    sla_revision_dias_habiles = db.Column(db.Integer, nullable=False, default=2, server_default='2')
 
     entregas = db.relationship('Entrega', backref='tarea', lazy='dynamic',
                                 cascade='all, delete-orphan')

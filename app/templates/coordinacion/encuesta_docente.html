@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "components/_ui.html" import page_header %}
+{% block title %}Encuesta docente - SENA Control{% endblock %}
+{% block content %}
+{% call page_header('Encuesta de satisfacción docente', subtitulo='Promedios anónimos por instructor y periodo; no se almacena identidad del aprendiz.', icono='bar-chart-3') %}
+    <a href="{{ url_for('torre_control.torre') }}" class="btn btn-outline">Torre de control</a>
+{% endcall %}
+
+<section class="card">
+    {% if filas %}
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr><th>Instructor</th><th>Periodo</th><th>Respuestas</th><th>Claridad</th><th>Puntualidad</th><th>Acompañamiento</th><th>Promedio</th></tr>
+            </thead>
+            <tbody>
+                {% for fila in filas %}
+                <tr>
+                    <td>{{ instructores.get(fila.instructor_id, fila.instructor_id) }}</td>
+                    <td>{{ fila.periodo }}</td>
+                    <td class="tabular-nums">{{ fila.respuestas }}</td>
+                    <td class="tabular-nums">{{ fila.claridad }}/5</td>
+                    <td class="tabular-nums">{{ fila.puntualidad }}/5</td>
+                    <td class="tabular-nums">{{ fila.acompanamiento }}/5</td>
+                    <td class="tabular-nums"><strong>{{ fila.promedio_general }}/5</strong></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="text-muted">Aún no se han recibido respuestas en la encuesta anónima.</p>
+    {% endif %}
+</section>
+{% endblock %}

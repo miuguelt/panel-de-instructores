@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "components/_ui.html" import page_header %}
+{% block title %}Bitácoras de etapa productiva - SENA Control{% endblock %}
+{% block content %}
+{% call page_header('Bitácoras de etapa productiva', subtitulo='Control de las 12 bitácoras GFPI-F-147 y alertas de 18 y 24 meses.', icono='clipboard-list') %}
+    <a href="{{ url_for('torre_control.mi_jornada') }}" class="btn btn-outline">Mi jornada hoy</a>
+{% endcall %}
+
+<section class="card">
+    <p>Entregas pendientes de revisar: <strong class="tabular-nums">{{ sla.pendientes }}</strong> · Fuera de plazo (2 días hábiles): <strong class="tabular-nums">{{ sla.fuera_sla }}</strong>.</p>
+</section>
+
+<section class="card mt-3">
+    <h2>Aprendices en etapa productiva ({{ resumen|length }})</h2>
+    {% if resumen %}
+    <div class="table-responsive">
+        <table class="table">
+            <thead><tr><th>Etapa</th><th>Alternativa</th><th>Bitácoras aprobadas</th><th>Alerta de plazo</th></tr></thead>
+            <tbody>
+                {% for row in resumen %}
+                <tr>
+                    <td>#{{ row.etapa.id }}</td>
+                    <td>{{ row.etapa.etiqueta_alternativa }}</td>
+                    <td class="tabular-nums">{{ row.aprobadas }}/12 ({{ row.total_bitacoras }} cargadas)</td>
+                    <td>{{ row.alerta.mensaje }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <form method="post" class="stack-form mt-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Etapa productiva
+            <select name="etapa_id" required>
+                {% for row in resumen %}<option value="{{ row.etapa.id }}">Etapa #{{ row.etapa.id }} · {{ row.etapa.etiqueta_alternativa }}</option>{% endfor %}
+            </select>
+        </label>
+        <label>Número de bitácora (1 a 12)
+            <input type="number" name="numero" min="1" max="12" value="1" required>
+        </label>
+        <label>Estado
+            <select name="estado">
+                {% for clave, etiqueta in estados_bitacora.items() %}
+                <option value="{{ clave }}">{{ etiqueta }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Observación
+            <input type="text" name="observacion" placeholder="Resumen breve de revisión">
+        </label>
+        <button type="submit" class="btn btn-primary">Guardar bitácora</button>
+    </form>
+    {% else %}
+    <p class="text-muted">No hay etapas productivas registradas en esta ficha.</p>
+    {% endif %}
+</section>
+{% endblock %}
