@@ -51,6 +51,9 @@ class NovedadAprendiz(db.Model):
     acta_comite = db.Column(db.String(60), nullable=True)
     estado_cambiado_en = db.Column(db.DateTime, nullable=True)
     estado_cambiado_por = db.Column(db.Integer, db.ForeignKey('instructores.id'), nullable=True)
+    solicitada_por_aprendiz = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    soporte_url = db.Column(db.String(300), nullable=True)
+    motivo_aprendiz = db.Column(db.Text, nullable=True)
 
     aprendiz = db.relationship('Aprendiz', backref=db.backref('novedades', lazy='dynamic'))
 

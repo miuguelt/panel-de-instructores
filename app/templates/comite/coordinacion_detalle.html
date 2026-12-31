@@ -63,6 +63,60 @@
             <p class="text-muted comite-ayuda">La Subdirección decide dentro de los 15 días hábiles siguientes a recibir el expediente (Art. 51, num. 4).</p>
         </section>
         {% endif %}
+        {% if riesgo_unificado is defined and riesgo_unificado %}
+        <section class="card comite-bloque" aria-labelledby="riesgo-unif-titulo">
+            <h2 id="riesgo-unif-titulo" class="comite-bloque-titulo">Evaluación de riesgo ({{ riesgo_unificado.modalidad }})</h2>
+            <p><strong>{{ riesgo_unificado.puntaje }}/100</strong> · {{ riesgo_unificado.resumen_humano }}</p>
+            <p class="text-muted comite-ayuda">Separa la causal normativa ({{ riesgo_unificado.norma_corta }}) de los indicadores preventivos no sancionatorios.</p>
+        </section>
+        {% endif %}
+        {% if acuerdo_002 is defined and acuerdo_002 %}
+        <details class="card comite-bloque">
+            <summary class="comite-bloque-titulo">Quórum, representación y recurso (Acuerdo 002/2026)</summary>
+            <p class="text-muted comite-ayuda">{{ acuerdo_002.regla_participacion }}</p>
+            <form method="post" action="{{ url_for('coordinacion_comite.registrar_quorum', remision_id=remision.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" name="acta_comite_quorum" value="1"{% if acuerdo_002.quorum_verificado %} checked{% endif %}>
+                        Quórum deliberatorio y decisorio verificado
+                    </label>
+                </div>
+                <div class="form-group">
+                    <label for="rep-ap">Representante de aprendices (voz y voto)</label>
+                    <input id="rep-ap" name="representante_aprendices" type="text" class="form-control" maxlength="150" value="{{ remision.representante_aprendices or '' }}">
+                </div>
+                <div class="form-group">
+                    <label for="voc-ap">Vocero de la ficha (voz sin voto)</label>
+                    <input id="voc-ap" name="vocero_aprendices" type="text" class="form-control" maxlength="150" value="{{ remision.vocero_aprendices or '' }}">
+                </div>
+                <div class="form-group">
+                    <label for="desc-ap">Descargos del aprendiz</label>
+                    <textarea id="desc-ap" name="descargos_texto" rows="3" class="form-control">{{ remision.descargos_texto or '' }}</textarea>
+                </div>
+                <button type="submit" class="btn btn-outline btn-sm">Guardar constancia</button>
+            </form>
+            {% if remision.fecha_decision %}
+            <hr>
+            <p class="text-muted comite-ayuda">
+                Límite de recurso (5 días hábiles): <strong>{{ acuerdo_002.limite_recurso.strftime('%d/%m/%Y') }}</strong>
+                {% if acuerdo_002.en_firme %} · <span class="badge badge-success">Decisión en firme</span>{% endif %}
+            </p>
+            <form method="post" action="{{ url_for('coordinacion_comite.registrar_recurso', remision_id=remision.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-group">
+                    <label for="rec-fecha">Fecha del recurso de reposición</label>
+                    <input id="rec-fecha" name="fecha_recurso_reposicion" type="date" class="form-control" value="{{ remision.fecha_recurso_reposicion.isoformat() if remision.fecha_recurso_reposicion else hoy.isoformat() }}">
+                </div>
+                <div class="form-group">
+                    <label for="rec-texto">Resumen del recurso</label>
+                    <textarea id="rec-texto" name="recurso_reposicion_texto" rows="2" class="form-control" required>{{ remision.recurso_reposicion_texto or '' }}</textarea>
+                </div>
+                <button type="submit" class="btn btn-outline btn-sm">Registrar recurso</button>
+            </form>
+            {% endif %}
+        </details>
+        {% endif %}
     </aside>
 </div>
 {% endblock %}

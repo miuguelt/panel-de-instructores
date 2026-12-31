@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% from "components/_ui.html" import page_header %}
+{% from "components/_viz.html" import vacio %}
+{% block title %}Mis novedades - SENA Control{% endblock %}
+
+{% block content %}
+{{ page_header(
+    'Mis novedades',
+    subtitulo='Solicita aplazamiento, traslado, retiro voluntario o reintegro. Tu instructor revisará la solicitud y te informará la decisión.',
+    icono='file-text',
+    volver=url_for('aprendiz.panel', ficha_id=ficha.id)
+) }}
+
+<section class="card" aria-labelledby="form-novedad-titulo">
+    <h2 id="form-novedad-titulo">Radicar una solicitud</h2>
+    <p class="text-muted">Completa solo los datos de tu trámite. Si pides aplazamiento, indica la causa y las fechas estimadas (máximo 3 meses iniciales).</p>
+    <form method="post" action="{{ url_for('aprendiz_novedades.mis_novedades', ficha_id=ficha.id) }}" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+            <label for="nov-tipo">Tipo de novedad</label>
+            <select id="nov-tipo" name="tipo" class="form-control" required>
+                <option value="">Selecciona una opción</option>
+                {% for clave, etiqueta in tipos.items() %}
+                <option value="{{ clave }}">{{ etiqueta }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="nov-causa">Causa (solo para aplazamiento)</label>
+            <select id="nov-causa" name="causa" class="form-control">
+                <option value="">No aplica</option>
+                {% for clave, etiqueta in causas.items() %}
+                <option value="{{ clave }}">{{ etiqueta }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="nov-inicio">Fecha de inicio (si aplica)</label>
+            <input id="nov-inicio" name="fecha_inicio" type="date" class="form-control">
+        </div>
+        <div class="form-group">
+            <label for="nov-fin">Fecha estimada de cierre (si aplica)</label>
+            <input id="nov-fin" name="fecha_fin" type="date" class="form-control">
+        </div>
+        <div class="form-group">
+            <label for="nov-soporte">Enlace al soporte (opcional)</label>
+            <input id="nov-soporte" name="soporte_url" type="url" maxlength="300" class="form-control" placeholder="https://...">
+        </div>
+        <div class="form-group">
+            <label for="nov-motivo">Motivo de tu solicitud</label>
+            <textarea id="nov-motivo" name="motivo" rows="3" class="form-control" placeholder="Explica brevemente tu situación (mínimo 10 caracteres)." required></textarea>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Enviar solicitud</button>
+        </div>
+    </form>
+</section>
+
+<section class="card" aria-labelledby="lista-novedades-titulo">
+    <h2 id="lista-novedades-titulo">Historial de solicitudes</h2>
+    {% if novedades %}
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Historial de novedades">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Fecha</th>
+                    <th scope="col">Trámite</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Detalle</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for nov in novedades %}
+                <tr>
+                    <td class="num-tabular">{{ nov.fecha_solicitud.strftime('%d/%m/%Y') }}</td>
+                    <td>{{ nov.etiqueta_tipo }}</td>
+                    <td><span class="badge">{{ nov.etiqueta_estado }}</span></td>
+                    <td>{{ nov.motivo_aprendiz or nov.observacion or '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    {{ vacio('Aún no tienes solicitudes', 'Cuando radiques un aplazamiento, traslado, retiro voluntario o reintegro aparecerá aquí con su estado.', icono='file-text') }}
+    {% endif %}
+</section>
+{% endblock %}

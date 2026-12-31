@@ -64,4 +64,13 @@
 
     <div data-learner-tab="resumen">
         {% include '_cronograma.html' %}
+        <div class="card">
+            <div class="section-title-row">
+                <div>
+                    <h2>Mis novedades académicas</h2>
+                    <p class="text-muted">Solicita aplazamiento, traslado, retiro voluntario o reintegro y consulta su estado.</p>
+                </div>
+                <a href="{{ url_for('aprendiz_novedades.mis_novedades', ficha_id=ficha.id) }}" class="btn btn-outline btn-sm">Gestionar novedades</a>
+            </div>
+        </div>
     </div>
