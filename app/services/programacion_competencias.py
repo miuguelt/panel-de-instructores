@@ -109,12 +109,24 @@ def obtener_programacion_competencias(ficha_id: int) -> dict[str, dict[str, Any]
     }
 
 
+def _marcar_ficha_actualizada(ficha_id: int) -> None:
+    from app.models.ficha import Ficha
+    from app.services.resultados_persistidos import invalidar_resultados_ficha
+
+    ficha = db.session.get(Ficha, ficha_id)
+    if ficha is not None:
+        ficha.revision_calculos = (ficha.revision_calculos or 0) + 1
+        db.session.commit()
+    invalidar_resultados_ficha(ficha_id)
+
+
 def guardar_programacion_competencia(
     ficha_id: int,
     competencia_nombre: str,
     fecha_inicio: date | str | None,
     fecha_fin: date | str | None,
     instructor_id: int | None = None,
+    origen_programacion: str = 'manual',
 ) -> FichaCompetenciaProgramacion:
     """Crea o actualiza la programación de fechas de una competencia."""
     f_ini = _parsear_fecha(fecha_inicio)
@@ -130,15 +142,19 @@ def guardar_programacion_competencia(
         prog = FichaCompetenciaProgramacion(
             ficha_id=ficha_id, competencia=competencia_nombre.strip(),
             fecha_inicio=f_ini, fecha_fin=f_fin, instructor_id=instructor_id,
+            origen_programacion=origen_programacion,
         )
         db.session.add(prog)
     else:
         prog.fecha_inicio = f_ini
         prog.fecha_fin = f_fin
         prog.instructor_id = instructor_id
+        if origen_programacion == 'manual' or getattr(prog, 'origen_programacion', 'manual') == 'automatica':
+            prog.origen_programacion = origen_programacion
         prog.actualizado_en = utc_now()
 
     db.session.commit()
+    _marcar_ficha_actualizada(ficha_id)
     return prog
 
 
@@ -150,18 +166,31 @@ def limpiar_programacion_competencia(ficha_id: int, competencia_nombre: str) -> 
     if prog:
         db.session.delete(prog)
         db.session.commit()
+        _marcar_ficha_actualizada(ficha_id)
         return True
     return False
 
 
-def auditar_duracion_programa(ficha: Any) -> dict[str, Any]:
-    """Audita la duración del programa formativo (etapa lectiva y productiva).
+# Resolución SENA 2198 de 2019: (meses_lectivos_esperados, min_tolerancia, max_tolerancia).
+DURACION_LECTIVA_POR_NIVEL: dict[str, tuple[int | None, float | None, float | None]] = {
+    'tecnologo': (21, 18.0, 24.0),
+    'tecnico': (9, 6.0, 12.0),
+    'operario': (3, 2.5, 6.0),
+    'auxiliar': (3, 2.5, 6.0),
+    'especializacion': (6, 5.0, 9.0),
+    'profundizacion': (3, 2.5, 6.0),
+    'complementaria': (None, None, None),
+}
 
-    Para el programa ADSO y la formación titulada del SENA, la etapa lectiva
-    comprende 21 meses (aproximadamente 638 días y 3.120 - 3.360 horas), mientras
-    que la etapa productiva comprende 6 meses (aproximadamente 184 días y 864 horas),
-    totalizando 27 meses de duración global.
-    """
+
+def _nivel_de_ficha(ficha: Any) -> str:
+    return getattr(ficha, 'nivel_efectivo', None) or 'tecnologo'
+
+
+def auditar_duracion_programa(ficha: Any) -> dict[str, Any]:
+    """Audita la duración del programa formativo según el nivel (Resolución SENA 2198/2019)."""
+    nivel = _nivel_de_ficha(ficha)
+    esperados, min_tol, max_tol = DURACION_LECTIVA_POR_NIVEL.get(nivel, (21, 18.0, 24.0))
     periodo = obtener_periodo_formacion(ficha)
     ini_lectiva = periodo.get('inicio_lectiva') or ficha.fecha_inicio
     fin_lectiva = periodo.get('fin_lectiva')
@@ -171,6 +200,9 @@ def auditar_duracion_programa(ficha: Any) -> dict[str, Any]:
     if not ini_lectiva or not fin_lectiva or fin_lectiva < ini_lectiva:
         return {
             'configurado': False,
+            'nivel_formacion': nivel,
+            'meses_lectivos_esperados': esperados,
+            'cumple_duracion_nivel': False,
             'meses_lectivos': 0.0,
             'meses_productivos': 0.0,
             'meses_totales': 0.0,
@@ -199,6 +231,10 @@ def auditar_duracion_programa(ficha: Any) -> dict[str, Any]:
     meses_totales = round(dias_totales / 30.4375, 1)
 
     cumple_21 = bool(19.5 <= meses_lectivos <= 22.0)
+    if esperados is None or min_tol is None or max_tol is None:
+        cumple_nivel = True
+    else:
+        cumple_nivel = bool(min_tol <= meses_lectivos <= max_tol)
 
     f_ini_l_str = ini_lectiva.strftime('%d/%m/%Y')
     f_fin_l_str = fin_lectiva.strftime('%d/%m/%Y')
@@ -213,6 +249,9 @@ def auditar_duracion_programa(ficha: Any) -> dict[str, Any]:
 
     return {
         'configurado': True,
+        'nivel_formacion': nivel,
+        'meses_lectivos_esperados': esperados,
+        'cumple_duracion_nivel': cumple_nivel,
         'meses_lectivos': meses_lectivos,
         'meses_productivos': meses_prod,
         'meses_totales': meses_totales,
@@ -267,7 +306,13 @@ def calcular_fechas_competencias_y_raps(
     dicc_pedagogico: dict[str, Any] = {}
     comparadas_map: dict[str, Any] = {}
     if prog_data and raw_unidades:
-        contraste = contrastar_con_programa(raw_unidades, prog_data, meses_lectivos=21)
+        nivel = _nivel_de_ficha(ficha)
+        esperados = DURACION_LECTIVA_POR_NIVEL.get(nivel, (21, 18.0, 24.0))[0]
+        if ini_lectiva and fin_lectiva and fin_lectiva >= ini_lectiva:
+            meses_reales = max(1, round(((fin_lectiva - ini_lectiva).days + 1) / 30.4375))
+        else:
+            meses_reales = esperados or 21
+        contraste = contrastar_con_programa(raw_unidades, prog_data, meses_lectivos=meses_reales)
         mapa_comps = contraste.get('mapa_competencias', {})
         dicc_pedagogico = contraste.get('diccionario_pedagogico', {})
         for c in contraste.get('competencias', []):
@@ -395,6 +440,13 @@ def calcular_fechas_competencias_y_raps(
 
         # ── 3. Programación manual del instructor ──
         prog_manual = programadas_map.get(nombre_comp)
+        if not prog_manual:
+            clave_comp = clave_resultado(nombre_comp)
+            for k_prog, v_prog in programadas_map.items():
+                m_prog = re.search(r'\b(\d{7,10})\b', k_prog or '')
+                if (cod_norma and m_prog and m_prog.group(1) == cod_norma) or clave_resultado(k_prog) == clave_comp:
+                    prog_manual = v_prog
+                    break
         if prog_manual and (prog_manual.get('fecha_inicio') or prog_manual.get('fecha_fin')):
             es_manual = True
             f_ini = prog_manual.get('fecha_inicio') or f_ini_est

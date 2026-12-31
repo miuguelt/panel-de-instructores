@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% from "components/_ui.html" import page_header %}
+{% from "components/_viz.html" import kpi, semaforo, vacio %}
+{% block title %}Ejecución OPS - SENA Control{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/programacion.css') }}">
+{% endblock %}
+
+{% block content %}
+{% call page_header(
+    'Ejecución mensual OPS',
+    subtitulo='Compara horas pactadas en el contrato de prestación de servicios (OPS) contra lo programado y lo ejecutado en sesiones con asistencia registrada.',
+    icono='file-spreadsheet'
+) %}
+    <a href="{{ url_for('programacion.reporte_ops_excel', anio=reporte.anio, mes=reporte.mes, equipo=equipo_filtro) }}" class="btn btn-outline" data-descarga>
+        <i data-lucide="sheet" class="icon-sm" aria-hidden="true"></i><span>Exportar Excel</span>
+    </a>
+{% endcall %}
+{% set programacion_activa = 'reporte_ops' %}
+{% include 'programacion/_pestanas.html' %}
+
+<section class="card" aria-labelledby="filtro-ops-titulo">
+    <h2 id="filtro-ops-titulo" class="sr-only">Filtros del reporte <abbr title="Orden de Prestación de Servicios">OPS</abbr></h2>
+    <form method="get" action="{{ url_for('programacion.reporte_ops') }}" class="form-inline">
+        <label for="ops-mes">Mes</label>
+        <select id="ops-mes" name="mes" class="form-control">
+            {% set meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'] %}
+            {% for m in range(1, 13) %}
+            <option value="{{ m }}"{% if reporte.mes == m %} selected{% endif %}>{{ meses[m - 1] }}</option>
+            {% endfor %}
+        </select>
+        <label for="ops-anio">Año</label>
+        <input id="ops-anio" name="anio" type="number" min="2020" max="2035" value="{{ reporte.anio }}" class="form-control">
+        <label for="ops-equipo">Equipo</label>
+        <select id="ops-equipo" name="equipo" class="form-control">
+            <option value="">Todos los equipos</option>
+            {% for eq in equipos %}
+            <option value="{{ eq.id }}"{% if equipo_filtro == eq.id %} selected{% endif %}>{{ eq.nombre }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary">Ver mes</button>
+    </form>
+</section>
+
+<section class="prg-resumen" aria-label="Totales OPS del mes">
+    {{ kpi('Contratistas OPS', reporte.resumen.contratistas, icono='users') }}
+    {{ kpi('Horas pactadas', reporte.resumen.pactadas_texto, icono='file-text') }}
+    {{ kpi('Horas programadas', reporte.resumen.programadas_texto, icono='calendar-range') }}
+    {{ kpi('Horas ejecutadas', reporte.resumen.ejecutadas_texto, icono='check-circle') }}
+</section>
+
+<section class="card" aria-labelledby="tabla-ops-titulo">
+    <h2 id="tabla-ops-titulo">{{ reporte.mes_nombre }} de {{ reporte.anio }}</h2>
+    <p class="text-muted">Las horas ejecutadas se toman de sesiones de asistencia con al menos un aprendiz registrado. Las metas se prorratean automáticamente cuando el contrato inicia o termina dentro del mes.</p>
+    {% if reporte.filas %}
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Tabla de ejecución mensual OPS">
+        <table class="table">
+            <caption class="sr-only">Comparativo mensual de horas para contratistas OPS</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Instructor</th>
+                    <th scope="col">Equipo</th>
+                    <th scope="col">Vigencia</th>
+                    <th scope="col">Pactadas</th>
+                    <th scope="col">Programadas</th>
+                    <th scope="col">Ejecutadas</th>
+                    <th scope="col">Saldo</th>
+                    <th scope="col">Avance</th>
+                    <th scope="col">Estado</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for fila in reporte.filas %}
+                <tr>
+                    <td>{{ fila.instructor.nombre }}</td>
+                    <td>{{ fila.equipo_nombre }}</td>
+                    <td>{{ fila.vigencia_texto }}</td>
+                    <td class="num-tabular">{{ fila.pactadas_texto }}</td>
+                    <td class="num-tabular">{{ fila.programadas_texto }}</td>
+                    <td class="num-tabular">{{ fila.ejecutadas_texto }}</td>
+                    <td class="num-tabular">{{ fila.saldo_texto }}</td>
+                    <td class="num-tabular">{{ fila.porcentaje_ejecucion }}%</td>
+                    <td>{{ semaforo(fila.tono, fila.etiqueta) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    {{ vacio('Sin contratistas OPS activos', 'Clasifica instructores como Contratista (OPS) en Administración para ver aquí su ejecución mensual.', icono='users') }}
+    {% endif %}
+</section>
+{% endblock %}

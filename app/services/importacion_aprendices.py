@@ -18,9 +18,15 @@ def _sincronizar_aprendices_lote(ficha, registros, solo_agregar):
 
     nuevos = actualizados = 0
     cambios_estado_aprendices = []
+    aprendices_baja = []
     errores = []
     aprendices_pendientes = {}
     registros_validos = []
+
+    from app.services.importacion_reconciliacion import (
+        ESTADOS_BAJA_RECONCILIACION,
+        reconciliar_aprendices_inactivos_post_importacion,
+    )
 
     for registro in registros:
         documento = registro['documento']
@@ -66,6 +72,9 @@ def _sincronizar_aprendices_lote(ficha, registros, solo_agregar):
                         'estado_anterior': ETIQUETAS_ESTADO.get(estado_anterior, estado_anterior),
                         'estado_nuevo': ETIQUETAS_ESTADO.get(aprendiz.estado, aprendiz.estado),
                     })
+                    estado_norm = (getattr(aprendiz, 'estado_normalizado', None) or (aprendiz.estado or '')).upper()
+                    if estado_norm in ESTADOS_BAJA_RECONCILIACION:
+                        aprendices_baja.append(aprendiz)
                 if documento in aprendices_pendientes:
                     for campo in ('nombre', 'apellidos', 'tipo_documento', 'estado'):
                         aprendices_pendientes[documento][campo] = getattr(aprendiz, campo)
@@ -84,6 +93,9 @@ def _sincronizar_aprendices_lote(ficha, registros, solo_agregar):
                 Aprendiz.documento.in_(list(aprendices_pendientes)),
             ).all()
         })
+
+    if aprendices_baja:
+        reconciliar_aprendices_inactivos_post_importacion(ficha.id, aprendices_baja)
 
     return (
         aprendices_db,

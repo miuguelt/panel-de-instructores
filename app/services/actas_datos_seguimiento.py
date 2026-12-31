@@ -19,6 +19,8 @@ from app.services.actas_consultas import (
     construir_tabla_competencias,
     construir_tabla_fases,
     fecha_es,
+    resumen_ambientes_ficha,
+    resumen_comite_ficha,
 )
 from app.services.actas_datos_cierre import _datos_reunion_defecto, prellenar_cierre
 from app.services.actas_redaccion import concordar, pluralizar
@@ -61,12 +63,7 @@ def prellenar_avance(
     codigo_proyecto = str(cfg.get('codigo_proyecto') or getattr(ficha, 'codigo_programa', '') or '').strip()
     materiales_disponibles = str(cfg.get('materiales_disponibles') or 'Sí').strip() or 'Sí'
     ambientes_equipos = str(
-        cfg.get('ambientes_equipos')
-        or (
-            'Ambiente de formación dotado con sillas individuales, equipos de cómputo, conectividad, '
-            'tablero, televisor y acceso a biblioteca para desarrollar los resultados de aprendizaje '
-            'específicos, transversales y básicos del programa.'
-        )
+        cfg.get('ambientes_equipos') or resumen_ambientes_ficha(ficha)
     ).strip()
 
     juicios = JuicioEvaluativo.query.filter_by(ficha_id=ficha.id).all()
@@ -97,6 +94,7 @@ def prellenar_avance(
     _, novedades = cargar_datos_ficha(ficha.id)
     alertas_activas = Alerta.query.filter_by(ficha_id=ficha.id, estado='activa').count()
     alertas_comite = Alerta.query.filter_by(ficha_id=ficha.id, estado='escalada_comite').count()
+    info_comite = resumen_comite_ficha(ficha.id)
     from app.services.planes_estrategia import es_plan_abierto
     planes_pendientes = sum(
         1 for p in PlanMejoramiento.query.filter_by(ficha_id=ficha.id).all()
@@ -170,7 +168,8 @@ def prellenar_avance(
         f'{pluralizar(alertas_activas, "alerta temprana activa", "alertas tempranas activas")}, '
         f'{pluralizar(alertas_comite, "caso escalado a comité de evaluación y seguimiento", "casos escalados a comité de evaluación y seguimiento")}, '
         f'{pluralizar(planes_pendientes, "plan de mejoramiento pendiente", "planes de mejoramiento pendientes")} y '
-        f'{pluralizar(aplazamientos, "aplazamiento vigente", "aplazamientos vigentes")}.'
+        f'{pluralizar(aplazamientos, "aplazamiento vigente", "aplazamientos vigentes")}. '
+        f'{info_comite["resumen_texto"]}'
     )
 
     lines.append('3. Disponibilidad de ambientes, equipos, modalidad y materiales de formación:')

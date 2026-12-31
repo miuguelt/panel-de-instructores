@@ -9,7 +9,7 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-from flask import abort, current_app, flash, jsonify, redirect, send_file, url_for
+from flask import abort, current_app, flash, jsonify, redirect, request, send_file, url_for
 from flask_login import login_required
 
 from app import db
@@ -24,6 +24,7 @@ from app.routes.formatos import (
 )
 from app.services.hoja_control import (
     generar_hoja_control,
+    generar_hoja_control_completa,
     nombre_descarga_hoja_control,
     nombre_descarga_paquete,
     obtener_o_generar_paquete_hojas_control,
@@ -65,8 +66,12 @@ def descargar_hoja_control(ficha_id: int, aprendiz_id: int):
     if not aprendiz or aprendiz.ficha_id != ficha.id:
         abort(404)
 
+    con_documentos = request.args.get('con_documentos') == '1'
     try:
-        contenido = generar_hoja_control(ficha, aprendiz)
+        contenido = (
+            generar_hoja_control_completa(ficha, aprendiz)
+            if con_documentos else generar_hoja_control(ficha, aprendiz)
+        )
     except FileNotFoundError:
         return _plantilla_no_encontrada(ficha)
 

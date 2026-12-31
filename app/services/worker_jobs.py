@@ -105,10 +105,21 @@ def procesar_resumen(job):
 
 
 def procesar_indicadores(job, alertas_fn=None, ranking_fn=None):
-    """Recalcula alertas y ranking de la ficha fuera del hilo web."""
+    """Recalcula alertas, planes vencidos y ranking (global y por corte activo) fuera del hilo web."""
     def _run():
+        from app.models.corte import Corte
+        from app.services.alertas_planes import vencer_planes_pendientes
+
         (alertas_fn or actualizar_alertas_ficha)(job.ficha_id)
-        (ranking_fn or actualizar_participacion_ficha)(job.ficha_id)
+        vencer_planes_pendientes(ficha_id=job.ficha_id)
+        fn_rank = ranking_fn or actualizar_participacion_ficha
+        fn_rank(job.ficha_id)
+        if ranking_fn is None:
+            cortes_activos = Corte.query.filter_by(
+                ficha_id=job.ficha_id, estado=Corte.ESTADO_ACTIVO,
+            ).all()
+            for corte in cortes_activos:
+                actualizar_participacion_ficha(job.ficha_id, corte_id=corte.id)
         return {'ok': True, 'ficha_id': job.ficha_id}
 
     _ejecutar_job_simple(job, 'Falló el recálculo de indicadores de la ficha %s', _run)

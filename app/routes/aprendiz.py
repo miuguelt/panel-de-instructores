@@ -158,8 +158,8 @@ def panel(ficha_id):
             encolar_indicadores_ficha(ficha_id, ficha.instructor_id, intervalo_minimo=timedelta(minutes=10))
         else:
             actualizar_alertas_ficha(ficha_id)
-        crear_recordatorios_aprendiz(ficha_id, aprendiz.id)
-        vencer_planes_pendientes(ficha_id=ficha_id)
+            crear_recordatorios_aprendiz(ficha_id, aprendiz.id)
+            vencer_planes_pendientes(ficha_id=ficha_id)
     except Exception:
         db.session.rollback()
         current_app.logger.exception('No fue posible actualizar las alertas del panel del aprendiz.')

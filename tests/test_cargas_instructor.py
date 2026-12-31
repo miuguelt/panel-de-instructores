@@ -272,7 +272,7 @@ def test_resumen_en_error_se_informa_sin_perder_documento(contexto, tipo):
     assert respuesta.status_code == 200 and respuesta.json['ok'] is True
     assert 'indicadores' in respuesta.json['message']
     trabajo = ImportacionJob.query.filter_by(tipo_trabajo='resumen_ficha').one()
-    assert trabajo.estado == 'error'
+    assert trabajo.estado == 'encolado'
     assert trabajo.error == 'cola no disponible'
     version = ArchivoFichaVersion.query.one()
     assert version.estado == 'procesado'
@@ -290,7 +290,7 @@ def test_carga_unificada_informa_resumen_en_error_con_documento_conservado(conte
     assert ok is True and estado == 200
     assert 'indicadores' in mensaje
     trabajo = ImportacionJob.query.filter_by(tipo_trabajo='resumen_ficha').one()
-    assert trabajo.estado == 'error'
+    assert trabajo.estado == 'encolado'
     assert trabajo.error == 'cola no disponible'
     version = ArchivoFichaVersion.query.one()
     assert (Path(contexto.uploads.name) / version.ruta_archivo).read_bytes() == contenido

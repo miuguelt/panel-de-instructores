@@ -267,15 +267,25 @@ class PersistenciaTest(BaseProgramacion):
         self.assertEqual(AsignacionProgramacion.query.count(), 1)
         nueva = FichaCompetenciaProgramacion.query.filter_by(competencia='Otra competencia').one()
         self.assertEqual(nueva.fecha_fin, SABADO)
-        # La anterior conserva su programación (ya no hay asignaciones que la modifiquen).
-        self.assertIsNotNone(FichaCompetenciaProgramacion.query.filter_by(competencia=COMP).first())
+        # La anterior tenía origen automático y sin asignaciones se limpia.
+        self.assertIsNone(FichaCompetenciaProgramacion.query.filter_by(competencia=COMP).first())
 
     def test_eliminar_conserva_programacion_manual(self):
         asig = pi.guardar_asignacion(self.datos(), None)
         pi.eliminar_asignacion(asig)
         self.assertEqual(AsignacionProgramacion.query.count(), 0)
         self.assertIsNone(pi.sincronizar_competencia(self.ficha_sis.id, COMP))
-        self.assertEqual(FichaCompetenciaProgramacion.query.count(), 1)
+        self.assertEqual(FichaCompetenciaProgramacion.query.count(), 0)
+
+        from app.services.programacion_competencias import guardar_programacion_competencia
+        guardar_programacion_competencia(
+            self.ficha_sis.id, COMP, LUNES, SABADO,
+            instructor_id=self.ana.id, origen_programacion='manual',
+        )
+        asig2 = pi.guardar_asignacion(self.datos(), None)
+        pi.eliminar_asignacion(asig2)
+        prog = FichaCompetenciaProgramacion.query.filter_by(ficha_id=self.ficha_sis.id, competencia=COMP).one()
+        self.assertEqual(prog.origen_programacion, 'manual')
 
     def test_competencias_de_ficha_une_fuentes(self):
         aprendiz = Aprendiz(documento='1', nombre='A', apellidos='B', ficha_id=self.ficha_sis.id)

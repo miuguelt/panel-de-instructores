@@ -232,7 +232,23 @@ def calendario():
     if propios_lider:
         instructores_form = _ordenar_para_lider(instructores_form, propios_lider)
         fichas = _ordenar_para_lider(fichas, propios_lider)
-    tablero_inicial = construir_estado_tablero(current_user, params)
+    tablero_inicial = construir_estado_tablero(
+        current_user,
+        params,
+        contexto_precargado={
+            'desde': desde,
+            'hasta': hasta,
+            'anterior': anterior,
+            'siguiente': siguiente,
+            'filas': filas,
+            'dias': dias,
+            'semanas': semanas,
+            'grupos': grupos,
+            'perspectiva_programas': perspectiva_programas,
+            'perspectiva_general': perspectiva_general,
+            'cambios_pendientes_ids': cambios_pendientes_ids,
+        },
+    )
     from app.services.ambientes_catalogo import listar_ambientes
 
     ambientes_form = listar_ambientes(incluir_inactivos=False)
@@ -410,9 +426,15 @@ def crear_asignacion():
     )
     try:
         autorizar_datos(datos)
-        asignacion = pi.guardar_asignacion(datos, creado_por_id=current_user.id)
+        asignacion = pi.guardar_asignacion(datos, creado_por_id=current_user.id, actor=current_user)
     except pi.ErrorProgramacion as error:
         return responder_error(params, error)
+    from app.services.programacion_cohesion import verificar_perfil_instructor_competencia
+
+    perfil_check = verificar_perfil_instructor_competencia(
+        asignacion.instructor, asignacion.ficha, asignacion.competencia,
+    )
+    aviso_perfil = f" {perfil_check['mensaje']}" if perfil_check.get('mensaje') else ''
     alerta_exceso = _registrar_y_notificar(
         'crear',
         _resumen_cambio('Programó a', asignacion.instructor, asignacion.ficha, asignacion),
@@ -428,7 +450,7 @@ def crear_asignacion():
     fecha_destino = asignacion.fecha_inicio if params['vista'] == 'semana' else None
     mensaje = (
         f'Programaste a {asignacion.instructor.nombre} en la ficha {asignacion.ficha.codigo}.'
-        f'{_sufijo_alerta_exceso(alerta_exceso)}'
+        f'{_sufijo_alerta_exceso(alerta_exceso)}{aviso_perfil}'
     )
     if es_peticion_inline():
         return _responder_inline(
@@ -459,9 +481,17 @@ def editar_asignacion(asignacion_id):
     estados_previos = capturar_estados_horas((inst_anterior, inst_nuevo_prev), r_ini_eval, r_fin_eval)
     try:
         autorizar_datos(datos)
-        pi.guardar_asignacion(datos, creado_por_id=current_user.id, asignacion=asignacion)
+        pi.guardar_asignacion(
+            datos, creado_por_id=current_user.id, asignacion=asignacion, actor=current_user,
+        )
     except pi.ErrorProgramacion as error:
         return responder_error(params, error)
+    from app.services.programacion_cohesion import verificar_perfil_instructor_competencia
+
+    perfil_check = verificar_perfil_instructor_competencia(
+        asignacion.instructor, asignacion.ficha, asignacion.competencia,
+    )
+    aviso_perfil = f" {perfil_check['mensaje']}" if perfil_check.get('mensaje') else ''
     cambio_inst = inst_anterior if (inst_anterior and inst_anterior.id != asignacion.instructor_id) else None
     alerta_exceso = _registrar_y_notificar(
         'editar',
@@ -478,7 +508,7 @@ def editar_asignacion(asignacion_id):
         rango_fin=max(r_fin_eval, asignacion.fecha_fin),
         estados_previos=estados_previos,
     )
-    mensaje = f'Guardaste los cambios de la asignación.{_sufijo_alerta_exceso(alerta_exceso)}'
+    mensaje = f'Guardaste los cambios de la asignación.{_sufijo_alerta_exceso(alerta_exceso)}{aviso_perfil}'
     if es_peticion_inline():
         return _responder_inline(
             params, mensaje, asignacion_id=asignacion.id,

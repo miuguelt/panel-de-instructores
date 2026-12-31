@@ -60,7 +60,7 @@ def recuperar_fuentes_ficha(
     if nuevas:
         try:
             trabajo = encolar_recalculo_resumen(ficha.id, instructor_id or ficha.instructor_id)
-            if trabajo is not None and trabajo.estado == 'error':
+            if trabajo is not None and (trabajo.estado == 'error' or bool(trabajo.error)):
                 advertencias.append('Las fuentes quedaron recuperadas, pero no fue posible iniciar la actualización de indicadores. Vuelva a intentarlo más tarde o informe al administrador.')
         except Exception:
             db.session.rollback()

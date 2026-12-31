@@ -272,7 +272,7 @@ class MiEquipoTest(BaseRutas):
         self.assertNotIn('Todos los equipos', html)
         self.assertIn('aria-current="page"', html)
         self.assertEqual(html.count('class="seguimiento-pestana '), 1)  # Mi equipo activa
-        self.assertEqual(html.count('class="seguimiento-pestana"'), 1)  # Mi semana; sin «Calendario»
+        self.assertEqual(html.count('class="seguimiento-pestana"'), 2)  # Mi semana y Complementarias; sin «Calendario»
 
     def test_vista_mensual_y_navegacion_quedan_en_mi_equipo(self):
         self.entrar(self.ana)
@@ -284,7 +284,7 @@ class MiEquipoTest(BaseRutas):
     def test_lider_ve_la_pestana_de_calendario(self):
         self.entrar(self.lider)
         html = self.texto(self.client.get(self.URL))
-        self.assertEqual(html.count('class="seguimiento-pestana"'), 3)  # Calendario, Mi semana y Cambios recientes
+        self.assertEqual(html.count('class="seguimiento-pestana"'), 4)  # Calendario, Mi semana, Cambios recientes y Complementarias
         self.assertIn('Calendario', html)
 
     def test_todos_programados_muestra_estado_vacio(self):

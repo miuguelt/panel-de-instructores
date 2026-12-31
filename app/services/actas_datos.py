@@ -21,6 +21,7 @@ from app.services.actas_consultas import (
     construir_tabla_fases,
     fecha_es,
     instructores_de_ficha,
+    resumen_ambientes_ficha,
     siguiente_numero_acta,
 )
 from app.services.actas_datos_seguimiento import prellenar_avance, prellenar_cierre
@@ -46,8 +47,8 @@ def _prellenar_inicio(ficha, periodo, aprendices, instructores, datos_reunion: d
     lugar_enlace = datos_reunion['lugar_enlace']
     modalidad = datos_reunion['modalidad']
     ambientes_equipos = (
-        'Ambiente de formación dotado con equipos de cómputo, conectividad, tablero y televisor '
-        'en el Centro de Gestión Agroempresarial del Oriente — Subsede Vélez.'
+        str(datos_reunion.get('ambientes_equipos') or '').strip()
+        or resumen_ambientes_ficha(ficha)
     )
     perfil_instructores = 'Según el diseño curricular vigente del programa de formación.'
     codigo_proyecto = str(datos_reunion.get('codigo_proyecto') or getattr(ficha, 'codigo_programa', '') or '').strip()

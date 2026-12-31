@@ -290,19 +290,34 @@ def _serializar_programas(perspectiva_programas: dict[str, Any]) -> tuple[list[d
     return programas_out, fichas_bandeja
 
 
-def construir_estado_tablero(usuario, params: dict[str, Any]) -> dict[str, Any]:
+def construir_estado_tablero(
+    usuario,
+    params: dict[str, Any],
+    *,
+    contexto_precargado: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Construye el estado completo JSON del tablero unificado para un periodo y filtros."""
-    desde, hasta, anterior, siguiente = rango_de_vista(params['vista'], params['fecha'])
-    instructores, propios = pi.instructores_visibles(usuario, desde, hasta, params['equipo'])
-    filas = pi.ocupacion(instructores, desde, hasta)
-    dias = pi.dias_del_rango(desde, hasta)
-    semanas = semanas_del_mes(desde, hasta, dias)
+    ctx = contexto_precargado or {}
+    if ctx:
+        desde, hasta, anterior, siguiente = ctx['desde'], ctx['hasta'], ctx['anterior'], ctx['siguiente']
+        filas = ctx['filas']
+        dias = ctx['dias']
+        semanas = ctx['semanas']
+        grupos = ctx['grupos']
+        perspectiva_programas = ctx['perspectiva_programas']
+        general = ctx['perspectiva_general']
+    else:
+        desde, hasta, anterior, siguiente = rango_de_vista(params['vista'], params['fecha'])
+        instructores, propios = pi.instructores_visibles(usuario, desde, hasta, params['equipo'])
+        filas = pi.ocupacion(instructores, desde, hasta)
+        dias = pi.dias_del_rango(desde, hasta)
+        semanas = semanas_del_mes(desde, hasta, dias)
+        grupos = construir_perspectiva_equipos(filas, semanas, propios)
+        perspectiva_programas = construir_perspectiva_programas(
+            fichas_visibles(params['equipo'], usuario=usuario), desde, hasta, semanas, programa_filtro=params['programa'],
+        )
+        general = construir_perspectiva_general(filas, grupos, perspectiva_programas, semanas)
     columnas = _construir_columnas(params['vista'], semanas, dias)
-    grupos = construir_perspectiva_equipos(filas, semanas, propios)
-    perspectiva_programas = construir_perspectiva_programas(
-        fichas_visibles(params['equipo'], usuario=usuario), desde, hasta, semanas, programa_filtro=params['programa'],
-    )
-    general = construir_perspectiva_general(filas, grupos, perspectiva_programas, semanas)
 
     asigs_map: OrderedDict[int, AsignacionProgramacion] = OrderedDict()
     for f in filas:
@@ -315,8 +330,12 @@ def construir_estado_tablero(usuario, params: dict[str, Any]) -> dict[str, Any]:
                     asigs_map.setdefault(a.id, a)
 
     cambios_pend_ids = (
-        ids_asignaciones_con_cambios_pendientes(asigs_map.keys())
-        if usuario.es_coordinacion else set()
+        ctx['cambios_pendientes_ids']
+        if 'cambios_pendientes_ids' in ctx
+        else (
+            ids_asignaciones_con_cambios_pendientes(asigs_map.keys())
+            if usuario.es_coordinacion else set()
+        )
     )
     tipos_cache: dict[tuple[int, str], str] = {}
     asignaciones = [

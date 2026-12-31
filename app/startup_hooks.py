@@ -175,6 +175,8 @@ def registrar_filtros_y_contexto(app, db):
     registrar_navegacion(app)
 
     _static_v_cache = {}
+    _alertas_coord_cache = {}
+    app.extensions['limpiar_cache_alertas_coordinacion'] = _alertas_coord_cache.clear
 
     @app.context_processor
     def inyectar_alertas_programacion():
@@ -187,6 +189,17 @@ def registrar_filtros_y_contexto(app, db):
             }
         if 'panel.alertas_coordinacion' in request.environ:
             return request.environ['panel.alertas_coordinacion']
+        usar_cache = bool(current_user.is_authenticated and not app.config.get('TESTING'))
+        clave_cache = None
+        if usar_cache:
+            import time
+            from app.helpers import fecha_hoy_colombia
+
+            clave_cache = (current_user.id, current_user.rol, fecha_hoy_colombia())
+            guardado = _alertas_coord_cache.get(clave_cache)
+            if guardado and time.monotonic() - guardado[0] < 30.0:
+                request.environ['panel.alertas_coordinacion'] = guardado[1]
+                return guardado[1]
         total = 0
         cambios_pend = 0
         pend_comite = 0
@@ -213,6 +226,10 @@ def registrar_filtros_y_contexto(app, db):
             'pendientes_comite': pend_comite,
             'alertas_ambientes': alertas_amb,
         }
+        if usar_cache and clave_cache is not None:
+            import time
+
+            _alertas_coord_cache[clave_cache] = (time.monotonic(), datos)
         request.environ['panel.alertas_coordinacion'] = datos
         return datos
 

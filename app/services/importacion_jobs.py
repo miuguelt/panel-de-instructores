@@ -217,8 +217,6 @@ def encolar_recuperacion_fuentes(ficha_id: int, instructor_id: int | None = None
 
 def encolar_recalculo_resumen(ficha_id: int, instructor_id: int):
     """Encola el snapshot de una ficha después de aceptar sus documentos."""
-    from datetime import datetime
-
     from flask import current_app
 
     from app import db
@@ -237,11 +235,10 @@ def encolar_recalculo_resumen(ficha_id: int, instructor_id: int):
     try:
         encolar_importacion(trabajo.id, current_app.config['IMPORT_QUEUE_NAME'])
     except ColaImportacionesNoDisponible as exc:
-        trabajo.estado = 'error'
         trabajo.error = str(exc)
-        trabajo.terminado_en = datetime.utcnow()
         db.session.commit()
         current_app.logger.warning(
-            'No se pudo encolar el resumen de ficha %s: %s', ficha_id, exc,
+            'Redis no disponible al encolar el resumen de ficha %s; queda encolado para recuperación: %s',
+            ficha_id, exc,
         )
     return trabajo

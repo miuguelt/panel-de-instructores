@@ -216,6 +216,7 @@ def reemplazar_instructor_asignacion(
         'fecha_fin': corte_hasta,
         'dias_semana': asignacion.dias_semana,
         'jornada': asignacion.jornada,
+        'horas_sesion': asignacion.horas_sesion,
         'observacion': asignacion.observacion,
         'es_apoyo_transversal': apoyo,
     }
@@ -223,11 +224,19 @@ def reemplazar_instructor_asignacion(
     if choques:
         detalle = detalle_choques(datos_reemplazo, choques)
         raise ErrorProgramacion(mensaje_choque(choques, detalle), codigo='choque', detalle=detalle)
+    from app.services.programacion_cohesion import (
+        sincronizar_vinculo_ficha_instructor,
+        validar_limites_horas_al_guardar,
+    )
+
+    actor = db.session.get(Instructor, creado_por_id) if creado_por_id else None
+    validar_limites_horas_al_guardar(nuevo, datos_reemplazo, actor=actor)
 
     ficha_id, competencia = asignacion.ficha_id, asignacion.competencia
     accion, reemplazo, restantes = _aplicar_reemplazo(
         asignacion, nuevo, corte_desde, corte_hasta, apoyo, creado_por_id,
     )
     db.session.commit()
+    sincronizar_vinculo_ficha_instructor(ficha_id, nuevo.id)
     sincronizar_competencia(ficha_id, competencia)
     return {'accion': accion, 'reemplazo': reemplazo, 'restantes': restantes}

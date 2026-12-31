@@ -99,6 +99,8 @@ def validar_datos(datos: dict[str, Any]) -> dict[str, Any]:
     jornada = datos.get('jornada') or ''
     horas_sesion = parsear_horas_sesion(datos.get('horas_sesion'))
     observacion = ' '.join(str(datos.get('observacion') or '').split())[:300] or None
+    excepcion_horas = parsear_booleano(datos.get('excepcion_horas'))
+    motivo_excepcion_horas = ' '.join(str(datos.get('motivo_excepcion_horas') or '').split())[:300] or None
 
     instructor = db.session.get(Instructor, instructor_id) if instructor_id else None
     ficha = db.session.get(Ficha, ficha_id) if ficha_id else None
@@ -156,6 +158,8 @@ def validar_datos(datos: dict[str, Any]) -> dict[str, Any]:
         'jornada': jornada,
         'horas_sesion': horas_sesion,
         'observacion': observacion,
+        'excepcion_horas': excepcion_horas,
+        'motivo_excepcion_horas': motivo_excepcion_horas,
     }
 
 
@@ -196,6 +200,7 @@ def guardar_asignacion(
     datos: dict[str, Any],
     creado_por_id: int | None,
     asignacion: AsignacionProgramacion | None = None,
+    actor: Instructor | None = None,
 ) -> AsignacionProgramacion:
     """Valida, bloquea el instructor y el ambiente, comprueba choques y sincroniza Planeación."""
     limpio = validar_datos(datos)
@@ -212,6 +217,16 @@ def guardar_asignacion(
         if choques_ficha:
             detalle_f = detalle_choques_ficha(limpio, choques_ficha)
             raise ErrorProgramacion(mensaje_choque_ficha(choques_ficha), codigo='choque_ficha', detalle=detalle_f)
+    from app.services.programacion_cohesion import (
+        sincronizar_vinculo_ficha_instructor,
+        validar_limites_horas_al_guardar,
+    )
+
+    instructor_obj = db.session.get(Instructor, limpio['instructor_id'])
+    actor_efectivo = actor or (db.session.get(Instructor, creado_por_id) if creado_por_id else None)
+    res_limites = validar_limites_horas_al_guardar(
+        instructor_obj, limpio, excluir_id=excluir_id, actor=actor_efectivo,
+    )
     choque_amb = _verificar_choque_ambiente_al_guardar(limpio, excluir_id=excluir_id)
 
     anterior = (asignacion.ficha_id, asignacion.competencia) if asignacion else None
@@ -220,16 +235,25 @@ def guardar_asignacion(
         db.session.add(asignacion)
     for campo, valor in limpio.items():
         setattr(asignacion, campo, valor)
+    if res_limites['excepcion_aplicada'] and actor_efectivo is not None:
+        asignacion.excepcion_horas = True
+        asignacion.motivo_excepcion_horas = limpio['motivo_excepcion_horas']
+        asignacion.excepcion_autorizada_por_id = actor_efectivo.id
+    else:
+        asignacion.excepcion_horas = False
+        asignacion.motivo_excepcion_horas = None
+        asignacion.excepcion_autorizada_por_id = None
     db.session.commit()
+
+    sincronizar_vinculo_ficha_instructor(asignacion.ficha_id, asignacion.instructor_id)
 
     if choque_amb.get('hay_choque') and limpio['permitir_compartir_ambiente']:
         from app.services.ambientes_notificaciones import notificar_cruce_ambiente
 
-        actor = db.session.get(Instructor, creado_por_id) if creado_por_id else None
         amb = asignacion.ambiente_efectivo
         fechas_txt = ', '.join(choque_amb['fechas_choque'][:3])
         notificar_cruce_ambiente(
-            actor,
+            actor_efectivo,
             amb,
             fechas_txt,
             asignacion.jornada_etiqueta,
@@ -258,8 +282,8 @@ def eliminar_asignacion(asignacion: AsignacionProgramacion) -> None:
 def sincronizar_competencia(ficha_id: int, competencia: str | None) -> FichaCompetenciaProgramacion | None:
     """Lleva el rango completo de las asignaciones a la programación de la competencia.
 
-    Solo sincroniza si la competencia tiene valor; si queda vacía o ya no hay asignaciones,
-    conserva la programación manual existente sin fallar ni romper Planeación.
+    Si no quedan asignaciones, solo elimina registros con origen_programacion='automatica'
+    para preservar la programación manual del instructor.
     """
     competencia_limpia = ' '.join(str(competencia or '').split())
     if not ficha_id or not competencia_limpia:
@@ -268,10 +292,23 @@ def sincronizar_competencia(ficha_id: int, competencia: str | None) -> FichaComp
                     .filter_by(ficha_id=ficha_id, competencia=competencia_limpia)
                     .order_by(AsignacionProgramacion.fecha_inicio, AsignacionProgramacion.id).all())
     if not asignaciones:
+        prog = FichaCompetenciaProgramacion.query.filter_by(
+            ficha_id=ficha_id, competencia=competencia_limpia,
+        ).first()
+        if prog and getattr(prog, 'origen_programacion', 'manual') == 'automatica':
+            from app.services.resultados_persistidos import invalidar_resultados_ficha
+
+            db.session.delete(prog)
+            ficha = db.session.get(Ficha, ficha_id)
+            if ficha is not None:
+                ficha.revision_calculos = (ficha.revision_calculos or 0) + 1
+            db.session.commit()
+            invalidar_resultados_ficha(ficha_id)
         return None
     return guardar_programacion_competencia(
         ficha_id, competencia_limpia,
         min(a.fecha_inicio for a in asignaciones),
         max(a.fecha_fin for a in asignaciones),
         instructor_id=asignaciones[0].instructor_id,
+        origen_programacion='automatica',
     )

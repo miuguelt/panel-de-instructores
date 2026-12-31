@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% from "components/_ui.html" import page_header %}
+{% from "components/_viz.html" import kpi, vacio %}
+{% block title %}Horas complementarias - SENA Control{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/programacion.css') }}">
+{% endblock %}
+
+{% block content %}
+{{ page_header(
+    'Horas complementarias',
+    subtitulo='Registra hasta 10,5 horas semanales de planeación, evaluación o comités (Res. 0642/2004). El almuerzo no suma como hora formativa (Circular 074/2023) y el permiso sindical no descuenta de esas 10,5 h (Concepto 43348/2026).',
+    icono='clock'
+) }}
+{% set programacion_activa = 'complementarias' %}
+{% include 'programacion/_pestanas.html' %}
+
+{% if resumen_semana %}
+<section class="prg-resumen" aria-label="Resumen de esta semana">
+    {{ kpi('Complementarias esta semana', resumen_semana.efectivas ~ ' h', estado='warning' if resumen_semana.efectivas >= tope_semanal else 'success', icono='clock') }}
+    {{ kpi('Disponible sobre 10,5 h', resumen_semana.disponible_sobre_10_5 ~ ' h', icono='check-circle') }}
+    {{ kpi('Permiso sindical', resumen_semana.sindical ~ ' h', icono='shield') }}
+</section>
+{% endif %}
+
+{% if es_gestor %}
+<section class="card" aria-labelledby="form-comp-titulo">
+    <h2 id="form-comp-titulo">Registrar dedicación complementaria</h2>
+    <p class="text-muted">Las actividades distintas de permiso sindical se suman para validar el tope de 10,5 h por semana y las 42,5 h totales de jornada.</p>
+    <form method="post" action="{{ url_for('programacion.complementarias') }}" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+            <label for="comp-instructor">Instructor</label>
+            <select id="comp-instructor" name="instructor_id" class="form-control" required>
+                <option value="">Selecciona un instructor</option>
+                {% for inst in instructores %}
+                <option value="{{ inst.id }}"{% if instructor_filtro == inst.id %} selected{% endif %}>{{ inst.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="comp-tipo">Tipo de actividad</label>
+            <select id="comp-tipo" name="tipo" class="form-control" required>
+                {% for clave, etiqueta in tipos.items() %}
+                <option value="{{ clave }}">{{ etiqueta }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="comp-horas">Horas por semana</label>
+            <input id="comp-horas" name="horas_semana" type="number" step="0.5" min="0.5" max="42.5" class="form-control" placeholder="Ej. 4" required>
+        </div>
+        <div class="form-group">
+            <label for="comp-inicio">Desde</label>
+            <input id="comp-inicio" name="fecha_inicio" type="date" value="{{ hoy.isoformat() }}" class="form-control" required>
+        </div>
+        <div class="form-group">
+            <label for="comp-fin">Hasta</label>
+            <input id="comp-fin" name="fecha_fin" type="date" value="{{ hoy.isoformat() }}" class="form-control" required>
+        </div>
+        <div class="form-group">
+            <label for="comp-desc">Detalle breve (opcional)</label>
+            <input id="comp-desc" name="descripcion" type="text" maxlength="300" class="form-control" placeholder="Ej. Revisión de guías trimestre 2">
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Guardar actividad</button>
+        </div>
+    </form>
+</section>
+
+<section class="card" aria-labelledby="filtro-comp-titulo">
+    <h2 id="filtro-comp-titulo">Filtrar registros</h2>
+    <form method="get" action="{{ url_for('programacion.complementarias') }}" class="form-inline">
+        <label for="filtro-inst" class="sr-only">Instructor</label>
+        <select id="filtro-inst" name="instructor_id" class="form-control">
+            <option value="">Todos los instructores</option>
+            {% for inst in instructores %}
+            <option value="{{ inst.id }}"{% if instructor_filtro == inst.id %} selected{% endif %}>{{ inst.nombre }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-outline">Filtrar</button>
+    </form>
+</section>
+{% endif %}
+
+<section class="card" aria-labelledby="lista-comp-titulo">
+    <h2 id="lista-comp-titulo">Actividades registradas</h2>
+    {% if actividades %}
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Tabla de actividades complementarias">
+        <table class="table">
+            <caption class="sr-only">Horas complementarias y permisos sindicales registrados</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Instructor</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col">Periodo</th>
+                    <th scope="col">Horas/sem.</th>
+                    <th scope="col">Detalle</th>
+                    {% if es_gestor %}<th scope="col">Acciones</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for act in actividades %}
+                <tr>
+                    <td>{{ act.instructor.nombre if act.instructor else 'Instructor' }}</td>
+                    <td>{{ act.etiqueta_tipo }}</td>
+                    <td>{{ act.fecha_inicio.strftime('%d/%m/%Y') }} – {{ act.fecha_fin.strftime('%d/%m/%Y') }}</td>
+                    <td class="num-tabular">{{ act.horas_semana }} h</td>
+                    <td>{{ act.descripcion or '—' }}</td>
+                    {% if es_gestor %}
+                    <td>
+                        <form method="post" action="{{ url_for('programacion.eliminar_complementaria', actividad_id=act.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-outline btn-sm">Quitar</button>
+                        </form>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    {{ vacio('Sin actividades registradas', 'Cuando se asignen horas complementarias o permisos sindicales aparecerán aquí con su vigencia y resumen semanal.', icono='clock') }}
+    {% endif %}
+</section>
+{% endblock %}

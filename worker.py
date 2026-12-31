@@ -60,9 +60,17 @@ def _encolar_precargas_diarias(hoy=None):
 
 
 def _programar_precargas_si_nuevo_dia(ultima_fecha):
-    return programar_precargas_si_nuevo_dia(
+    nueva = programar_precargas_si_nuevo_dia(
         app, ultima_fecha, encolar_fn=_encolar_precargas_diarias,
     )
+    if nueva != ultima_fecha:
+        try:
+            from app.services.worker_barridos import ejecutar_barrido_si_nuevo_dia
+
+            ejecutar_barrido_si_nuevo_dia(app, hoy=nueva)
+        except Exception:
+            log.exception('No se pudo ejecutar el barrido normativo diario.')
+    return nueva
 
 
 def _procesar(job_id):

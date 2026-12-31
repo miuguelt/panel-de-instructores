@@ -39,7 +39,9 @@ def siguiente_numero_acta(ficha_id: int) -> str:
 
 
 def instructores_de_ficha(ficha) -> list[dict[str, str]]:
-    """Recopila el instructor responsable y los colaboradores vinculados."""
+    """Recopila el instructor responsable, colaboradores vinculados y programados en la ficha."""
+    from app.models.programacion import AsignacionProgramacion
+
     lista = []
     vistos = set()
     if ficha.instructor:
@@ -63,7 +65,69 @@ def instructores_de_ficha(ficha) -> list[dict[str, str]]:
                 'rol': 'Instructor colaborador',
                 'correo': inst.correo or '',
             })
+    asignaciones = (
+        AsignacionProgramacion.query
+        .filter_by(ficha_id=ficha.id)
+        .all()
+    )
+    for asig in asignaciones:
+        inst = asig.instructor
+        if inst and inst.id not in vistos:
+            vistos.add(inst.id)
+            lista.append({
+                'nombre': inst.nombre,
+                'rol': 'Instructor programado',
+                'correo': inst.correo or '',
+            })
     return lista
+
+
+def resumen_ambientes_ficha(ficha) -> str:
+    """Resume los ambientes reales y novedades abiertas asociados a la ficha."""
+    from app.models.ambiente import NovedadAmbiente
+    from app.models.programacion import AsignacionProgramacion
+
+    ambientes: dict[int, object] = {}
+    if getattr(ficha, 'ambiente', None) is not None:
+        ambientes[ficha.ambiente.id] = ficha.ambiente
+    for asig in AsignacionProgramacion.query.filter_by(ficha_id=ficha.id).all():
+        amb = asig.ambiente_efectivo
+        if amb is not None and amb.id not in ambientes:
+            ambientes[amb.id] = amb
+    if not ambientes:
+        return (
+            'Ambiente de formación pendiente por vincular en el módulo de Ambientes '
+            'para detallar capacidad y equipamiento.'
+        )
+    etiquetas = [amb.etiqueta_completa for amb in ambientes.values()]
+    caps = [f'{amb.etiqueta_completa} (cap. {amb.capacidad})' for amb in ambientes.values() if amb.capacidad]
+    detalle_amb = ', '.join(caps or etiquetas)
+    novedades = (
+        NovedadAmbiente.query.filter(
+            NovedadAmbiente.ambiente_id.in_(list(ambientes.keys())),
+            NovedadAmbiente.estado.in_(('abierta', 'en_gestion')),
+        ).count()
+    )
+    sufijo_nov = f' ({pluralizar(novedades, "novedad abierta", "novedades abiertas")} en seguimiento)' if novedades else ' (sin novedades abiertas)'
+    return f'Ambientes reales asignados: {detalle_amb}{sufijo_nov}.'
+
+
+def resumen_comite_ficha(ficha_id: int) -> dict[str, object]:
+    """Consolida las remisiones formales al Comité de Evaluación y Seguimiento de la ficha."""
+    from app.models.comite import ESTADOS_ACTIVOS, RemisionComite
+
+    remisiones = RemisionComite.query.filter_by(ficha_id=ficha_id).all()
+    total = len(remisiones)
+    activas = sum(1 for r in remisiones if r.estado in ESTADOS_ACTIVOS)
+    cerradas = total - activas
+    if total == 0:
+        texto = 'Sin remisiones formales al Comité de Evaluación y Seguimiento registradas.'
+    else:
+        texto = (
+            f'{pluralizar(total, "remisión formal", "remisiones formales")} al comité '
+            f'({activas} en curso y {cerradas} cerrada(s)).'
+        )
+    return {'total': total, 'activas': activas, 'cerradas': cerradas, 'resumen_texto': texto}
 
 
 def competencias_y_fases_planeacion(ficha_id: int) -> tuple[list[dict], list[dict], dict]:

@@ -173,10 +173,14 @@ class MigrationHeadsTestCase(unittest.TestCase):
         from sqlalchemy import inspect
 
         scripts = _script_directory()
-        self.assertEqual(scripts.get_heads(), ['z68fase0estabilizacion'])
+        self.assertEqual(scripts.get_heads(), ['z69fase1acohesion'])
         self.assertEqual(
             scripts.get_revision('z68fase0estabilizacion').down_revision,
             'z67ambientescontrol',
+        )
+        self.assertEqual(
+            scripts.get_revision('z69fase1acohesion').down_revision,
+            'z68fase0estabilizacion',
         )
 
         ruta = os.path.join(
@@ -220,6 +224,39 @@ class MigrationHeadsTestCase(unittest.TestCase):
             cols_a2 = {c['name'] for c in inspect(conexion).get_columns('aprendices')}
             self.assertNotIn('nivel_formacion', cols_f2)
             self.assertNotIn('pin_hash', cols_a2)
+        motor.dispose()
+
+    def test_migracion_z69_idempotente_y_downgrade(self):
+        from sqlalchemy import inspect
+
+        ruta = os.path.join(
+            RAIZ, 'migrations', 'versions', 'z69_fase1a_cohesion_operativa.py',
+        )
+        spec = importlib.util.spec_from_file_location('z69_fase1a_cohesion_operativa', ruta)
+        migracion = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(migracion)
+
+        motor = create_engine('sqlite:///:memory:')
+        with motor.begin() as conexion:
+            conexion.execute(text('CREATE TABLE instructores (id INTEGER PRIMARY KEY, nombre TEXT)'))
+            conexion.execute(text('CREATE TABLE asignaciones_programacion (id INTEGER PRIMARY KEY, jornada TEXT)'))
+            conexion.execute(text('CREATE TABLE fichas_competencias_programacion (id INTEGER PRIMARY KEY, competencia TEXT)'))
+            contexto = MigrationContext.configure(conexion)
+            with Operations.context(contexto):
+                migracion.upgrade()
+                migracion.upgrade()
+            insp = inspect(conexion)
+            self.assertIn('actividades_complementarias_instructor', insp.get_table_names())
+            cols_asig = {c['name'] for c in insp.get_columns('asignaciones_programacion')}
+            cols_comp = {c['name'] for c in insp.get_columns('fichas_competencias_programacion')}
+            self.assertTrue({'excepcion_horas', 'motivo_excepcion_horas', 'excepcion_autorizada_por_id'}.issubset(cols_asig))
+            self.assertIn('origen_programacion', cols_comp)
+            with Operations.context(contexto):
+                migracion.downgrade()
+            insp2 = inspect(conexion)
+            self.assertNotIn('actividades_complementarias_instructor', insp2.get_table_names())
+            self.assertNotIn('excepcion_horas', {c['name'] for c in insp2.get_columns('asignaciones_programacion')})
+            self.assertNotIn('origen_programacion', {c['name'] for c in insp2.get_columns('fichas_competencias_programacion')})
         motor.dispose()
 
 

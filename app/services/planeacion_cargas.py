@@ -72,7 +72,9 @@ def procesar_subida_documento_planeacion(ficha, usuario_id, archivo, tipo, encol
         db.session.commit()
         guardado_confirmado = True
         trabajo_resumen = (encolar_recalculo_fn or encolar_recalculo_resumen)(ficha.id, usuario_id)
-        resumen_pendiente = trabajo_resumen is not None and trabajo_resumen.estado == 'error'
+        resumen_pendiente = trabajo_resumen is not None and (
+            trabajo_resumen.estado == 'error' or bool(trabajo_resumen.error)
+        )
         if resumen_pendiente:
             mensaje += (
                 ' El archivo quedó guardado, pero los indicadores están pendientes porque '

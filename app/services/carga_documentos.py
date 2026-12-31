@@ -171,7 +171,7 @@ def procesar_carga_unificada(ficha, instructor_id, archivos):
             actualizar_participacion_ficha(ficha.id)
         if not reporte_en_worker:
             trabajo_resumen = encolar_recalculo_resumen(ficha.id, instructor_id)
-            if trabajo_resumen is not None and trabajo_resumen.estado == 'error':
+            if trabajo_resumen is not None and (trabajo_resumen.estado == 'error' or bool(trabajo_resumen.error)):
                 return True, ('Los documentos quedaron guardados, pero los indicadores están pendientes porque no se pudo iniciar su actualización. '
                               'Recargue la página más tarde o informe al administrador. ' + ' · '.join(mensajes_exito)), 200
         return True, 'Análisis actualizado con éxito. ' + ' · '.join(mensajes_exito), 200

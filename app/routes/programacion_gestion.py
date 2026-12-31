@@ -163,3 +163,105 @@ def registrar_rutas_gestion(bp) -> None:
             mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             download_name=nombre,
         )
+
+    @bp.route('/complementarias', methods=['GET', 'POST'])
+    @login_required
+    def complementarias():
+        from app.helpers import fecha_hoy_colombia
+        from app.models.instructor import Instructor
+        from app.models.programacion import TIPOS_ACTIVIDAD_COMPLEMENTARIA
+        from app.services.programacion_complementarias import (
+            TOPE_COMPLEMENTARIAS_SEMANA,
+            horas_complementarias_en_semana,
+            listar_complementarias,
+            registrar_actividad_complementaria,
+        )
+
+        es_gestor = bool(current_user.es_coordinacion)
+        if request.method == 'POST':
+            if not es_gestor:
+                abort(403)
+            inst_id = _entero(request.form.get('instructor_id')) or 0
+            try:
+                registrar_actividad_complementaria(inst_id, request.form.to_dict(), actor_id=current_user.id)
+                flash('Actividad complementaria registrada correctamente.', 'success')
+            except pi.ErrorProgramacion as error:
+                flash(str(error), 'error')
+            return redirect(url_for('programacion.complementarias', instructor_id=inst_id or None))
+
+        inst_filtro = _entero(request.args.get('instructor_id')) if es_gestor else current_user.id
+        hoy = fecha_hoy_colombia()
+        actividades = listar_complementarias(instructor_id=inst_filtro)
+        instructores = (
+            Instructor.query.filter(Instructor.activo.is_(True))
+            .order_by(Instructor.nombre).all()
+            if es_gestor else [current_user]
+        )
+        resumen_semana = (
+            horas_complementarias_en_semana(inst_filtro, hoy) if inst_filtro else None
+        )
+        return render_template(
+            'programacion/complementarias.html',
+            actividades=actividades,
+            instructores=instructores,
+            instructor_filtro=inst_filtro,
+            tipos=TIPOS_ACTIVIDAD_COMPLEMENTARIA,
+            tope_semanal=TOPE_COMPLEMENTARIAS_SEMANA,
+            resumen_semana=resumen_semana,
+            es_gestor=es_gestor,
+            hoy=hoy,
+        )
+
+    @bp.route('/complementarias/<int:actividad_id>/eliminar', methods=['POST'])
+    @login_required
+    @coordinacion_required
+    def eliminar_complementaria(actividad_id: int):
+        from app.services.programacion_complementarias import eliminar_actividad_complementaria
+
+        if not eliminar_actividad_complementaria(actividad_id):
+            abort(404)
+        flash('Actividad complementaria eliminada.', 'success')
+        return redirect(url_for('programacion.complementarias'))
+
+    @bp.route('/reporte-ops', methods=['GET'])
+    @login_required
+    @coordinacion_required
+    def reporte_ops():
+        from app.helpers import fecha_hoy_colombia
+        from app.services.programacion_ops_reporte import construir_reporte_ops_mensual
+
+        hoy = fecha_hoy_colombia()
+        anio = _entero(request.args.get('anio')) or hoy.year
+        mes = _entero(request.args.get('mes')) or hoy.month
+        equipo_id = _entero(request.args.get('equipo'))
+        reporte = construir_reporte_ops_mensual(anio, mes, equipo_id=equipo_id)
+        return render_template(
+            'programacion/reporte_ops.html',
+            reporte=reporte,
+            equipos=equipos_del_usuario(),
+            equipo_filtro=equipo_id,
+        )
+
+    @bp.route('/reporte-ops.xlsx', methods=['GET'])
+    @login_required
+    @coordinacion_required
+    def reporte_ops_excel():
+        from app.helpers import fecha_hoy_colombia
+        from app.services.programacion_ops_reporte import (
+            construir_reporte_ops_mensual,
+            exportar_reporte_ops_excel,
+        )
+
+        hoy = fecha_hoy_colombia()
+        anio = _entero(request.args.get('anio')) or hoy.year
+        mes = _entero(request.args.get('mes')) or hoy.month
+        equipo_id = _entero(request.args.get('equipo'))
+        reporte = construir_reporte_ops_mensual(anio, mes, equipo_id=equipo_id)
+        contenido = exportar_reporte_ops_excel(reporte)
+        nombre = f"Ejecucion_OPS_{reporte['anio']}_{reporte['mes']:02d}.xlsx"
+        return send_file(
+            io.BytesIO(contenido),
+            as_attachment=True,
+            mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            download_name=nombre,
+        )

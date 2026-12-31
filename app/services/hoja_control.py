@@ -290,3 +290,66 @@ def obtener_o_generar_paquete_hojas_control(
 
     _limpiar_cache_obsoleta_ficha(Path(directorio_cache), ficha_id, nombre_cache)
     return ruta_destino, False
+
+
+def _registros_documentales_aprendiz(ficha, aprendiz) -> list[tuple[str, str, str]]:
+    """Recopila hasta 19 hitos documentales reales (fecha AAAA/MM/DD, tipo, observaciones)."""
+    from flask import has_app_context
+    if not has_app_context() or not getattr(aprendiz, 'id', None):
+        return []
+    from app.models.alertas import PlanMejoramiento
+    from app.models.comite import RemisionComite
+    from app.models.juicio import JuicioEvaluativo
+    from app.models.novedades import NovedadAprendiz
+    from app.models.tarea import Entrega
+
+    def _fmt(valor) -> str:
+        return valor.strftime('%Y/%m/%d') if valor is not None else ''
+
+    filas: list[tuple[str, str, str]] = []
+    juicios = JuicioEvaluativo.query.filter_by(ficha_id=ficha.id, aprendiz_id=aprendiz.id).all()
+    if juicios:
+        aprob = sum(1 for j in juicios if (j.juicio or '').strip().upper() == 'APROBADO')
+        fechas_j = [j.fecha_juicio for j in juicios if getattr(j, 'fecha_juicio', None)]
+        f_j = _fmt(max(fechas_j)) if fechas_j else _fmt(getattr(ficha, 'fecha_inicio', None))
+        filas.append((f_j, 'Reporte de juicios evaluativos', f'{aprob}/{len(juicios)} aprobados'))
+
+    for plan in PlanMejoramiento.query.filter_by(ficha_id=ficha.id, aprendiz_id=aprendiz.id).all():
+        filas.append((_fmt(plan.fecha_creacion), 'Plan de mejoramiento', f'Estado: {plan.estado}'))
+
+    for nov in NovedadAprendiz.query.filter_by(ficha_id=ficha.id, aprendiz_id=aprendiz.id).all():
+        filas.append((_fmt(nov.fecha_solicitud), f'Novedad: {nov.etiqueta_tipo}', f'Estado: {nov.etiqueta_estado}'))
+
+    for rem in RemisionComite.query.filter_by(ficha_id=ficha.id, aprendiz_id=aprendiz.id).all():
+        obs = f'Estado: {rem.etiqueta_estado}'
+        if rem.decision:
+            obs += f' · Decisión: {rem.decision}'
+        filas.append((_fmt(rem.fecha_informe), 'Remisión a comité de evaluación y seguimiento', obs))
+
+    entregas = Entrega.query.filter_by(aprendiz_id=aprendiz.id).order_by(Entrega.fecha_entrega.desc()).all()
+    if entregas:
+        filas.append((
+            _fmt(entregas[0].fecha_entrega),
+            'Evidencias entregadas en plataforma',
+            f'{len(entregas)} entrega(s) registrada(s)',
+        ))
+    return filas[:19]
+
+
+def generar_hoja_control_completa(ficha, aprendiz) -> bytes:
+    """Genera el GD-F-003 diligenciando filas documentales reales desde la fila 14 a la 32."""
+    libro = openpyxl.load_workbook(ruta_plantilla_gd_f_003())
+    hoja = libro[HOJA_FORMATO]
+    _ajustar_identificacion(hoja, linea_expediente(ficha, aprendiz))
+    _ajustar_impresion(hoja)
+
+    for offset, (fecha_txt, tipo_doc, obs) in enumerate(_registros_documentales_aprendiz(ficha, aprendiz)):
+        fila = 14 + offset
+        hoja.cell(row=fila, column=2, value=fecha_txt)
+        hoja.cell(row=fila, column=3, value=tipo_doc)
+        hoja.cell(row=fila, column=6, value='X')
+        hoja.cell(row=fila, column=8, value=obs)
+
+    buffer = io.BytesIO()
+    libro.save(buffer)
+    return buffer.getvalue()

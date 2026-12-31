@@ -260,7 +260,7 @@ class ResultadosPersistidosTestCase(unittest.TestCase):
             side_effect=ColaImportacionesNoDisponible('Redis sin conexión'),
         ):
             fallido = encolar_recalculo_resumen(self.ficha.id, self.version.instructor_id)
-        self.assertEqual(fallido.estado, 'error')
+        self.assertEqual(fallido.estado, 'encolado')
         self.assertIn('Redis sin conexión', fallido.error)
 
     def test_worker_completa_trabajos_de_snapshot_y_registra_errores(self):

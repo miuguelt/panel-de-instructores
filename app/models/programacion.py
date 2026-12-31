@@ -40,6 +40,13 @@ class AsignacionProgramacion(db.Model):
     jornada = db.Column(db.String(10), nullable=False, default='manana')
     horas_sesion = db.Column(db.Float, nullable=True)
     observacion = db.Column(db.String(300), nullable=True)
+    excepcion_horas = db.Column(db.Boolean, nullable=False, default=False, server_default=sa.false())
+    motivo_excepcion_horas = db.Column(db.String(300), nullable=True)
+    excepcion_autorizada_por_id = db.Column(
+        db.Integer,
+        db.ForeignKey('instructores.id', ondelete='SET NULL', name='fk_asig_prog_exc_autorizada_por'),
+        nullable=True,
+    )
     creado_por_id = db.Column(db.Integer, db.ForeignKey('instructores.id'), nullable=True)
     creado_en = db.Column(db.DateTime, nullable=False, default=utc_now)
     actualizado_en = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
@@ -47,6 +54,7 @@ class AsignacionProgramacion(db.Model):
     instructor = db.relationship('Instructor', foreign_keys=[instructor_id],
                                  backref=db.backref('asignaciones', lazy='dynamic'))
     creado_por = db.relationship('Instructor', foreign_keys=[creado_por_id])
+    excepcion_autorizada_por = db.relationship('Instructor', foreign_keys=[excepcion_autorizada_por_id])
     ficha = db.relationship('Ficha', backref=db.backref(
         'asignaciones_programacion', lazy='dynamic', cascade='all, delete-orphan'))
     ambiente = db.relationship(
@@ -191,4 +199,57 @@ class CambioProgramacion(db.Model):
     def accion_etiqueta(self) -> str:
         """Etiqueta legible en español de la acción registrada."""
         return ACCIONES_CAMBIO_PROGRAMACION.get(self.accion, self.accion)
+
+
+TIPOS_ACTIVIDAD_COMPLEMENTARIA = {
+    'planeacion': 'Planeación pedagógica y guías',
+    'evaluacion': 'Evaluación y seguimiento de aprendices',
+    'comite': 'Comité de evaluación y seguimiento',
+    'investigacion': 'Investigación aplicada / SENNOVA',
+    'permiso_sindical': 'Permiso sindical (Concepto 43348/2026)',
+    'bienestar': 'Bienestar y acompañamiento',
+    'otra': 'Otra actividad complementaria',
+}
+
+
+class ActividadComplementariaInstructor(db.Model):
+    """Dedicación semanal complementaria (hasta 10,5 h según Res. 0642/2004) o permiso sindical."""
+
+    __tablename__ = 'actividades_complementarias_instructor'
+
+    id = db.Column(db.Integer, primary_key=True)
+    instructor_id = db.Column(
+        db.Integer,
+        db.ForeignKey('instructores.id', ondelete='CASCADE'),
+        nullable=False,
+        index=True,
+    )
+    fecha_inicio = db.Column(db.Date, nullable=False, index=True)
+    fecha_fin = db.Column(db.Date, nullable=False, index=True)
+    tipo = db.Column(db.String(40), nullable=False)
+    horas_semana = db.Column(db.Float, nullable=False)
+    descripcion = db.Column(db.String(300), nullable=True)
+    creado_por_id = db.Column(
+        db.Integer,
+        db.ForeignKey('instructores.id', ondelete='SET NULL'),
+        nullable=True,
+    )
+    creado_en = db.Column(db.DateTime, nullable=False, default=utc_now)
+
+    instructor = db.relationship(
+        'Instructor',
+        foreign_keys=[instructor_id],
+        backref=db.backref('actividades_complementarias', lazy='dynamic', cascade='all, delete-orphan'),
+    )
+    creado_por = db.relationship('Instructor', foreign_keys=[creado_por_id])
+
+    __table_args__ = (
+        db.CheckConstraint('fecha_fin >= fecha_inicio', name='ck_act_comp_fechas'),
+        db.CheckConstraint('horas_semana > 0 AND horas_semana <= 42.5', name='ck_act_comp_horas'),
+    )
+
+    @property
+    def etiqueta_tipo(self) -> str:
+        return TIPOS_ACTIVIDAD_COMPLEMENTARIA.get(self.tipo, self.tipo)
+
 

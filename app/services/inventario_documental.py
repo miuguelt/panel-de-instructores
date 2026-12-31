@@ -105,14 +105,61 @@ def _desplazar_pie(hoja, extra: int) -> None:
         )
 
 
-def _diligenciar_filas(hoja, filas: list[tuple[str, str]]) -> None:
-    """Escribe ítem, código y asunto conservando el estilo de las filas modelo."""
+def _conteos_documentales_ficha(ficha_id: int | None) -> dict[str, dict[int, int]]:
+    """Agrupa conteos de juicios, planes, novedades y remisiones por aprendiz en una sola pasada."""
+    vacio: dict[str, dict[int, int]] = {'juicios': {}, 'planes': {}, 'novedades': {}, 'comite': {}}
+    if not ficha_id:
+        return vacio
+    from flask import has_app_context
+    if not has_app_context():
+        return vacio
+    from sqlalchemy import func
+    from app import db
+    from app.models.alertas import PlanMejoramiento
+    from app.models.comite import RemisionComite
+    from app.models.juicio import JuicioEvaluativo
+    from app.models.novedades import NovedadAprendiz
+
+    for clave, modelo in (
+        ('juicios', JuicioEvaluativo),
+        ('planes', PlanMejoramiento),
+        ('novedades', NovedadAprendiz),
+        ('comite', RemisionComite),
+    ):
+        filas = (
+            db.session.query(modelo.aprendiz_id, func.count(modelo.id))
+            .filter(modelo.ficha_id == ficha_id)
+            .group_by(modelo.aprendiz_id)
+            .all()
+        )
+        vacio[clave] = {ap_id: int(total) for ap_id, total in filas if ap_id is not None}
+    return vacio
+
+
+def _diligenciar_filas(
+    hoja,
+    filas: list[tuple[str, str]],
+    *,
+    ficha=None,
+    aprendices_ordenados: list | None = None,
+    conteos: dict[str, dict[int, int]] | None = None,
+) -> None:
+    """Escribe ítem, código, asunto, fechas extremas, soporte (col 12) y notas (col 14)."""
+    from app.models.aprendiz import ETIQUETAS_ESTADO
+
     modeladas = {
         FILA_INICIO: [hoja.cell(row=FILA_INICIO, column=columna) for columna in range(1, COLUMNAS + 1)],
         FILA_INICIO + 1: [
             hoja.cell(row=FILA_INICIO + 1, column=columna) for columna in range(1, COLUMNAS + 1)
         ],
     }
+    f_ini = getattr(ficha, 'fecha_inicio', None)
+    f_fin = getattr(ficha, 'fecha_fin', None)
+    f_ini_txt = f_ini.strftime('%Y-%m-%d') if f_ini else ''
+    f_fin_txt = f_fin.strftime('%Y-%m-%d') if f_fin else ''
+    mapa_conteos = conteos or {'juicios': {}, 'planes': {}, 'novedades': {}, 'comite': {}}
+    lista_ap = aprendices_ordenados or []
+
     for indice, (codigo, texto) in enumerate(filas):
         fila = FILA_INICIO + indice
         modelo = modeladas[FILA_INICIO] if indice == 0 else modeladas[FILA_INICIO + 1]
@@ -124,6 +171,29 @@ def _diligenciar_filas(hoja, filas: list[tuple[str, str]]) -> None:
         item.alignment = alineacion
         hoja.cell(row=fila, column=2, value=codigo)
         hoja.cell(row=fila, column=3, value=texto)
+        if f_ini_txt:
+            hoja.cell(row=fila, column=4, value=f_ini_txt)
+        if f_fin_txt:
+            hoja.cell(row=fila, column=5, value=f_fin_txt)
+        hoja.cell(row=fila, column=12, value='ELECTRÓNICO')
+        if indice == 0:
+            hoja.cell(row=fila, column=14, value='Expedientes electrónicos de la ficha')
+        elif indice - 1 < len(lista_ap):
+            ap = lista_ap[indice - 1]
+            ap_id = getattr(ap, 'id', None)
+            estado_raw = getattr(ap, 'estado_normalizado', None) or getattr(ap, 'estado', '') or ''
+            estado_txt = ETIQUETAS_ESTADO.get(estado_raw, estado_raw or 'Sin estado')
+            partes = [f'Estado: {estado_txt}']
+            for etiqueta, clave in (
+                ('Juicios', 'juicios'),
+                ('Planes', 'planes'),
+                ('Novedades', 'novedades'),
+                ('Comité', 'comite'),
+            ):
+                cantidad = mapa_conteos[clave].get(ap_id, 0) if ap_id is not None else 0
+                if cantidad:
+                    partes.append(f'{etiqueta}: {cantidad}')
+            hoja.cell(row=fila, column=14, value=' · '.join(partes))
 
 
 def _ajustar_ancho_asunto(hoja, filas: list[tuple[str, str]]) -> None:
@@ -150,7 +220,9 @@ def _fecha_de_referencia(fecha: date | None) -> date:
 
 def generar_inventario_documental(ficha, aprendices: Iterable, *, fecha: date | None = None) -> bytes:
     """Genera el GD-F-004 diligenciado y devuelve el contenido del libro en bytes."""
-    filas = filas_inventario(ficha, aprendices)
+    aprendices_ord = ordenar_aprendices(aprendices)
+    filas = filas_inventario(ficha, aprendices_ord)
+    conteos = _conteos_documentales_ficha(getattr(ficha, 'id', None))
     referencia = _fecha_de_referencia(fecha)
 
     libro = openpyxl.load_workbook(ruta_plantilla_gd_f_004())
@@ -165,7 +237,7 @@ def generar_inventario_documental(ficha, aprendices: Iterable, *, fecha: date | 
     if extra:
         _desplazar_pie(hoja, extra)
 
-    _diligenciar_filas(hoja, filas)
+    _diligenciar_filas(hoja, filas, ficha=ficha, aprendices_ordenados=aprendices_ord, conteos=conteos)
     _ajustar_ancho_asunto(hoja, filas)
 
     fila_pie = FILA_PIE + extra

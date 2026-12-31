@@ -75,6 +75,9 @@ class FichaCompetenciaProgramacion(db.Model):
     fecha_fin = db.Column(db.Date, nullable=True)
     instructor_id = db.Column(db.Integer, db.ForeignKey('instructores.id'), nullable=True, index=True)
     observacion = db.Column(db.Text, nullable=True)
+    origen_programacion = db.Column(
+        db.String(20), nullable=False, default='manual', server_default='manual',
+    )
     creado_en = db.Column(db.DateTime, nullable=False, default=utc_now)
     actualizado_en = db.Column(db.DateTime, nullable=False, default=utc_now, onupdate=utc_now)
 

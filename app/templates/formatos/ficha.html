@@ -249,6 +249,10 @@
                                 <i data-lucide="download" class="icon-sm" aria-hidden="true"></i>
                                 GD-F-003 (.xlsx)
                             </a>
+                            <a href="{{ url_for('formatos.descargar_hoja_control', ficha_id=ficha.id, aprendiz_id=aprendiz.id, con_documentos='1') }}"
+                               class="btn btn-sm btn-ghost">
+                                Con documentos
+                            </a>
                         </td>
                     </tr>
                     {% endfor %}

@@ -241,7 +241,7 @@ def test_recuperacion_informa_fuentes_nuevas_y_cola_no_disponible(contexto):
     assert resultado['recalculo_pendiente'] is True
     assert resultado['advertencias']
     trabajo = ImportacionJob.query.one()
-    assert trabajo.estado == 'error' and trabajo.error == 'cola no disponible'
+    assert trabajo.estado == 'encolado' and trabajo.error == 'cola no disponible'
     assert (Path(contexto.uploads.name) / resultado['reporte'].ruta_archivo).is_file()
 
 

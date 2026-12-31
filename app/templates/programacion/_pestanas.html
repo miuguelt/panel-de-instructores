@@ -12,6 +12,10 @@
 {% if current_user.es_coordinacion or current_user.es_lider %}
 {% set _ = pestanas_programacion.append(('cambios', 'Cambios recientes', 'history', url_for('programacion.cambios_recientes'), cambios_programacion_pendientes|default(0) if current_user.es_coordinacion else 0)) %}
 {% endif %}
+{% set _ = pestanas_programacion.append(('complementarias', 'Complementarias', 'clock', url_for('programacion.complementarias'), 0)) %}
+{% if current_user.es_coordinacion %}
+{% set _ = pestanas_programacion.append(('reporte_ops', 'Ejecución OPS', 'file-spreadsheet', url_for('programacion.reporte_ops'), 0)) %}
+{% endif %}
 <nav class="seguimiento-pestanas" aria-label="Secciones de programación">
     {% for clave, etiqueta, icono, url, contador in pestanas_programacion %}
     <a href="{{ url }}" class="seguimiento-pestana{% if clave == programacion_activa %} is-active{% endif %}"{% if clave == programacion_activa %} aria-current="page"{% endif %}>

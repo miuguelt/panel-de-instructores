@@ -2,7 +2,13 @@ from app.models.instructor import Instructor
 from app.models.ficha import Ficha
 from app.models.equipo import EquipoEjecutor
 from app.models.catalogo_formacion import AreaFormacion, Carrera, NodoFormacion, ProgramaFormacion
-from app.models.programacion import ACCIONES_CAMBIO_PROGRAMACION, AsignacionProgramacion, CambioProgramacion
+from app.models.programacion import (
+    ACCIONES_CAMBIO_PROGRAMACION,
+    ActividadComplementariaInstructor,
+    AsignacionProgramacion,
+    CambioProgramacion,
+    TIPOS_ACTIVIDAD_COMPLEMENTARIA,
+)
 from app.models.ambiente import (
     Ambiente,
     CATEGORIAS_NOVEDAD_AMBIENTE,
@@ -94,7 +100,8 @@ from app.features.experiencia_aprendiz.models import ExperienciaAprendiz
 __all__ = [
     'Instructor', 'Ficha', 'Corte', 'Aprendiz', 'EquipoEjecutor',
     'NodoFormacion', 'AreaFormacion', 'Carrera', 'ProgramaFormacion',
-    'ACCIONES_CAMBIO_PROGRAMACION', 'AsignacionProgramacion', 'CambioProgramacion',
+    'ACCIONES_CAMBIO_PROGRAMACION', 'ActividadComplementariaInstructor',
+    'AsignacionProgramacion', 'CambioProgramacion', 'TIPOS_ACTIVIDAD_COMPLEMENTARIA',
     'Ambiente', 'ReservaAmbiente', 'NovedadAmbiente',
     'TIPOS_AMBIENTE', 'ESTADOS_AMBIENTE', 'TIPOS_RESERVA_AMBIENTE',
     'CATEGORIAS_NOVEDAD_AMBIENTE', 'SEVERIDADES_NOVEDAD', 'ESTADOS_NOVEDAD_AMBIENTE',
