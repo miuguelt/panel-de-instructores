@@ -10,7 +10,7 @@
     <p>Entregas pendientes de revisar: <strong class="tabular-nums">{{ sla.pendientes }}</strong> · Fuera de plazo (2 días hábiles): <strong class="tabular-nums">{{ sla.fuera_sla }}</strong>.</p>
 </section>
 
-<section class="card mt-3">
+<section class="card">
     <h2>Aprendices en etapa productiva ({{ resumen|length }})</h2>
     {% if resumen %}
     <div class="table-responsive">
@@ -28,26 +28,30 @@
             </tbody>
         </table>
     </div>
-    <form method="post" class="stack-form mt-3">
+    <form method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label>Etapa productiva
-            <select name="etapa_id" required>
+        <div class="form-group">
+            <label for="bit-etapa">Etapa productiva</label>
+            <select id="bit-etapa" name="etapa_id" required>
                 {% for row in resumen %}<option value="{{ row.etapa.id }}">Etapa #{{ row.etapa.id }} · {{ row.etapa.etiqueta_alternativa }}</option>{% endfor %}
             </select>
-        </label>
-        <label>Número de bitácora (1 a 12)
-            <input type="number" name="numero" min="1" max="12" value="1" required>
-        </label>
-        <label>Estado
-            <select name="estado">
+        </div>
+        <div class="form-group">
+            <label for="bit-num">Número de bitácora (1 a 12)</label>
+            <input id="bit-num" type="number" name="numero" min="1" max="12" value="1" required>
+        </div>
+        <div class="form-group">
+            <label for="bit-estado">Estado</label>
+            <select id="bit-estado" name="estado">
                 {% for clave, etiqueta in estados_bitacora.items() %}
                 <option value="{{ clave }}">{{ etiqueta }}</option>
                 {% endfor %}
             </select>
-        </label>
-        <label>Observación
-            <input type="text" name="observacion" placeholder="Resumen breve de revisión">
-        </label>
+        </div>
+        <div class="form-group">
+            <label for="bit-obs">Observación</label>
+            <input id="bit-obs" type="text" name="observacion" placeholder="Resumen breve de revisión">
+        </div>
         <button type="submit" class="btn btn-primary">Guardar bitácora</button>
     </form>
     {% else %}

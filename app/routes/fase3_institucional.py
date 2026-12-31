@@ -179,7 +179,7 @@ def encuesta_docente_aprendiz():
     aprendiz = aprendiz_de_sesion(ficha_id) if ficha_id else None
     if not aprendiz:
         flash('Inicia sesión como aprendiz para responder la encuesta.', 'warning')
-        return redirect(url_for('aprendiz.acceso'))
+        return redirect(url_for('aprendiz.vista_aprendiz', ficha_id=ficha_id) if ficha_id else '/')
 
     instructores = Instructor.query.order_by(Instructor.nombre.asc()).all()
     periodo_defecto = f'{fecha_hoy_colombia().year}-1'
@@ -207,6 +207,7 @@ def encuesta_docente_aprendiz():
         'aprendiz/encuesta_docente.html',
         instructores=instructores,
         periodo_defecto=periodo_defecto,
+        ficha_id=aprendiz.ficha_id,
     )
 
 

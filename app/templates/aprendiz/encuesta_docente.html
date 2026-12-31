@@ -3,32 +3,38 @@
 {% block title %}Encuesta docente anónima - SENA Control{% endblock %}
 {% block content %}
 {% call page_header('Encuesta de satisfacción docente', subtitulo='Tu opinión es anónima y ayuda a mejorar la formación.', icono='message-square-heart') %}
-    <a href="{{ url_for('aprendiz.panel') }}" class="btn btn-outline">Volver a mi panel</a>
+    <a href="{{ url_for('aprendiz.vista_aprendiz', ficha_id=ficha_id) }}" class="btn btn-outline">Volver a mi panel</a>
 {% endcall %}
 
 <section class="card">
-    <form method="post" class="stack-form">
+    <form method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label>Instructor
-            <select name="instructor_id" required>
+        <div class="form-group">
+            <label for="enc-instructor">Instructor</label>
+            <select id="enc-instructor" name="instructor_id" required>
                 {% for i in instructores %}<option value="{{ i.id }}">{{ i.nombre }}</option>{% endfor %}
             </select>
-        </label>
-        <label>Periodo
-            <input type="text" name="periodo" value="{{ periodo_defecto }}" required>
-        </label>
-        <label>Claridad al explicar (1 a 5)
-            <input type="number" name="claridad" min="1" max="5" value="5" required>
-        </label>
-        <label>Puntualidad y organización (1 a 5)
-            <input type="number" name="puntualidad" min="1" max="5" value="5" required>
-        </label>
-        <label>Acompañamiento al aprendiz (1 a 5)
-            <input type="number" name="acompanamiento" min="1" max="5" value="5" required>
-        </label>
-        <label>Comentario opcional
-            <textarea name="comentario" rows="3" placeholder="Sugerencias breves y respetuosas."></textarea>
-        </label>
+        </div>
+        <div class="form-group">
+            <label for="enc-periodo">Periodo</label>
+            <input id="enc-periodo" type="text" name="periodo" value="{{ periodo_defecto }}" required>
+        </div>
+        <div class="form-group">
+            <label for="enc-claridad">Claridad al explicar (1 a 5)</label>
+            <input id="enc-claridad" type="number" name="claridad" min="1" max="5" value="5" required>
+        </div>
+        <div class="form-group">
+            <label for="enc-puntualidad">Puntualidad y organización (1 a 5)</label>
+            <input id="enc-puntualidad" type="number" name="puntualidad" min="1" max="5" value="5" required>
+        </div>
+        <div class="form-group">
+            <label for="enc-acompanamiento">Acompañamiento al aprendiz (1 a 5)</label>
+            <input id="enc-acompanamiento" type="number" name="acompanamiento" min="1" max="5" value="5" required>
+        </div>
+        <div class="form-group">
+            <label for="enc-comentario">Comentario opcional</label>
+            <textarea id="enc-comentario" name="comentario" rows="3" placeholder="Sugerencias breves y respetuosas."></textarea>
+        </div>
         <button type="submit" class="btn btn-primary">Enviar encuesta anónima</button>
     </form>
 </section>

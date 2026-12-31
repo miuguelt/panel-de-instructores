@@ -2,6 +2,9 @@
 {% from "components/_ui.html" import page_header %}
 {% from "components/_viz.html" import kpi, vacio %}
 {% block title %}Mi jornada hoy - SENA Control{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/programacion.css') }}">
+{% endblock %}
 
 {% block content %}
 {{ page_header(

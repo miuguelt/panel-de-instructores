@@ -188,7 +188,11 @@ class Fase3PedagogicaInstitucionalTest(unittest.TestCase):
         self.assertEqual(epc.cantidad, 2)
 
     def test_rutas_fase3_responden_200(self):
-        inst, ficha, _ = self._seed_basico()
+        inst, ficha, aprendiz = self._seed_basico()
+        # Sin sesión de aprendiz redirige de forma segura.
+        resp_anon = self.client.get('/aprendiz/encuesta-docente')
+        self.assertEqual(resp_anon.status_code, 302)
+
         self.client.post('/logout')
         with self.client.session_transaction() as sess:
             sess['_user_id'] = str(inst.id)
@@ -202,3 +206,19 @@ class Fase3PedagogicaInstitucionalTest(unittest.TestCase):
         ):
             resp = self.client.get(ruta)
             self.assertEqual(resp.status_code, 200, f'Falló ruta {ruta}: {resp.status_code}')
+
+        with self.client.session_transaction() as sess:
+            sess['aprendiz_ficha_id'] = ficha.id
+            sess['aprendiz_documento'] = aprendiz.documento
+        resp_get = self.client.get('/aprendiz/encuesta-docente')
+        self.assertEqual(resp_get.status_code, 200)
+        resp_post = self.client.post('/aprendiz/encuesta-docente', data={
+            'instructor_id': inst.id,
+            'periodo': '2026-1',
+            'claridad': 5,
+            'puntualidad': 5,
+            'acompanamiento': 4,
+            'comentario': 'Muy buena explicación.',
+        }, follow_redirects=True)
+        self.assertEqual(resp_post.status_code, 200)
+        self.assertEqual(EncuestaDocenteRespuesta.query.count(), 1)

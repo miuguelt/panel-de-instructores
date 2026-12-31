@@ -8,37 +8,43 @@
 
 <section class="card">
     <h2>Registrar meta ENI</h2>
-    <form method="post" class="stack-form">
+    <form method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label>Instructor
-            <select name="instructor_id" required>
+        <div class="form-group">
+            <label for="eni-instructor">Instructor</label>
+            <select id="eni-instructor" name="instructor_id" required>
                 {% for i in instructores %}<option value="{{ i.id }}">{{ i.nombre }}</option>{% endfor %}
             </select>
-        </label>
-        <label>Vigencia
-            <input type="number" name="vigencia" value="{{ anio_actual }}" min="2024" max="2035" required>
-        </label>
-        <label>Curso o ruta pedagógica
-            <input type="text" name="curso_titulo" required placeholder="Ej. Didáctica activa para ambientes presenciales">
-        </label>
-        <label>Horas meta
-            <input type="number" name="horas_meta" value="40" min="1" required>
-        </label>
-        <label>Horas cumplidas
-            <input type="number" name="horas_cumplidas" value="0" min="0" required>
-        </label>
-        <label>Estado
-            <select name="estado">
+        </div>
+        <div class="form-group">
+            <label for="eni-vigencia">Vigencia</label>
+            <input id="eni-vigencia" type="number" name="vigencia" value="{{ anio_actual }}" min="2024" max="2035" required>
+        </div>
+        <div class="form-group">
+            <label for="eni-curso">Curso o ruta pedagógica</label>
+            <input id="eni-curso" type="text" name="curso_titulo" required placeholder="Ej. Didáctica activa para ambientes presenciales">
+        </div>
+        <div class="form-group">
+            <label for="eni-meta">Horas meta</label>
+            <input id="eni-meta" type="number" name="horas_meta" value="40" min="1" required>
+        </div>
+        <div class="form-group">
+            <label for="eni-cumplidas">Horas cumplidas</label>
+            <input id="eni-cumplidas" type="number" name="horas_cumplidas" value="0" min="0" required>
+        </div>
+        <div class="form-group">
+            <label for="eni-estado">Estado</label>
+            <select id="eni-estado" name="estado">
                 {% for clave, etiqueta in estados_eni.items() %}
                 <option value="{{ clave }}">{{ etiqueta }}</option>
                 {% endfor %}
             </select>
-        </label>
+        </div>
         <button type="submit" class="btn btn-primary">Guardar meta</button>
     </form>
 </section>
 
-<section class="card mt-3">
+<section class="card">
     <h2>Metas registradas ({{ planes|length }})</h2>
     {% if planes %}
     <div class="table-responsive">

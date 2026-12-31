@@ -6,60 +6,65 @@
     <a href="{{ url_for('torre_control.torre') }}" class="btn btn-outline">Torre de control</a>
 {% endcall %}
 
-<div class="grid-2">
-    <section class="card">
-        <h2>Registrar seguimiento cifrado</h2>
-        <p class="text-muted">El contenido se cifra antes de guardarse (Res. 2203 de 2019).</p>
-        <form method="post" class="stack-form">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="accion" value="bienestar">
-            <label>Ficha
-                <select name="ficha_id" required>
-                    {% for f in fichas %}<option value="{{ f.id }}">{{ f.codigo }}</option>{% endfor %}
-                </select>
-            </label>
-            <label>Categoría
-                <input type="text" name="categoria" required placeholder="Apoyo psicosocial, económico o salud">
-            </label>
-            <label>Resumen confidencial
-                <textarea name="resumen" rows="3" required placeholder="Describe el acompañamiento sin datos innecesarios."></textarea>
-            </label>
-            <button type="submit" class="btn btn-primary">Guardar en bóveda</button>
-        </form>
-    </section>
+<section class="card">
+    <h2>Registrar seguimiento cifrado</h2>
+    <p class="text-muted">El contenido se cifra antes de guardarse (Res. 2203 de 2019).</p>
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="accion" value="bienestar">
+        <div class="form-group">
+            <label for="bien-ficha">Ficha</label>
+            <select id="bien-ficha" name="ficha_id" required>
+                {% for f in fichas %}<option value="{{ f.id }}">{{ f.codigo }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="bien-categoria">Categoría</label>
+            <input id="bien-categoria" type="text" name="categoria" required placeholder="Apoyo psicosocial, económico o salud">
+        </div>
+        <div class="form-group">
+            <label for="bien-resumen">Resumen confidencial</label>
+            <textarea id="bien-resumen" name="resumen" rows="3" required placeholder="Describe el acompañamiento sin datos innecesarios."></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Guardar en bóveda</button>
+    </form>
+</section>
 
-    <section class="card">
-        <h2>Registrar vocero o representante</h2>
-        <p class="text-muted">Vincula voceros titulares, suplentes o representantes por ficha.</p>
-        <form method="post" class="stack-form">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="accion" value="vocero">
-            <label>Ficha
-                <select name="ficha_id" required>
-                    {% for f in fichas %}<option value="{{ f.id }}">{{ f.codigo }}</option>{% endfor %}
-                </select>
-            </label>
-            <label>Aprendiz
-                <select name="aprendiz_id" required>
-                    {% for a in aprendices %}<option value="{{ a.id }}">{{ a.nombre }}</option>{% endfor %}
-                </select>
-            </label>
-            <label>Rol
-                <select name="rol" required>
-                    {% for clave, etiqueta in roles_vocero.items() %}
-                    <option value="{{ clave }}">{{ etiqueta }}</option>
-                    {% endfor %}
-                </select>
-            </label>
-            <label>Fecha de elección
-                <input type="date" name="fecha_eleccion">
-            </label>
-            <button type="submit" class="btn btn-outline">Guardar vocero</button>
-        </form>
-    </section>
-</div>
+<section class="card">
+    <h2>Registrar vocero o representante</h2>
+    <p class="text-muted">Vincula voceros titulares, suplentes o representantes por ficha.</p>
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="accion" value="vocero">
+        <div class="form-group">
+            <label for="voc-ficha">Ficha</label>
+            <select id="voc-ficha" name="ficha_id" required>
+                {% for f in fichas %}<option value="{{ f.id }}">{{ f.codigo }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="voc-aprendiz">Aprendiz</label>
+            <select id="voc-aprendiz" name="aprendiz_id" required>
+                {% for a in aprendices %}<option value="{{ a.id }}">{{ a.nombre }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="voc-rol">Rol</label>
+            <select id="voc-rol" name="rol" required>
+                {% for clave, etiqueta in roles_vocero.items() %}
+                <option value="{{ clave }}">{{ etiqueta }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="voc-fecha">Fecha de elección</label>
+            <input id="voc-fecha" type="date" name="fecha_eleccion">
+        </div>
+        <button type="submit" class="btn btn-outline">Guardar vocero</button>
+    </form>
+</section>
 
-<section class="card mt-3">
+<section class="card">
     <h2>Registros recientes en bóveda ({{ registros|length }})</h2>
     {% if registros %}
     <div class="table-responsive">
@@ -81,7 +86,7 @@
     {% endif %}
 </section>
 
-<section class="card mt-3">
+<section class="card">
     <h2>Voceros activos ({{ voceros|length }})</h2>
     {% if voceros %}
     <div class="table-responsive">

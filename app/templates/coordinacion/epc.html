@@ -8,37 +8,43 @@
 
 <section class="card">
     <h2>Registrar verificación EPC</h2>
-    <form method="post" class="stack-form">
+    <form method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label>Ficha
-            <select name="ficha_id" required>
+        <div class="form-group">
+            <label for="epc-ficha">Ficha</label>
+            <select id="epc-ficha" name="ficha_id" required>
                 {% for f in fichas %}<option value="{{ f.id }}">{{ f.codigo }}</option>{% endfor %}
             </select>
-        </label>
-        <label>Elemento
-            <input type="text" name="elemento" required placeholder="Ej. Gafas de seguridad o extintor">
-        </label>
-        <label>Cantidad
-            <input type="number" name="cantidad" value="1" min="1" required>
-        </label>
-        <label>Estado
-            <select name="estado">
+        </div>
+        <div class="form-group">
+            <label for="epc-elemento">Elemento</label>
+            <input id="epc-elemento" type="text" name="elemento" required placeholder="Ej. Gafas de seguridad o extintor">
+        </div>
+        <div class="form-group">
+            <label for="epc-cantidad">Cantidad</label>
+            <input id="epc-cantidad" type="number" name="cantidad" value="1" min="1" required>
+        </div>
+        <div class="form-group">
+            <label for="epc-estado">Estado</label>
+            <select id="epc-estado" name="estado">
                 {% for clave, etiqueta in estados_epc.items() %}
                 <option value="{{ clave }}">{{ etiqueta }}</option>
                 {% endfor %}
             </select>
-        </label>
-        <label>Responsable
-            <input type="text" name="responsable" placeholder="Nombre del responsable">
-        </label>
-        <label>Fecha de verificación
-            <input type="date" name="fecha_verificacion">
-        </label>
+        </div>
+        <div class="form-group">
+            <label for="epc-responsable">Responsable</label>
+            <input id="epc-responsable" type="text" name="responsable" placeholder="Nombre del responsable">
+        </div>
+        <div class="form-group">
+            <label for="epc-fecha">Fecha de verificación</label>
+            <input id="epc-fecha" type="date" name="fecha_verificacion">
+        </div>
         <button type="submit" class="btn btn-primary">Guardar registro</button>
     </form>
 </section>
 
-<section class="card mt-3">
+<section class="card">
     <h2>Registros EPC ({{ registros|length }})</h2>
     {% if registros %}
     <div class="table-responsive">
