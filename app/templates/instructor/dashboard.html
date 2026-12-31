@@ -14,9 +14,14 @@
             <h1 id="dashboard-title">Mis fichas</h1>
             <p>Primero lo que pide tu atención hoy; entra a cada ficha desde su tarjeta.</p>
         </div>
-        <button type="button" class="btn {{ 'btn-outline' if fichas else 'btn-primary' }}" data-abrir-modal="nueva-ficha" aria-haspopup="dialog">
-            <i data-lucide="folder-plus" class="icon-sm" aria-hidden="true"></i> Importar ficha
-        </button>
+        <div class="dashboard-hero-actions">
+            <a href="{{ url_for('torre_control.mi_jornada') }}" class="btn btn-outline">
+                <i data-lucide="sun" class="icon-sm" aria-hidden="true"></i> Mi jornada hoy
+            </a>
+            <button type="button" class="btn {{ 'btn-outline' if fichas else 'btn-primary' }}" data-abrir-modal="nueva-ficha" aria-haspopup="dialog">
+                <i data-lucide="folder-plus" class="icon-sm" aria-hidden="true"></i> Importar ficha
+            </button>
+        </div>
     </section>
 
     {% set importacion_id = request.args.get('importacion_id')|int %}

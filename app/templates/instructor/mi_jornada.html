@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "components/_ui.html" import page_header %}
+{% from "components/_viz.html" import kpi, vacio %}
+{% block title %}Mi jornada hoy - SENA Control{% endblock %}
+
+{% block content %}
+{{ page_header(
+    'Mi jornada hoy',
+    subtitulo='Todo lo que necesitas revisar el ' ~ jornada.fecha.strftime('%d/%m/%Y') ~ ': clases programadas, alertas urgentes y evidencias pendientes.',
+    icono='sun',
+    volver=url_for('instructor.dashboard')
+) }}
+
+<section class="prg-resumen" aria-label="Resumen de hoy">
+    {{ kpi('Bloques hoy', jornada.bloques_hoy|length, icono='calendar-check') }}
+    {{ kpi('Fichas vinculadas', jornada.total_fichas, icono='layers') }}
+    {{ kpi('Alertas rojas', jornada.alertas_rojas|length, estado='danger' if jornada.alertas_rojas else 'success', icono='alert-octagon') }}
+    {{ kpi('Evidencias por revisar', jornada.entregas_por_revisar, estado='warning' if jornada.entregas_por_revisar else 'success', icono='inbox') }}
+</section>
+
+<section class="card" aria-labelledby="bloques-hoy-titulo">
+    <h2 id="bloques-hoy-titulo">Programación de hoy</h2>
+    {% if jornada.bloques_hoy %}
+    <ul class="prg-lista">
+        {% for bloque in jornada.bloques_hoy %}
+        <li class="prg-lista-item">
+            <strong>{{ bloque.jornada_etiqueta }}</strong> · Ficha {{ bloque.ficha.codigo if bloque.ficha else '' }}
+            · {{ bloque.etiqueta_competencia }}
+            {% if bloque.ambiente_efectivo %} · {{ bloque.ambiente_efectivo.etiqueta_completa }}{% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    {{ vacio('Sin bloques programados para hoy', 'Cuando tengas sesiones asignadas para este día aparecerán aquí con su ficha y ambiente.', icono='calendar-x') }}
+    {% endif %}
+</section>
+
+<section class="card" aria-labelledby="alertas-hoy-titulo">
+    <h2 id="alertas-hoy-titulo">Atención prioritaria</h2>
+    {% if jornada.alertas_rojas %}
+    <ul class="prg-lista">
+        {% for alerta in jornada.alertas_rojas %}
+        <li class="prg-lista-item">
+            <strong>{{ alerta.titulo }}</strong> — {{ alerta.mensaje }}
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    {{ vacio('Sin alertas rojas activas', 'Tus fichas no registran alertas críticas abiertas en este momento.', icono='check-circle') }}
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "components/_ui.html" import page_header %}
+{% from "components/_viz.html" import kpi %}
+{% block title %}Torre de control - SENA Control{% endblock %}
+
+{% block content %}
+{{ page_header(
+    'Torre de control',
+    subtitulo='Vista panorámica en 4 capas del centro de formación: resumen, riesgo y comité, operación diaria y actualización de reportes.',
+    icono='compass',
+    volver=url_for('coordinacion_tablero.inicio')
+) }}
+
+<section class="card" aria-labelledby="capa-1-titulo">
+    <h2 id="capa-1-titulo">1. Resumen ejecutivo</h2>
+    <p class="text-muted">Cobertura general de fichas, aprendices activos e instructores al {{ data.fecha.strftime('%d/%m/%Y') }}.</p>
+    <div class="prg-resumen">
+        {{ kpi('Fichas activas', data.capa_ejecutiva.fichas_activas, icono='layers') }}
+        {{ kpi('Aprendices en formación', data.capa_ejecutiva.aprendices_activos, icono='users') }}
+        {{ kpi('Instructores activos', data.capa_ejecutiva.instructores_activos, icono='user-check') }}
+        {{ kpi('Equipos ejecutores', data.capa_ejecutiva.equipos_activos, icono='briefcase') }}
+    </div>
+</section>
+
+<section class="card" aria-labelledby="capa-2-titulo">
+    <h2 id="capa-2-titulo">2. Riesgo y comité</h2>
+    <p class="text-muted">Separa las alertas tempranas preventivas de los casos formales en Comité de Evaluación y Seguimiento.</p>
+    <div class="prg-resumen">
+        {{ kpi('Alertas rojas', data.capa_riesgo.alertas_rojas, estado='danger' if data.capa_riesgo.alertas_rojas else 'success', icono='alert-octagon') }}
+        {{ kpi('Alertas amarillas', data.capa_riesgo.alertas_amarillas, estado='warning' if data.capa_riesgo.alertas_amarillas else 'success', icono='alert-triangle') }}
+        {{ kpi('Remisiones activas', data.capa_riesgo.remisiones_activas, icono='gavel') }}
+        {{ kpi('Plazos vencidos', data.capa_riesgo.remisiones_vencidas, estado='danger' if data.capa_riesgo.remisiones_vencidas else 'success', icono='clock') }}
+    </div>
+</section>
+
+<section class="card" aria-labelledby="capa-3-titulo">
+    <h2 id="capa-3-titulo">3. Cobertura operativa</h2>
+    <p class="text-muted">Estado de vinculación OPS/Planta, ambientes físicos y actividades complementarias vigentes hoy.</p>
+    <div class="prg-resumen">
+        {{ kpi('Contratistas OPS', data.capa_operativa.ops_total, icono='file-text') }}
+        {{ kpi('Planta', data.capa_operativa.planta_total, icono='award') }}
+        {{ kpi('OPS por vencer (15 d)', data.capa_operativa.ops_por_vencer, estado='warning' if data.capa_operativa.ops_por_vencer else 'success', icono='calendar-clock') }}
+        {{ kpi('Ambientes en mantenimiento', data.capa_operativa.ambientes_mantenimiento, estado='warning' if data.capa_operativa.ambientes_mantenimiento else 'success', icono='wrench') }}
+    </div>
+</section>
+
+<section class="card" aria-labelledby="capa-4-titulo">
+    <h2 id="capa-4-titulo">4. Trazabilidad de reportes SOFIA Plus</h2>
+    <p class="text-muted">Identifica fichas que requieren un nuevo reporte de juicios para mantener confiables las alertas y actas.</p>
+    <div class="prg-resumen">
+        {{ kpi('Fichas al día', data.capa_trazabilidad.fichas_al_dia, estado='success', icono='check-circle') }}
+        {{ kpi('Desactualizadas (>15 d)', data.capa_trazabilidad.fichas_desactualizadas, estado='warning' if data.capa_trazabilidad.fichas_desactualizadas else 'success', icono='refresh-cw') }}
+        {{ kpi('Sin reporte cargado', data.capa_trazabilidad.fichas_sin_reporte, estado='danger' if data.capa_trazabilidad.fichas_sin_reporte else 'success', icono='file-x') }}
+    </div>
+</section>
+{% endblock %}
