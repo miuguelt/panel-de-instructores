@@ -10,9 +10,9 @@ Las transversales y el inglés se resumen de manera complementaria.
 """
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
-import math
-from datetime import date, timedelta
+from datetime import timedelta
 
 
 DIAS_POR_MES = 30.44
@@ -175,7 +175,7 @@ def _ritmo_mensual(resultados, hoy):
 
 def construir_proyeccion(resultados, calendario, aprendices_meta=0, hoy=None):
     """Proyecta el cierre lectivo con ritmo real, EVM y percentiles estadísticos."""
-    hoy = hoy or date.today()
+    hoy = hoy or fecha_hoy_colombia()
     vacio = {
         'curva': [], 'cfd': [], 'ritmo_mensual': 0, 'ritmo_requerido': 0, 'brecha_ritmo': 0,
         'pares_totales': 0, 'pares_aprobados': 0,

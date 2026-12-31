@@ -79,6 +79,7 @@ class ArchivosTestCase(unittest.TestCase):
             apellidos='Prueba',
             ficha_id=self.ficha.id,
         )
+        self.aprendiz.set_pin('1234')
         db.session.add(self.aprendiz)
         db.session.commit()
 

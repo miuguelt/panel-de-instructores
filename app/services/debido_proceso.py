@@ -10,7 +10,8 @@ llamados previos se cuentan por fase. Los topes se informan como advertencias.
 Un llamado anulado conserva su registro, pero no cuenta para ningún tope.
 """
 
-from datetime import date, datetime, timedelta
+from app.helpers import fecha_hoy_colombia
+from datetime import datetime, timedelta
 
 from app import db
 from app.models.alertas import LlamadoAtencion, PlanMejoramiento
@@ -106,8 +107,8 @@ def registrar_llamado(aprendiz, ficha, tipo, descripcion, instructor_id=None,
         raise ReglaDebidoProceso('La fase del proyecto formativo no es válida.')
     if tipo == 'academico' and fase is None:
         raise ReglaDebidoProceso('Indica la fase del proyecto formativo del llamado académico.')
-    fecha = _a_fecha(fecha) or date.today()
-    if fecha > date.today():
+    fecha = _a_fecha(fecha) or fecha_hoy_colombia()
+    if fecha > fecha_hoy_colombia():
         raise ReglaDebidoProceso('La fecha del llamado no puede ser posterior a hoy.')
     etapa = etapa_en(ficha, fecha)
 
@@ -330,7 +331,7 @@ def armar_expediente(ficha, aprendiz, alertas, fecha_informe=None):
             fecha_informe = min(fechas_informe)
         else:
             fechas = [a.fecha_escalada for a in alertas if getattr(a, 'fecha_escalada', None)]
-            fecha_informe = min(fechas) if fechas else date.today()
+            fecha_informe = min(fechas) if fechas else fecha_hoy_colombia()
     return {
         'tipo_falta': tipo_falta_de(tipos),
         'fundamentos': fundamentos,

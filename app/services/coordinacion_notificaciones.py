@@ -1,6 +1,7 @@
 """Notificaciones in-app y del navegador (sin SMTP) para programación y equipos ejecutores."""
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
 from datetime import date
 from typing import Iterable
@@ -64,7 +65,7 @@ def _notificar(
 def _fecha_iso_cambio(cambio: CambioProgramacion) -> str:
     datos = cambio.despues_json or cambio.antes_json or {}
     valor = datos.get('fecha_inicio')
-    return str(valor) if valor else date.today().isoformat()
+    return str(valor) if valor else fecha_hoy_colombia().isoformat()
 
 
 def _lideres_equipos(equipos: Iterable[EquipoEjecutor | None]) -> list[tuple[EquipoEjecutor, Instructor]]:

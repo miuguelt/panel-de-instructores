@@ -7,6 +7,7 @@ SVG para su visualización interactiva y accesible en el panel del aprendiz.
 """
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
 from datetime import date
 from typing import Any, Dict, List, Optional
@@ -28,7 +29,7 @@ def obtener_curva_rendimiento_aprendiz(
     hoy: Optional[date] = None,
 ) -> Dict[str, Any]:
     """Obtiene y procesa la curva de rendimiento histórico del aprendiz."""
-    hoy = hoy or date.today()
+    hoy = hoy or fecha_hoy_colombia()
 
     registros = (
         PuntajeHistorico.query

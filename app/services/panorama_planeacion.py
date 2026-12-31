@@ -7,8 +7,8 @@ La vista solo consume el resultado.
 """
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
-from datetime import date
 
 
 from app.services.analisis_planeacion import construir_analisis
@@ -134,7 +134,7 @@ def _calcular_desempeno_ficha(analisis, linea, proyeccion, contraste, catalogo_p
 def construir_panorama(ficha, contenido_planeacion, version_planeacion=None,
                        version_reporte=None, programa=None, hoy=None):
     """Devuelve el análisis y su lectura temporal lista para la plantilla."""
-    hoy = hoy or date.today()
+    hoy = hoy or fecha_hoy_colombia()
     analisis = construir_analisis(
         ficha,
         contenido_planeacion,

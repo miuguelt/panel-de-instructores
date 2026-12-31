@@ -1,6 +1,7 @@
 """Blueprint del módulo de Ambientes de formación, reservas, novedades y Control de jornada."""
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
 import io
 from datetime import date, timedelta
@@ -124,7 +125,7 @@ def _fichas_asignables() -> list[Ficha]:
 @login_required
 def hoy():
     """Vista Hoy en vivo: ocupación por ambiente y jornada, liberados hoy, cruces y libres."""
-    fecha = _fecha_arg('fecha', date.today())
+    fecha = _fecha_arg('fecha', fecha_hoy_colombia())
     filtros = _filtros_comunes()
     tablero = construir_vista_hoy(fecha, **filtros)
     return render_template(
@@ -136,7 +137,7 @@ def hoy():
         jornadas=JORNADAS,
         puede_admin=puede_administrar_ambientes(),
         puede_control=puede_ver_control_jornada(),
-        hoy_real=date.today(),
+        hoy_real=fecha_hoy_colombia(),
     )
 
 
@@ -145,7 +146,7 @@ def hoy():
 def parrilla():
     """Parrilla gráfica semanal/mensual Ambientes × Días/Jornadas con cruces y buscador de libres."""
     vista = 'mes' if request.args.get('vista') == 'mes' else 'semana'
-    fecha = _fecha_arg('fecha', date.today())
+    fecha = _fecha_arg('fecha', fecha_hoy_colombia())
     filtros = _filtros_comunes()
     solo_cruces = request.args.get('solo_cruces') in ('1', 'true', 'on')
     datos = construir_parrilla_ambientes(vista, fecha, solo_cruces=solo_cruces, **filtros)
@@ -173,7 +174,7 @@ def parrilla():
 @login_required
 def reservas():
     """Gestión de reservas puntuales de ambientes libres."""
-    hoy_f = date.today()
+    hoy_f = fecha_hoy_colombia()
     fecha_pre = _fecha_arg('fecha', hoy_f)
     incluir_canceladas = request.args.get('historial') == '1'
     amb_pre = _entero_opcional(request.args.get('ambiente_id'))
@@ -464,7 +465,7 @@ def control_jornada():
     """Tablero Control de jornada (hora exacta del llamado a lista) e historial consultable."""
     if not puede_ver_control_jornada():
         abort(403)
-    hoy_f = date.today()
+    hoy_f = fecha_hoy_colombia()
     modo = 'historial' if request.args.get('modo') == 'historial' else 'hoy'
     fecha = _fecha_arg('fecha', hoy_f)
     desde = _fecha_arg('desde', hoy_f - timedelta(days=14))
@@ -523,7 +524,7 @@ def recordar_llamado():
     if not puede_ver_control_jornada():
         abort(403)
     ficha_id = _entero_opcional(request.form.get('ficha_id'))
-    fecha = parsear_fecha(request.form.get('fecha')) or date.today()
+    fecha = parsear_fecha(request.form.get('fecha')) or fecha_hoy_colombia()
     jornada = (request.form.get('jornada') or 'manana').strip()
     if not ficha_id or jornada not in JORNADAS:
         flash('Faltan datos para enviar el recordatorio.', 'error')
@@ -547,7 +548,7 @@ def indicadores():
     """Indicadores de ocupación por ambiente, sede y jornada, y cumplimiento de llamado a lista."""
     if not puede_ver_control_jornada():
         abort(403)
-    hoy_f = date.today()
+    hoy_f = fecha_hoy_colombia()
     desde = _fecha_arg('desde', hoy_f.replace(day=1))
     hasta = _fecha_arg('hasta', hoy_f)
     if hasta < desde:
@@ -568,7 +569,7 @@ def indicadores():
 def exportar_horarios():
     """Descarga la parrilla gráfica de horarios de ambientes en Excel o PDF."""
     vista = 'mes' if request.args.get('vista') == 'mes' else 'semana'
-    fecha = _fecha_arg('fecha', date.today())
+    fecha = _fecha_arg('fecha', fecha_hoy_colombia())
     filtros = _filtros_comunes()
     solo_cruces = request.args.get('solo_cruces') in ('1', 'true', 'on')
     parrilla_datos = construir_parrilla_ambientes(vista, fecha, solo_cruces=solo_cruces, **filtros)
@@ -597,7 +598,7 @@ def exportar_control_jornada():
     if not puede_ver_control_jornada():
         abort(403)
     modo = 'historial' if request.args.get('modo') == 'historial' else 'hoy'
-    hoy_f = date.today()
+    hoy_f = fecha_hoy_colombia()
     equipo_id = _entero_opcional(request.args.get('equipo_id'))
     if modo == 'historial':
         desde = _fecha_arg('desde', hoy_f - timedelta(days=14))

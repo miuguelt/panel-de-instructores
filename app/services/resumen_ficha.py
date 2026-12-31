@@ -205,8 +205,8 @@ def _cumplimiento_entregas(
     return recibidas, esperadas, pct
 
 
-def _consolidar_juicios(juicios, aprendices_activos: List[Aprendiz]) -> Dict[str, Any]:
-    """Totales, certificación, meta TyT y competencias críticas en una sola pasada."""
+def _consolidar_juicios(juicios, aprendices_activos: List[Aprendiz], meta_tyt_oficial: Optional[int] = None) -> Dict[str, Any]:
+    """Totales, certificación, meta TyT (fuente única) y competencias críticas."""
     aprobados_total = 0
     por_aprendiz: Dict[int, List[int]] = {}
     comps_map: Dict[str, Dict[str, Any]] = {}
@@ -227,12 +227,11 @@ def _consolidar_juicios(juicios, aprendices_activos: List[Aprendiz]) -> Dict[str
             comp['total'] += 1
             comp['aprobados'] += aprobado
 
-    certificados = meta_tyt = 0
+    certificados = 0
     for ap in aprendices_activos:
         total, aprobados = por_aprendiz.get(ap.id, (0, 0))
         if total:
             certificados += total == aprobados
-            meta_tyt += (aprobados / total) >= 0.7
 
     for cdata in comps_map.values():
         cdata['pct'] = round(cdata['aprobados'] / cdata['total'] * 100)
@@ -244,7 +243,7 @@ def _consolidar_juicios(juicios, aprendices_activos: List[Aprendiz]) -> Dict[str
         'juicios_aprobados': aprobados_total,
         'pct_juicios': round(aprobados_total / total * 100) if total else 0,
         'aprendices_certificados': certificados,
-        'aprendices_meta_tyt': meta_tyt,
+        'aprendices_meta_tyt': meta_tyt_oficial or 0,
         'competencias_criticas': sorted(
             comps_map.values(), key=lambda c: (c['pct'], -c['pendientes'])
         )[:4],
@@ -375,10 +374,17 @@ def obtener_resumen_ficha_360(ficha: Ficha, instructor_id: Optional[int] = None,
         )
         .filter_by(ficha_id=ficha.id)
         .join(Aprendiz, JuicioEvaluativo.aprendiz_id == Aprendiz.id)
-        .filter(Aprendiz.estado.in_(ESTADOS_EN_FORMACION))
+        .filter(Aprendiz.estado.in_(ESTADOS_EN_FORMACION), Aprendiz.activo.is_(True))
         .all()
     )
-    academico = _consolidar_juicios(juicios, aprendices_activos)
+    meta_tyt_oficial = 0
+    if getattr(ficha, 'es_tecnologo', True):
+        from app.tyt.consulta import obtener_seguimiento as obtener_seguimiento_tyt
+        tyt_resumen = obtener_seguimiento_tyt(ficha, hoy=hoy)
+        meta_tyt_oficial = sum(
+            1 for a in tyt_resumen.get('aprendices', ()) if a.get('cumple_aprobacion')
+        )
+    academico = _consolidar_juicios(juicios, aprendices_activos, meta_tyt_oficial=meta_tyt_oficial)
     competencias_criticas = academico['competencias_criticas']
 
     # 11. Últimas notas registradas en observador

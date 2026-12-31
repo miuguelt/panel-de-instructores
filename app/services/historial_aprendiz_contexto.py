@@ -1,8 +1,9 @@
 """Construcción del contexto de reporte integral para la vista historial_aprendiz."""
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
-from datetime import date, datetime
+from datetime import datetime
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import joinedload
@@ -127,7 +128,7 @@ def construir_contexto_historial_aprendiz(ficha, aprendiz):
         'aprendiz': aprendiz,
         'notas_observador': notas_observador,
         'categorias_observador': CATEGORIAS_NOTA,
-        'hoy': date.today(),
+        'hoy': fecha_hoy_colombia(),
         'juicios': juicios,
         'instructores': instructores,
         'pct_asistencia': pct_asistencia,

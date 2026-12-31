@@ -1,6 +1,6 @@
 """Bandeja de coordinación: remisiones a comité de todo el centro y estado del aprendiz por ficha."""
 
-from datetime import date
+from app.helpers import fecha_hoy_colombia
 
 from sqlalchemy import func
 
@@ -25,7 +25,7 @@ FILTROS_ESTADO = {
 
 def semaforo_plazo(remision, hoy=None):
     """Urgencia según el Art. 51: citación en 3 días hábiles y sesión en 10."""
-    hoy = hoy or date.today()
+    hoy = hoy or fecha_hoy_colombia()
     if remision.estado == ESTADO_CUMPLIMIENTO and remision.fecha_limite_cumplimiento:
         if hoy > remision.fecha_limite_cumplimiento:
             return {'nivel': 'danger', 'texto': 'Venció el plazo de cumplimiento: verifique y saque del comité'}
@@ -44,7 +44,7 @@ def semaforo_plazo(remision, hoy=None):
 
 def bandeja(filtros, hoy=None):
     """Remisiones visibles para coordinación con filtros de estado, ficha, instructor, causal y texto."""
-    hoy = hoy or date.today()
+    hoy = hoy or fecha_hoy_colombia()
     consulta = (RemisionComite.query.join(Aprendiz, RemisionComite.aprendiz_id == Aprendiz.id)
                 .join(Ficha, RemisionComite.ficha_id == Ficha.id)
                 .filter(RemisionComite.estado != ESTADO_BORRADOR))
@@ -73,7 +73,7 @@ def bandeja(filtros, hoy=None):
 
 
 def indicadores(hoy=None):
-    hoy = hoy or date.today()
+    hoy = hoy or fecha_hoy_colombia()
     conteos = dict(db.session.query(RemisionComite.estado, func.count(RemisionComite.id))
                    .group_by(RemisionComite.estado).all())
     activas = RemisionComite.query.filter(RemisionComite.estado.in_(ESTADOS_ACTIVOS)).all()
@@ -93,7 +93,7 @@ def indicadores(hoy=None):
 
 def contar_pendientes_comite(hoy=None):
     """Total único de remisiones radicadas por citar o activas con plazo vencido."""
-    hoy = hoy or date.today()
+    hoy = hoy or fecha_hoy_colombia()
     activas = RemisionComite.query.filter(RemisionComite.estado.in_(ESTADOS_ACTIVOS)).all()
     pendientes = {
         r.id for r in activas

@@ -19,28 +19,37 @@ def rap(aprendiz, numero, juicio):
 
 
 def test_umbral_exacto_y_dias_inclusivos():
-    antes = calcular(hoy=date(2026, 3, 10))
-    hito = calcular()
-    assert antes['tiempo']['porcentaje'] == 69
-    assert not antes['tiempo']['alcanzado']
-    assert antes['tiempo']['dias_faltantes'] == 1
-    assert hito['tiempo']['fecha_hito'] == date(2026, 3, 11)
-    assert hito['tiempo']['alcanzado']
+    antes_70 = calcular(hoy=date(2026, 3, 10))
+    hito_70 = calcular()
+    hito_75 = calcular(hoy=date(2026, 3, 16))
+    assert antes_70['tiempo']['porcentaje'] == 69
+    assert not antes_70['tiempo']['alcanzado_70']
+    assert antes_70['tiempo']['dias_faltantes_70'] == 1
+    assert not antes_70['tiempo']['alcanzado']
+    assert antes_70['tiempo']['dias_faltantes'] == 6
+    assert hito_70['tiempo']['fecha_hito_70'] == date(2026, 3, 11)
+    assert hito_70['tiempo']['alcanzado_70']
+    assert not hito_70['tiempo']['alcanzado']
+    assert hito_75['tiempo']['fecha_hito'] == date(2026, 3, 16)
+    assert hito_75['tiempo']['alcanzado']
 
 
 def test_no_activar_por_redondeo_ni_zona_del_servidor():
-    r = calcular(hoy=datetime(2026, 3, 11, 2, tzinfo=timezone.utc))
-    assert not r['tiempo']['alcanzado']
+    r70 = calcular(hoy=datetime(2026, 3, 11, 2, tzinfo=timezone.utc))
+    r75 = calcular(hoy=datetime(2026, 3, 16, 2, tzinfo=timezone.utc))
+    assert not r70['tiempo']['alcanzado_70']
+    assert not r75['tiempo']['alcanzado']
 
 
 def test_redondeo_visual_no_adelanta_la_alarma():
     from datetime import timedelta
     inicio = date(2000, 1, 1)
     r = calcular(inicio=inicio, fin=inicio + timedelta(days=9999),
-                 hoy=inicio + timedelta(days=6998))
-    assert r['tiempo']['porcentaje'] == 70
+                 hoy=inicio + timedelta(days=7498))
+    assert r['tiempo']['porcentaje'] == 75
     assert r['tiempo']['dias_faltantes'] == 1
     assert not r['tiempo']['alcanzado']
+    assert r['tiempo']['alcanzado_70']
 
 
 @pytest.mark.parametrize('hoy,porcentaje', [(date(2025, 12, 1), 0), (date(2027, 1, 1), 100)])
@@ -52,12 +61,14 @@ def test_promedio_incluye_aprendiz_sin_juicios_y_no_aprobados():
     datos = [rap(1, n, 'APROBADO' if n < 6 else 'AÚN NO APROBADO') for n in range(10)]
     r = calcular(datos)
     assert r['total_resultados'] == 10
+    assert r['meta_resultados'] == 8
+    assert r['meta_preventiva_70'] == 7
     assert r['promedio_aprobados'] == 30
     assert r['promedio_evaluados'] == 50
     ana, luis = r['aprendices']
-    assert ana['faltan_aprobar'] == 1
+    assert ana['faltan_aprobar'] == 2
     assert ana['faltan_evaluar'] == 0
-    assert luis['faltan_evaluar'] == 7
+    assert luis['faltan_evaluar'] == 8
     assert r['pendientes_evaluacion'] == 1
     assert r['pendientes_aprobacion'] == 2
 
@@ -65,6 +76,7 @@ def test_promedio_incluye_aprendiz_sin_juicios_y_no_aprobados():
 def test_meta_redondea_hacia_arriba_y_no_confunde_promedio_con_cumplimiento():
     r = calcular([rap(1, n, 'APROBADO') for n in range(3)])
     assert r['meta_resultados'] == 3
+    assert r['meta_preventiva_70'] == 3
     assert r['aprendices'][1]['faltan_aprobar'] == 3
 
 

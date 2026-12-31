@@ -29,6 +29,12 @@ _TITULOS_TIPO = {
     'equipos': 'Cambio en equipos ejecutores',
     'remision_comite': 'Actualización de comité',
 }
+_MENSAJES_GENERICOS_TIPO = {
+    'programacion': 'Hay una actualización en tu programación. Abre SENA Control para ver el detalle.',
+    'ambientes': 'Se registró una novedad de ambiente o jornada. Abre SENA Control para consultarla.',
+    'equipos': 'Hubo un cambio en tus equipos ejecutores. Abre SENA Control para revisarlo.',
+    'remision_comite': 'Tienes una actualización de seguimiento en comité. Inicia sesión para verla.',
+}
 
 
 def ruta_segura_notificacion(url: str | None) -> str:
@@ -111,7 +117,10 @@ def encolar_push_instructor(notificacion: Notificacion):
 def _payload_push_instructor(notificacion: Notificacion) -> dict:
     return {
         'title': _TITULOS_TIPO.get(notificacion.tipo, 'Nueva notificación en SENA Control'),
-        'body': (notificacion.mensaje or 'Tienes una nueva actualización en el panel.')[:220],
+        'body': _MENSAJES_GENERICOS_TIPO.get(
+            notificacion.tipo,
+            'Tienes una nueva notificación en SENA Control.',
+        ),
         'url': ruta_segura_notificacion(notificacion.url),
         'tipo': notificacion.tipo,
     }

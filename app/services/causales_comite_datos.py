@@ -154,7 +154,10 @@ def hechos_de_ficha(ficha, aprendices, ahora=None):
     hechos = {}
     for aprendiz in aprendices:
         registros = ctx.registros(aprendiz.id)
-        consolidados = _registros_consolidados(registros, hoy, plazo)
+        en_revision = ctx.en_revision_oportuna_de(aprendiz.id)
+        consolidados = _registros_consolidados(
+            registros, hoy, plazo, fechas_en_revision=en_revision,
+        )
         tareas = []
         entregas = ctx.entregas_de(aprendiz.id)
         for tarea in _incumplimientos_academicos(aprendiz.id, ficha.id, ahora, ctx):

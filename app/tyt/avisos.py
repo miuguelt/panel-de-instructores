@@ -29,16 +29,24 @@ def _mensaje_personal(fila):
     if not fila['total']:
         return 'Aún no hay resultados en el reporte. Solicita la actualización a tu instructor.'
     if fila['cumple_evaluacion']:
-        evaluacion = 'Ya tienes al menos el 70 % de resultados evaluados.'
+        evaluacion = 'Ya tienes al menos el 75 % de resultados evaluados.'
     else:
-        evaluacion = f"Te falta evaluar {fila['faltan_evaluar']} resultado(s) para llegar al 70 %."
-    return (f"{evaluacion} Tienes {fila['aprobados']} de {fila['total']} aprobados; "
-            f"faltan {fila['faltan_aprobar']} resultado(s) por aprobar para esa meta.")
+        evaluacion = f"Te falta evaluar {fila['faltan_evaluar']} resultado(s) para llegar al requisito del 75 %."
+    nota_prev = (
+        ' (estás en la franja preventiva del 70 % al 74 %)'
+        if fila.get('en_alerta_temprana_tyt') else ''
+    )
+    return (f"{evaluacion} Tienes {fila['aprobados']} de {fila['total']} aprobados{nota_prev}; "
+            f"faltan {fila['faltan_aprobar']} resultado(s) por aprobar para el 75 % oficial.")
 
 
 def actualizar_avisos(ficha, seguimiento=None, ahora=None):
-    """Crea los avisos TyT faltantes y señala si hubo nuevas notificaciones."""
+    """Crea los avisos TyT faltantes (solo Tecnólogo) y señala si hubo nuevas notificaciones."""
+    if not getattr(ficha, 'es_tecnologo', True):
+        return False
     if seguimiento is not None:
+        if seguimiento.get('aplica') is False:
+            return False
         tiempo = seguimiento['tiempo']
     else:
         from app.services.periodo_formacion import obtener_periodo_formacion
@@ -49,7 +57,7 @@ def actualizar_avisos(ficha, seguimiento=None, ahora=None):
     if not tiempo['alcanzado']:
         return False
 
-    clave = f"tyt:{ficha.id}:lectiva70:{tiempo['fecha_hito'].isoformat()}"
+    clave = f"tyt:{ficha.id}:lectiva75:{tiempo['fecha_hito'].isoformat()}"
     existentes = set(Notificacion.query.with_entities(
         Notificacion.destinatario_tipo, Notificacion.destinatario_id,
     ).filter_by(ficha_id=ficha.id, clave=clave).all())
@@ -61,19 +69,20 @@ def actualizar_avisos(ficha, seguimiento=None, ahora=None):
     if not faltan_instructores:
         if any(d == 'aprendiz' for d, _ in existentes):
             return False
-        from app.models.aprendiz import ESTADOS_EN_FORMACION, Aprendiz
+        from app.models.aprendiz import ESTADOS_ASISTENCIA_Y_SEGUIMIENTO, Aprendiz
         if not Aprendiz.query.filter(
             Aprendiz.ficha_id == ficha.id,
-            Aprendiz.estado.in_(ESTADOS_EN_FORMACION),
+            Aprendiz.estado.in_(ESTADOS_ASISTENCIA_Y_SEGUIMIENTO),
+            Aprendiz.activo.is_(True),
         ).first():
             return False
 
     seguimiento = seguimiento or obtener_seguimiento(ficha, ahora)
-    prefijo = (f"Saber TyT · Ficha {ficha.codigo}: se alcanzó el 70 % de la etapa lectiva "
+    prefijo = (f"Saber TyT · Ficha {ficha.codigo}: se alcanzó el 75 % de la etapa lectiva "
                f"el {tiempo['fecha_hito'].strftime('%d/%m/%Y')}. ")
     mensaje = (f"{prefijo}{seguimiento['pendientes_evaluacion']} de "
-               f"{seguimiento['total_aprendices']} aprendices aún no alcanzan el 70 % evaluado. "
-               'Revisa el avance individual y coordina la preparación de Saber TyT.')
+               f"{seguimiento['total_aprendices']} aprendices aún no alcanzan el 75 % evaluado "
+               '(requisito Decreto 1075/2015). Revisa el avance individual.')
     creadas = 0
     for instructor_id in instructores:
         creadas += _guardar(

@@ -110,6 +110,7 @@ def procesar_post_asistencia(ficha_id, corte_id, form, pkg, usuario_id):
             registros,
             corte_id=corte_id,
             metadatos_sesion=metadatos_sesion,
+            ajustar_aseo=False,
         )
     except OperationalError as exc:
         db.session.rollback()

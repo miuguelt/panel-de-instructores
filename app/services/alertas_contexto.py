@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 
 from app import db
 from app.models.alertas import Alerta, ConfiguracionAlertas, ConfiguracionAlertasComite, Notificacion
@@ -209,16 +209,9 @@ def obtener_config_asistencia(ficha_id, crear=True):
 
 
 def fecha_colombia(ahora):
-    """Fecha civil en Colombia (UTC-5, sin horario de verano) de un instante UTC.
-
-    Las reglas cuentan días de formación: con la fecha UTC, desde las 7 p. m.
-    el sistema ya creía estar en el día siguiente.
-    """
-    if isinstance(ahora, datetime):
-        if ahora.tzinfo is not None:
-            ahora = ahora.astimezone(timezone.utc).replace(tzinfo=None)
-        return (ahora - timedelta(hours=5)).date()
-    return ahora
+    """Fecha civil en Colombia (UTC-5, sin horario de verano) de un instante UTC."""
+    from app.helpers import fecha_hoy_colombia
+    return fecha_hoy_colombia(ahora)
 
 
 def plazo_justificacion_efectivo(config):

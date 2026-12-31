@@ -1,9 +1,10 @@
 """Construcción del contexto del panel principal del aprendiz."""
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
 import calendar as cal
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
 from flask import current_app
 from sqlalchemy.orm import joinedload
@@ -126,8 +127,8 @@ def construir_contexto_panel_aprendiz(ficha, aprendiz):
         for og in otorgamientos_grupo:
             ids_obtenidas.add(og.insignia_id)
 
-    turno_hoy = TurnoAseo.query.filter_by(ficha_id=ficha_id, fecha=date.today()).first()
-    fecha_inicio_default = date.today()
+    turno_hoy = TurnoAseo.query.filter_by(ficha_id=ficha_id, fecha=fecha_hoy_colombia()).first()
+    fecha_inicio_default = fecha_hoy_colombia()
     ultimo_dia_mes = cal.monthrange(fecha_inicio_default.year, fecha_inicio_default.month)[1]
     fecha_fin_default = fecha_inicio_default.replace(day=ultimo_dia_mes)
 
@@ -168,7 +169,7 @@ def construir_contexto_panel_aprendiz(ficha, aprendiz):
         key=lambda x: x['limite_efectivo'],
     )
     proxima_tarea_urgente = pendientes_futuras[0] if pendientes_futuras else (tareas_pendientes[0] if tareas_pendientes else None)
-    dias_proximo_aseo = (aseo['turno_propio'].fecha - date.today()).days if (aseo and aseo.get('turno_propio') and aseo['turno_propio'].fecha) else None
+    dias_proximo_aseo = (aseo['turno_propio'].fecha - fecha_hoy_colombia()).days if (aseo and aseo.get('turno_propio') and aseo['turno_propio'].fecha) else None
 
     evidencias_pendientes = contar_evidencias_pendientes(tareas_estado, trabajos_grupo)
     desempeno_excelente = es_desempeno_excelente(

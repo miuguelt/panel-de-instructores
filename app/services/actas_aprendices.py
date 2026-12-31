@@ -24,6 +24,10 @@ ORDEN_ESTADOS: tuple[str, ...] = (
     'RETIRO_VOLUNTARIO',
     'RETIRADO',
     'CANCELADO',
+    'ABANDONO',
+    'DESERCION',
+    'TRASLADADO',
+    'NO_APTO',
 )
 _ALIAS_ESTADO = {'EN': 'EN_FORMACION'}
 _SIN_ESTADO = 'SIN_ESTADO'

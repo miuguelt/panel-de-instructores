@@ -1,6 +1,7 @@
 """Consultas de calendario, ocupación, alertas y visibilidad de instructores por equipo."""
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
 from collections import OrderedDict
 from datetime import date, timedelta
@@ -284,7 +285,7 @@ def instructores_del_equipo(equipo_id: int, desde: date, hasta: date) -> list[In
 
 def asignaciones_fuera_de_equipo(instructor: Instructor, desde: date | None = None) -> list[AsignacionProgramacion]:
     """Asignaciones vigentes o futuras de competencias no transversales en fichas de otro equipo."""
-    desde = desde or date.today()
+    desde = desde or fecha_hoy_colombia()
     vigentes = (AsignacionProgramacion.query
                 .options(joinedload(AsignacionProgramacion.ficha))
                 .filter(AsignacionProgramacion.instructor_id == instructor.id,
@@ -300,7 +301,7 @@ def asignaciones_fuera_de_equipo(instructor: Instructor, desde: date | None = No
 
 def contar_alertas_semana(usuario, hoy: date | None = None) -> int:
     """Instructores visibles con días laborables sin programar en la semana actual."""
-    lunes = lunes_de(hoy or date.today())
+    lunes = lunes_de(hoy or fecha_hoy_colombia())
     sabado = lunes + timedelta(days=5)
     instructores, _ = instructores_visibles(usuario, lunes, sabado)
     return len(alertas(ocupacion(instructores, lunes, sabado)))

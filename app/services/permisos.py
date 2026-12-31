@@ -130,14 +130,14 @@ def puede_gestionar_asistencia(corte, ficha=None):
     if not current_user.is_authenticated:
         return False
     if corte is None:
-        return puede_gestionar_ficha(ficha) if ficha else False
+        return puede_editar_ficha(ficha) if ficha else False
     if not corte.esta_activo:
         return False
     if getattr(current_user, 'es_admin', False) or corte.instructor_id == current_user.id:
         return True
     if corte.compartido:
         ficha_obj = ficha or corte.ficha
-        return puede_gestionar_ficha(ficha_obj)
+        return puede_editar_ficha(ficha_obj)
     return False
 
 
@@ -146,14 +146,14 @@ def puede_crear_tarea_en_corte(corte, ficha=None):
     if not current_user.is_authenticated:
         return False
     if corte is None:
-        return puede_gestionar_ficha(ficha) if ficha else False
+        return puede_editar_ficha(ficha) if ficha else False
     if not corte.esta_activo:
         return False
     if getattr(current_user, 'es_admin', False) or corte.instructor_id == current_user.id:
         return True
     if corte.compartido:
         ficha_obj = ficha or corte.ficha
-        return puede_gestionar_ficha(ficha_obj)
+        return puede_editar_ficha(ficha_obj)
     return False
 
 
@@ -257,7 +257,7 @@ def aprendiz_puede_escribir(aprendiz):
 def bloquear_escritura_aprendiz_inactivo():
     """Hook ``before_request``: rechaza POST de un aprendiz en solo lectura."""
     from flask import flash, redirect, request, url_for
-    if request.method != 'POST' or request.endpoint == 'aprendiz.vista_aprendiz':
+    if request.method != 'POST' or request.endpoint in ('aprendiz.vista_aprendiz', 'aprendiz.activar_acceso'):
         return None
     ficha_id = (request.view_args or {}).get('ficha_id')
     if ficha_id is None:

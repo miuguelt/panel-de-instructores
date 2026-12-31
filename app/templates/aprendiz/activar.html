@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Activa tu acceso - SENA Control{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block navbar %}{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <div class="auth-header">
+            <div class="auth-logo">S</div>
+            <h1>Activa tu acceso personal</h1>
+            <p>{{ aprendiz.nombre_completo }} · Ficha {{ ficha.codigo }}</p>
+        </div>
+
+        <p class="text-muted">Crea un PIN personal para proteger tus notas, excusas y seguimiento.</p>
+
+        <form method="POST" class="auth-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-group">
+                <label for="pin">Nuevo PIN o clave</label>
+                <input type="password" id="pin" name="pin" minlength="4" maxlength="32" required
+                       placeholder="Mínimo 4 dígitos o letras" autocomplete="new-password">
+            </div>
+
+            <div class="form-group">
+                <label for="pin_confirmacion">Repite tu PIN o clave</label>
+                <input type="password" id="pin_confirmacion" name="pin_confirmacion" minlength="4" maxlength="32" required
+                       placeholder="Escribe lo mismo para confirmar" autocomplete="new-password">
+            </div>
+
+            {% if aprendiz.es_menor_edad %}
+            <fieldset class="form-group">
+                <legend>Autorización de acudiente (menor de edad — TI)</legend>
+                <p class="text-muted">Por protección de datos de menores, registra a tu madre, padre o acudiente.</p>
+                <div class="form-group">
+                    <label for="acudiente_nombre">Nombre completo del acudiente</label>
+                    <input type="text" id="acudiente_nombre" name="acudiente_nombre" required minlength="3" maxlength="150">
+                </div>
+                <div class="form-group">
+                    <label for="acudiente_documento">Documento del acudiente</label>
+                    <input type="text" id="acudiente_documento" name="acudiente_documento" required minlength="3" maxlength="30">
+                </div>
+            </fieldset>
+            {% endif %}
+
+            <div class="form-group">
+                <label class="checkbox-inline" for="acepto_habeas_data">
+                    <input type="checkbox" id="acepto_habeas_data" name="acepto_habeas_data" value="1" required>
+                    <span>Acepto el uso académico de mis datos personales (Ley 1581 de 2012).</span>
+                </label>
+                <small class="text-muted">Tus soportes médicos y seguimiento solo los ven tú y tu instructor o coordinación autorizada.</small>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full">Guardar PIN y entrar</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

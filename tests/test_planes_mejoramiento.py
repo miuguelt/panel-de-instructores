@@ -179,6 +179,7 @@ class PlanesMejoramientoWebTestCase(unittest.TestCase):
         self.aprendiz = Aprendiz(
             documento='7000001', nombre='Ana', apellidos='Plan', ficha_id=self.ficha.id
         )
+        self.aprendiz.set_pin('1234')
         db.session.add(self.aprendiz)
         db.session.commit()
         self.plan = PlanMejoramiento(
@@ -199,7 +200,7 @@ class PlanesMejoramientoWebTestCase(unittest.TestCase):
 
     def _aprendiz_cliente(self):
         cliente = self.app.test_client()
-        cliente.post(f'/aprendiz/{self.ficha.id}', data={'documento': self.aprendiz.documento})
+        cliente.post(f'/aprendiz/{self.ficha.id}', data={'documento': self.aprendiz.documento, 'pin': '1234'})
         return cliente
 
     def _instructor_cliente(self):

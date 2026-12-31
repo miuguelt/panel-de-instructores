@@ -34,8 +34,10 @@ def entorno():
         db.session.flush()
         ana = Aprendiz(ficha_id=ficha.id, documento='1001', nombre='Ana',
                        apellidos='Prueba', estado='EN_FORMACION')
+        ana.set_pin('1234')
         luis = Aprendiz(ficha_id=ficha.id, documento='1002', nombre='Luis',
                         apellidos='Prueba', estado='EN_FORMACION')
+        luis.set_pin('5678')
         db.session.add_all([ana, luis])
         db.session.commit()
         yield app, ficha.id, ana, luis
@@ -43,8 +45,8 @@ def entorno():
         db.drop_all()
 
 
-def _entrar(cliente, ficha_id, documento):
-    return cliente.post(f'/aprendiz/{ficha_id}', data={'documento': documento})
+def _entrar(cliente, ficha_id, documento, pin='1234'):
+    return cliente.post(f'/aprendiz/{ficha_id}', data={'documento': documento, 'pin': pin})
 
 
 def test_documento_en_url_del_panel_no_abre_sesion(entorno):

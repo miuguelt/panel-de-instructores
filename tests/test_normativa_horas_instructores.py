@@ -18,6 +18,8 @@ class NormativaHorasInstructoresTest(unittest.TestCase):
             'res_0642_2004_complementarias',
             'decreto_249_2004_art24',
             'decretos_1014_1042_1978',
+            'circular_074_2023_almuerzo',
+            'concepto_43348_2026_sindical',
             'ley_80_1993_ops',
             'decreto_1082_2015_ops',
             'circular_sena_contratistas',

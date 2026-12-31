@@ -1,6 +1,6 @@
 """Prepara los datos del formato de queja a partir de una o varias remisiones."""
 
-from datetime import date
+from app.helpers import fecha_hoy_colombia
 
 from app.models.comite import CALIFICACIONES, TIPOS_FALTA
 from app.services.causales_comite import (
@@ -113,7 +113,7 @@ def datos_formato(remisiones, instructor_nombre, *, lugar=None, fecha=None, rela
     primera = remisiones[0] if remisiones else None
     return {
         'lugar': lugar or (primera.lugar if primera else None),
-        'fecha': fecha or fecha_informe or date.today(),
+        'fecha': fecha or fecha_informe or fecha_hoy_colombia(),
         'instructor': instructor_nombre,
         'programas': programas,
         'fichas': fichas,

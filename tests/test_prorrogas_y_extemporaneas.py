@@ -73,6 +73,7 @@ class ProrrogasYExtemporaneasTestCase(unittest.TestCase):
             documento='1001234567', nombre='Laura', apellidos='Gomez',
             ficha_id=self.ficha.id, estado='EN_FORMACION'
         )
+        self.aprendiz.set_pin('1234')
         db.session.add(self.aprendiz)
         db.session.flush()
 
@@ -96,7 +97,7 @@ class ProrrogasYExtemporaneasTestCase(unittest.TestCase):
 
     def _aprendiz_cliente(self):
         cliente = self.app.test_client()
-        cliente.post(f'/aprendiz/{self.ficha.id}', data={'documento': self.aprendiz.documento})
+        cliente.post(f'/aprendiz/{self.ficha.id}', data={'documento': self.aprendiz.documento, 'pin': '1234'})
         return cliente
 
     def _instructor_cliente(self):

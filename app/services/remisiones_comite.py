@@ -6,10 +6,9 @@ un ``RemisionEvento`` con su autor: el expediente queda documentado de punta a
 punta (Art. 51 del Acuerdo 009 de 2024).
 """
 
-from datetime import date
 
 from app import db
-from app.helpers import utc_now
+from app.helpers import utc_now, fecha_hoy_colombia
 from app.models.alertas import Alerta, PlanMejoramiento
 from app.models.comite import (
     CALIFICACIONES, ESTADO_ANULADA, ESTADO_BORRADOR, ESTADO_CERRADA, ESTADO_CITADA,
@@ -38,6 +37,13 @@ def puede_ver_remision(usuario, remision):
     if not getattr(usuario, 'is_authenticated', False):
         return False
     return bool(getattr(usuario, 'es_coordinacion', False) or puede_gestionar_ficha(remision.ficha))
+
+
+def puede_gestionar_decision_comite(usuario):
+    """Solo Coordinación Académica o Dirección/Admin pueden citar, decidir o cerrar comité."""
+    if not getattr(usuario, 'is_authenticated', False):
+        return False
+    return bool(getattr(usuario, 'es_coordinacion', False))
 
 
 puede_gestionar_remision = puede_ver_remision
@@ -181,7 +187,7 @@ def radicar(remision, actor_id, hoy=None, documento=None):
     db.session.flush()
     anterior = remision.estado
     remision.estado = ESTADO_RADICADA
-    remision.fecha_informe = hoy or date.today()
+    remision.fecha_informe = hoy or fecha_hoy_colombia()
     ahora = utc_now()
     for alerta in Alerta.query.filter(
         Alerta.aprendiz_id == remision.aprendiz_id, Alerta.ficha_id == remision.ficha_id,
@@ -318,7 +324,7 @@ def registrar_decision(remision, decision, acta, detalle, condiciones, fecha_lim
     remision.decision_detalle = (detalle or '').strip() or None
     remision.condiciones_salida = (condiciones or '').strip() or None
     remision.fecha_limite_cumplimiento = fecha_limite
-    remision.fecha_decision = fecha_decision or date.today()
+    remision.fecha_decision = fecha_decision or fecha_hoy_colombia()
     remision.decidida_por = actor_id
     remision.estado = estado_tras_decision(decision)
     for alerta in remision_alertas(remision):

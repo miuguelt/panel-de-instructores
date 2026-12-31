@@ -9,22 +9,25 @@ from app.models.ficha_instructor import FichaInstructor
 
 
 def cortes_visibles(ficha_id):
-    """Consulta los cortes propios y los que el responsable decidió compartir."""
+    """Consulta los cortes propios, los compartidos del equipo y todos para coordinación/admin."""
+    from app.models.ficha import Ficha
+
     consulta = Corte.query.filter_by(ficha_id=ficha_id)
-    if not getattr(current_user, 'is_authenticated', False) or getattr(current_user, 'es_admin', False):
+    if (
+        not getattr(current_user, 'is_authenticated', False)
+        or getattr(current_user, 'es_coordinacion', False)
+    ):
         return consulta
+    es_dueno = db.session.query(Ficha.id).filter_by(
+        id=ficha_id, instructor_id=current_user.id,
+    ).exists()
+    es_colaborador = db.session.query(FichaInstructor.ficha_id).filter_by(
+        instructor_id=current_user.id, ficha_id=ficha_id,
+    ).exists()
     return consulta.filter(
         or_(
             Corte.instructor_id == current_user.id,
-            and_(
-                Corte.compartido.is_(True),
-                Corte.ficha_id.in_(
-                    db.session.query(FichaInstructor.ficha_id).filter_by(
-                        instructor_id=current_user.id,
-                        ficha_id=ficha_id,
-                    )
-                ),
-            ),
+            and_(Corte.compartido.is_(True), or_(es_dueno, es_colaborador)),
         )
     )
 

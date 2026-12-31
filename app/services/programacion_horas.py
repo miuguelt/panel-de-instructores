@@ -212,8 +212,8 @@ def evaluar_semana_planta(
     fin = inicio + timedelta(days=5)
     dias_habiles_lv = sum(1 for d in range(5) if es_dia_laborable(inicio + timedelta(days=d)))
     objetivo = float(instructor.horas_objetivo_efectivas or HORAS_PLANTA_DIRECTAS_SEMANA)
-    tope_jornada = max(HORAS_PLANTA_JORNADA_SEMANA, objetivo)
-    maximo = round(objetivo, 2)
+    tope_jornada = HORAS_PLANTA_JORNADA_SEMANA
+    maximo = round(min(objetivo, tope_jornada), 2)
     minimo = round(objetivo * (dias_habiles_lv / 5.0), 2) if dias_habiles_lv > 0 else 0.0
     horas = horas_en_rango(asignaciones, inicio, fin)
 
@@ -363,7 +363,51 @@ def evaluar_balance_instructor(
     """Evalúa el cumplimiento horario según la vinculación del instructor y el rango consultado."""
     lista_asigs = list(asignaciones)
     if instructor.tipo_vinculacion == VINCULACION_CONTRATISTA:
-        return evaluar_mes_contratista(instructor, lista_asigs, desde)
+        if (desde.year, desde.month) == (hasta.year, hasta.month):
+            return evaluar_mes_contratista(instructor, lista_asigs, desde)
+        meses = []
+        anio, mes = desde.year, desde.month
+        while (anio, mes) <= (hasta.year, hasta.month):
+            meses.append(evaluar_mes_contratista(instructor, lista_asigs, date(anio, mes, 1)))
+            if mes == 12:
+                anio, mes = anio + 1, 1
+            else:
+                mes += 1
+        con_alerta = [m for m in meses if m['tiene_alerta']]
+        estado = min((m['estado'] for m in meses), key=lambda e: _PRIORIDAD_ESTADO[e])
+        horas_tot = round(sum(m['horas_programadas'] for m in meses), 2)
+        min_tot = round(sum(m['horas_minimo'] for m in meses), 2)
+        max_tot = round(sum(m['horas_maximo'] for m in meses), 2)
+        if con_alerta:
+            resumen_mes = '; '.join(f"{m['periodo_texto']} ({m['mensaje']})" for m in con_alerta)
+            mensaje = f'{len(con_alerta)} mes(es) con alerta: {resumen_mes}'
+            if estado in ESTADOS_EXCESO_HORAS:
+                diferencia = round(sum(m['diferencia'] for m in con_alerta if m['es_exceso']), 2)
+            else:
+                diferencia = round(sum(m['diferencia'] for m in con_alerta if m['es_bajo']), 2)
+            fecha_accion = date.fromisoformat(con_alerta[0]['fecha_accion'])
+        else:
+            diferencia = 0.0
+            mensaje = f'{formatear_horas(horas_tot)} programadas en {len(meses)} mes(es); dentro de lo pactado.'
+            fecha_accion = desde
+        res = _armar_resultado(
+            instructor,
+            estado=estado,
+            periodo_clave=f'rango-{desde:%Y%m}-{hasta:%Y%m}',
+            periodo_texto=f'{desde:%m/%Y} – {hasta:%m/%Y}',
+            horas_programadas=horas_tot,
+            horas_minimo=min_tot,
+            horas_maximo=max_tot,
+            diferencia=diferencia,
+            mensaje=mensaje,
+            nota_vigencia=instructor.observacion_horas,
+            fecha_accion=fecha_accion,
+            inicio=desde,
+            fin=hasta,
+        )
+        res['meses_evaluados'] = meses
+        res['meses_con_alerta'] = con_alerta
+        return res
 
     if instructor.tipo_vinculacion != VINCULACION_PLANTA:
         return _armar_resultado(

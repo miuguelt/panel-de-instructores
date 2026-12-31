@@ -1,6 +1,7 @@
 """Serialización del estado completo del tablero unificado de programación."""
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
 from collections import OrderedDict
 from datetime import date
@@ -351,7 +352,7 @@ def construir_estado_tablero(usuario, params: dict[str, Any]) -> dict[str, Any]:
             'anterior': anterior.isoformat(),
             'siguiente': siguiente.isoformat(),
             'titulo': titulo_de_rango(params['vista'], desde, hasta),
-            'hoy': date.today().isoformat(),
+            'hoy': fecha_hoy_colombia().isoformat(),
         },
         'filtros': {
             'equipo': params.get('equipo'),

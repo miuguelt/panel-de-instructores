@@ -5,7 +5,8 @@ este módulo al final para que el blueprint las incluya. ``abrir_expediente_comi
 lleva al expediente desde otros flujos del seguimiento.
 """
 
-from datetime import date, timedelta
+from app.helpers import fecha_hoy_colombia
+from datetime import timedelta
 
 from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
@@ -77,7 +78,7 @@ def remision(remision_id):
         plazos=plazos_comite(remision.fecha_informe) if remision.fecha_informe else None,
         fundamentos=servicio.fundamentos_remision(remision), llamados=llamados, planes=planes,
         estados=ESTADOS_REMISION, vista_coordinacion=request.args.get('volver') == 'coordinacion',
-        hoy=date.today(), plan_fecha_sugerida=(date.today() + timedelta(days=15)).isoformat(),
+        hoy=fecha_hoy_colombia(), plan_fecha_sugerida=(fecha_hoy_colombia() + timedelta(days=15)).isoformat(),
     )
 
 

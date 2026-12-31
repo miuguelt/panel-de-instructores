@@ -100,7 +100,7 @@ NORMAS_HORAS: dict[str, dict[str, str]] = {
     },
     'circular_sena_contratistas': {
         'id': 'circular_sena_contratistas',
-        'titulo': 'Circular SENA 3-2026-000216 y Concepto SENA 43348 de 2026',
+        'titulo': 'Circular SENA 3-2026-000216',
         'referencia': 'Circular SENA 3-2026-000216',
         'referencia_corta': 'Circular SENA 3-2026-000216',
         'entidad': 'Dirección General del SENA',
@@ -108,6 +108,32 @@ NORMAS_HORAS: dict[str, dict[str, str]] = {
             'Establece las asignaciones mensuales de referencia para instructores contratistas '
             'por período fijo: 160 horas mensuales (hasta 100 % tarifa), 120 horas mensuales '
             '(hasta 75 %) u 80 horas mensuales (hasta 50 %), según necesidad del servicio.'
+        ),
+        'url_oficial': 'https://normograma.sena.edu.co/compilacion/docs/circular_sena_0216_2026.htm',
+        'etiqueta_enlace': 'Consultar lineamientos de contratación SENA',
+    },
+    'circular_074_2023_almuerzo': {
+        'id': 'circular_074_2023_almuerzo',
+        'titulo': 'Circular SENA 074 de 2023 — Horario de trabajo y almuerzo',
+        'referencia': 'Circular SENA 074 de 2023',
+        'referencia_corta': 'Circular SENA 074/2023',
+        'entidad': 'Dirección General del SENA',
+        'cita': (
+            'El tiempo destinado al almuerzo no puede contabilizarse dentro de las 8,5 horas '
+            'diarias de trabajo efectivo de los servidores públicos de planta.'
+        ),
+        'url_oficial': 'https://normograma.sena.edu.co/compilacion/docs/concepto_sena_0055850_2025.htm',
+        'etiqueta_enlace': 'Consultar Concepto SENA 55850 de 2025',
+    },
+    'concepto_43348_2026_sindical': {
+        'id': 'concepto_43348_2026_sindical',
+        'titulo': 'Concepto SENA 43348 de 2026 — Permisos sindicales en planta',
+        'referencia': 'Concepto SENA 43348 de 2026',
+        'referencia_corta': 'Concepto SENA 43348/2026',
+        'entidad': 'Dirección Jurídica del SENA',
+        'cita': (
+            'Orienta que los permisos sindicales de instructores de planta se imputan dentro '
+            'de las 10,5 horas semanales complementarias (Res. 0642/2004, art. 2°) sin reposición.'
         ),
         'url_oficial': 'https://normograma.sena.edu.co/compilacion/docs/concepto_sena_0043348_2026.htm',
         'etiqueta_enlace': 'Consultar Concepto SENA 43348 de 2026',
@@ -118,6 +144,8 @@ _CLAVES_PLANTA_BASE = (
     'res_0642_2004_directas',
     'decreto_249_2004_art24',
     'res_0642_2004_complementarias',
+    'circular_074_2023_almuerzo',
+    'concepto_43348_2026_sindical',
     'decretos_1014_1042_1978',
 )
 _CLAVES_PLANTA_CRITICO = (
@@ -125,6 +153,8 @@ _CLAVES_PLANTA_CRITICO = (
     'res_0642_2004_directas',
     'decreto_249_2004_art24',
     'res_0642_2004_complementarias',
+    'circular_074_2023_almuerzo',
+    'concepto_43348_2026_sindical',
 )
 _CLAVES_CONTRATISTA = (
     'circular_sena_contratistas',

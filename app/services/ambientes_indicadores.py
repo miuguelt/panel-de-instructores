@@ -139,10 +139,13 @@ def construir_indicadores_ambientes(
         for f_d in fechas_de_asignacion(a, fecha_desde, fecha_hasta):
             bloques_prog.add((a.ficha_id, f_d, a.jornada))
     if fichas_alcance:
+        from app.models.asistencia import RegistroAsistencia
+        from app import db
         sesiones_alcance = SesionAsistencia.query.filter(
             SesionAsistencia.ficha_id.in_(fichas_alcance),
             SesionAsistencia.fecha >= fecha_desde,
             SesionAsistencia.fecha <= fecha_hasta,
+            db.exists().where(RegistroAsistencia.sesion_id == SesionAsistencia.id),
         ).all()
     else:
         sesiones_alcance = []

@@ -1,6 +1,7 @@
 """Servicio agregador del tablero inicial de coordinación académica."""
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
 from datetime import date
 from typing import Any
@@ -24,7 +25,7 @@ from app.services.programacion_perspectivas import (
 
 def construir_tablero_coordinacion(usuario: Instructor, hoy: date | None = None) -> dict[str, Any]:
     """Consolida KPIs y pendientes accionables de programación, equipos, comité y cierres."""
-    hoy = hoy or date.today()
+    hoy = hoy or fecha_hoy_colombia()
     sem_desde, sem_hasta, _, _ = rango_de_vista('semana', hoy)
     mes_desde, mes_hasta, _, _ = rango_de_vista('mes', hoy)
 

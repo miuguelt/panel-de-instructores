@@ -11,11 +11,11 @@ confiable es la de las aprobaciones.
 """
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
 import math
 import re
 import unicodedata
-from datetime import date
 
 from app.services.calendario_formacion import bloque_de
 from app.services.gantt_geometria import (
@@ -403,7 +403,7 @@ def _encadenar_competencias_tecnicas(competencias_fase, calendario, hoy, lectivo
 
 def construir_linea_tiempo(items, calendario, aprendices_meta=0, hoy=None):
     """Devuelve la planeación organizada en fases, competencias y trimestres."""
-    hoy = hoy or date.today()
+    hoy = hoy or fecha_hoy_colombia()
     if not items or not calendario.get('configurado'):
         return {'resultados': [], 'fases': [], 'competencias': [],
                 'resumen': {'competencias_distintas': 0, 'competencias_exigibles': 0,

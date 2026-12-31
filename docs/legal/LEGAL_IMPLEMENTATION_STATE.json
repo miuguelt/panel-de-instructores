@@ -2,24 +2,24 @@
   "schema_version": "1.0",
   "project": "panel de instructores",
   "jurisdiction": "CO",
-  "last_reviewed": "2026-10-23",
+  "last_reviewed": "2026-12-31",
   "verdict": {
-    "technical_implementation": "verificada localmente con datos de pruebas",
+    "technical_implementation": "verificada localmente con datos de pruebas (incluye PIN aprendiz, sanitización push y captura de consentimiento Ley 1581/TI)",
     "production_with_real_personal_data": "BLOCKED",
-    "scope": "Incorporación de fotos reales y avisos voluntarios de evaluación; no modifica el estado declarado de la operación heredada."
+    "scope": "Fotos opcionales, avisos Web Push y controles de acceso/consentimiento Fase 0."
   },
   "pending_blockers": [
-    { "id": "responsable", "owner": "institución por confirmar", "action": "Confirmar el responsable del tratamiento y la autorización aplicable a la foto opcional.", "evidence": null },
-    { "id": "población-y-retención", "owner": "institución por confirmar", "action": "Confirmar si hay menores y documentar retención, eliminación y acceso institucional a las fotos.", "evidence": null },
-    { "id": "web-push-educativo", "owner": "responsable institucional por confirmar", "action": "Mantener WEB_PUSH_ENABLED=false hasta documentar la base aplicable, el aviso al aprendiz, la población menor de edad, el proveedor de navegador, las transferencias y la retención de endpoints y claves de suscripción.", "evidence": "docs/architecture/avisos-calificacion-aprendiz.md" }
+    { "id": "responsable", "owner": "institución por confirmar", "action": "Confirmar el responsable del tratamiento y validar el texto del aviso de privacidad y autorización de foto opcional y excusas médicas.", "evidence": null },
+    { "id": "población-y-retención", "owner": "institución por confirmar", "action": "Confirmar retención, eliminación y acceso institucional para soportes médicos, firmas, evidencias y fotos.", "evidence": null },
+    { "id": "web-push-educativo", "owner": "responsable institucional por confirmar", "action": "Mantener WEB_PUSH_ENABLED=false hasta documentar base aplicable, aviso al aprendiz, proveedores de navegador, transferencias y retención de endpoints.", "evidence": "docs/architecture/avisos-calificacion-aprendiz.md" }
   ],
   "audit_trail": {
-    "last_legal_change_reviewed_on": "2026-10-23",
-    "review_scope": "Clasificación técnica del cambio de avisos de evaluación y suscripción Web Push. La aprobación institucional, la población menor de edad, las transferencias y la retención siguen pendientes.",
-    "evidence": ["docs/architecture/personalizacion-aprendiz.md", "tests/test_personalizacion_aprendiz.py", "tests_browser/aprendiz_personalizacion.test.cjs", "docs/architecture/avisos-calificacion-aprendiz.md", "tests/test_notificaciones_calificacion.py", "tests_browser/notificaciones_aprendiz.test.cjs"]
+    "last_legal_change_reviewed_on": "2026-12-31",
+    "review_scope": "Implementación técnica de PIN/clave del aprendiz, sanitización total de payloads Web Push del panel (sin PII ni causales disciplinarias) y consentimiento Ley 1581 con registro de acudiente para menores (TI).",
+    "evidence": ["app/services/aprendiz_auth.py", "app/services/notificaciones_panel_push.py", "app/templates/aprendiz/activar.html", "tests/test_fase0_estabilizacion.py", "tests/test_acceso_aprendiz_seguro.py", "tests/test_notificaciones_panel_vivo.py"]
   },
   "ai_resume_contract": {
-    "preserve": ["No marcar aprobaciones institucionales sin evidencia humana.", "No cargar fotos reales para las pruebas.", "Mantener la identidad de sesión y el aislamiento por aprendiz.", "Mantener WEB_PUSH_ENABLED=false hasta completar la revisión institucional de datos educativos y proveedores."],
-    "verification": ["python -m pytest tests/test_personalizacion_aprendiz.py tests/test_personalizacion_migration.py tests/test_notificaciones_calificacion.py", "node --test tests_browser/aprendiz_personalizacion.test.cjs tests_browser/notificaciones_aprendiz.test.cjs"]
+    "preserve": ["No marcar aprobaciones institucionales sin evidencia humana.", "No cargar fotos reales para las pruebas.", "Mantener la identidad de sesión, PIN personal y aislamiento por aprendiz.", "Mantener payloads push libres de PII y WEB_PUSH_ENABLED=false hasta completar la revisión institucional."],
+    "verification": ["python -m pytest tests/test_personalizacion_aprendiz.py tests/test_personalizacion_migration.py tests/test_notificaciones_calificacion.py tests/test_acceso_aprendiz_seguro.py tests/test_fase0_estabilizacion.py"]
   }
 }

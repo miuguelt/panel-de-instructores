@@ -26,14 +26,15 @@ TAREAS_VACIAS = {'total': 0, 'entregas': 0, 'pendientes': 0}
 
 def _estados_aprendices(ids):
     estados = {}
-    filas = (db.session.query(Aprendiz.ficha_id, Aprendiz.estado, func.count(Aprendiz.id))
-             .filter(Aprendiz.ficha_id.in_(ids)).group_by(Aprendiz.ficha_id, Aprendiz.estado).all())
-    for fid, estado, cantidad in filas:
-        datos = estados.setdefault(fid, {'total': 0, 'activos': 0, 'estados': {}})
-        datos['estados'][estado] = cantidad
-        datos['total'] += cantidad
-        if estado in ESTADOS_EN_FORMACION:
-            datos['activos'] += cantidad
+    filas = (db.session.query(Aprendiz.ficha_id, Aprendiz.estado, Aprendiz.activo, Aprendiz.id)
+             .filter(Aprendiz.ficha_id.in_(ids)).all())
+    for fid, estado, activo, ap_id in filas:
+        datos = estados.setdefault(fid, {'total': 0, 'activos': 0, 'estados': {}, 'activos_ids': set()})
+        datos['estados'][estado] = datos['estados'].get(estado, 0) + 1
+        datos['total'] += 1
+        if estado in ESTADOS_EN_FORMACION and activo:
+            datos['activos'] += 1
+            datos['activos_ids'].add(ap_id)
     return estados
 
 
@@ -45,36 +46,74 @@ def _asistencia(ids):
     faltas = dict(db.session.query(SesionAsistencia.ficha_id, func.count(RegistroAsistencia.id))
                   .join(RegistroAsistencia).join(Aprendiz, RegistroAsistencia.aprendiz_id == Aprendiz.id)
                   .filter(SesionAsistencia.ficha_id.in_(ids), RegistroAsistencia.estado == 'FALTA',
-                          Aprendiz.estado.in_(ESTADOS_EN_FORMACION))
+                          Aprendiz.estado.in_(ESTADOS_EN_FORMACION),
+                          Aprendiz.activo.is_(True))
                   .group_by(SesionAsistencia.ficha_id).all())
     return sesiones, faltas
 
 
 def _tareas(ids, estados, instructor_id, ahora):
-    """Tareas, entregas y pendientes (rechazadas + aprendices sin entrega en tareas vencidas)."""
-    consulta = (db.session.query(Tarea.ficha_id, Tarea.fecha_limite, func.count(Entrega.id),
-                                 func.sum(db.case((Entrega.estado_revision == 'rechazada', 1), else_=0)))
-                .outerjoin(Entrega).filter(Tarea.ficha_id.in_(ids)))
+    """Tareas, entregas, esperadas y pendientes expandiendo correctamente tareas grupales."""
+    from app.services.trabajos_grupales import obtener_destinatarios_y_entregas_grupales
+
+    consulta = Tarea.query.filter(Tarea.ficha_id.in_(ids))
     if instructor_id is not None:
         consulta = consulta.filter(Tarea.instructor_id == instructor_id)
-    tareas = {fid: dict(TAREAS_VACIAS) for fid in ids}
-    for fid, limite, entregas, rechazadas in consulta.group_by(Tarea.ficha_id, Tarea.id, Tarea.fecha_limite).all():
+    lista_tareas = consulta.all()
+    tareas = {fid: {'total': 0, 'entregas': 0, 'esperadas': 0, 'pendientes': 0} for fid in ids}
+    if not lista_tareas:
+        return tareas
+
+    por_ficha = {}
+    for t in lista_tareas:
+        por_ficha.setdefault(t.ficha_id, []).append(t)
+
+    tarea_ids = [t.id for t in lista_tareas]
+    entregas_ind = {}
+    for e in Entrega.query.filter(Entrega.tarea_id.in_(tarea_ids)).order_by(Entrega.id.asc()).all():
+        entregas_ind[(e.tarea_id, e.aprendiz_id)] = e
+
+    for fid, tareas_ficha in por_ficha.items():
+        ids_activos = estados.get(fid, {}).get('activos_ids', set())
+        t_ids = [t.id for t in tareas_ficha]
+        dest_grupales, ent_grupales = obtener_destinatarios_y_entregas_grupales(fid, t_ids)
         datos = tareas[fid]
-        datos['total'] += 1
-        datos['entregas'] += entregas or 0
-        datos['pendientes'] += rechazadas or 0
-        if limite and limite < ahora:
-            datos['pendientes'] += max(estados.get(fid, {}).get('activos', 0) - (entregas or 0), 0)
+        for t in tareas_ficha:
+            datos['total'] += 1
+            if t.es_grupal:
+                destinatarios = dest_grupales.get(t.id, set()) & ids_activos
+            else:
+                destinatarios = ids_activos
+            datos['esperadas'] += len(destinatarios)
+            recibidas = 0
+            for ap_id in destinatarios:
+                entrega = ent_grupales.get((t.id, ap_id)) if t.es_grupal else entregas_ind.get((t.id, ap_id))
+                if entrega is not None:
+                    recibidas += 1
+                    if entrega.estado_revision == 'rechazada':
+                        datos['pendientes'] += 1
+            datos['entregas'] += recibidas
+            if t.fecha_limite and t.fecha_limite < ahora:
+                datos['pendientes'] += max(len(destinatarios) - recibidas, 0)
     return tareas
 
 
-def _por_calificar(ids):
-    return dict(db.session.query(Tarea.ficha_id, func.count(Entrega.id))
-                .join(Entrega, Entrega.tarea_id == Tarea.id).join(Aprendiz, Entrega.aprendiz_id == Aprendiz.id)
-                .filter(Tarea.ficha_id.in_(ids), Tarea.modalidad == MODALIDAD_EVIDENCIA,
-                        or_(Entrega.calificada.is_(False), Entrega.estado_revision == 'pendiente'),
-                        Aprendiz.estado.in_(ESTADOS_EN_FORMACION))
-                .group_by(Tarea.ficha_id).all())
+def _por_calificar(ids, instructor_id=None):
+    consulta = (
+        db.session.query(Tarea.ficha_id, func.count(Entrega.id))
+        .join(Entrega, Entrega.tarea_id == Tarea.id)
+        .join(Aprendiz, Entrega.aprendiz_id == Aprendiz.id)
+        .filter(
+            Tarea.ficha_id.in_(ids),
+            Tarea.modalidad == MODALIDAD_EVIDENCIA,
+            or_(Entrega.calificada.is_(False), Entrega.estado_revision == 'pendiente'),
+            Aprendiz.estado.in_(ESTADOS_EN_FORMACION),
+            Aprendiz.activo.is_(True),
+        )
+    )
+    if instructor_id is not None:
+        consulta = consulta.filter(Tarea.instructor_id == instructor_id)
+    return dict(consulta.group_by(Tarea.ficha_id).all())
 
 
 def _conteo(modelo, ids, *condiciones):
@@ -86,7 +125,11 @@ def _juicios(ids):
     """Totales por ficha y aprendices con todos sus juicios aprobados."""
     aprobado = func.sum(db.case((condicion_aprobado_sql(JuicioEvaluativo.juicio), 1), else_=0))
     filas = (db.session.query(JuicioEvaluativo.ficha_id, JuicioEvaluativo.aprendiz_id, func.count(JuicioEvaluativo.id), aprobado)
-             .join(Aprendiz).filter(JuicioEvaluativo.ficha_id.in_(ids), Aprendiz.estado.in_(ESTADOS_EN_FORMACION))
+             .join(Aprendiz).filter(
+                 JuicioEvaluativo.ficha_id.in_(ids),
+                 Aprendiz.estado.in_(ESTADOS_EN_FORMACION),
+                 Aprendiz.activo.is_(True),
+             )
              .group_by(JuicioEvaluativo.ficha_id, JuicioEvaluativo.aprendiz_id).all())
     juicios, certificados = {}, {fid: 0 for fid in ids}
     for fid, _aprendiz, total, aprobados in filas:
@@ -109,7 +152,11 @@ def competencias_mas_debiles(competencias, limite=2):
 def _competencias(ids):
     aprobado = func.sum(db.case((condicion_aprobado_sql(JuicioEvaluativo.juicio), 1), else_=0))
     filas = (db.session.query(JuicioEvaluativo.ficha_id, JuicioEvaluativo.competencia, func.count(JuicioEvaluativo.id), aprobado)
-             .join(Aprendiz).filter(JuicioEvaluativo.ficha_id.in_(ids), Aprendiz.estado.in_(ESTADOS_EN_FORMACION))
+             .join(Aprendiz).filter(
+                 JuicioEvaluativo.ficha_id.in_(ids),
+                 Aprendiz.estado.in_(ESTADOS_EN_FORMACION),
+                 Aprendiz.activo.is_(True),
+             )
              .group_by(JuicioEvaluativo.ficha_id, JuicioEvaluativo.competencia).all())
     por_ficha = {}
     for fid, competencia, total, aprobados in filas:
@@ -130,7 +177,7 @@ def _notas(ids):
 def consolidar_ficha(activos, total, sesiones, faltas, tareas, juicios, pct_tiempo):
     """Porcentajes de una ficha; sin sesiones o sin tareas el porcentaje queda en None («Sin datos»)."""
     posibles = sesiones * activos
-    esperadas = tareas['total'] * activos
+    esperadas = tareas.get('esperadas', tareas['total'] * activos)
     return {
         'total_aprendices': activos,
         'total_aprendices_incl_inactivos': total,
@@ -159,7 +206,7 @@ def calcular_estadisticas_fichas(fichas, cronogramas, instructor_id=None, ahora=
     estados = _estados_aprendices(ids)
     sesiones, faltas = _asistencia(ids)
     tareas = _tareas(ids, estados, instructor_id, ahora)
-    por_calificar = _por_calificar(ids)
+    por_calificar = _por_calificar(ids, instructor_id=instructor_id)
     alertas = _conteo(Alerta, ids, Alerta.estado == 'activa')
     planes = _conteo(
         PlanMejoramiento,
@@ -199,4 +246,6 @@ def calcular_estadisticas_fichas(fichas, cronogramas, instructor_id=None, ahora=
             'planes_pendientes': planes.get(fid, 0),
             'planes_por_revisar': planes_por_revisar.get(fid, 0),
         }
+    for datos in estados.values():
+        datos.pop('activos_ids', None)
     return estados, extra

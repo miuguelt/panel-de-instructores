@@ -275,8 +275,11 @@ def calcular_ranking(ficha_id, periodo='general', ahora=None, corte_id=None):
     # Mismo universo que el llamado a lista: los condicionados siguen en clase.
     aprendices = Aprendiz.query_llamado_lista(ficha_id).all()
 
-    # 1. Sesiones y Asistencia
-    consulta_sesiones = SesionAsistencia.query.filter_by(ficha_id=ficha_id)
+    # 1. Sesiones y Asistencia (solo sesiones reales con al menos un registro)
+    consulta_sesiones = SesionAsistencia.query.filter(
+        SesionAsistencia.ficha_id == ficha_id,
+        db.exists().where(RegistroAsistencia.sesion_id == SesionAsistencia.id),
+    )
     if corte:
         consulta_sesiones = consulta_sesiones.filter(SesionAsistencia.corte_id == corte.id)
     sesiones = [
@@ -462,10 +465,10 @@ def calcular_ranking(ficha_id, periodo='general', ahora=None, corte_id=None):
         )
         sesiones_computables = max(len(registros) - justificadas, 0)
         if sesiones_computables:
-            # 1.0 por puntual, 0.8 por tardanza (reconoce asistencia y premia puntualidad)
+            # Criterio único de asistencia: solo descuentan las faltas sin justificar.
             porcentaje_asistencia = min(
                 100.0,
-                ((asistencias_puntuales + 0.8 * tardanzas) / sesiones_computables) * 100.0,
+                ((asistencias_puntuales + tardanzas) / sesiones_computables) * 100.0,
             )
         elif registros and justificadas == len(registros):
             porcentaje_asistencia = 100.0

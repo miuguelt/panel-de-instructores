@@ -181,16 +181,27 @@ class NotificacionesPanelVivoTest(unittest.TestCase):
         n_no = registrar_notificacion('instructor', self.inst.id, 'General', 'alerta', 'g1', enviar_correo=False)
         db.session.flush()
         self.assertIsNone(encolar_push_instructor(n_no))
-        n_ok = registrar_notificacion('instructor', self.inst.id, 'Cambio', 'programacion', 'pr1',
-                                      url='/programacion/mia', enviar_correo=False)
+        n_ok = registrar_notificacion(
+            'instructor',
+            self.inst.id,
+            'Aprendiz Ana Pérez 1098765432 tiene causal de deserción',
+            'programacion',
+            'pr1',
+            url='/programacion/mia',
+            enviar_correo=False,
+        )
         db.session.commit()
         self.assertEqual(InstructorPushDispatch.query.filter_by(notificacion_id=n_ok.id).count(), 1)
 
-        # Despacho exitoso.
+        # Despacho exitoso con payload genérico sin PII.
         enviados = []
         res_ok = procesar_push_instructores_pendientes(sender=lambda s, p, k, subj: enviados.append((s.endpoint, p)))
         self.assertEqual(res_ok['enviados'], 1)
         self.assertEqual(enviados[0][1]['title'], 'Cambio en programación')
+        self.assertNotIn('Ana Pérez', enviados[0][1]['body'])
+        self.assertNotIn('1098765432', enviados[0][1]['body'])
+        self.assertNotIn('deserción', enviados[0][1]['body'])
+        self.assertIn('SENA Control', enviados[0][1]['body'])
 
         # Fallo temporal -> reintento.
         n_temp = registrar_notificacion('instructor', self.inst.id, 'Temp', 'equipos', 'eq1', enviar_correo=False)

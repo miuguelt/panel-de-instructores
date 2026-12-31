@@ -1,6 +1,7 @@
 """Motor único de ocupación de ambientes, detección de cruces, liberaciones y parrillas gráficas."""
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
@@ -721,7 +722,7 @@ def ambiente_hoy_para_ficha(
     if not ficha:
         return vacio
 
-    fecha_ref = fecha or date.today()
+    fecha_ref = fecha or fecha_hoy_colombia()
     sesiones = (
         SesionAsistencia.query.options(
             joinedload(SesionAsistencia.ambiente),
@@ -805,7 +806,7 @@ def contar_alertas_ambientes_hoy(fecha: date | None = None) -> int:
     """Cuenta alertas activas de hoy: cruces, mantenimiento con uso y novedades críticas."""
     if not db.session.query(Ambiente.id).first():
         return 0
-    hoy = fecha or date.today()
+    hoy = fecha or fecha_hoy_colombia()
     ocupacion = construir_ocupacion_dia(hoy, conteos_aprendices={})
     cruces = len(ocupacion['cruces'])
     ambs_mant = {

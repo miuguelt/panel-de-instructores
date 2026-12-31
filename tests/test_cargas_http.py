@@ -148,7 +148,7 @@ class TestCargasCompatibles(unittest.TestCase):
             PlanMejoramiento(ficha_id=self.ficha.id, aprendiz_id=self.aprendiz.id, actividades='Entregar archivo.'),
         ])
         db.session.commit()
-        self.cliente.post(f'/aprendiz/{self.ficha.id}', data={'documento': self.aprendiz.documento})
+        self.cliente.post(f'/aprendiz/{self.ficha.id}', data={'documento': self.aprendiz.documento, 'pin': '1234'})
         pagina = self.cliente.get(f'/aprendiz/{self.ficha.id}/panel')
         self.assertEqual(pagina.status_code, 200)
         campos = []

@@ -169,6 +169,59 @@ class MigrationHeadsTestCase(unittest.TestCase):
             conexion.close()
             motor.dispose()
 
+    def test_head_unico_z68_y_migracion_idempotente(self):
+        from sqlalchemy import inspect
+
+        scripts = _script_directory()
+        self.assertEqual(scripts.get_heads(), ['z68fase0estabilizacion'])
+        self.assertEqual(
+            scripts.get_revision('z68fase0estabilizacion').down_revision,
+            'z67ambientescontrol',
+        )
+
+        ruta = os.path.join(
+            RAIZ,
+            'migrations',
+            'versions',
+            'z68_fase0_estabilizacion_y_seguridad.py',
+        )
+        spec = importlib.util.spec_from_file_location('z68_fase0_estabilizacion_y_seguridad', ruta)
+        migracion = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(migracion)
+
+        motor = create_engine('sqlite:///:memory:')
+        with motor.begin() as conexion:
+            conexion.execute(text(
+                'CREATE TABLE fichas (id INTEGER PRIMARY KEY, nombre_programa VARCHAR(200))'
+            ))
+            conexion.execute(text(
+                'CREATE TABLE aprendices (id INTEGER PRIMARY KEY, documento VARCHAR(30))'
+            ))
+            conexion.execute(text(
+                'CREATE TABLE sesiones_asistencia ('
+                'id INTEGER PRIMARY KEY, ficha_id INTEGER, corte_id INTEGER, '
+                'fecha DATE, jornada VARCHAR(20), '
+                'CONSTRAINT uq_sesion_corte_fecha UNIQUE (corte_id, fecha))'
+            ))
+            contexto = MigrationContext.configure(conexion)
+            with Operations.context(contexto):
+                migracion.upgrade()
+                migracion.upgrade()
+            cols_f = {c['name'] for c in inspect(conexion).get_columns('fichas')}
+            cols_a = {c['name'] for c in inspect(conexion).get_columns('aprendices')}
+            ucs_s = {u['name'] for u in inspect(conexion).get_unique_constraints('sesiones_asistencia')}
+            self.assertTrue({'nivel_formacion', 'modalidad', 'estrategia', 'regimen_reglamento'}.issubset(cols_f))
+            self.assertTrue({'pin_hash', 'acepto_habeas_data_en', 'acudiente_nombre'}.issubset(cols_a))
+            self.assertIn('uq_sesion_ficha_corte_fecha_jornada', ucs_s)
+            self.assertNotIn('uq_sesion_corte_fecha', ucs_s)
+            with Operations.context(contexto):
+                migracion.downgrade()
+            cols_f2 = {c['name'] for c in inspect(conexion).get_columns('fichas')}
+            cols_a2 = {c['name'] for c in inspect(conexion).get_columns('aprendices')}
+            self.assertNotIn('nivel_formacion', cols_f2)
+            self.assertNotIn('pin_hash', cols_a2)
+        motor.dispose()
+
 
 if __name__ == '__main__':
     unittest.main()

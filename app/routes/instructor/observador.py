@@ -1,5 +1,6 @@
 """Observador de la ficha: notas de seguimiento por aprendiz."""
 
+from app.helpers import fecha_hoy_colombia
 from app import db
 from app.models.aprendiz import Aprendiz
 from app.models.ficha import Ficha
@@ -14,7 +15,7 @@ from app.models.observador import (
 from app.routes.auth import _destino_interno
 from app.services.alertas import registrar_notificacion
 from app.services.permisos import puede_gestionar_ficha
-from datetime import date, datetime
+from datetime import datetime
 from flask import (
     flash,
     redirect,
@@ -79,13 +80,13 @@ def _leer_datos_nota(form, ids_aprendices, exigir_aprendiz_unico=True):
         categoria = 'otra'
 
     fecha_str = form.get('fecha', '').strip()
-    fecha_nota = date.today()
+    fecha_nota = fecha_hoy_colombia()
     if fecha_str:
         try:
             fecha_nota = datetime.strptime(fecha_str, '%Y-%m-%d').date()
         except ValueError:
             raise _DatosNotaInvalidos('La fecha del hecho no tiene un formato válido.')
-    if fecha_nota > date.today():
+    if fecha_nota > fecha_hoy_colombia():
         # Una bitácora registra lo ocurrido; una fecha futura la vuelve
         # inservible como evidencia ante el comité.
         raise _DatosNotaInvalidos('No se puede registrar una observación con fecha futura.')
@@ -245,7 +246,7 @@ def observador(ficha_id):
         resumen=resumen,
         resumen_observador=resumen_observador,
         categorias=CATEGORIAS_NOTA,
-        hoy=date.today(),
+        hoy=fecha_hoy_colombia(),
         filtro_aprendiz=filtro_aprendiz,
         filtro_tipo=filtro_tipo,
         tipo_sugerido=tipo_sugerido,

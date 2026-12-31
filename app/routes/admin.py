@@ -1,9 +1,10 @@
 """Rutas del módulo administrativo de SENA Control."""
 
+from app.helpers import fecha_hoy_colombia
 import secrets
 import string
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from sqlalchemy import or_
@@ -13,6 +14,7 @@ from app.models.archivo_ficha import ETIQUETAS_TIPO, ArchivoFichaVersion
 from app.models.ficha import Ficha
 from app.models.ficha_instructor import FichaInstructor
 from app.models.instructor import (
+    HORAS_PLANTA_JORNADA_SEMANA,
     MODALIDADES_CONTRATISTA_HORAS,
     ROLES,
     TIPOS_VINCULACION,
@@ -109,8 +111,8 @@ def validar_y_aplicar_vinculacion(
         if permitir_ajuste_excepcional:
             horas_obj, err_h = _parsear_horas_objetivo(
                 form.get('horas_objetivo') or '',
-                maximo=60.0,
-                etiqueta='las horas semanales de excepción',
+                maximo=HORAS_PLANTA_JORNADA_SEMANA,
+                etiqueta='las horas semanales de excepción (máx. 42,5 h por Decreto 249/2004 y Res. 0642/2004)',
             )
             if err_h:
                 errores.append(err_h)
@@ -241,7 +243,7 @@ def perfil_instructor(instructor_id):
         if v.ficha and v.ficha_id not in fichas_por_id
     ]
 
-    lunes = lunes_de(date.today())
+    lunes = lunes_de(fecha_hoy_colombia())
     sabado = lunes + timedelta(days=5)
     q_desde, q_hasta = rango_consulta_horas([instructor], lunes, sabado)
     asigs = asignaciones_en_rango([instructor.id], q_desde, q_hasta)

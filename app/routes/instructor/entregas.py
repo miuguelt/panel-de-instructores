@@ -1,6 +1,7 @@
 """Entregas, calificación, prórrogas y evidencias de planes de mejoramiento."""
 
-from datetime import date, datetime
+from app.helpers import fecha_hoy_colombia
+from datetime import datetime
 
 from flask import abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
@@ -107,7 +108,7 @@ def anotar_observador_tarea(tarea_id, aprendiz_id):
         tipo=TIPO_NEGATIVA,
         categoria=request.form.get('categoria', 'compromiso'),
         descripcion=descripcion,
-        fecha=date.today(),
+        fecha=fecha_hoy_colombia(),
         creada_en=datetime.utcnow(),
     )
     db.session.add(nota)

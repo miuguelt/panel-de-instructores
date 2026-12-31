@@ -1,3 +1,4 @@
+from app.helpers import fecha_hoy_colombia
 import calendar
 from datetime import date, timedelta
 
@@ -82,13 +83,13 @@ def _porcentaje_asistencia(aprendiz_id, ficha_id, contexto=None):
 
 
 def _fase_ficha(ficha, hoy=None):
-    hoy = hoy or date.today()
+    hoy = hoy or fecha_hoy_colombia()
     cronograma = _obtener_cronograma(ficha, hoy)
     return cronograma.get('fase', 'lectiva') if cronograma.get('configurado') else 'lectiva'
 
 
 def _obtener_cronograma(ficha, hoy=None):
-    hoy = hoy or date.today()
+    hoy = hoy or fecha_hoy_colombia()
     inicio = ficha.fecha_inicio
     fin = ficha.fecha_fin
     if not inicio or not fin or fin < inicio:

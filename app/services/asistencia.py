@@ -7,6 +7,7 @@ from datetime import date
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from app import db
+from app.helpers import fecha_hoy_colombia
 from app.models.asistencia import RegistroAsistencia, SesionAsistencia
 
 
@@ -93,7 +94,7 @@ def mes_inicial_calendario(asistencia_map, hoy=None):
     Prefers the current month when it already has records; otherwise falls back
     to the most recent month with data so the modal never opens on a blank grid.
     """
-    hoy = hoy or date.today()
+    hoy = hoy or fecha_hoy_colombia()
     prefijo = f'{hoy.year:04d}-{hoy.month:02d}'
     if any(fecha.startswith(prefijo) for fecha in asistencia_map):
         return hoy.year, hoy.month
@@ -241,7 +242,10 @@ def contar_sesiones_registradas(ficha_id, corte_id=None):
     return sesiones_registradas_query(ficha_id, corte_id=corte_id).count()
 
 
-def guardar_asistencia(ficha_id, fecha, registros, corte_id=None, max_intentos=2, metadatos_sesion=None):
+def guardar_asistencia(
+    ficha_id, fecha, registros, corte_id=None, max_intentos=2, metadatos_sesion=None,
+    ajustar_aseo=True,
+):
     """Upsert one complete attendance call and commit it independently.
 
     ``registros`` maps learner ids to ``(estado, causal_justificacion)``.
@@ -251,23 +255,37 @@ def guardar_asistencia(ficha_id, fecha, registros, corte_id=None, max_intentos=2
     from app.helpers import utc_now
 
     meta = metadatos_sesion or {}
+    jornada_meta = meta.get('jornada') if 'jornada' in meta else None
     for intento in range(max_intentos):
         try:
-            consulta = (
-                SesionAsistencia.query
-                .filter_by(ficha_id=ficha_id, fecha=fecha)
-            )
+            consulta = SesionAsistencia.query.filter_by(ficha_id=ficha_id, fecha=fecha)
             if corte_id is None:
                 consulta = consulta.filter(SesionAsistencia.corte_id.is_(None))
             else:
                 consulta = consulta.filter(SesionAsistencia.corte_id == corte_id)
-            sesion = consulta.with_for_update().first()
+            if jornada_meta:
+                sesion = consulta.filter(SesionAsistencia.jornada == jornada_meta).with_for_update().first()
+                if sesion is None:
+                    placeholder = (
+                        consulta.filter(SesionAsistencia.jornada.is_(None))
+                        .with_for_update()
+                        .first()
+                    )
+                    if placeholder is not None:
+                        hay_con_jornada = (
+                            consulta.filter(SesionAsistencia.jornada.isnot(None)).first() is not None
+                        )
+                        if not hay_con_jornada or not placeholder.registros.first():
+                            sesion = placeholder
+            else:
+                sesion = consulta.with_for_update().first()
             es_nueva = sesion is None
             if es_nueva:
                 sesion = SesionAsistencia(
                     ficha_id=ficha_id,
                     fecha=fecha,
                     corte_id=corte_id,
+                    jornada=jornada_meta,
                     creada_en=utc_now(),
                     registrado_por_id=meta.get('usuario_id'),
                 )
@@ -326,16 +344,17 @@ def guardar_asistencia(ficha_id, fecha, registros, corte_id=None, max_intentos=2
                 logging.getLogger(__name__).warning(
                     'No fue posible vincular avisos anticipados tras guardar asistencia: %s', exc
                 )
-            try:
-                from app.services.aseo import ajustar_turno_por_asistencia
-                ajustar_turno_por_asistencia(ficha_id, fecha)
-                db.session.commit()
-            except Exception as exc:
-                db.session.rollback()
-                import logging
-                logging.getLogger(__name__).warning(
-                    'No fue posible ajustar turno de aseo tras guardar asistencia: %s', exc
-                )
+            if ajustar_aseo:
+                try:
+                    from app.services.aseo import ajustar_turno_por_asistencia
+                    ajustar_turno_por_asistencia(ficha_id, fecha)
+                    db.session.commit()
+                except Exception as exc:
+                    db.session.rollback()
+                    import logging
+                    logging.getLogger(__name__).warning(
+                        'No fue posible ajustar turno de aseo tras guardar asistencia: %s', exc
+                    )
             return sesion
         except (IntegrityError, OperationalError):
             db.session.rollback()

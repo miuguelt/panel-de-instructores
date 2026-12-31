@@ -7,6 +7,7 @@ como ``Trimestre 1`` a ``Trimestre 7``.
 """
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
 import calendar
 from datetime import date
@@ -128,7 +129,7 @@ def _posicion_hoy(bloques, hoy):
 
 def construir_calendario(ficha, hoy=None):
     """Divide la ficha en trimestres lectivos más un bloque de etapa productiva."""
-    hoy = hoy or date.today()
+    hoy = hoy or fecha_hoy_colombia()
     cronograma = obtener_cronograma(ficha, hoy)
     if not cronograma['configurado']:
         return _calendario_vacio(cronograma['mensaje'])

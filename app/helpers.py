@@ -1,5 +1,8 @@
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+
+
+COLOMBIA_TZ = timezone(timedelta(hours=-5))
 
 
 def utc_now():
@@ -10,6 +13,16 @@ def utc_now():
     defaults keep working without a schema migration.
     """
     return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def fecha_hoy_colombia(ahora=None):
+    """Devuelve la fecha calendario actual en hora de Colombia (UTC-5)."""
+    if ahora is None:
+        return datetime.now(COLOMBIA_TZ).date()
+    if isinstance(ahora, datetime):
+        ref = ahora if ahora.tzinfo is not None else ahora.replace(tzinfo=timezone.utc)
+        return ref.astimezone(COLOMBIA_TZ).date()
+    return ahora
 
 from app.services.archivos import ArchivoService
 

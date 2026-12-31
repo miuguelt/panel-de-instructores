@@ -1,6 +1,7 @@
 """Construcción de la propuesta estructurada GFPI-F-134 Versión 05."""
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
 import re
 from datetime import date
@@ -220,7 +221,7 @@ def construir_propuesta_planeacion(
     return {
         'encabezado': {
             'clasificacion_informacion': clasificacion_informacion,
-            'fecha_elaboracion': (fecha_elaboracion or hoy or date.today()).strftime('%Y-%m-%d'),
+            'fecha_elaboracion': (fecha_elaboracion or hoy or fecha_hoy_colombia()).strftime('%Y-%m-%d'),
             'denominacion_programa': fuentes['denominacion_programa'], 'modalidad_formacion': modalidad,
             'tipo_formacion': tipo_formacion,
             'codigo_version_programa': f'{cod_base} v {ver_str}'.strip() if cod_base else '',

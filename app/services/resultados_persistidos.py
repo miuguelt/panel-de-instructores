@@ -6,7 +6,6 @@ import hashlib
 import json
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 from flask import current_app
 from sqlalchemy import text, update
@@ -27,7 +26,8 @@ ALGORITMO_RESULTADOS = 'resultados-v3'
 
 def fecha_corte_bogota():
     """Retorna el día local de Colombia para snapshots que dependen del calendario."""
-    return datetime.now(ZoneInfo('America/Bogota')).date()
+    from app.helpers import fecha_hoy_colombia
+    return fecha_hoy_colombia()
 
 
 def _json_default(valor):

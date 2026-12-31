@@ -10,7 +10,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 
 from app import db
-from app.helpers import utc_now
+from app.helpers import utc_now, fecha_hoy_colombia
 from app.models.ambiente import (
     CATEGORIAS_NOVEDAD_AMBIENTE,
     ESTADOS_AMBIENTE,
@@ -150,7 +150,7 @@ def validar_datos_ambiente(datos: dict[str, Any], excluir_id: int | None = None)
 
 def afectaciones_de_ambiente(ambiente_id: int, desde: date | None = None) -> tuple[list[AsignacionProgramacion], list[ReservaAmbiente]]:
     """Lista asignaciones y reservas activas afectadas desde una fecha dada."""
-    fecha_ref = desde or date.today()
+    fecha_ref = desde or fecha_hoy_colombia()
     asignaciones = (
         AsignacionProgramacion.query.options(
             joinedload(AsignacionProgramacion.ficha).joinedload(Ficha.equipo),

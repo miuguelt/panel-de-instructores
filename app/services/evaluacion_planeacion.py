@@ -1,5 +1,6 @@
 """Seguimiento de juicios emitidos por aprendiz, RAP y tramo de planeación."""
 
+from app.helpers import fecha_hoy_colombia
 from datetime import date, datetime
 
 from app.services.emparejamiento_juicios import clave_resultado, texto_limpio
@@ -142,7 +143,7 @@ def extraer_fecha_evaluacion(competencia):
 
 def analizar_competencias_vencidas(linea, hoy=None):
     """Identifica qué competencias ya debieron evaluarse según su fecha planeada."""
-    hoy = hoy or date.today()
+    hoy = hoy or fecha_hoy_colombia()
     if not linea or not linea.get('competencias'):
         return {
             'competencias': [],

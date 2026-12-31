@@ -292,7 +292,9 @@ def test_rutas_avisan_errores_sin_romper(entorno):
         assert db.session.get(RemisionComite, rid).estado == 'borrador'
     assert client.post(f'{base}/evidencias', data={}).status_code == 302
     assert client.get(f'{base}/evidencias/99999').status_code == 404
-    assert client.post(f'{base}/citar', data={'fecha_citacion': '31-02-2026'}).status_code == 302
+    assert client.post(f'{base}/citar', data={'fecha_citacion': '31-02-2026'}).status_code == 403
+    coord = _login(app, entorno['coord'])
+    assert coord.post(f'{base}/citar', data={'fecha_citacion': '31-02-2026'}).status_code == 302
     assert client.get('/instructor/comite/remisiones/99999').status_code == 404
     assert client.get('/instructor/comite/lotes/99999').status_code == 404
 

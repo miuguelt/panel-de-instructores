@@ -6,10 +6,10 @@ la matriz de carga docente y el progreso por fases.
 """
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
 import math
 import unicodedata
-from datetime import date
 
 from app.services.planeacion import componente_instructor, normalizar_instructor
 
@@ -68,7 +68,7 @@ def construir_curva_svg(proyeccion, calendario, hoy=None):
     if not curva or not calendario or not calendario.get('configurado'):
         return None
 
-    hoy = hoy or date.today()
+    hoy = hoy or fecha_hoy_colombia()
     x_start = 65.0
     x_end = 760.0
     y_zero = 210.0

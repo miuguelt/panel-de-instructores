@@ -1,6 +1,7 @@
 """Ruta de asistencia delegada para el aprendiz administrador."""
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
 from datetime import date
 
@@ -10,7 +11,6 @@ from app import limiter
 from app.models.aprendiz import Aprendiz
 from app.models.asistencia import CAUSALES_JUSTIFICADAS, ESTADOS_ASISTENCIA, SesionAsistencia
 from app.models.ficha import Ficha
-from app.services.aseo import ajustar_turno_por_asistencia
 from app.services.asistencia import guardar_asistencia
 from app.services.cortes import corte_actual
 from app.services.permisos import aprendiz_de_sesion, puede_administrar_ficha_como_aprendiz
@@ -29,13 +29,15 @@ def registrar_ruta_asistencia_aprendiz(aprendiz_bp):
             flash('Esta herramienta solo está disponible para el aprendiz administrador.', 'error')
             return redirect(url_for('aprendiz.panel', ficha_id=ficha_id))
 
-        fecha_str = request.values.get('fecha', date.today().isoformat())
+        fecha_str = request.values.get('fecha', fecha_hoy_colombia().isoformat())
         try:
             fecha = date.fromisoformat(fecha_str)
         except (TypeError, ValueError):
             flash('La fecha de la sesión no tiene un formato válido.', 'error')
             return redirect(url_for('aprendiz.asistencia_admin', ficha_id=ficha_id))
 
+        corte = corte_actual(ficha_id)
+        corte_id = corte.id if corte else None
         aprendices = Aprendiz.query_llamado_lista(ficha_id).order_by(Aprendiz.apellidos, Aprendiz.nombre).all()
         if request.method == 'POST':
             estados_validos = {v for v, _ in ESTADOS_ASISTENCIA}
@@ -52,20 +54,25 @@ def registrar_ruta_asistencia_aprendiz(aprendiz_bp):
                     return redirect(url_for('aprendiz.asistencia_admin', ficha_id=ficha_id, fecha=fecha.isoformat()))
                 registros[ap.id] = (estado, causal if estado in ('FALTA_JUSTIFICADA', 'EXCUSA_MEDICA') else None)
 
-            corte = corte_actual(ficha_id)
+            from app.services.ambientes_horarios import ambiente_hoy_para_ficha, jornada_actual_colombia
+            amb_info = ambiente_hoy_para_ficha(ficha, fecha)
+            jornada = amb_info.get('jornada') or jornada_actual_colombia()
+            amb_id = amb_info.get('ambiente_id') or ficha.ambiente_id
+            metadatos = {
+                'jornada': jornada,
+                'ambiente_id': amb_id,
+                'ambiente_programado_id': amb_info.get('ambiente_id'),
+                'cambio_ambiente': False,
+            }
             try:
-                guardar_asistencia(ficha_id, fecha, registros, corte_id=corte.id if corte else None)
+                guardar_asistencia(
+                    ficha_id, fecha, registros, corte_id=corte_id, metadatos_sesion=metadatos,
+                )
             except Exception:
                 mod_aprendiz.db.session.rollback()
                 current_app.logger.exception('Error al guardar asistencia delegada para ficha %s', ficha_id)
                 flash('No fue posible guardar el llamado a lista. Inténtalo de nuevo.', 'error')
             else:
-                try:
-                    ajustar_turno_por_asistencia(ficha_id, fecha)
-                    mod_aprendiz.db.session.commit()
-                except Exception:
-                    mod_aprendiz.db.session.rollback()
-                    current_app.logger.exception('Falló el ajuste de aseo tras asistencia delegada para ficha %s', ficha_id)
                 if current_app.config.get('IMPORTACIONES_ASINCRONAS'):
                     try:
                         from app.services.importacion_jobs import encolar_indicadores_ficha
@@ -73,15 +80,23 @@ def registrar_ruta_asistencia_aprendiz(aprendiz_bp):
                     except Exception:
                         mod_aprendiz.db.session.rollback()
                 else:
-                    for fn in (mod_aprendiz.actualizar_alertas_ficha, actualizar_participacion_ficha):
+                    for fn, kw in (
+                        (mod_aprendiz.actualizar_alertas_ficha, {}),
+                        (actualizar_participacion_ficha, {'corte_id': corte_id}),
+                    ):
                         try:
-                            fn(ficha_id)
+                            fn(ficha_id, **kw)
                         except Exception:
                             mod_aprendiz.db.session.rollback()
                 flash('Llamado a lista guardado correctamente.', 'success')
             return redirect(url_for('aprendiz.asistencia_admin', ficha_id=ficha_id, fecha=fecha.isoformat()))
 
-        sesion = SesionAsistencia.query.filter_by(ficha_id=ficha_id, fecha=fecha, corte_id=None).first()
+        consulta_sesion = SesionAsistencia.query.filter_by(ficha_id=ficha_id, fecha=fecha)
+        if corte_id is None:
+            consulta_sesion = consulta_sesion.filter(SesionAsistencia.corte_id.is_(None))
+        else:
+            consulta_sesion = consulta_sesion.filter(SesionAsistencia.corte_id == corte_id)
+        sesion = consulta_sesion.order_by(SesionAsistencia.id.desc()).first()
         registros_map = {r.aprendiz_id: r for r in sesion.registros} if sesion else {}
         return render_template(
             'aprendiz/asistencia.html',

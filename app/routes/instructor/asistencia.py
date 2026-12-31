@@ -1,4 +1,5 @@
 """Llamado a lista y modal de asistencia por aprendiz."""
+from app.helpers import fecha_hoy_colombia
 from datetime import date
 
 from flask import abort, flash, redirect, render_template, request, url_for
@@ -58,11 +59,14 @@ def asistencia(ficha_id):
             return redirect(url_for('instructor.asistencia', ficha_id=ficha_id, **parametros_corte))
         return redirect(url_for('instructor.asistencia', ficha_id=ficha_id, fecha=fecha.isoformat(), **parametros_corte))
 
-    fecha_param = request.args.get('fecha', date.today().isoformat())
+    fecha_param = request.args.get('fecha', fecha_hoy_colombia().isoformat())
+    jornada_param = (request.args.get('jornada') or '').strip() or None
     consulta_sesion = SesionAsistencia.query.filter_by(ficha_id=ficha_id, fecha=fecha_param)
     if corte_id is not None:
         consulta_sesion = consulta_sesion.filter(SesionAsistencia.corte_id == corte_id)
-    sesion = consulta_sesion.first()
+    if jornada_param:
+        consulta_sesion = consulta_sesion.filter(SesionAsistencia.jornada == jornada_param)
+    sesion = consulta_sesion.order_by(SesionAsistencia.id.desc()).first()
 
     registros_map = {r.aprendiz_id: r for r in sesion.registros} if sesion else {}
 
@@ -83,7 +87,7 @@ def asistencia(ficha_id):
     try:
         fecha_obj = date.fromisoformat(fecha_param)
     except ValueError:
-        fecha_obj = date.today()
+        fecha_obj = fecha_hoy_colombia()
     justificaciones_sesion_map = {
         j.aprendiz_id: j
         for j in JustificacionInasistencia.query.filter_by(ficha_id=ficha_id, fecha_falta=fecha_obj).all()

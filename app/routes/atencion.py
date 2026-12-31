@@ -2,13 +2,11 @@ from flask import Blueprint, render_template, request, flash, redirect, url_for,
 from flask_login import current_user, login_required
 from app import db
 from app.models.ficha import Ficha
-from app.models.aprendiz import Aprendiz
 from app.models.atencion import TurnoAtencion
 from app.services.atencion_service import AtencionService
 from app.models.observador import NotaObservador, TIPO_POSITIVA
-from app.helpers import utc_now
+from app.helpers import utc_now, fecha_hoy_colombia
 from sqlalchemy.exc import SQLAlchemyError
-from datetime import date
 
 from app.services.permisos import puede_gestionar_ficha
 
@@ -60,7 +58,7 @@ def cambiar_estado(ficha_id, turno_id):
                 ficha_id=ficha.id, aprendiz_id=turno.aprendiz_id,
                 instructor_id=current_user.id, tipo=TIPO_POSITIVA,
                 categoria='compromiso', descripcion=descripcion,
-                fecha=date.today(), creada_en=utc_now(),
+                fecha=fecha_hoy_colombia(), creada_en=utc_now(),
             ))
         db.session.commit()
     except SQLAlchemyError:

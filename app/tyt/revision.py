@@ -14,6 +14,8 @@ def revisar_hitos():
     hoy = ahora.astimezone(timezone(timedelta(hours=-5))).date()
     fichas = Ficha.query.filter(Ficha.fecha_inicio <= hoy, Ficha.fecha_fin >= hoy).all()
     for ficha in fichas:
+        if not getattr(ficha, 'es_tecnologo', True):
+            continue
         ficha_id = ficha.id
         try:
             actualizar_avisos(ficha, ahora=ahora)

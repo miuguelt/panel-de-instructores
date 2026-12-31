@@ -1,6 +1,7 @@
 """Lectura y saneamiento de formularios del editor GFPI-F-134 Versión 05."""
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
 import json
 from datetime import date, datetime
@@ -18,7 +19,7 @@ def parsear_fecha_form(valor: str) -> date:
             return datetime.strptime(texto, fmt).date()
         except ValueError:
             continue
-    return date.today()
+    return fecha_hoy_colombia()
 
 
 def entero_seguro(valor, defecto: int = 0) -> int:

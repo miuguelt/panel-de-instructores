@@ -8,6 +8,7 @@ declara.
 """
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
 import re
 import unicodedata
@@ -256,7 +257,7 @@ def _proyeccion_resultados(resultados, calendario, hoy):
 
 def construir_seguimiento_fases(linea, calendario, hoy=None):
     """Calcula fase esperada, fase real, brecha de RAPs y cierre proyectado."""
-    hoy = hoy or date.today()
+    hoy = hoy or fecha_hoy_colombia()
     fases = _construir_fases(linea, hoy)
     resultados = (linea or {}).get('resultados') or []
     fase_esperada = _fase_esperada(fases, hoy)

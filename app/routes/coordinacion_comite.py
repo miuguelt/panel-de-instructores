@@ -1,5 +1,6 @@
 """Área de coordinación: remisiones a comité de todo el centro."""
 
+from app.helpers import fecha_hoy_colombia
 import io
 from datetime import date
 
@@ -43,7 +44,7 @@ def bandeja():
         'comite/coordinacion_bandeja.html', filas=filas, filtros=filtros,
         indicadores=coordinacion.indicadores(), instructores=instructores,
         causales={c: v['titulo'] for c, v in CATALOGO_CAUSALES.items()}, estados=ESTADOS_REMISION,
-        hay_por_citar=any(f['remision'].estado == 'radicada' for f in filas), hoy=date.today(),
+        hay_por_citar=any(f['remision'].estado == 'radicada' for f in filas), hoy=fecha_hoy_colombia(),
     )
 
 
@@ -54,7 +55,7 @@ def exportar():
     contenido = acciones.exportar_bandeja(coordinacion.bandeja(_filtros()))
     return send_file(io.BytesIO(contenido), as_attachment=True,
                      mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                     download_name=f'Remisiones_comite_{date.today():%Y%m%d}.xlsx')
+                     download_name=f'Remisiones_comite_{fecha_hoy_colombia():%Y%m%d}.xlsx')
 
 
 @coordinacion_comite_bp.route('/comite/citar', methods=['POST'])
@@ -91,5 +92,5 @@ def detalle(remision_id):
         plazos=plazos_comite(remision.fecha_informe) if remision.fecha_informe else None,
         semaforo=coordinacion.semaforo_plazo(remision), decisiones=DECISIONES_COMITE,
         tipos_cierre=TIPOS_CIERRE, tipos_falta=TIPOS_FALTA,
-        cierres_permitidos=servicio.cierres_permitidos(remision.decision), hoy=date.today(),
+        cierres_permitidos=servicio.cierres_permitidos(remision.decision), hoy=fecha_hoy_colombia(),
     )

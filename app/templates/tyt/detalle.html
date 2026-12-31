@@ -6,24 +6,24 @@
     <header class="tyt-page-heading"><div><span class="eyebrow">Ficha {{ ficha.codigo }}</span><h1>Pruebas Saber TyT</h1><p>{{ ficha.nombre_programa }}</p></div></header>
     {% set juicios_activa = 'tyt' %}
     {% include 'instructor/_juicios_pestanas.html' %}
-    <p class="tyt-intro">Compara el hito del 70% de la etapa lectiva con los resultados de cada aprendiz. Este seguimiento apoya la preparación de Saber TyT; confirma la inscripción con coordinación académica.</p>
+    <p class="tyt-intro">Requisito oficial para Tecnólogos: <strong>75 %</strong> de resultados aprobados (Decreto 1075/2015). El <strong>70 %</strong> se usa como alerta preventiva temprana; confirma la inscripción con coordinación académica.</p>
     {% include 'tyt/_tarjeta.html' %}
-    {% if tyt and not tyt.error %}
+    {% if tyt and not tyt.error and (tyt.aplica is not defined or tyt.aplica) %}
     <section class="card tyt-detail" aria-labelledby="tyt-detail-title">
         <h2 id="tyt-detail-title">Avance por aprendiz</h2>
-        {% if tyt.total_resultados %}<p>La meta de cada aprendiz es tener al menos {{ tyt.meta_resultados }} de {{ tyt.total_resultados }} resultados evaluados. Un promedio alto del grupo no reemplaza esta meta individual.</p>
+        {% if tyt.total_resultados %}<p>Meta individual: al menos <strong>{{ tyt.meta_resultados }}</strong> de {{ tyt.total_resultados }} resultados evaluados y aprobados (75 %){% if tyt.meta_preventiva_70 %}; alerta preventiva desde {{ tyt.meta_preventiva_70 }} (70 %){% endif %}.</p>
         {% else %}<p>Actualiza el reporte de juicios evaluativos para calcular la meta y los resultados pendientes de cada aprendiz.</p>{% endif %}
-        <div class="tyt-filters"><label>Buscar aprendiz<input id="tyt-search" type="search" placeholder="Nombre o apellido" autocomplete="off"></label><label>Mostrar<select id="tyt-filter" title="Filtrar por avance de evaluación"><option value="todos">Todos los aprendices</option><option value="pendiente">Pendientes del 70% evaluado</option><option value="listo">Con el 70% evaluado</option></select></label></div>
+        <div class="tyt-filters"><label>Buscar aprendiz<input id="tyt-search" type="search" placeholder="Nombre o apellido" autocomplete="off"></label><label>Mostrar<select id="tyt-filter" title="Filtrar por avance de evaluación"><option value="todos">Todos los aprendices</option><option value="pendiente">Pendientes del 75 % evaluado</option><option value="listo">Con el 75 % evaluado</option></select></label></div>
         <p id="tyt-results-count" role="status">{{ tyt.total_aprendices }} aprendices activos</p>
         <div class="tyt-table-wrap" tabindex="0" role="region" aria-label="Tabla de progreso por aprendiz">
-        <table class="tyt-table"><thead><tr><th scope="col">Aprendiz</th><th scope="col">Aprobados</th><th scope="col">Evaluados</th><th scope="col">Faltan por evaluar<br><small>para el 70%</small></th><th scope="col">Faltan por aprobar<br><small>para el 70%</small></th><th scope="col">Estado</th></tr></thead><tbody>
+        <table class="tyt-table"><thead><tr><th scope="col">Aprendiz</th><th scope="col">Aprobados</th><th scope="col">Evaluados</th><th scope="col">Faltan por evaluar<br><small>para el 75 %</small></th><th scope="col">Faltan por aprobar<br><small>para el 75 %</small></th><th scope="col">Estado</th></tr></thead><tbody>
         {% for fila in tyt.aprendices %}
         <tr data-tyt-row data-name="{{ fila.nombre }}" data-status="{{ 'listo' if fila.cumple_evaluacion else 'pendiente' }}">
             <th scope="row">{{ fila.nombre }}</th>
             <td>{% if fila.total %}{{ barra('Aprobación de ' ~ fila.nombre, fila.porcentaje_aprobados) }}<small>{{ fila.aprobados }} de {{ fila.total }}</small>{% else %}Sin datos{% endif %}</td>
             <td>{% if fila.total %}<strong>{{ ('%.1f'|format(fila.porcentaje_evaluados)).replace('.', ',') }}%</strong><br><small>{{ fila.evaluados }} de {{ fila.total }}</small>{% else %}Sin datos{% endif %}</td>
             <td class="tyt-deficit">{{ fila.faltan_evaluar if fila.total else '—' }}</td><td>{{ fila.faltan_aprobar if fila.total else '—' }}</td>
-            <td><span class="tyt-pill">{{ 'Meta evaluada' if fila.cumple_evaluacion else ('Pendiente' if fila.total else 'Sin reporte') }}</span>{% if fila.sin_registro %}<small>{{ fila.sin_registro }} sin registro</small>{% endif %}</td>
+            <td><span class="tyt-pill">{{ 'Meta 75 % evaluada' if fila.cumple_evaluacion else ('Preventiva 70 %' if fila.en_alerta_temprana_tyt else ('Pendiente' if fila.total else 'Sin reporte')) }}</span>{% if fila.sin_registro %}<small>{{ fila.sin_registro }} sin registro</small>{% endif %}</td>
         </tr>
         {% endfor %}
         </tbody></table></div>

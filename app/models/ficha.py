@@ -1,5 +1,59 @@
+import unicodedata
+
 from app import db
 from app.helpers import utc_now
+
+NIVELES_FORMACION = {
+    'tecnologo': 'Tecnólogo',
+    'tecnico': 'Técnico laboral',
+    'operario': 'Operario',
+    'auxiliar': 'Auxiliar',
+    'especializacion': 'Especialización tecnológica',
+    'profundizacion': 'Profundización técnica',
+    'complementaria': 'Formación complementaria',
+}
+
+MODALIDADES_FORMACION = {
+    'presencial': 'Presencial',
+    'virtual': 'Virtual',
+    'a_distancia': 'A distancia',
+}
+
+ESTRATEGIAS_FORMACION = {
+    'regular': 'Oferta regular',
+    'articulacion_media': 'Articulación con la Media',
+    'campesena': 'CampeSENA',
+    'full_popular': 'Full Popular',
+    'dual': 'Formación Dual',
+    'fic': 'FIC',
+    'aula_movil': 'Aula móvil',
+}
+
+REGIMENES_REGLAMENTO = {
+    'acuerdo_009_2024': 'Acuerdo 009 de 2024 (y 002/2026)',
+    'transicion_007_2012': 'Transición Acuerdo 007 de 2012',
+}
+
+
+def inferir_nivel_formacion(nombre_programa: str | None) -> str:
+    """Infiere el nivel SENA desde el nombre del programa; por defecto 'tecnologo'."""
+    texto = unicodedata.normalize('NFKD', str(nombre_programa or ''))
+    plano = ''.join(c for c in texto if not unicodedata.combining(c)).upper()
+    if 'ESPECIALIZAC' in plano:
+        return 'especializacion'
+    if 'PROFUNDIZAC' in plano:
+        return 'profundizacion'
+    if 'TECNOL' in plano or 'ADSO' in plano or 'ANALISIS Y DESARROLLO' in plano:
+        return 'tecnologo'
+    if 'TECNIC' in plano:
+        return 'tecnico'
+    if 'OPERAR' in plano:
+        return 'operario'
+    if 'AUXILIAR' in plano:
+        return 'auxiliar'
+    if 'COMPLEMENTAR' in plano or 'CURSO' in plano:
+        return 'complementaria'
+    return 'tecnologo'
 
 
 class Ficha(db.Model):
@@ -10,6 +64,16 @@ class Ficha(db.Model):
     codigo_ficha = db.Column(db.String(30), nullable=True, index=True)
     codigo_programa = db.Column(db.String(30), nullable=True, index=True)
     nombre_programa = db.Column(db.String(200), nullable=False)
+    nivel_formacion = db.Column(db.String(30), nullable=True, index=True)
+    modalidad = db.Column(
+        db.String(20), nullable=False, default='presencial', server_default='presencial', index=True,
+    )
+    estrategia = db.Column(
+        db.String(30), nullable=False, default='regular', server_default='regular', index=True,
+    )
+    regimen_reglamento = db.Column(
+        db.String(25), nullable=False, default='acuerdo_009_2024', server_default='acuerdo_009_2024',
+    )
     instructor_id = db.Column(db.Integer, db.ForeignKey('instructores.id'), nullable=False)
     # Equipo ejecutor que orienta la ficha; entre equipos solo se programan transversales.
     equipo_id = db.Column(db.Integer, db.ForeignKey('equipos_ejecutores.id', ondelete='SET NULL'),
@@ -76,6 +140,28 @@ class Ficha(db.Model):
         cascade='all, delete-orphan',
     )
 
+    @property
+    def nivel_efectivo(self) -> str:
+        return self.nivel_formacion or inferir_nivel_formacion(self.nombre_programa)
+
+    @property
+    def es_tecnologo(self) -> bool:
+        return self.nivel_efectivo == 'tecnologo'
+
+    @property
+    def etiqueta_nivel(self) -> str:
+        return NIVELES_FORMACION.get(self.nivel_efectivo, self.nivel_efectivo.title())
+
+    @property
+    def etiqueta_modalidad(self) -> str:
+        clave = self.modalidad or 'presencial'
+        return MODALIDADES_FORMACION.get(clave, clave.replace('_', ' ').title())
+
+    @property
+    def etiqueta_estrategia(self) -> str:
+        clave = self.estrategia or 'regular'
+        return ESTRATEGIAS_FORMACION.get(clave, clave.replace('_', ' ').title())
+
     def __repr__(self):
         return f'<Ficha {self.codigo} - {self.nombre_programa}>'
 
@@ -83,6 +169,8 @@ class Ficha(db.Model):
 @db.event.listens_for(Ficha, 'before_insert')
 def asignar_equipo_del_responsable(_mapper, connection, ficha):
     """Una ficha nueva toma el equipo del área de su programa o, si no, el de su responsable."""
+    if ficha.nivel_formacion is None and ficha.nombre_programa:
+        ficha.nivel_formacion = inferir_nivel_formacion(ficha.nombre_programa)
     if ficha.equipo_id is None and (ficha.codigo_programa or ficha.nombre_programa):
         from app.services.catalogo_formacion import equipo_para_programa
         ficha.equipo_id = equipo_para_programa(connection, ficha.codigo_programa, ficha.nombre_programa)

@@ -1,6 +1,7 @@
 """Persistencia, clonación y publicación de GFPI-F-134 V05 en la ficha."""
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
 import io
 import re
@@ -80,7 +81,7 @@ def _parsear_fecha(valor) -> date:
             return datetime.strptime(texto, fmt).date()
         except ValueError:
             continue
-    return date.today()
+    return fecha_hoy_colombia()
 
 
 def guardar_planeacion_ficha(
@@ -112,7 +113,7 @@ def guardar_planeacion_ficha(
             version=int(siguiente_ver),
             es_vigente=True,
             estado=ESTADO_PLANEACION_BORRADOR,
-            fecha_elaboracion=date.today(),
+            fecha_elaboracion=fecha_hoy_colombia(),
         )
         db.session.add(registro)
     else:

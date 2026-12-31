@@ -94,7 +94,10 @@ class SesionAsistencia(db.Model):
     actualizado_por = db.relationship('Instructor', foreign_keys=[actualizado_por_id])
 
     __table_args__ = (
-        db.UniqueConstraint('corte_id', 'fecha', name='uq_sesion_corte_fecha'),
+        db.UniqueConstraint(
+            'ficha_id', 'corte_id', 'fecha', 'jornada',
+            name='uq_sesion_ficha_corte_fecha_jornada',
+        ),
         db.Index('ix_sesiones_ficha_fecha', 'ficha_id', 'fecha'),
     )
 

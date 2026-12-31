@@ -22,7 +22,7 @@ class TestCargasAprendiz(unittest.TestCase):
         if registro.estado != 'FALTA':
             registro.estado = 'FALTA'
             db.session.commit()
-        self.cliente.post(f'/aprendiz/{self.ficha.id}', data={'documento': self.aprendiz.documento})
+        self.cliente.post(f'/aprendiz/{self.ficha.id}', data={'documento': self.aprendiz.documento, 'pin': '1234'})
         return self.cliente.post(f'/aprendiz/{self.ficha.id}/justificar/{registro.id}',
             data={'documento': self.aprendiz.documento, 'soporte': (BytesIO(b'%PDF-1.4\nsoporte\n%%EOF'), 'soporte.pdf')},
             headers={'X-Requested-With': 'XMLHttpRequest'}, content_type='multipart/form-data')
@@ -68,7 +68,7 @@ class TestCargasAprendiz(unittest.TestCase):
             creado_por=self.instructor.id, actividades='Adjuntar evidencia.')
         db.session.add(plan)
         db.session.commit()
-        self.cliente.post(f'/aprendiz/{self.ficha.id}', data={'documento': self.aprendiz.documento})
+        self.cliente.post(f'/aprendiz/{self.ficha.id}', data={'documento': self.aprendiz.documento, 'pin': '1234'})
         with patch('app.routes.aprendiz.registrar_notificacion', side_effect=RuntimeError('fallo controlado')):
             respuesta = self.cliente.post(f'/aprendiz/{self.ficha.id}/subir-evidencia-plan/{plan.id}',
                 data={'archivo_evidencia_plan': (BytesIO(b'%PDF-1.4\nevidencia\n%%EOF'), 'evidencia.pdf')},
@@ -81,7 +81,7 @@ class TestCargasAprendiz(unittest.TestCase):
 
     def test_evidencia_xhr_guarda_word_y_zip_y_conserva_anterior_ante_error(self):
         from tests.test_archivos import crear_zip
-        self.cliente.post(f'/aprendiz/{self.ficha.id}', data={'documento': self.aprendiz.documento})
+        self.cliente.post(f'/aprendiz/{self.ficha.id}', data={'documento': self.aprendiz.documento, 'pin': '1234'})
         url = f'/aprendiz/{self.ficha.id}/subir-evidencia/{self.tarea.id}'
         cliente = self.cliente
         for nombre, contenido in [('informe.docx', b'PK\x03\x04documento'), ('proyecto.zip', crear_zip())]:

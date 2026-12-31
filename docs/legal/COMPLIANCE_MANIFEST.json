@@ -2,20 +2,23 @@
   "schema_version": "1.0",
   "project": "panel de instructores",
   "jurisdiction": "CO",
-  "profile": "panel educativo con foto opcional y avisos voluntarios de evaluación",
+  "profile": "panel educativo con foto opcional, PIN del aprendiz, consentimiento Ley 1581 y avisos voluntarios sanitizados",
   "status": "review_required",
   "controller": { "status": "pendiente de confirmación institucional", "name": null },
-  "last_reviewed": "2026-10-23",
-  "scope": "Preferencias visuales, foto opcional y avisos de evaluación del aprendiz. La clasificación técnica no acredita controles de toda la aplicación heredada ni constituye aprobación institucional.",
+  "last_reviewed": "2026-12-31",
+  "scope": "Preferencias visuales, foto opcional, acceso del aprendiz con PIN y consentimiento Ley 1581/menores (TI), y avisos Web Push sanitizados sin datos personales. La implementación técnica no constituye aprobación institucional.",
   "required_profiles": ["personal_data", "education", "public_entity", "file_uploads"],
-  "population": { "minors": "por confirmar", "evidence": null },
+  "population": { "minors": "por confirmar (registro de acudiente implementado para TI)", "evidence": null },
   "controls": [
     { "id": "aislamiento", "status": "implemented", "evidence": "app/features/personalizacion_aprendiz/routes.py", "verification": "tests/test_personalizacion_aprendiz.py" },
     { "id": "imagen-y-metadatos", "status": "implemented", "evidence": "app/features/personalizacion_aprendiz/service.py", "verification": "tests/test_personalizacion_aprendiz.py" },
     { "id": "borrado-opcional", "status": "implemented", "evidence": "app/features/personalizacion_aprendiz/service.py", "verification": "tests_browser/aprendiz_personalizacion.test.cjs" },
+    { "id": "pin-aprendiz", "status": "implemented", "evidence": "app/services/aprendiz_auth.py; app/routes/aprendiz.py", "verification": "tests/test_fase0_estabilizacion.py; tests/test_acceso_aprendiz_seguro.py" },
+    { "id": "sanitizacion-push-panel", "status": "implemented", "evidence": "app/services/notificaciones_panel_push.py", "verification": "tests/test_fase0_estabilizacion.py; tests/test_notificaciones_panel_vivo.py" },
+    { "id": "consentimiento-ley-1581-menores", "status": "implemented_review_required", "evidence": "app/services/aprendiz_auth.py; app/templates/aprendiz/activar.html", "verification": "tests/test_fase0_estabilizacion.py", "conditions": ["requiere validación jurídica institucional del texto del aviso de privacidad y política de retención"] },
     { "id": "autorización-y-retención", "status": "pending", "owner": "responsable institucional por confirmar", "evidence": null },
-    { "id": "avisos-educativos-web-push", "status": "implemented_review_required", "evidence": "docs/architecture/avisos-calificacion-aprendiz.md", "verification": "tests/test_notificaciones_calificacion.py; tests_browser/notificaciones_aprendiz.test.cjs", "conditions": ["WEB_PUSH_ENABLED permanece false hasta la revisión institucional", "el proveedor depende del navegador y puede tratar el endpoint y la entrega fuera del panel", "el texto del sistema no contiene la calificación ni el documento", "confirmar población menor de edad, responsable, base aplicable, información al aprendiz, transferencia y retención"] }
+    { "id": "avisos-educativos-web-push", "status": "implemented_review_required", "evidence": "docs/architecture/avisos-calificacion-aprendiz.md", "verification": "tests/test_notificaciones_calificacion.py; tests_browser/notificaciones_aprendiz.test.cjs", "conditions": ["WEB_PUSH_ENABLED permanece false hasta la revisión institucional", "el proveedor depende del navegador y puede tratar el endpoint y la entrega fuera del panel", "ni el push del aprendiz ni el push del panel contienen nombres, documentos, calificaciones ni causales disciplinarias", "confirmar población menor de edad, responsable, base aplicable, información al aprendiz, transferencia y retención"] }
   ],
-  "release_rule": "La incorporación de fotos reales requiere confirmar la autorización vigente, la población, la retención y el responsable institucional. Web Push para aprendices reales permanece apagado hasta revisar el tratamiento de datos educativos, la información al aprendiz, los proveedores de navegador y las transferencias aplicables. La implementación técnica no constituye una aprobación.",
+  "release_rule": "La operación con datos reales requiere confirmar el responsable institucional, la autorización vigente, la política de retención y el texto jurídico definitivo del aviso de privacidad. Web Push permanece apagado por defecto hasta la revisión institucional.",
   "evidence_directory": "test-results"
 }

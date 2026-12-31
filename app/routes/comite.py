@@ -1,5 +1,6 @@
 """Normativa descargable y remisiones a comité de fichas terminadas por fecha."""
 
+from app.helpers import fecha_hoy_colombia
 import csv
 import io
 from datetime import date
@@ -197,7 +198,7 @@ def novedades_productiva(ficha_id):
     from app.services.novedades import cargar_datos_ficha, resumen_aprendiz
 
     ficha = _ficha_gestionable(ficha_id)
-    hoy = date.today()
+    hoy = fecha_hoy_colombia()
     etapas, novedades = cargar_datos_ficha(ficha.id)
     aprendices = Aprendiz.query.filter_by(ficha_id=ficha.id).order_by(
         Aprendiz.apellidos, Aprendiz.nombre).all()
@@ -233,10 +234,14 @@ def registrar_novedad_aprendiz(ficha_id, aprendiz_id):
 
     ficha = _ficha_gestionable(ficha_id)
     aprendiz = _aprendiz_de(ficha, aprendiz_id)
+    estado_req = (request.form.get('estado', 'solicitada') or 'solicitada').strip()
+    if estado_req != 'solicitada' and not current_user.es_coordinacion:
+        flash('Solo Coordinación Académica puede autorizar o negar novedades del aprendiz.', 'error')
+        return _volver_novedades(ficha.id, aprendiz.id)
     try:
         registrar_novedad(
             aprendiz, ficha, request.form.get('tipo', ''), _fecha('fecha_solicitud'),
-            estado=request.form.get('estado', 'solicitada'),
+            estado=estado_req,
             fecha_inicio=_fecha('fecha_inicio'), fecha_fin=_fecha('fecha_fin'),
             causa=request.form.get('causa') or None,
             ampliacion=request.form.get('ampliacion') == '1',
@@ -258,6 +263,9 @@ def cambiar_estado_novedad_aprendiz(ficha_id, novedad_id):
     from app.services.novedades import ErrorNovedad, cambiar_estado_novedad
 
     ficha = _ficha_gestionable(ficha_id)
+    if not current_user.es_coordinacion:
+        flash('Solo Coordinación Académica puede autorizar o negar novedades del aprendiz.', 'error')
+        return _volver_novedades(ficha.id)
     novedad = db.session.get(NovedadAprendiz, novedad_id)
     if not novedad or novedad.ficha_id != ficha.id:
         abort(404)
@@ -327,7 +335,7 @@ def registrar_seguimiento_productiva(ficha_id, aprendiz_id):
 def reporte_coordinacion():
     from app.services.reporte_coordinacion import construir_reporte
 
-    hoy = date.today()
+    hoy = fecha_hoy_colombia()
     contenido = construir_reporte(_fichas_del_usuario(), hoy)
     return send_file(
         io.BytesIO(contenido), as_attachment=True,

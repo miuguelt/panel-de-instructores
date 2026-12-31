@@ -61,7 +61,7 @@
             <span class="tools-summary-icon" aria-hidden="true"><i data-lucide="qr-code" class="icon-md"></i></span>
             <div>
                 <strong class="tools-summary-title">Compartir acceso con aprendices (QR y enlace)</strong>
-                <p class="tools-summary-desc text-muted">Proyecta el código QR en el ambiente o copia el enlace directo para que ingresen con su documento.</p>
+                <p class="tools-summary-desc text-muted">Proyecta el código QR en el ambiente o copia el enlace directo para que ingresen con su documento y PIN personal.</p>
             </div>
         </div>
         <span class="tools-summary-action">
@@ -74,8 +74,8 @@
             <div class="tools-subcard-heading">
                 <span class="tools-step-badge" aria-hidden="true"><i data-lucide="qr-code" class="icon-sm"></i></span>
                 <div>
-                    <h3 id="tools-share-title">Ingreso directo de los aprendices</h3>
-                    <p class="text-muted">El grupo ingresa con su número de documento. No necesita usuario ni contraseña.</p>
+                    <h3 id="tools-share-title">Ingreso seguro de los aprendices</h3>
+                    <p class="text-muted">Cada aprendiz ingresa con su documento y PIN personal. Si es su primera vez, lo crea al entrar.</p>
                 </div>
             </div>
 
@@ -253,6 +253,17 @@
                 </button>
                 {% endif %}
             </form>
+            {% if ap.tiene_pin %}
+            <form method="POST" action="{{ url_for('instructor.restablecer_pin', ficha_id=ficha.id, aprendiz_id=ap.id) }}" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline btn-action-mobile"
+                    data-confirm="¿Restablecer el PIN de {{ ap.nombre_completo }}? Podrá crear uno nuevo al entrar."
+                    data-confirm-title="Restablecer PIN"
+                    data-confirm-label="Restablecer">
+                    Restablecer PIN
+                </button>
+            </form>
+            {% endif %}
         </div>
     </article>
     {% endfor %}
@@ -356,6 +367,15 @@
                                     <button type="submit" class="btn btn-sm btn-outline" style="color: var(--success);" title="Habilitar en ranking y turnos de aseo">Habilitar</button>
                                     {% endif %}
                                 </form>
+                                {% if ap.tiene_pin %}
+                                <form method="POST" action="{{ url_for('instructor.restablecer_pin', ficha_id=ficha.id, aprendiz_id=ap.id) }}" class="inline-form">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-outline" title="Permitir que el aprendiz cree un nuevo PIN"
+                                        data-confirm="¿Restablecer el PIN de {{ ap.nombre_completo }}? Podrá crear uno nuevo al entrar."
+                                        data-confirm-title="Restablecer PIN"
+                                        data-confirm-label="Restablecer">Restablecer PIN</button>
+                                </form>
+                                {% endif %}
                             </div>
                         </td>
                     </tr>

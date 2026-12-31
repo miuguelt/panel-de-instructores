@@ -11,6 +11,7 @@
         {% if remision.tipo_cierre %}<div><dt>Salida</dt><dd>{{ tipos_cierre.get(remision.tipo_cierre) }}. {{ remision.motivo_cierre }}</dd></div>{% endif %}
     </dl>
 
+    {% if current_user.es_coordinacion %}
     {% if remision.estado in ('radicada', 'citada') %}
     <details class="comite-accion"{% if remision.estado == 'radicada' %} open{% endif %}>
         <summary>{{ 'Registrar citación al comité' if remision.estado == 'radicada' else 'Reprogramar la sesión' }}</summary>
@@ -100,6 +101,19 @@
             <button type="submit" class="btn btn-primary btn-sm">Sacar del comité</button>
         </form>
     </details>
+    {% endif %}
+    {% else %}
+    <div class="alert-banner alert-info" role="status">
+        {% if remision.estado == 'radicada' %}
+        <strong>Radicado ante Coordinación Académica.</strong> En espera de citación al comité.
+        {% elif remision.estado == 'citada' %}
+        <strong>Citación registrada.</strong> Solo Coordinación Académica o Subdirección registran la decisión del comité.
+        {% elif remision.estado in ('decidida', 'en_cumplimiento') %}
+        <strong>Seguimiento en curso.</strong> Coordinación Académica gestionará el cierre formal del caso.
+        {% else %}
+        <strong>Expediente cerrado.</strong> Disponible únicamente para consulta.
+        {% endif %}
+    </div>
     {% endif %}
 
     {% if remision.estado == 'radicada' %}

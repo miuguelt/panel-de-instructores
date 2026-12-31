@@ -86,6 +86,7 @@ class BaseRendimiento(unittest.TestCase):
                 estado='EN_FORMACION',
                 ficha_id=self.ficha.id,
             )
+            aprendiz.set_pin('1234')
             db.session.add(aprendiz)
             aprendices.append(aprendiz)
         db.session.flush()
@@ -280,7 +281,7 @@ class SinConsultasNMasUnoTestCase(BaseRendimiento):
     def test_el_panel_del_aprendiz_no_escala_con_la_ficha(self):
         url = f'/aprendiz/{self.ficha.id}/panel'
         self.cliente.post(f'/aprendiz/{self.ficha.id}',
-                          data={'documento': self.documento_aprendiz})
+                          data={'documento': self.documento_aprendiz, 'pin': '1234'})
         _respuesta, consultas = self.contar_consultas(url)
         pequena = len(consultas)
 
@@ -292,7 +293,7 @@ class SinConsultasNMasUnoTestCase(BaseRendimiento):
             self.setUp()
             url = f'/aprendiz/{self.ficha.id}/panel'
             self.cliente.post(f'/aprendiz/{self.ficha.id}',
-                              data={'documento': self.documento_aprendiz})
+                              data={'documento': self.documento_aprendiz, 'pin': '1234'})
             respuesta, consultas = self.contar_consultas(url)
             self.assertEqual(respuesta.status_code, 200)
             self.assertLessEqual(

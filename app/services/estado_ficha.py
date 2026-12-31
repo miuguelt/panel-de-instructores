@@ -9,9 +9,9 @@ para que la plantilla lo declare, nunca un valor por defecto.
 
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
+from app.helpers import fecha_hoy_colombia
 from app.services.seguimiento_fases import DIAS_POR_MES
 
 
@@ -37,11 +37,8 @@ def fecha_local(momento):
     """Día en Colombia de un instante guardado en UTC (las columnas sin zona son UTC)."""
     if momento is None:
         return None
-    if not isinstance(momento, datetime):
-        return momento
-    if momento.tzinfo is None:
-        momento = momento.replace(tzinfo=timezone.utc)
-    return momento.astimezone(ZONA_BOGOTA).date()
+    from app.helpers import fecha_hoy_colombia
+    return fecha_hoy_colombia(momento)
 
 
 def _dias(fecha, hoy):
@@ -162,7 +159,7 @@ def _proximo_hito(calendario, fase_esperada, hoy):
 
 def construir_estado_ficha(calendario, seguimiento_fases, hoy=None):
     """Devuelve fechas, fase, avance y próximo hito de la ficha."""
-    hoy = hoy or date.today()
+    hoy = hoy or fecha_hoy_colombia()
     calendario = calendario or {}
     seguimiento = seguimiento_fases or {}
     fase_esperada = _fase(seguimiento.get('fase_esperada'), hoy)

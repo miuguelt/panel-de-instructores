@@ -62,29 +62,35 @@ class SeguimientoTyTTest(unittest.TestCase):
     def test_avisos_para_vinculados_y_activos_sin_duplicados(self):
         from app.tyt.avisos import actualizar_avisos
         for _ in range(2):
-            actualizar_avisos(self.ficha, ahora=datetime(2026, 3, 11, 12))
+            actualizar_avisos(self.ficha, ahora=datetime(2026, 3, 16, 12))
             db.session.commit()
         mensajes = Notificacion.query.filter_by(tipo='tyt').all()
         assert len(mensajes) == 4
         ana = next(n for n in mensajes if n.destinatario_tipo == 'aprendiz'
                    and n.destinatario_id == self.aprendices[0].id)
-        assert '1 resultado' in ana.mensaje
+        assert '2 resultado(s)' in ana.mensaje
+        assert '75 %' in ana.mensaje
         assert 'Luis' not in ana.mensaje
         assert 'documento=' not in ana.url
 
     def test_no_notifica_antes_del_hito(self):
         from app.tyt.avisos import actualizar_avisos
-        actualizar_avisos(self.ficha, ahora=datetime(2026, 3, 10, 12))
+        actualizar_avisos(self.ficha, ahora=datetime(2026, 3, 11, 12))
         db.session.commit()
         assert Notificacion.query.count() == 0
 
-    def test_hito_lectivo_no_espera_el_setenta_del_total(self):
+    def test_hito_lectivo_no_espera_el_setenta_y_cinco_del_total(self):
         from app.tyt.consulta import obtener_seguimiento
-        r = obtener_seguimiento(self.ficha, date(2026, 3, 11))
-        assert r['tiempo']['fecha_hito'] == date(2026, 3, 11)
-        assert r['tiempo']['porcentaje'] == 70
-        assert r['tiempo']['alcanzado']
-        assert r['calendario']['fin_lectiva'] == date(2026, 4, 10)
+        r70 = obtener_seguimiento(self.ficha, date(2026, 3, 11))
+        assert r70['tiempo']['fecha_hito_70'] == date(2026, 3, 11)
+        assert r70['tiempo']['porcentaje'] == 70
+        assert r70['tiempo']['alcanzado_70']
+        assert not r70['tiempo']['alcanzado']
+        r75 = obtener_seguimiento(self.ficha, date(2026, 3, 16))
+        assert r75['tiempo']['fecha_hito'] == date(2026, 3, 16)
+        assert r75['tiempo']['porcentaje'] == 75
+        assert r75['tiempo']['alcanzado']
+        assert r75['calendario']['fin_lectiva'] == date(2026, 4, 10)
 
     def test_productiva_se_muestra_aparte_y_sin_porcentaje(self):
         from flask import render_template_string
@@ -95,8 +101,9 @@ class SeguimientoTyTTest(unittest.TestCase):
             html = render_template_string("{% include '_cronograma.html' %}", ficha=self.ficha,
                                           cronograma=obtener_cronograma(self.ficha))
         assert 'Tiempo transcurrido de la etapa lectiva' in html
-        assert 'Desde la inducción hasta el final de la etapa lectiva' in html
-        assert 'Inicio etapa lectiva' in html
+        assert '75 %' in html
+        assert 'Decreto 1075/2015' in html
+        assert 'Etapa lectiva:' in html
         assert 'Inicio etapa productiva' in html
         assert 'Fin de la ficha' in html
         assert 'data-etapa="productiva"' in html
@@ -119,7 +126,7 @@ class SeguimientoTyTTest(unittest.TestCase):
         from unittest.mock import patch
         from app.tyt.revision import revisar_hitos
         with patch('app.tyt.revision.datetime') as reloj:
-            reloj.now.return_value = datetime(2026, 3, 11, 12, tzinfo=timezone.utc)
+            reloj.now.return_value = datetime(2026, 3, 16, 12, tzinfo=timezone.utc)
             revisar_hitos()
             revisar_hitos()
         assert Notificacion.query.filter_by(tipo='tyt').count() == 4
@@ -130,7 +137,7 @@ class SeguimientoTyTTest(unittest.TestCase):
         real = obtener_seguimiento
         self.login(0)
         with patch('app.tyt.avisos.obtener_seguimiento',
-                   side_effect=lambda ficha, hoy: real(ficha, date(2026, 3, 11))):
+                   side_effect=lambda ficha, hoy: real(ficha, date(2026, 3, 16))):
             respuesta = self.client.get('/instructor/')
         assert respuesta.status_code == 200
         assert 'Notificaciones: 1 sin leer' in respuesta.get_data(as_text=True)

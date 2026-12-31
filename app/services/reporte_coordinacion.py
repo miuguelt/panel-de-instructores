@@ -5,14 +5,15 @@ aplazamientos con fecha límite de reintegro. Usa los mismos servicios que las v
 para que el reporte nunca contradiga lo que el instructor ve en pantalla.
 """
 
+from app.helpers import fecha_hoy_colombia
 import io
 from collections import Counter
-from datetime import date
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from app import db
 from app.models.alertas import Alerta, LlamadoAtencion, PlanMejoramiento
 from app.models.aprendiz import Aprendiz, etiqueta_estado
 from app.services.comite_productiva import ACCION_COMITE, analizar_ficha
@@ -60,7 +61,14 @@ def _datos_ficha(ficha, hoy):
         # Los llamados anulados se conservan en el expediente, pero no cuentan.
         'llamados': LlamadoAtencion.query.filter_by(ficha_id=ficha.id).filter(
             LlamadoAtencion.anulado_en.is_(None)).count(),
-        'planes': PlanMejoramiento.query.filter_by(ficha_id=ficha.id, estado='pendiente').count(),
+        'planes': PlanMejoramiento.query.filter(
+            PlanMejoramiento.ficha_id == ficha.id,
+            PlanMejoramiento.anulado_en.is_(None),
+            db.or_(
+                PlanMejoramiento.estado.in_(('pendiente', 'requiere_ajustes')),
+                db.and_(PlanMejoramiento.estado == 'vencido', PlanMejoramiento.remision_id.is_(None)),
+            ),
+        ).count(),
     }
 
 
@@ -139,7 +147,7 @@ def _hoja(libro, titulo, columnas, filas, primera=False):
 
 def construir_reporte(fichas, hoy=None):
     """Bytes de un libro .xlsx con el estado de las fichas indicadas."""
-    hoy = hoy or date.today()
+    hoy = hoy or fecha_hoy_colombia()
     resumen, remisiones, novedades = [], [], []
     for ficha in sorted(fichas, key=lambda f: f.codigo):
         datos = _datos_ficha(ficha, hoy)

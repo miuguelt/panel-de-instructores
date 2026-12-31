@@ -46,15 +46,15 @@ ESTADO_EVIDENCIA_PDF = {
 
 
 def verificar_acceso(ficha_id):
+    from app.services.aprendiz_auth import verificar_credenciales_aprendiz
+
     documento = request.form.get('documento') or ''
-    ficha = db.session.get(Ficha, ficha_id)
-    if not ficha:
-        return None, None, 'Ficha no encontrada.'
-
-    aprendiz = Aprendiz.query.filter_by(documento=documento.strip(), ficha_id=ficha_id).first()
-    if not aprendiz:
-        return ficha, None, 'No te encontramos en esta ficha. Verifica tu número de documento.'
-
+    pin = request.form.get('pin') or ''
+    ficha, aprendiz, error, requiere_activacion = verificar_credenciales_aprendiz(
+        ficha_id, documento, pin,
+    )
+    if error or requiere_activacion:
+        return ficha, aprendiz if requiere_activacion else None, error
     session['aprendiz_documento'] = aprendiz.documento
     session['aprendiz_ficha_id'] = ficha_id
     return ficha, aprendiz, None
@@ -75,16 +75,65 @@ def _documento_aprendiz_para_ficha(ficha_id):
 @limiter.limit('30 per minute')
 def vista_aprendiz(ficha_id):
     if request.method == 'POST':
-        ficha, _aprendiz, error = verificar_acceso(ficha_id)
+        ficha, aprendiz, error = verificar_acceso(ficha_id)
         if error:
             flash(error, 'error')
             return render_template('acceso.html', ficha=ficha, ficha_id=ficha_id)
+        if aprendiz and not aprendiz.tiene_pin:
+            session.pop('aprendiz_documento', None)
+            session.pop('aprendiz_ficha_id', None)
+            session['aprendiz_activacion_id'] = aprendiz.id
+            session['aprendiz_activacion_ficha_id'] = ficha_id
+            return redirect(url_for('aprendiz.activar_acceso', ficha_id=ficha_id))
         return redirect(url_for('aprendiz.panel', ficha_id=ficha_id))
 
     session.pop('aprendiz_documento', None)
     session.pop('aprendiz_ficha_id', None)
+    session.pop('aprendiz_activacion_id', None)
+    session.pop('aprendiz_activacion_ficha_id', None)
     ficha = db.session.get(Ficha, ficha_id)
     return render_template('acceso.html', ficha=ficha, ficha_id=ficha_id)
+
+
+@aprendiz_bp.route('/<int:ficha_id>/activar', methods=['GET', 'POST'])
+@limiter.limit('20 per minute')
+def activar_acceso(ficha_id):
+    from app.services.aprendiz_auth import activar_acceso_aprendiz
+
+    aprendiz_id = session.get('aprendiz_activacion_id')
+    if not aprendiz_id or session.get('aprendiz_activacion_ficha_id') != ficha_id:
+        flash('Ingresa tu documento para iniciar la activación de tu acceso.', 'info')
+        return redirect(url_for('aprendiz.vista_aprendiz', ficha_id=ficha_id))
+
+    ficha = db.session.get(Ficha, ficha_id)
+    aprendiz = db.session.get(Aprendiz, aprendiz_id)
+    if not ficha or not aprendiz or aprendiz.ficha_id != ficha_id or aprendiz.tiene_pin:
+        session.pop('aprendiz_activacion_id', None)
+        session.pop('aprendiz_activacion_ficha_id', None)
+        return redirect(url_for('aprendiz.vista_aprendiz', ficha_id=ficha_id))
+
+    if request.method == 'POST':
+        errores = activar_acceso_aprendiz(
+            aprendiz,
+            request.form.get('pin'),
+            request.form.get('pin_confirmacion'),
+            request.form.get('acepto_habeas_data') == '1',
+            request.form.get('acudiente_nombre'),
+            request.form.get('acudiente_documento'),
+        )
+        if errores:
+            for err in errores:
+                flash(err, 'error')
+            return render_template('activar.html', ficha=ficha, aprendiz=aprendiz)
+        db.session.commit()
+        session.pop('aprendiz_activacion_id', None)
+        session.pop('aprendiz_activacion_ficha_id', None)
+        session['aprendiz_documento'] = aprendiz.documento
+        session['aprendiz_ficha_id'] = ficha_id
+        flash('Tu PIN personal quedó activo.', 'success')
+        return redirect(url_for('aprendiz.panel', ficha_id=ficha_id))
+
+    return render_template('activar.html', ficha=ficha, aprendiz=aprendiz)
 
 
 @aprendiz_bp.route('/<int:ficha_id>/panel')

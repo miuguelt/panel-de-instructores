@@ -9,8 +9,9 @@ El panel avisa al entrar en la ventana de 5 días y recomienda comité al pasar 
 de 3 días, citando ambas normas.
 """
 
+from app.helpers import fecha_hoy_colombia
 from collections import defaultdict
-from datetime import date, datetime
+from datetime import datetime
 
 from sqlalchemy.orm import noload
 
@@ -352,7 +353,7 @@ def actualizar_alertas_reintegro(ficha, ahora, aprendices, novedades, contexto=N
 
 def resumen_aprendiz(aprendiz, etapa, novedades, hoy=None):
     """Datos listos para la vista de novedades y etapa productiva."""
-    hoy = _a_fecha(hoy) or date.today()
+    hoy = _a_fecha(hoy) or fecha_hoy_colombia()
     aplazamiento = ultimo_aplazamiento(novedades)
     from app.models.aprendiz import etiqueta_estado
 

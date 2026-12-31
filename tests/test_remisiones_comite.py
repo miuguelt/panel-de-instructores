@@ -170,7 +170,7 @@ def test_flujo_individual_completo(entorno):
         alerta = Alerta.query.filter_by(aprendiz_id=laura, titulo='Tres fallas').one()
         assert alerta.remision_id == rid and alerta.estado == 'escalada_comite'
     expediente = client.get(f'/instructor/comite/remisiones/{rid}')
-    assert expediente.status_code == 200 and 'Registrar citación' in expediente.get_data(as_text=True)
+    assert expediente.status_code == 200 and 'Registrar citación' not in expediente.get_data(as_text=True)
     radicado = client.get(f'/instructor/comite/remisiones/{rid}/formato.docx')
     assert radicado.status_code == 200 and 'BORRADOR_' not in radicado.headers['Content-Disposition']
 
@@ -198,6 +198,8 @@ def test_flujo_individual_completo(entorno):
         assert db.session.get(RemisionComite, rid).estado == 'en_cumplimiento'
 
     assert client.post(f'/instructor/comite/remisiones/{rid}/cerrar', data={
+        'tipo_cierre': 'cumplio', 'motivo': 'Intento sin competencia.'}).status_code == 403
+    assert coord.post(f'/instructor/comite/remisiones/{rid}/cerrar', data={
         'tipo_cierre': 'cumplio', 'motivo': 'Cumplió el plan concertado en su totalidad.'}).status_code == 302
     with app.app_context():
         remision = db.session.get(RemisionComite, rid)

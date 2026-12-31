@@ -84,12 +84,14 @@ class FlujosWebBase(unittest.TestCase):
             apellidos='Prueba',
             ficha_id=self.ficha.id,
         )
+        self.aprendiz.set_pin('1234')
         self.otro_aprendiz = Aprendiz(
             documento='1000002',
             nombre='Bruno',
             apellidos='Prueba',
             ficha_id=self.ficha.id,
         )
+        self.otro_aprendiz.set_pin('1234')
         db.session.add_all([self.aprendiz, self.otro_aprendiz])
         db.session.flush()
 
@@ -452,7 +454,7 @@ class FlujosWebTestCase(FlujosWebBase):
         tarea = Tarea.query.filter_by(titulo='Tarea desechable').one()
 
         cliente_publico = self.app.test_client()
-        cliente_publico.post(f'/aprendiz/{self.ficha.id}', data={'documento': self.aprendiz.documento})
+        cliente_publico.post(f'/aprendiz/{self.ficha.id}', data={'documento': self.aprendiz.documento, 'pin': '1234'})
         cliente_publico.post(
             f'/aprendiz/{self.ficha.id}/subir-evidencia/{tarea.id}',
             data={
@@ -526,7 +528,7 @@ class FlujosWebTestCase(FlujosWebBase):
         self.assertIn('Guardar cumplimiento'.encode(), pantalla.data)
 
         cliente_publico = self.app.test_client()
-        cliente_publico.post(f'/aprendiz/{self.ficha.id}', data={'documento': self.aprendiz.documento})
+        cliente_publico.post(f'/aprendiz/{self.ficha.id}', data={'documento': self.aprendiz.documento, 'pin': '1234'})
         intento = cliente_publico.post(
             f'/aprendiz/{self.ficha.id}/subir-evidencia/{actividad.id}',
             data={
@@ -923,7 +925,7 @@ class FlujosWebTestCase(FlujosWebBase):
 
         g.pop('_login_user', None)
         cliente_publico = self.app.test_client()
-        cliente_publico.post(f'/aprendiz/{self.ficha.id}', data={'documento': self.aprendiz.documento})
+        cliente_publico.post(f'/aprendiz/{self.ficha.id}', data={'documento': self.aprendiz.documento, 'pin': '1234'})
         descarga = cliente_publico.get(
             f'/aprendiz/descargar/{tarea.material_apoyo_url}'
             f'?ficha_id={self.ficha.id}'
@@ -965,7 +967,7 @@ class FlujosWebTestCase(FlujosWebBase):
         cliente_ana = self.app.test_client()
         cliente_ana.post(
             f'/aprendiz/{self.ficha.id}',
-            data={'documento': self.aprendiz.documento},
+            data={'documento': self.aprendiz.documento, 'pin': '1234'},
         )
         respuesta_ana = cliente_ana.post(
             f'/aprendiz/{self.ficha.id}/subir-evidencia/{self.tarea.id}',
@@ -979,7 +981,7 @@ class FlujosWebTestCase(FlujosWebBase):
         cliente_bruno = self.app.test_client()
         cliente_bruno.post(
             f'/aprendiz/{self.ficha.id}',
-            data={'documento': self.otro_aprendiz.documento},
+            data={'documento': self.otro_aprendiz.documento, 'pin': '1234'},
         )
         respuesta_bruno = cliente_bruno.post(
             f'/aprendiz/{self.ficha.id}/subir-evidencia/{self.tarea.id}',
@@ -1060,7 +1062,7 @@ class FlujosWebTestCase(FlujosWebBase):
 
     def test_entrega_se_conserva_si_falla_un_servicio_secundario(self):
         cliente_publico = self.app.test_client()
-        cliente_publico.post(f'/aprendiz/{self.ficha.id}', data={'documento': self.aprendiz.documento})
+        cliente_publico.post(f'/aprendiz/{self.ficha.id}', data={'documento': self.aprendiz.documento, 'pin': '1234'})
         with patch(
             'app.routes.aprendiz.actualizar_alertas_ficha',
             side_effect=RuntimeError('alerts unavailable'),
@@ -1096,7 +1098,7 @@ class FlujosWebTestCase(FlujosWebBase):
         cliente_aprendiz = self.app.test_client()
         cliente_aprendiz.post(
             f'/aprendiz/{self.ficha.id}',
-            data={'documento': self.aprendiz.documento},
+            data={'documento': self.aprendiz.documento, 'pin': '1234'},
         )
         contenido = BytesIO()
         with zipfile.ZipFile(contenido, 'w', zipfile.ZIP_DEFLATED) as paquete:
@@ -1157,7 +1159,7 @@ class FlujosWebTestCase(FlujosWebBase):
         cliente_aprendiz = self.app.test_client()
         cliente_aprendiz.post(
             f'/aprendiz/{self.ficha.id}',
-            data={'documento': self.aprendiz.documento},
+            data={'documento': self.aprendiz.documento, 'pin': '1234'},
         )
         respuesta = cliente_aprendiz.post(
             f'/aprendiz/{self.ficha.id}/subir-evidencia/{self.tarea.id}',
@@ -1182,7 +1184,7 @@ class FlujosWebTestCase(FlujosWebBase):
         cliente_aprendiz = self.app.test_client()
         cliente_aprendiz.post(
             f'/aprendiz/{self.ficha.id}',
-            data={'documento': self.aprendiz.documento},
+            data={'documento': self.aprendiz.documento, 'pin': '1234'},
         )
         with patch(
             'app.routes.aprendiz.db.session.commit',
@@ -1211,7 +1213,7 @@ class FlujosWebTestCase(FlujosWebBase):
         cliente_aprendiz = self.app.test_client()
         cliente_aprendiz.post(
             f'/aprendiz/{self.ficha.id}',
-            data={'documento': self.aprendiz.documento},
+            data={'documento': self.aprendiz.documento, 'pin': '1234'},
         )
         self.app.config['MAX_UPLOAD_BYTES'] = 1024 * 1024
         self.app.config['MAX_CONTENT_LENGTH'] = 256
@@ -1238,7 +1240,7 @@ class FlujosWebTestCase(FlujosWebBase):
         cliente_aprendiz = self.app.test_client()
         cliente_aprendiz.post(
             f'/aprendiz/{self.ficha.id}',
-            data={'documento': self.aprendiz.documento},
+            data={'documento': self.aprendiz.documento, 'pin': '1234'},
         )
         self.app.config['WTF_CSRF_ENABLED'] = True
 

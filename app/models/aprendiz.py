@@ -32,9 +32,11 @@ ESTADOS_PLANEACION_ACTIVOS = (
     'POR_CERTIFICAR',
 )
 
-# Los condicionados siguen asistiendo a clase: entran al llamado a lista,
-# aunque no cuentan como "en formacion" para ranking, aseo ni alertas.
-ESTADOS_LLAMADO_LISTA = ESTADOS_EN_FORMACION + ('CONDICIONADO',)
+# Los condicionados y aprendices en inducción siguen asistiendo a clase: entran
+# al llamado a lista y seguimiento, mientras ESTADOS_EN_FORMACION permanece
+# intacto para los invariantes dorados de turnos de aseo.
+ESTADOS_ASISTENCIA_Y_SEGUIMIENTO = ESTADOS_EN_FORMACION + ('CONDICIONADO', 'INDUCCION')
+ESTADOS_LLAMADO_LISTA = ESTADOS_ASISTENCIA_Y_SEGUIMIENTO
 
 # Etiquetas legibles para los estados que trae el reporte oficial de SENA.
 ETIQUETAS_ESTADO = {
@@ -47,6 +49,9 @@ ETIQUETAS_ESTADO = {
     'RETIRO_VOLUNTARIO': 'Retiro voluntario',
     'RETIRADO': 'Retirado',
     'CANCELADO': 'Cancelado',
+    'TRASLADADO': 'Trasladado',
+    'DESERCION': 'Deserción',
+    'NO_APTO': 'No apto',
     'APLAZADO': 'Aplazado',
     'EN_APLAZAMIENTO': 'En aplazamiento',
 }
@@ -62,6 +67,9 @@ TONOS_ESTADO = {
     'RETIRO_VOLUNTARIO': 'danger',
     'RETIRADO': 'danger',
     'CANCELADO': 'danger',
+    'TRASLADADO': 'secondary',
+    'DESERCION': 'danger',
+    'NO_APTO': 'danger',
     'APLAZADO': 'secondary',
     'EN_APLAZAMIENTO': 'secondary',
 }
@@ -144,6 +152,12 @@ class Aprendiz(db.Model):
     ficha_id = db.Column(db.Integer, db.ForeignKey('fichas.id'), nullable=False, index=True)
     enlace_github = db.Column(db.String(500), nullable=True)
     enlace_notion = db.Column(db.String(500), nullable=True)
+    pin_hash = db.Column(db.String(256), nullable=True)
+    pin_actualizado_en = db.Column(db.DateTime, nullable=True)
+    acepto_habeas_data_en = db.Column(db.DateTime, nullable=True)
+    acudiente_nombre = db.Column(db.String(150), nullable=True)
+    acudiente_documento = db.Column(db.String(30), nullable=True)
+    acudiente_autorizacion_en = db.Column(db.DateTime, nullable=True)
 
     registros_asistencia = db.relationship('RegistroAsistencia', backref='aprendiz',
                                            lazy='dynamic', cascade='all, delete-orphan')
@@ -169,7 +183,7 @@ class Aprendiz(db.Model):
     @classmethod
     def query_llamado_lista(cls, ficha_id, solo_activos=True):
         """Query de aprendices que participan en el llamado a lista:
-        en formacion y condicionados (siguen asistiendo a clase), excluyendo deshabilitados."""
+        en formacion, condicionados e induccion, excluyendo deshabilitados."""
         consulta = cls.query.filter(
             cls.ficha_id == ficha_id,
             cls.estado.in_(ESTADOS_LLAMADO_LISTA),
@@ -177,6 +191,41 @@ class Aprendiz(db.Model):
         if solo_activos:
             consulta = consulta.filter(cls.activo.is_(True))
         return consulta
+
+    @classmethod
+    def query_para_seguimiento(cls, ficha_id, solo_activos=True):
+        """Query de aprendices sujetos a alertas y seguimiento (incluye condicionados e inducción)."""
+        consulta = cls.query.filter(
+            cls.ficha_id == ficha_id,
+            cls.estado.in_(ESTADOS_ASISTENCIA_Y_SEGUIMIENTO),
+        )
+        if solo_activos:
+            consulta = consulta.filter(cls.activo.is_(True))
+        return consulta
+
+    def set_pin(self, pin: str) -> None:
+        from werkzeug.security import generate_password_hash
+        from app.helpers import utc_now
+        from app.models.instructor import metodo_hash_password
+
+        metodo = metodo_hash_password()
+        self.pin_hash = (
+            generate_password_hash(pin, method=metodo)
+            if metodo else generate_password_hash(pin)
+        )
+        self.pin_actualizado_en = utc_now()
+
+    def check_pin(self, pin: str) -> bool:
+        from werkzeug.security import check_password_hash
+        return bool(self.pin_hash and pin and check_password_hash(self.pin_hash, pin))
+
+    @property
+    def tiene_pin(self) -> bool:
+        return bool(self.pin_hash)
+
+    @property
+    def es_menor_edad(self) -> bool:
+        return (self.tipo_documento or '').strip().upper() == 'TI'
 
     @property
     def en_formacion(self):

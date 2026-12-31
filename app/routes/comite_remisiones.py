@@ -4,8 +4,9 @@ Instructores de la ficha y coordinación (todo el centro) operan las mismas
 acciones; cada una queda en la bitácora de la remisión con su autor.
 """
 
+from app.helpers import fecha_hoy_colombia
 import io
-from datetime import date, datetime
+from datetime import datetime
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, url_for
 from flask_login import current_user, login_required
@@ -103,7 +104,7 @@ def ficha_comite(ficha_id):
              .order_by(LoteRemision.creado_en.desc()).limit(10).all())
     return render_template(
         'comite/ficha_comite.html', ficha=ficha, grupos=grupos, vista=vista, plazos=plazos,
-        lotes=lotes, decisiones=DECISIONES_COMITE, hoy=date.today(),
+        lotes=lotes, decisiones=DECISIONES_COMITE, hoy=fecha_hoy_colombia(),
     )
 
 
@@ -189,6 +190,9 @@ def radicar(remision_id):
 @login_required
 def citar(remision_id):
     remision = _remision(remision_id)
+    if not servicio.puede_gestionar_decision_comite(current_user):
+        flash('Solo Coordinación Académica puede citar al comité.', 'error')
+        return redirect(url_for('comite_remision.remision', remision_id=remision.id)), 403
     return _ejecutar(remision, lambda: servicio.registrar_citacion(
         remision, _fecha('fecha_citacion'), request.form.get('lugar_hora'), current_user.id),
         'Citación al comité registrada.')
@@ -198,6 +202,9 @@ def citar(remision_id):
 @login_required
 def decidir(remision_id):
     remision = _remision(remision_id)
+    if not servicio.puede_gestionar_decision_comite(current_user):
+        flash('Solo Coordinación Académica o Subdirección pueden registrar decisiones del comité.', 'error')
+        return redirect(url_for('comite_remision.remision', remision_id=remision.id)), 403
     return _ejecutar(remision, lambda: servicio.registrar_decision(
         remision, request.form.get('decision'), request.form.get('acta'), request.form.get('detalle'),
         request.form.get('condiciones'), _fecha('fecha_limite'), current_user.id,
@@ -208,6 +215,9 @@ def decidir(remision_id):
 @login_required
 def cerrar(remision_id):
     remision = _remision(remision_id)
+    if not servicio.puede_gestionar_decision_comite(current_user):
+        flash('Solo Coordinación Académica puede cerrar una remisión del comité.', 'error')
+        return redirect(url_for('comite_remision.remision', remision_id=remision.id)), 403
     return _ejecutar(remision, lambda: servicio.sacar_del_comite(
         remision, request.form.get('tipo_cierre'), request.form.get('motivo'), current_user.id),
         'El aprendiz salió del comité. El caso quedó documentado.')

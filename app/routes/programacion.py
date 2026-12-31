@@ -1,6 +1,7 @@
 """Calendario de programación de instructores para coordinación y líderes de equipo."""
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
 from datetime import date
 
@@ -257,7 +258,7 @@ def calendario():
         origen_copia_sugerido=sugerir_origen_periodo(params['vista'], desde),
         tablero_inicial=tablero_inicial,
         dias_semana=DIAS_SEMANA, jornadas=JORNADAS, horas_por_jornada=HORAS_POR_JORNADA,
-        hoy=date.today(), puede_programar=puede_programar,
+        hoy=fecha_hoy_colombia(), puede_programar=puede_programar,
     )
 
 
@@ -275,14 +276,14 @@ def mi_programacion():
             joinedload(AsignacionProgramacion.ficha).joinedload(Ficha.ambiente),
         )
         .filter(AsignacionProgramacion.instructor_id == current_user.id,
-                AsignacionProgramacion.fecha_fin >= date.today())
+                AsignacionProgramacion.fecha_fin >= fecha_hoy_colombia())
         .order_by(AsignacionProgramacion.fecha_inicio).limit(20).all()
     )
     return render_template(
         'programacion/mi_programacion.html',
         params=params, desde=desde, hasta=hasta, anterior=anterior, siguiente=siguiente,
         titulo_rango=titulo_de_rango('semana', desde, hasta),
-        dias=pi.dias_del_rango(desde, hasta), fila=fila, proximas=proximas, hoy=date.today(),
+        dias=pi.dias_del_rango(desde, hasta), fila=fila, proximas=proximas, hoy=fecha_hoy_colombia(),
     )
 
 
@@ -313,7 +314,7 @@ def mi_equipo():
         instructores_sin_vinculacion=[],
         resumen={**pi.resumen(filas), **pi.resumen_horas(filas)}, equipos=[equipo],
         dias_semana=DIAS_SEMANA, horas_por_jornada=HORAS_POR_JORNADA,
-        hoy=date.today(), puede_programar=None,
+        hoy=fecha_hoy_colombia(), puede_programar=None,
     )
 
 

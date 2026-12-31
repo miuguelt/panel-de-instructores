@@ -1,12 +1,11 @@
 """Lógica operativa de la pestaña Casos: ruta Acuerdo 009, caso manual, comité y reapertura."""
 
 from collections import defaultdict
-from datetime import date, datetime
 
 from sqlalchemy.orm import joinedload
 
 from app import db
-from app.helpers import utc_now
+from app.helpers import utc_now, fecha_hoy_colombia
 from app.models.alertas import Alerta
 from app.services.alertas import registrar_notificacion
 from app.services.debido_proceso import ReglaDebidoProceso, plazos_comite
@@ -99,7 +98,7 @@ def plazos_estado_comite(alerta, hoy=None):
     """Calcula fechas límite de citación (3 días) y sesión (10 días) según Art. 51."""
     if not alerta or not alerta.fecha_informe_comite:
         return None
-    hoy = hoy or date.today()
+    hoy = hoy or fecha_hoy_colombia()
     plazos = plazos_comite(alerta.fecha_informe_comite)
     dias_citacion = (plazos['citacion_limite'] - hoy).days
     dias_sesion = (plazos['sesion_limite'] - hoy).days
@@ -176,7 +175,7 @@ def radicar_informe_comite(alerta, fecha_informe, fecha_citacion=None, observaci
         raise ReglaDebidoProceso('Solo los casos remitidos a comité pueden registrar radicación de informe.')
     if not fecha_informe:
         raise ReglaDebidoProceso('Indica la fecha de radicación del informe al comité.')
-    if fecha_informe > date.today():
+    if fecha_informe > fecha_hoy_colombia():
         raise ReglaDebidoProceso('La fecha de radicación del informe no puede ser futura.')
     if fecha_citacion and fecha_citacion < fecha_informe:
         raise ReglaDebidoProceso('La fecha de citación no puede ser anterior al informe.')

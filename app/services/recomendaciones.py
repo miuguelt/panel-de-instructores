@@ -12,7 +12,7 @@ Evalúa de manera determinística las diferentes dimensiones del proceso de form
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any, Dict, Iterable, List, Optional
 
 from sqlalchemy import func, or_
@@ -20,10 +20,9 @@ from sqlalchemy import func, or_
 from app import db
 from app.models.alertas import (
     Alerta,
-    ConfiguracionAlertasComite,
     PlanMejoramiento,
 )
-from app.models.aprendiz import Aprendiz, ESTADOS_EN_FORMACION
+from app.models.aprendiz import Aprendiz
 from app.models.asistencia import RegistroAsistencia, SesionAsistencia
 from app.models.ficha import Ficha
 from app.models.insignia import Insignia, InsigniaOtorgada
@@ -543,7 +542,14 @@ def obtener_recomendaciones_ficha(
         aprendices_rojo = []
         aprendices_amarillo = []
         alertas_activas = Alerta.query.filter_by(ficha_id=ficha_id, estado='activa').all() if CAT_ASISTENCIA in seleccion else []
-        planes_pendientes = PlanMejoramiento.query.filter_by(ficha_id=ficha_id, estado='pendiente').all() if CAT_PLANES in seleccion else []
+        if CAT_PLANES in seleccion:
+            from app.services.planes_estrategia import es_plan_abierto
+            planes_pendientes = [
+                p for p in PlanMejoramiento.query.filter_by(ficha_id=ficha_id).all()
+                if es_plan_abierto(p)
+            ]
+        else:
+            planes_pendientes = []
 
     todas: List[Recomendacion] = []
     if CAT_FASES in seleccion:

@@ -1,7 +1,7 @@
 """Acciones de coordinación sobre varias remisiones: citación conjunta, avisos y exportación."""
 
+from app.helpers import fecha_hoy_colombia
 import io
-from datetime import date
 
 from openpyxl import Workbook
 
@@ -20,7 +20,7 @@ COLUMNAS_EXCEL = (
 
 def cumplimientos_vencidos(remisiones, hoy=None):
     """Remisiones en cumplimiento cuyo plazo ya pasó."""
-    hoy = hoy or date.today()
+    hoy = hoy or fecha_hoy_colombia()
     return [r for r in remisiones if r.estado == ESTADO_CUMPLIMIENTO
             and r.fecha_limite_cumplimiento and r.fecha_limite_cumplimiento < hoy]
 

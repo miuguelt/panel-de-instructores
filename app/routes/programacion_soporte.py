@@ -1,6 +1,7 @@
 """Auxiliares de parámetros, contexto, permisos y respuestas para rutas de programación."""
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
 from calendar import monthrange
 from datetime import date, timedelta
@@ -62,7 +63,7 @@ def parametros_vista(fuente, vista_defecto: str = 'mes', desde_post: bool = Fals
     vista = fuente.get('vista') if fuente.get('vista') in VISTAS else vista_defecto
     perspectiva_defecto = 'equipos' if vista == 'semana' else 'general'
     perspectiva = fuente.get('perspectiva') if fuente.get('perspectiva') in PERSPECTIVAS else perspectiva_defecto
-    fecha = pi.parsear_fecha(fuente.get('fecha')) or date.today()
+    fecha = pi.parsear_fecha(fuente.get('fecha')) or fecha_hoy_colombia()
     programa = ' '.join(str(fuente.get('programa') or '').split()) or None
     if 'jornada_filtro' in fuente:
         jornada_raw = fuente.get('jornada_filtro')

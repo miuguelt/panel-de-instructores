@@ -305,8 +305,8 @@ class RankingTestCase(unittest.TestCase):
 
         # Bruno: 2 puntuales = 100%
         self.assertEqual(por_id[self.bruno.id]['porcentaje_asistencia'], 100.0)
-        # Ana: (1.0 + 0.8) / 2 = 90.0%
-        self.assertEqual(por_id[self.ana.id]['porcentaje_asistencia'], 90.0)
+        # Ana: (1 + 1) / 2 = 100.0% (criterio único: tardanza cuenta como asistencia)
+        self.assertEqual(por_id[self.ana.id]['porcentaje_asistencia'], 100.0)
         self.assertEqual(por_id[self.ana.id]['tardanzas'], 1)
 
     def test_rebalanceo_dinamico_corte_sin_tareas(self):

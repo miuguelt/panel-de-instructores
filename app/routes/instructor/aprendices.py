@@ -316,3 +316,25 @@ def guardar_portafolio_instructor(ficha_id, aprendiz_id):
 
     flash(mensaje_exito, 'success')
     return redirect(url_for('instructor.historial_aprendiz', ficha_id=ficha_id, aprendiz_id=aprendiz.id))
+
+
+@instructor_bp.route('/fichas/<int:ficha_id>/aprendices/<int:aprendiz_id>/restablecer-pin', methods=['POST'])
+@login_required
+def restablecer_pin(ficha_id, aprendiz_id):
+    from app.services.aprendiz_auth import restablecer_pin_aprendiz
+    from app.services.permisos import puede_editar_ficha
+
+    ficha = db.session.get(Ficha, ficha_id)
+    if not puede_editar_ficha(ficha):
+        abort(403)
+    aprendiz = Aprendiz.query.filter_by(id=aprendiz_id, ficha_id=ficha_id).first()
+    if not aprendiz:
+        abort(404)
+    restablecer_pin_aprendiz(aprendiz)
+    db.session.commit()
+    flash(
+        f'Se restableció el PIN de {aprendiz.nombre_completo}. '
+        'En su próximo ingreso podrá crear uno nuevo.',
+        'success',
+    )
+    return redirect(url_for('instructor.aprendices', ficha_id=ficha_id))

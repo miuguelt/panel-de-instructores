@@ -1,6 +1,7 @@
 """Consolida la planeación pedagógica con los juicios vigentes de una ficha."""
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
 import json
 from collections import Counter
@@ -190,7 +191,7 @@ def construir_analisis(ficha, contenido_planeacion, version_planeacion=None, ver
         })
     juicios = JuicioEvaluativo.query.filter_by(ficha_id=ficha.id).all()
     if fecha_corte is None:
-        fecha_corte = _fecha_corte(version_reporte, juicios) or date.today()
+        fecha_corte = _fecha_corte(version_reporte, juicios) or fecha_hoy_colombia()
     por_clave, por_codigo = indexar_juicios(juicios)
     periodo = obtener_periodo_formacion(ficha)
     ini_lectiva = periodo.get('inicio_lectiva') or ficha.fecha_inicio

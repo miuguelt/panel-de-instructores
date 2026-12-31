@@ -13,7 +13,7 @@ from flask import (
 from flask_login import current_user, login_required
 
 from app import db
-from app.helpers import utc_now
+from app.helpers import utc_now, fecha_hoy_colombia
 from app.models.archivo_ficha import (
     TIPO_PLANEACION,
     TIPO_REPORTE_JUICIOS,
@@ -72,7 +72,7 @@ def _dashboard_inner():
         ficha.id: obtener_seguimiento_fases_dashboard(
             ficha,
             cronogramas[ficha.id],
-            hoy=now.date(),
+            hoy=fecha_hoy_colombia(now),
             cache_programa=cache_planeaciones_prog,
             version_plan=versiones_lote.get((ficha.id, TIPO_PLANEACION)),
             version_reporte=versiones_lote.get((ficha.id, TIPO_REPORTE_JUICIOS)),
@@ -121,7 +121,7 @@ def _dashboard_inner():
         from flask import g
 
         from app.tyt.consulta import obtener_seguimiento_por_fichas
-        tyt_fichas = obtener_seguimiento_por_fichas(fichas, hoy=now.date())
+        tyt_fichas = obtener_seguimiento_por_fichas(fichas, hoy=fecha_hoy_colombia(now))
         if not hasattr(g, '_seguimientos_tyt') or g._seguimientos_tyt is None:
             g._seguimientos_tyt = {}
         g._seguimientos_tyt.update(tyt_fichas)

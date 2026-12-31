@@ -1,6 +1,7 @@
 """Construcción y prellenado automático de actas institucionales por ficha."""
 
 from __future__ import annotations
+from app.helpers import fecha_hoy_colombia
 
 from datetime import date
 from typing import Any
@@ -205,7 +206,7 @@ def construir_borrador_prellenado(
     datos_reunion: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Genera el diccionario completo de campos prellenados para crear un borrador de acta."""
-    hoy = hoy or date.today()
+    hoy = hoy or fecha_hoy_colombia()
     reunion_cfg = datos_reunion or {}
     datos_norm = {
         'fecha_reunion': reunion_cfg.get('fecha_reunion') or hoy,

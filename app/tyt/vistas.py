@@ -112,11 +112,15 @@ def progreso_tyt(ficha, aprendiz=None):
         current_app.logger.exception('No se pudo cargar el seguimiento TyT de la ficha %s.', ficha.id)
         return {'error': True}
     if aprendiz is not None:
+        if seguimiento.get('aplica') is False:
+            return {'personal': True, 'aplica': False, 'nivel_formacion': seguimiento.get('nivel_formacion'),
+                    'motivo': seguimiento.get('motivo')}
         propia = next((a for a in seguimiento['aprendices'] if a['id'] == aprendiz.id), None)
-        return {'personal': True, 'propia': propia, 'tiempo': seguimiento['tiempo'],
+        return {'personal': True, 'aplica': True, 'propia': propia, 'tiempo': seguimiento['tiempo'],
                 'calendario': seguimiento['calendario'],
                 'total_resultados': seguimiento['total_resultados'],
-                'meta_resultados': seguimiento['meta_resultados']}
+                'meta_resultados': seguimiento['meta_resultados'],
+                'meta_preventiva_70': seguimiento.get('meta_preventiva_70', 0)}
     return seguimiento
 
 

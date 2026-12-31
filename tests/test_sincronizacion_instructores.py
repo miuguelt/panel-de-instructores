@@ -614,6 +614,7 @@ class SincronizacionFichasCompartidasTestCase(unittest.TestCase):
         usuario_b = MagicMock()
         usuario_b.is_authenticated = True
         usuario_b.es_admin = False
+        usuario_b.es_coordinacion = False
         usuario_b.id = self.instructor_b.id
         with patch('app.services.cortes.current_user', usuario_b):
             resultado = cortes_visibles(self.ficha.id).all()

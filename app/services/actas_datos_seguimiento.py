@@ -97,10 +97,14 @@ def prellenar_avance(
     _, novedades = cargar_datos_ficha(ficha.id)
     alertas_activas = Alerta.query.filter_by(ficha_id=ficha.id, estado='activa').count()
     alertas_comite = Alerta.query.filter_by(ficha_id=ficha.id, estado='escalada_comite').count()
-    planes_pendientes = PlanMejoramiento.query.filter_by(ficha_id=ficha.id, estado='pendiente').count()
+    from app.services.planes_estrategia import es_plan_abierto
+    planes_pendientes = sum(
+        1 for p in PlanMejoramiento.query.filter_by(ficha_id=ficha.id).all()
+        if es_plan_abierto(p)
+    )
     aplazamientos = sum(1 for lista in novedades.values() if aplazamiento_vigente(lista, hoy))
 
-    en_formacion = sum(1 for a in aprendices if a.estado in ESTADOS_EN_FORMACION)
+    en_formacion = sum(1 for a in aprendices if a.estado in ESTADOS_EN_FORMACION and a.activo)
     pendientes_por_ap = cargar_pendientes(ficha.id, [a.id for a in aprendices])
     aprendices_por_estado = agrupar_por_estado(aprendices, _observacion_avance(pendientes_por_ap))
     resumen_estados = resumen_por_estado(aprendices_por_estado)

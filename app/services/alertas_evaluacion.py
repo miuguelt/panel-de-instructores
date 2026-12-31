@@ -35,7 +35,7 @@ def actualizar_alertas_ficha(ficha_id, ahora=None):
     contexto = ContextoFicha(ficha_id, ahora)
     dias_plazo = plazo_justificacion_efectivo(config)
 
-    for aprendiz in Aprendiz.query_en_formacion(ficha_id).all():
+    for aprendiz in Aprendiz.query_para_seguimiento(ficha_id).all():
         resultados.extend(
             _evaluar_aprendiz(ficha, aprendiz, config, contexto, ahora, hoy, dias_plazo)
         )
