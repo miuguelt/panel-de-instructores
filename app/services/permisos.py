@@ -334,7 +334,7 @@ def bloquear_escritura_coordinacion_en_ficha_ajena():
 
     if request.method in ('GET', 'HEAD', 'OPTIONS'):
         return None
-    if request.blueprint == 'comite_remision':
+    if request.blueprint in ('comite_remision', 'ambientes'):
         return None
     if not getattr(current_user, 'is_authenticated', False):
         return None
@@ -356,4 +356,39 @@ def bloquear_escritura_coordinacion_en_ficha_ajena():
         return jsonify({'ok': False, 'error': mensaje}), 403
     flash(mensaje, 'warning')
     return redirect(url_for('instructor.vision_general', ficha_id=ficha.id))
+
+
+def puede_administrar_ambientes(usuario=None) -> bool:
+    """Coordinación y administración gestionan el catálogo y el estado operativo de ambientes."""
+    usuario = usuario or current_user
+    if not getattr(usuario, 'is_authenticated', False):
+        return False
+    return bool(getattr(usuario, 'es_coordinacion', False))
+
+
+def puede_asignar_ambiente_ficha(ficha, usuario=None) -> bool:
+    """Coordinación/admin asignan cualquier ficha; un líder asigna fichas de su equipo."""
+    usuario = usuario or current_user
+    if not ficha or not getattr(usuario, 'is_authenticated', False):
+        return False
+    if getattr(usuario, 'es_coordinacion', False):
+        return True
+    equipos = ids_equipos_liderados(usuario)
+    return bool(equipos and ficha.equipo_id in equipos)
+
+
+def puede_ver_control_jornada(usuario=None) -> bool:
+    """Coordinación, administración y líderes de equipo acceden a Control de jornada."""
+    return puede_entrar_a_coordinacion(usuario)
+
+
+def puede_gestionar_reserva(reserva, usuario=None) -> bool:
+    """Coordinación/admin gestionan cualquier reserva; un usuario cancela solo la propia."""
+    usuario = usuario or current_user
+    if not reserva or not getattr(usuario, 'is_authenticated', False):
+        return False
+    if getattr(usuario, 'es_coordinacion', False):
+        return True
+    return reserva.solicitante_id == usuario.id
+
 

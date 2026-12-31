@@ -3,6 +3,17 @@ from app.models.ficha import Ficha
 from app.models.equipo import EquipoEjecutor
 from app.models.catalogo_formacion import AreaFormacion, Carrera, NodoFormacion, ProgramaFormacion
 from app.models.programacion import ACCIONES_CAMBIO_PROGRAMACION, AsignacionProgramacion, CambioProgramacion
+from app.models.ambiente import (
+    Ambiente,
+    CATEGORIAS_NOVEDAD_AMBIENTE,
+    ESTADOS_AMBIENTE,
+    ESTADOS_NOVEDAD_AMBIENTE,
+    NovedadAmbiente,
+    ReservaAmbiente,
+    SEVERIDADES_NOVEDAD,
+    TIPOS_AMBIENTE,
+    TIPOS_RESERVA_AMBIENTE,
+)
 from app.models.push_instructor import InstructorPushDispatch, InstructorPushSubscription
 from app.models.corte import Corte
 from app.models.aprendiz import Aprendiz
@@ -84,6 +95,9 @@ __all__ = [
     'Instructor', 'Ficha', 'Corte', 'Aprendiz', 'EquipoEjecutor',
     'NodoFormacion', 'AreaFormacion', 'Carrera', 'ProgramaFormacion',
     'ACCIONES_CAMBIO_PROGRAMACION', 'AsignacionProgramacion', 'CambioProgramacion',
+    'Ambiente', 'ReservaAmbiente', 'NovedadAmbiente',
+    'TIPOS_AMBIENTE', 'ESTADOS_AMBIENTE', 'TIPOS_RESERVA_AMBIENTE',
+    'CATEGORIAS_NOVEDAD_AMBIENTE', 'SEVERIDADES_NOVEDAD', 'ESTADOS_NOVEDAD_AMBIENTE',
     'InstructorPushSubscription', 'InstructorPushDispatch',
     'SesionAsistencia', 'RegistroAsistencia', 'JustificacionInasistencia',
     'ESTADOS_ASISTENCIA', 'CAUSALES_JUSTIFICADAS', 'ESTADOS_JUSTIFICACION',

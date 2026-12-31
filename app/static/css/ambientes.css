@@ -1,0 +1,402 @@
+/* Estilos del módulo Ambientes y Control de jornada.
+ * Usa únicamente tokens del sistema Folio Botánico (sena, elegant, ocean).
+ */
+
+.amb-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+    gap: 0.75rem;
+    margin-block-end: 1rem;
+}
+
+.amb-kpi {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--border-data);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+}
+
+.amb-kpi--libre {
+    background: var(--status-success-bg);
+    border-color: var(--status-success-border);
+}
+
+.amb-kpi--alerta {
+    background: var(--status-warning-bg);
+    border-color: var(--status-warning-border);
+}
+
+.amb-kpi--peligro {
+    background: var(--status-danger-bg);
+    border-color: var(--status-danger-border);
+}
+
+.amb-kpi-valor {
+    font-size: 1.55rem;
+    line-height: 1.15;
+    color: var(--text-strong);
+}
+
+.amb-kpi-etiqueta {
+    font-weight: 600;
+    color: var(--text-strong);
+}
+
+.amb-kpi-detalle {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
+
+.amb-filtros {
+    margin-block-end: 1rem;
+}
+
+.amb-filtros-fila {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: 0.75rem;
+    align-items: end;
+}
+
+.amb-filtros-accion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.amb-banner {
+    margin-block-end: 1rem;
+}
+
+.amb-panel-libres {
+    margin-block-end: 1rem;
+}
+
+.amb-seccion-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-block-end: 0.75rem;
+}
+
+.amb-seccion-cabecera h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0;
+}
+
+.amb-libres-lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: 0.6rem;
+}
+
+.amb-libre-chip {
+    display: grid;
+    gap: 0.2rem;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--status-success-border);
+    border-radius: var(--radius-md);
+    background: var(--status-success-bg);
+    color: var(--status-success-text);
+    text-decoration: none;
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+
+.amb-libre-chip--liberado {
+    border-color: var(--status-info-border);
+    background: var(--status-info-bg);
+    color: var(--status-info-text);
+}
+
+.amb-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: 1rem;
+    margin-block-end: 1rem;
+}
+
+.amb-tarjeta {
+    display: grid;
+    gap: 0.85rem;
+}
+
+.amb-tarjeta--cruce {
+    border-color: var(--status-danger-border);
+}
+
+.amb-tarjeta--mantenimiento {
+    border-color: var(--status-warning-border);
+}
+
+.amb-tarjeta-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.amb-tarjeta-titulo {
+    min-inline-size: 0;
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+
+.amb-tarjeta-titulo h3 {
+    margin: 0 0 0.2rem;
+}
+
+.amb-tarjeta-titulo p {
+    margin: 0;
+    font-size: 0.88rem;
+}
+
+.amb-tarjeta-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.amb-franjas {
+    display: grid;
+    gap: 0.6rem;
+}
+
+.amb-franja {
+    display: grid;
+    gap: 0.45rem;
+    padding: 0.7rem 0.8rem;
+    border: 1px solid var(--border-data);
+    border-radius: var(--radius-sm);
+    background: var(--surface-data);
+}
+
+.amb-franja--libre {
+    border-color: var(--status-success-border);
+    background: var(--status-success-bg);
+}
+
+.amb-franja--cruce {
+    border-color: var(--status-danger-border);
+    background: var(--status-danger-bg);
+}
+
+.amb-franja--ocupada {
+    border-color: var(--border-data);
+}
+
+.amb-franja-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+}
+
+.amb-franja-nota {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--text-muted);
+}
+
+.amb-eventos {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.45rem;
+}
+
+.amb-evento {
+    display: grid;
+    gap: 0.15rem;
+    font-size: 0.88rem;
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+
+.amb-cta-centro {
+    display: flex;
+    justify-content: center;
+    margin-block-start: 0.75rem;
+}
+
+.amb-nav-periodo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-block-end: 1rem;
+}
+
+.amb-nav-controles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.amb-parrilla-card {
+    padding: 0.75rem;
+}
+
+.amb-parrilla-tabla {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.84rem;
+}
+
+.amb-parrilla-tabla th,
+.amb-parrilla-tabla td {
+    border: 1px solid var(--border-data);
+    padding: 0.45rem;
+    vertical-align: top;
+    text-align: left;
+}
+
+.amb-parrilla-tabla thead th {
+    background: var(--bg-surface-secondary);
+}
+
+.amb-col-fija {
+    min-inline-size: 10rem;
+    background: var(--bg-card);
+}
+
+.amb-celda-stack {
+    display: grid;
+    gap: 0.3rem;
+}
+
+.amb-celda-bloque {
+    display: grid;
+    gap: 0.15rem;
+    padding: 0.3rem 0.45rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-data);
+    background: var(--surface-data);
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+
+.amb-celda-bloque--libre {
+    border-color: var(--status-success-border);
+    background: var(--status-success-bg);
+    color: var(--status-success-text);
+}
+
+.amb-celda-bloque--liberado {
+    border-color: var(--status-info-border);
+    background: var(--status-info-bg);
+    color: var(--status-info-text);
+}
+
+.amb-celda-bloque--ocupado {
+    border-color: var(--border-control);
+    background: var(--bg-surface-soft);
+    color: var(--text-strong);
+}
+
+.amb-celda-bloque--cruce {
+    border-color: var(--status-danger-border);
+    background: var(--status-danger-bg);
+    color: var(--status-danger-text);
+}
+
+.amb-celda-sigla {
+    font-weight: 700;
+    font-size: 0.78rem;
+}
+
+.amb-celda-texto {
+    font-size: 0.8rem;
+    line-height: 1.25;
+}
+
+.amb-dos-columnas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    gap: 1rem;
+    margin-block-end: 1rem;
+}
+
+.amb-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: 0.75rem;
+}
+
+.amb-col-span-2 {
+    grid-column: 1 / -1;
+}
+
+.amb-form-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.amb-inline-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    align-items: center;
+}
+
+.amb-detalles {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.amb-mini-form {
+    display: grid;
+    gap: 0.45rem;
+    margin-block-start: 0.45rem;
+}
+
+.amb-novedades-lista {
+    list-style: none;
+    margin: 1rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: 0.75rem;
+}
+
+.amb-novedad-item {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    padding: 0.85rem;
+    border: 1px solid var(--border-data);
+    border-radius: var(--radius-md);
+    background: var(--surface-data);
+}
+
+.amb-novedad-copy {
+    flex: 1 1 min(100%, 18rem);
+    display: grid;
+    gap: 0.25rem;
+    min-inline-size: 0;
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+
+.amb-novedad-copy p {
+    margin: 0;
+}
+
+.amb-barras-lista {
+    display: grid;
+    gap: 0.75rem;
+}

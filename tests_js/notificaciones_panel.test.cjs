@@ -89,6 +89,8 @@ test('utilidades: claveVapidBytes, rutaInternaValida y actualizarContadoresHeade
     assert.deepEqual(Array.from(bytes), [1, 2, 3]);
     assert.equal(N.rutaInternaValida('/programacion/cambios?equipo=1'), '/programacion/cambios?equipo=1');
     assert.equal(N.rutaInternaValida('/coordinacion/'), '/coordinacion/');
+    assert.equal(N.rutaInternaValida('/ambientes/hoy'), '/ambientes/hoy');
+    assert.equal(N.rutaInternaValida('/ambientes/control-jornada'), '/ambientes/control-jornada');
     assert.equal(N.rutaInternaValida('https://evil.example'), null);
 
     const bell = crearNodo('a');

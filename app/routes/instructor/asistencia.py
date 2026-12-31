@@ -90,6 +90,26 @@ def asistencia(ficha_id):
     }
     justificaciones_pendientes_count = contar_justificaciones_pendientes(ficha_id)
 
+    from app.models.programacion import JORNADAS
+    from app.services.ambientes_catalogo import listar_ambientes
+    from app.services.ambientes_horarios import (
+        ambiente_hoy_para_ficha,
+        detectar_choque_asistencia_en_fecha,
+        jornada_actual_colombia,
+    )
+
+    ambientes_catalogo = listar_ambientes(incluir_inactivos=False)
+    jornada_actual = (sesion.jornada if (sesion and sesion.jornada) else None) or jornada_actual_colombia()
+    ambiente_hoy = ambiente_hoy_para_ficha(ficha, fecha_obj, jornada_actual)
+    amb_eval_id = (
+        sesion.ambiente_id if (sesion and sesion.ambiente_id)
+        else ambiente_hoy.get('ambiente_id')
+    )
+    alerta_cruce_inicial = (
+        detectar_choque_asistencia_en_fecha(amb_eval_id, ficha_id, fecha_obj, jornada_actual)
+        if amb_eval_id else {'hay_choque': False, 'mensaje': '', 'alerta_mantenimiento': ''}
+    )
+
     return render_template(
         'asistencia.html',
         ficha=ficha,
@@ -109,6 +129,11 @@ def asistencia(ficha_id):
         cortes=cortes_visibles(ficha_id).order_by(Corte.fecha_inicio.desc(), Corte.id.desc()).all(),
         corte_actual=corte,
         puede_editar_corte=puede_gestionar_asistencia(corte, ficha),
+        ambientes_catalogo=ambientes_catalogo,
+        ambiente_hoy=ambiente_hoy,
+        jornadas=JORNADAS,
+        jornada_actual=jornada_actual,
+        alerta_cruce_inicial=alerta_cruce_inicial,
     )
 
 

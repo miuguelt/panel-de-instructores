@@ -14,6 +14,12 @@ class Ficha(db.Model):
     # Equipo ejecutor que orienta la ficha; entre equipos solo se programan transversales.
     equipo_id = db.Column(db.Integer, db.ForeignKey('equipos_ejecutores.id', ondelete='SET NULL'),
                           nullable=True, index=True)
+    ambiente_id = db.Column(
+        db.Integer,
+        db.ForeignKey('ambientes.id', ondelete='SET NULL', name='fk_ficha_ambiente'),
+        nullable=True,
+        index=True,
+    )
     fecha_inicio = db.Column(db.Date, nullable=True)
     fecha_fin = db.Column(db.Date, nullable=True)
     duracion_productiva_meses = db.Column(db.Integer, nullable=False, default=6)
@@ -26,6 +32,11 @@ class Ficha(db.Model):
     )
 
     equipo = db.relationship('EquipoEjecutor', foreign_keys=[equipo_id])
+    ambiente = db.relationship(
+        'Ambiente',
+        foreign_keys=[ambiente_id],
+        backref=db.backref('fichas_habituales', lazy='dynamic'),
+    )
     aprendices = db.relationship('Aprendiz', backref='ficha', lazy='dynamic',
                                  cascade='all, delete-orphan')
     sesiones = db.relationship('SesionAsistencia', backref='ficha', lazy='dynamic',

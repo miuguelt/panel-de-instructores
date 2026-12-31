@@ -127,12 +127,12 @@
             {% if propios_ids %}
                 <optgroup label="Fichas de mi equipo">
                     {% for f in fichas if f.equipo_id in propios_ids %}
-                    <option value="{{ f.id }}">{{ f.codigo }} · {{ f.nombre_programa }}{% if f.equipo %} · {{ f.equipo.nombre }}{% endif %}</option>
+                    <option value="{{ f.id }}" data-ambiente-id="{{ f.ambiente_id or '' }}" data-ambiente-nombre="{{ f.ambiente.etiqueta_completa if f.ambiente else '' }}">{{ f.codigo }} · {{ f.nombre_programa }}{% if f.equipo %} · {{ f.equipo.nombre }}{% endif %}</option>
                     {% endfor %}
                 </optgroup>
                 <optgroup label="Otras fichas">
                     {% for f in fichas if f.equipo_id not in propios_ids %}
-                    <option value="{{ f.id }}">{{ f.codigo }} · {{ f.nombre_programa }}{% if f.equipo %} · {{ f.equipo.nombre }}{% endif %}</option>
+                    <option value="{{ f.id }}" data-ambiente-id="{{ f.ambiente_id or '' }}" data-ambiente-nombre="{{ f.ambiente.etiqueta_completa if f.ambiente else '' }}">{{ f.codigo }} · {{ f.nombre_programa }}{% if f.equipo %} · {{ f.equipo.nombre }}{% endif %}</option>
                     {% endfor %}
                 </optgroup>
             {% else %}
@@ -145,7 +145,7 @@
                 {% for pr_nombre, lista_f in ns_fic.grupos.items()|sort %}
                 <optgroup label="{{ pr_nombre }}">
                     {% for f in lista_f %}
-                    <option value="{{ f.id }}">{{ f.codigo }} · {{ f.nombre_programa }}{% if f.equipo %} · {{ f.equipo.nombre }}{% endif %}</option>
+                    <option value="{{ f.id }}" data-ambiente-id="{{ f.ambiente_id or '' }}" data-ambiente-nombre="{{ f.ambiente.etiqueta_completa if f.ambiente else '' }}">{{ f.codigo }} · {{ f.nombre_programa }}{% if f.equipo %} · {{ f.equipo.nombre }}{% endif %}</option>
                     {% endfor %}
                 </optgroup>
                 {% endfor %}
@@ -153,8 +153,22 @@
         </select>
     </div>
 
+    <div class="form-group">
+        <label for="prg-ambiente">Ambiente de formación (opcional)</label>
+        <select id="prg-ambiente" name="ambiente_id" class="form-control">
+            <option value="">Ambiente habitual de la ficha (automático)</option>
+            {% for amb in ambientes_form|default([]) %}
+            <option value="{{ amb.id }}" data-estado="{{ amb.estado }}">
+                {{ amb.etiqueta_completa }}{% if amb.ubicacion_resumen %} · {{ amb.ubicacion_resumen }}{% endif %}{% if amb.capacidad %} ({{ amb.capacidad }} cap.){% endif %}{% if amb.estado != 'disponible' %} · {{ amb.estado_etiqueta }}{% endif %}
+            </option>
+            {% endfor %}
+        </select>
+        <small id="prg-ambiente-ayuda" class="text-muted">Déjalo en automático para usar el ambiente habitual de la ficha, o elige otro si rota por competencia o jornada.</small>
+    </div>
+
     {# 5) Alerta preventiva inline + aviso no bloqueante de horas + confirmación de apoyo transversal #}
     <div id="prg-alerta-disponibilidad" class="alert prg-alerta-inline" data-prg-alerta role="alert" aria-live="assertive" hidden></div>
+    <div id="prg-alerta-ambiente" class="alert prg-alerta-inline" data-prg-alerta-ambiente role="alert" aria-live="polite" hidden></div>
     <div id="prg-alerta-horas" class="alert prg-alerta-inline" data-prg-alerta-horas role="status" aria-live="polite" hidden></div>
 
     <div class="prg-apoyo-transversal" data-prg-apoyo-transversal hidden>
@@ -173,6 +187,16 @@
         <small class="text-muted">Actívalo solo cuando dos instructores deban acompañar la misma ficha en el mismo día y jornada.</small>
     </div>
 
+    <div class="prg-apoyo-transversal" data-prg-compartir-ambiente hidden>
+        <label class="checkbox-label">
+            <input type="checkbox" id="prg-compartir-ambiente" name="permitir_compartir_ambiente" value="1">
+            <span>Permitir compartir ambiente</span>
+        </label>
+        <label for="prg-motivo-ambiente">Motivo para compartir el ambiente</label>
+        <input type="text" id="prg-motivo-ambiente" name="motivo_ambiente_compartido" class="form-control" maxlength="300" placeholder="Ej. Actividad conjunta en auditorio">
+        <small class="text-muted">Se conservará una alerta visible de cruce y se notificará a coordinación.</small>
+    </div>
+
     {# 6) Competencia (opcional) y Nota opcional #}
     <div class="form-group">
         <label for="prg-competencia">Competencia (opcional)</label>
@@ -184,7 +208,7 @@
 
     <div class="form-group">
         <label for="prg-observacion">Nota (opcional)</label>
-        <input id="prg-observacion" name="observacion" class="form-control" maxlength="300" placeholder="Ambiente, sede u otra indicación">
+        <input id="prg-observacion" name="observacion" class="form-control" maxlength="300" placeholder="Indicación adicional">
     </div>
 
     <div class="form-group">

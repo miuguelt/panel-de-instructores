@@ -33,6 +33,18 @@
                 <p class="text-muted panel-subtitle">
                     <span class="ficha-code-badge">{{ ficha.codigo }}</span> · {{ ficha.nombre_programa }}
                 </p>
+                {% if ambiente_hoy is defined and ambiente_hoy and ambiente_hoy.tiene_ambiente %}
+                <div class="alert {{ 'alert-warning' if ambiente_hoy.cambio_ambiente else 'alert-info' }}" role="status">
+                    <i data-lucide="building-2" class="icon-sm" aria-hidden="true"></i>
+                    <span class="alert-content">
+                        {% if ambiente_hoy.cambio_ambiente %}
+                        <strong>Cambio de ambiente hoy:</strong> clase en <strong>{{ ambiente_hoy.ambiente_nombre }}</strong>{% if ambiente_hoy.ubicacion %} ({{ ambiente_hoy.ubicacion }}){% endif %}{% if ambiente_hoy.ambiente_programado_nombre %} en lugar de {{ ambiente_hoy.ambiente_programado_nombre }}{% endif %}{% if ambiente_hoy.motivo_cambio_ambiente %} · Motivo: {{ ambiente_hoy.motivo_cambio_ambiente }}{% endif %}.
+                        {% else %}
+                        <strong>Ambiente de hoy ({{ ambiente_hoy.jornada_etiqueta }}):</strong> {{ ambiente_hoy.ambiente_nombre }}{% if ambiente_hoy.ubicacion %} · {{ ambiente_hoy.ubicacion }}{% endif %}{% if ambiente_hoy.en_mantenimiento %} · En mantenimiento{% endif %}
+                        {% endif %}
+                    </span>
+                </div>
+                {% endif %}
 
 
                 <!-- Lema o frase personal editable -->

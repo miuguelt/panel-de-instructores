@@ -112,8 +112,10 @@
             disp.actualizarOpcionesInstructores(campo(form, 'instructor_id'), null, null, '');
             disp.mostrarAlertaInline(form, null, '');
             if (disp.mostrarAlertaHorasInline) disp.mostrarAlertaHorasInline(form, null);
+            if (disp.mostrarAlertaAmbienteInline) disp.mostrarAlertaAmbienteInline(form, null);
             disp.actualizarBloqueApoyoTransversal(form, false, false);
             if (disp.actualizarBloqueTraslapeFicha) disp.actualizarBloqueTraslapeFicha(form, false, false);
+            if (disp.actualizarBloqueCompartirAmbiente) disp.actualizarBloqueCompartirAmbiente(form, false, false);
             disp.actualizarBotonGuardar(form, false);
         }
         const resumenEl = form.ownerDocument && form.ownerDocument.getElementById
@@ -152,6 +154,8 @@
         form.action = contenedor ? contenedor.dataset.urlCrear : form.action;
         if (info.instructor && campo(form, 'instructor_id')) campo(form, 'instructor_id').value = info.instructor;
         if (info.ficha && campo(form, 'ficha_id')) campo(form, 'ficha_id').value = info.ficha;
+        if (campo(form, 'ambiente_id')) campo(form, 'ambiente_id').value = info.ambienteId || '';
+        if (campo(form, 'motivo_ambiente_compartido')) campo(form, 'motivo_ambiente_compartido').value = '';
         if (info.jornada) marcar(form, 'jornada', [info.jornada]);
         if (campo(form, 'horas_sesion')) campo(form, 'horas_sesion').value = '';
 
@@ -183,6 +187,8 @@
         form.action = info.url;
         if (campo(form, 'instructor_id')) campo(form, 'instructor_id').value = info.instructor || '';
         if (campo(form, 'ficha_id')) campo(form, 'ficha_id').value = info.ficha || '';
+        if (campo(form, 'ambiente_id')) campo(form, 'ambiente_id').value = info.ambienteId || '';
+        if (campo(form, 'motivo_ambiente_compartido')) campo(form, 'motivo_ambiente_compartido').value = info.motivoAmbienteCompartido || '';
         if (campo(form, 'competencia')) campo(form, 'competencia').value = info.competencia || '';
         if (campo(form, 'fecha_inicio')) campo(form, 'fecha_inicio').value = info.inicio || '';
         if (campo(form, 'fecha_fin')) campo(form, 'fecha_fin').value = info.fin || '';
@@ -190,10 +196,12 @@
         if (campo(form, 'horas_sesion')) campo(form, 'horas_sesion').value = info.horasSesion || '';
         const esApoyo = info.apoyoTransversal === '1' || info.apoyoTransversal === 'true';
         const esTraslape = info.permitirTraslape === '1' || info.permitirTraslape === 'true';
+        const esCompartido = info.permitirCompartirAmbiente === '1' || info.permitirCompartirAmbiente === 'true';
         const disp = obtenerModulo(raiz, 'ProgramacionDisponibilidad', './programacion_disponibilidad.js');
         if (disp) {
             disp.actualizarBloqueApoyoTransversal(form, esApoyo, esApoyo);
             if (disp.actualizarBloqueTraslapeFicha) disp.actualizarBloqueTraslapeFicha(form, esTraslape, esTraslape);
+            if (disp.actualizarBloqueCompartirAmbiente) disp.actualizarBloqueCompartirAmbiente(form, esCompartido, esCompartido);
         }
         marcar(form, 'modo', [info.inicio === info.fin ? 'dia' : 'semanas']);
         marcar(form, 'dias_semana', diasDesdeMascara(info.dias));
@@ -360,7 +368,7 @@
                 else refrescarDisponibilidad();
             });
         }
-        ['fecha_inicio', 'fecha_fin', 'competencia', 'es_apoyo_transversal', 'permitir_traslape_ficha'].forEach(function (nombre) {
+        ['fecha_inicio', 'fecha_fin', 'competencia', 'es_apoyo_transversal', 'permitir_traslape_ficha', 'ambiente_id', 'permitir_compartir_ambiente'].forEach(function (nombre) {
             const el = campo(form, nombre);
             if (!el) return;
             el.addEventListener('change', function () {

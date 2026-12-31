@@ -12,7 +12,7 @@ from app.services.reporte_coordinacion import _hoja
 
 COLUMNAS_ASIGNACIONES = (
     'Equipo instructor', 'Instructor', 'Ficha', 'Programa', 'Equipo ficha',
-    'Competencia', 'Apoyo transversal', 'Jornada', 'Días', 'Inicio', 'Fin', 'Nota',
+    'Competencia', 'Apoyo transversal', 'Ambiente', 'Jornada', 'Días', 'Inicio', 'Fin', 'Nota',
 )
 COLUMNAS_OCUPACION = (
     'Equipo', 'Instructor', 'Estado', 'Días programados', 'Días hábiles',
@@ -37,6 +37,7 @@ def _filas_asignaciones(filas: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
             vistas.add(asig.id)
             ficha = asig.ficha
             eq_ficha = ficha.equipo.nombre if (ficha and ficha.equipo) else 'Sin equipo'
+            amb_ef = asig.ambiente_efectivo
             resultado.append((
                 eq_inst,
                 inst.nombre,
@@ -45,6 +46,7 @@ def _filas_asignaciones(filas: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
                 eq_ficha,
                 asig.etiqueta_competencia,
                 'Sí' if asig.es_apoyo_transversal else 'No',
+                amb_ef.etiqueta_completa if amb_ef else 'Sin asignar',
                 asig.jornada_etiqueta,
                 asig.dias_etiqueta,
                 asig.fecha_inicio.strftime('%d/%m/%Y'),

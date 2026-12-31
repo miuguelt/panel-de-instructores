@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+{% from "components/_ui.html" import page_header %}
+{% from "components/_viz.html" import vacio %}
+{% block title %}Catálogo y novedades de ambientes - SENA Control{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ambientes.css') }}">
+{% endblock %}
+
+{% block content %}
+{{ page_header('Catálogo y novedades', subtitulo='Administra ambientes de formación, asigna el ambiente habitual a cada ficha y reporta novedades de infraestructura.', icono='building-2') }}
+
+{% set ambientes_activa = 'catalogo' %}
+{% include 'ambientes/_pestanas.html' %}
+
+{% if puede_admin %}
+<section class="amb-dos-columnas" aria-label="Alta de ambientes">
+    <div class="card">
+        <h2>Nuevo ambiente</h2>
+        <form method="POST" action="{{ url_for('ambientes.crear_ambiente_vista') }}" class="amb-form-grid">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label for="amb-new-codigo">Código (opcional)</label>
+                <input type="text" id="amb-new-codigo" name="codigo" class="form-control" maxlength="40" placeholder="Ej. A-201">
+            </div>
+            <div class="form-group">
+                <label for="amb-new-nombre">Nombre</label>
+                <input type="text" id="amb-new-nombre" name="nombre" class="form-control" maxlength="120" required placeholder="Ej. Sala de Sistemas 1">
+            </div>
+            <div class="form-group">
+                <label for="amb-new-sede">Sede</label>
+                <input type="text" id="amb-new-sede" name="sede" class="form-control" maxlength="120" placeholder="Ej. Subsede Vélez">
+            </div>
+            <div class="form-group">
+                <label for="amb-new-bloque">Bloque</label>
+                <input type="text" id="amb-new-bloque" name="bloque" class="form-control" maxlength="80" placeholder="Ej. Bloque A">
+            </div>
+            <div class="form-group">
+                <label for="amb-new-piso">Piso</label>
+                <input type="text" id="amb-new-piso" name="piso" class="form-control" maxlength="40" placeholder="Ej. Piso 2">
+            </div>
+            <div class="form-group">
+                <label for="amb-new-tipo">Tipo de espacio</label>
+                <select id="amb-new-tipo" name="tipo" class="form-control">
+                    {% for clave, etiq in tipos_ambiente.items() %}<option value="{{ clave }}">{{ etiq }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="amb-new-cap">Capacidad (aforo)</label>
+                <input type="number" id="amb-new-cap" name="capacidad" class="form-control" min="1" max="2000" placeholder="Ej. 30">
+            </div>
+            <div class="form-group">
+                <label for="amb-new-estado">Estado inicial</label>
+                <select id="amb-new-estado" name="estado" class="form-control">
+                    {% for clave, etiq in estados_ambiente.items() %}<option value="{{ clave }}">{{ etiq }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-group amb-col-span-2">
+                <label for="amb-new-dotacion">Dotación (opcional)</label>
+                <input type="text" id="amb-new-dotacion" name="dotacion" class="form-control" maxlength="300" placeholder="Ej. 30 computadores, proyector, aire acondicionado">
+            </div>
+            <div class="form-group amb-col-span-2">
+                <label for="amb-new-obs">Observaciones (opcional)</label>
+                <input type="text" id="amb-new-obs" name="observaciones" class="form-control" maxlength="400">
+            </div>
+            <div class="amb-form-acciones amb-col-span-2">
+                <button type="submit" class="btn btn-primary">Guardar ambiente</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2>Alta rápida en lote</h2>
+        <form method="POST" action="{{ url_for('ambientes.crear_lote_vista') }}" class="amb-form-grid">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group amb-col-span-2">
+                <label for="amb-modo-lote">Modo de creación</label>
+                <select id="amb-modo-lote" name="modo_lote" class="form-control">
+                    <option value="lista">Lista (uno por línea)</option>
+                    <option value="rango">Rango numérico (ej. Ambiente 101 al 110)</option>
+                </select>
+            </div>
+            <div class="form-group amb-col-span-2" data-lote-modo="lista">
+                <label for="amb-lote-lista">Ambientes (uno por línea, opcional «Código|Nombre»)</label>
+                <textarea id="amb-lote-lista" name="lista_ambientes" class="form-control" rows="4" placeholder="A-101|Aula 101&#10;A-102|Aula 102&#10;Auditorio Principal"></textarea>
+            </div>
+            <div class="form-group" data-lote-modo="rango" hidden>
+                <label for="amb-lote-prefijo">Prefijo</label>
+                <input type="text" id="amb-lote-prefijo" name="prefijo" class="form-control" value="Ambiente ">
+            </div>
+            <div class="form-group" data-lote-modo="rango" hidden>
+                <label for="amb-lote-desde">Desde</label>
+                <input type="number" id="amb-lote-desde" name="rango_desde" class="form-control" value="101">
+            </div>
+            <div class="form-group" data-lote-modo="rango" hidden>
+                <label for="amb-lote-hasta">Hasta</label>
+                <input type="number" id="amb-lote-hasta" name="rango_hasta" class="form-control" value="105">
+            </div>
+            <div class="form-group">
+                <label for="amb-lote-sede">Sede compartida</label>
+                <input type="text" id="amb-lote-sede" name="sede" class="form-control" maxlength="120">
+            </div>
+            <div class="form-group">
+                <label for="amb-lote-bloque">Bloque</label>
+                <input type="text" id="amb-lote-bloque" name="bloque" class="form-control" maxlength="80">
+            </div>
+            <div class="form-group">
+                <label for="amb-lote-tipo">Tipo</label>
+                <select id="amb-lote-tipo" name="tipo" class="form-control">
+                    {% for clave, etiq in tipos_ambiente.items() %}<option value="{{ clave }}">{{ etiq }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="amb-lote-cap">Capacidad</label>
+                <input type="number" id="amb-lote-cap" name="capacidad" class="form-control" min="1" max="2000">
+            </div>
+            <div class="amb-form-acciones amb-col-span-2">
+                <button type="submit" class="btn btn-outline">Crear lote</button>
+            </div>
+        </form>
+    </div>
+</section>
+{% endif %}
+
+<section class="card" aria-labelledby="cat-lista-titulo">
+    <h2 id="cat-lista-titulo">Ambientes registrados ({{ ambientes|length }})</h2>
+    {% if ambientes %}
+    <div class="table-responsive" data-manual-filters tabindex="0" role="region" aria-label="Catálogo de ambientes">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Ambiente</th>
+                    <th scope="col">Ubicación</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col">Capacidad</th>
+                    <th scope="col">Estado</th>
+                    {% if puede_admin %}<th scope="col">Gestión</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for amb in ambientes %}
+                <tr>
+                    <td>
+                        <strong>{{ amb.etiqueta_completa }}</strong>
+                        {% if amb.dotacion %}<div class="text-muted">{{ amb.dotacion }}</div>{% endif %}
+                    </td>
+                    <td>{{ amb.ubicacion_resumen or 'Sin ubicación' }}</td>
+                    <td>{{ amb.tipo_etiqueta }}</td>
+                    <td class="tabular-nums">{{ amb.capacidad if amb.capacidad is not none else '—' }}</td>
+                    <td>
+                        <span class="badge {{ 'badge-success' if amb.estado == 'disponible' else ('badge-warning' if amb.estado == 'mantenimiento' else 'badge-secondary') }}">{{ amb.estado_etiqueta }}</span>
+                    </td>
+                    {% if puede_admin %}
+                    <td>
+                        <details class="amb-detalles">
+                            <summary class="btn btn-outline btn-sm">Editar</summary>
+                            <form method="POST" action="{{ url_for('ambientes.editar_ambiente_vista', ambiente_id=amb.id) }}" class="amb-mini-form">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="text" name="codigo" class="form-control" value="{{ amb.codigo or '' }}" placeholder="Código">
+                                <input type="text" name="nombre" class="form-control" value="{{ amb.nombre }}" required placeholder="Nombre">
+                                <input type="text" name="sede" class="form-control" value="{{ amb.sede or '' }}" placeholder="Sede">
+                                <input type="text" name="bloque" class="form-control" value="{{ amb.bloque or '' }}" placeholder="Bloque">
+                                <input type="text" name="piso" class="form-control" value="{{ amb.piso or '' }}" placeholder="Piso">
+                                <select name="tipo" class="form-control">
+                                    {% for clave, etiq in tipos_ambiente.items() %}<option value="{{ clave }}" {% if amb.tipo == clave %}selected{% endif %}>{{ etiq }}</option>{% endfor %}
+                                </select>
+                                <input type="number" name="capacidad" class="form-control" min="1" value="{{ amb.capacidad or '' }}" placeholder="Capacidad">
+                                <input type="text" name="dotacion" class="form-control" value="{{ amb.dotacion or '' }}" placeholder="Dotación">
+                                <select name="estado" class="form-control">
+                                    {% for clave, etiq in estados_ambiente.items() %}<option value="{{ clave }}" {% if amb.estado == clave %}selected{% endif %}>{{ etiq }}</option>{% endfor %}
+                                </select>
+                                <button type="submit" class="btn btn-primary btn-sm">Guardar</button>
+                            </form>
+                            <form method="POST" action="{{ url_for('ambientes.cambiar_estado_ambiente_vista', ambiente_id=amb.id) }}" class="amb-mini-form">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="estado" value="{{ 'disponible' if amb.estado != 'disponible' else 'mantenimiento' }}">
+                                <button type="submit" class="btn btn-outline btn-sm">{{ 'Marcar disponible' if amb.estado != 'disponible' else 'Poner en mantenimiento' }}</button>
+                            </form>
+                        </details>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    {{ vacio('Catálogo vacío', 'Agrega tu primer ambiente de formación para asignarlo a fichas y programación.', icono='building-2') }}
+    {% endif %}
+</section>
+
+{% if fichas_info %}
+<section class="card" aria-labelledby="cat-fichas-titulo">
+    <h2 id="cat-fichas-titulo">Ambiente habitual por ficha</h2>
+    <div class="table-responsive" data-manual-filters tabindex="0" role="region" aria-label="Asignación de ambiente habitual a fichas">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Ficha</th>
+                    <th scope="col">Aprendices activos</th>
+                    <th scope="col">Ambiente habitual</th>
+                    <th scope="col">Aforo</th>
+                    <th scope="col">Asignar</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in fichas_info %}
+                {% set f = item.ficha %}
+                <tr>
+                    <td>
+                        <strong>{{ f.codigo }}</strong>
+                        <div class="text-muted">{{ f.nombre_programa }}{% if f.equipo %} · {{ f.equipo.nombre }}{% endif %}</div>
+                    </td>
+                    <td class="tabular-nums">{{ item.aprendices }}</td>
+                    <td>{{ f.ambiente.etiqueta_completa if f.ambiente else 'Sin asignar' }}</td>
+                    <td>
+                        {% if item.aforo.excede %}
+                        <span class="badge badge-danger">{{ item.aforo.mensaje }}</span>
+                        {% elif f.ambiente and f.ambiente.capacidad %}
+                        <span class="badge badge-success">{{ item.aprendices }}/{{ f.ambiente.capacidad }}</span>
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if item.puede_asignar %}
+                        <form method="POST" action="{{ url_for('ambientes.asignar_ficha_ambiente_vista') }}" class="amb-inline-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="ficha_id" value="{{ f.id }}">
+                            <select name="ambiente_id" class="form-control" aria-label="Ambiente habitual de la ficha {{ f.codigo }}">
+                                <option value="">Sin asignar</option>
+                                {% for amb in ambientes_activos %}
+                                <option value="{{ amb.id }}" {% if f.ambiente_id == amb.id %}selected{% endif %}>{{ amb.etiqueta_completa }}</option>
+                                {% endfor %}
+                            </select>
+                            <button type="submit" class="btn btn-primary btn-sm">Guardar</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+<section class="card" id="novedades-ambientes" aria-labelledby="cat-nov-titulo">
+    <h2 id="cat-nov-titulo">Novedades de infraestructura y mantenimiento</h2>
+    {% if ambientes %}
+    <form method="POST" action="{{ url_for('ambientes.reportar_novedad_vista') }}" class="amb-form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+            <label for="nov-ambiente">Ambiente</label>
+            <select id="nov-ambiente" name="ambiente_id" class="form-control" required>
+                <option value="">Selecciona un ambiente</option>
+                {% for amb in ambientes %}
+                <option value="{{ amb.id }}">{{ amb.etiqueta_completa }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="nov-categoria">Categoría</label>
+            <select id="nov-categoria" name="categoria" class="form-control">
+                {% for clave, etiq in categorias_novedad.items() %}<option value="{{ clave }}">{{ etiq }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="nov-severidad">Severidad</label>
+            <select id="nov-severidad" name="severidad" class="form-control">
+                {% for clave, etiq in severidades_novedad.items() %}<option value="{{ clave }}" {% if clave == 'media' %}selected{% endif %}>{{ etiq }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group amb-col-span-2">
+            <label for="nov-desc">Descripción de la falla o novedad</label>
+            <input type="text" id="nov-desc" name="descripcion" class="form-control" maxlength="500" required placeholder="Ej. 4 computadores sin conexión de red en la fila derecha">
+        </div>
+        <div class="amb-form-acciones">
+            <button type="submit" class="btn btn-outline">Reportar novedad</button>
+        </div>
+    </form>
+    {% endif %}
+
+    {% if novedades %}
+    <ul class="amb-novedades-lista">
+        {% for nov in novedades %}
+        <li class="amb-novedad-item">
+            <div class="amb-novedad-copy">
+                <div class="amb-tarjeta-badges">
+                    <span class="badge {{ 'badge-danger' if nov.severidad == 'alta' else ('badge-warning' if nov.severidad == 'media' else 'badge-secondary') }}">{{ nov.severidad_etiqueta }}</span>
+                    <span class="badge {{ 'badge-success' if nov.estado == 'resuelta' else 'badge-info' }}">{{ nov.estado_etiqueta }}</span>
+                    <span class="badge badge-subtle">{{ nov.categoria_etiqueta }}</span>
+                </div>
+                <strong>{{ nov.ambiente.etiqueta_completa }}</strong>
+                <p>{{ nov.descripcion }}</p>
+                <small class="text-muted">
+                    Reportada por {{ nov.reportado_por.nombre if nov.reportado_por else 'Usuario' }} el {{ nov.creado_en|fecha_hora_colombia }}
+                    {% if nov.resolucion %} · Nota: {{ nov.resolucion }}{% endif %}
+                </small>
+            </div>
+            {% if puede_admin %}
+            <form method="POST" action="{{ url_for('ambientes.actualizar_novedad_vista', novedad_id=nov.id) }}" class="amb-mini-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <select name="estado" class="form-control">
+                    {% for clave, etiq in estados_novedad.items() %}<option value="{{ clave }}" {% if nov.estado == clave %}selected{% endif %}>{{ etiq }}</option>{% endfor %}
+                </select>
+                <input type="text" name="resolucion" class="form-control" maxlength="400" value="{{ nov.resolucion or '' }}" placeholder="Nota de atención o cierre">
+                <button type="submit" class="btn btn-primary btn-sm">Actualizar</button>
+            </form>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-muted">No hay novedades reportadas en los ambientes.</p>
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ambientes.js') }}" defer></script>
+{% endblock %}

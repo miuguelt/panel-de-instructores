@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% from "components/_ui.html" import page_header %}
+{% from "components/_viz.html" import barra, vacio %}
+{% block title %}Indicadores de ambientes - SENA Control{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ambientes.css') }}">
+{% endblock %}
+
+{% block content %}
+{{ page_header('Indicadores y reportes', subtitulo='Uso real de los ambientes por sede y jornada, y cumplimiento de llamados a lista.', icono='bar-chart-3') }}
+
+{% set ambientes_activa = 'indicadores' %}
+{% include 'ambientes/_pestanas.html' %}
+
+<form method="GET" action="{{ url_for('ambientes.indicadores') }}" class="card amb-filtros">
+    <div class="amb-filtros-fila">
+        <div class="form-group">
+            <label for="ind-desde">Desde</label>
+            <input type="date" id="ind-desde" name="desde" class="form-control" value="{{ indicadores.desde.isoformat() }}">
+        </div>
+        <div class="form-group">
+            <label for="ind-hasta">Hasta</label>
+            <input type="date" id="ind-hasta" name="hasta" class="form-control" value="{{ indicadores.hasta.isoformat() }}">
+        </div>
+        <div class="form-group">
+            <label for="ind-sede">Sede</label>
+            <select id="ind-sede" name="sede" class="form-control">
+                <option value="">Todas</option>
+                {% for s in sedes %}<option value="{{ s }}" {% if sede == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="amb-filtros-accion">
+            <button type="submit" class="btn btn-primary btn-sm">Calcular</button>
+        </div>
+    </div>
+</form>
+
+<section class="amb-kpis" aria-label="Indicadores globales">
+    <div class="amb-kpi">
+        <strong class="amb-kpi-valor tabular-nums">{% if indicadores.ocupacion_global is none %}Sin datos{% else %}{{ indicadores.ocupacion_global }}%{% endif %}</strong>
+        <span class="amb-kpi-etiqueta">Ocupación global</span>
+        <span class="amb-kpi-detalle">{{ indicadores.dias_habiles }} días hábiles</span>
+    </div>
+    <div class="amb-kpi amb-kpi--libre">
+        <strong class="amb-kpi-valor tabular-nums">{% if indicadores.llamado_lista.porcentaje is none %}Sin datos{% else %}{{ indicadores.llamado_lista.porcentaje }}%{% endif %}</strong>
+        <span class="amb-kpi-etiqueta">Llamados a lista</span>
+        <span class="amb-kpi-detalle">{{ indicadores.llamado_lista.llamados }} de {{ indicadores.llamado_lista.programados }}</span>
+    </div>
+    <div class="amb-kpi{% if indicadores.total_cruces %} amb-kpi--peligro{% endif %}">
+        <strong class="amb-kpi-valor tabular-nums">{{ indicadores.total_cruces }}</strong>
+        <span class="amb-kpi-etiqueta">Cruces en el periodo</span>
+    </div>
+    <div class="amb-kpi">
+        <strong class="amb-kpi-valor tabular-nums">{{ indicadores.total_reservas }}</strong>
+        <span class="amb-kpi-etiqueta">Reservas activas</span>
+    </div>
+    <div class="amb-kpi">
+        <strong class="amb-kpi-valor tabular-nums">{{ indicadores.total_cambios_ambiente }}</strong>
+        <span class="amb-kpi-etiqueta">Cambios de salón</span>
+    </div>
+    <div class="amb-kpi">
+        <strong class="amb-kpi-valor tabular-nums">{{ indicadores.novedades_abiertas }} / {{ indicadores.novedades_resueltas }}</strong>
+        <span class="amb-kpi-etiqueta">Novedades abiertas / cerradas</span>
+    </div>
+</section>
+
+<section class="amb-dos-columnas">
+    <div class="card">
+        <h2>Ocupación por jornada</h2>
+        <div class="amb-barras-lista">
+            {% for j in indicadores.resumen_jornadas %}
+            {{ barra(j.porcentaje, j.etiqueta, detalle=j.ocupadas ~ ' de ' ~ j.posibles ~ ' espacios') }}
+            {% endfor %}
+        </div>
+    </div>
+    <div class="card">
+        <h2>Ocupación por sede</h2>
+        {% if indicadores.resumen_sedes %}
+        <div class="amb-barras-lista">
+            {% for s in indicadores.resumen_sedes %}
+            {{ barra(s.porcentaje, s.sede, detalle=s.ambientes ~ ' ambiente(s) · ' ~ s.ocupadas ~ '/' ~ s.posibles) }}
+            {% endfor %}
+        </div>
+        {% else %}
+        {{ vacio('Sin sedes registradas', 'Agrega ambientes en el catálogo para medir la ocupación por sede.', icono='building-2') }}
+        {% endif %}
+    </div>
+</section>
+
+<section class="card" aria-labelledby="ind-det-titulo">
+    <h2 id="ind-det-titulo">Detalle por ambiente</h2>
+    {% if indicadores.detalle_ambientes %}
+    <div class="table-responsive" data-manual-filters tabindex="0" role="region" aria-label="Ocupación por ambiente">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Ambiente</th>
+                    <th scope="col">Sede</th>
+                    <th scope="col">Franjas ocupadas</th>
+                    <th scope="col">Ocupación</th>
+                    <th scope="col">Clasificación</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in indicadores.detalle_ambientes %}
+                <tr>
+                    <td><strong>{{ item.ambiente.etiqueta_completa }}</strong></td>
+                    <td>{{ item.ambiente.sede or 'Sin sede' }}</td>
+                    <td class="tabular-nums">{{ item.ocupadas }} / {{ item.posibles }}</td>
+                    <td class="tabular-nums">{% if item.porcentaje is none %}Sin datos{% else %}{{ item.porcentaje }}%{% endif %}</td>
+                    <td>
+                        <span class="badge {{ 'badge-danger' if item.estado_uso == 'saturado' else ('badge-success' if item.estado_uso == 'optimo' else ('badge-warning' if item.estado_uso == 'subutilizado' else 'badge-secondary')) }}">{{ item.etiqueta_uso }}</span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    {{ vacio('Sin datos de ocupación', 'Registra ambientes y programación para ver el uso detallado.', icono='bar-chart-3') }}
+    {% endif %}
+</section>
+{% endblock %}

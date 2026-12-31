@@ -118,7 +118,7 @@ def responder_error(params: dict[str, Any], error: pi.ErrorProgramacion):
     db.session.rollback()
     if quiere_json() or es_peticion_inline():
         codigo = getattr(error, 'codigo', 'validacion')
-        estado = 409 if codigo in ('choque', 'choque_ficha') else 422
+        estado = 409 if codigo in ('choque', 'choque_ficha', 'choque_ambiente') else 422
         return jsonify(
             ok=False,
             error=str(error),
@@ -189,6 +189,12 @@ def normalizar_disponibilidad(res: dict[str, Any]) -> dict[str, Any]:
         'jornada': res['jornada'],
         'permitir_traslape_ficha': bool(res.get('permitir_traslape_ficha', False)),
         'choques_ficha': res.get('choques_ficha', []),
+        'ambiente_efectivo': res.get('ambiente_efectivo'),
+        'choque_ambiente': bool(res.get('choque_ambiente', False)),
+        'requiere_compartir_ambiente': bool(res.get('requiere_compartir_ambiente', False)),
+        'mensaje_choque_ambiente': res.get('mensaje_choque_ambiente') or '',
+        'alerta_mantenimiento': res.get('alerta_mantenimiento') or '',
+        'alerta_aforo': res.get('alerta_aforo'),
         'horas_sesion': res.get('horas_sesion'),
         'instructores': instructores_map,
         'lista_instructores': res['instructores'],

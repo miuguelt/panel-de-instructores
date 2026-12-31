@@ -55,7 +55,11 @@ def _aplicar_lider(equipo: EquipoEjecutor) -> None:
 def listar():
     equipos = EquipoEjecutor.query.order_by(EquipoEjecutor.activo.desc(), EquipoEjecutor.nombre).all()
     instructores = Instructor.query.filter_by(activo=True).order_by(Instructor.nombre).all()
-    fichas = Ficha.query.order_by(Ficha.codigo).all()
+    from sqlalchemy.orm import joinedload
+
+    from app.services.ambientes_catalogo import listar_ambientes
+
+    fichas = Ficha.query.options(joinedload(Ficha.ambiente)).order_by(Ficha.codigo).all()
     fichas_por_equipo: dict[int | None, list[Ficha]] = {}
     for ficha in fichas:
         fichas_por_equipo.setdefault(ficha.equipo_id, []).append(ficha)
@@ -70,7 +74,8 @@ def listar():
                            sin_vinculacion_count=sin_vinculacion_count,
                            equipos_sin_lider=[e for e in equipos if e.activo and not e.lider_id],
                            fichas=fichas, fichas_por_equipo=fichas_por_equipo,
-                           fichas_sin_equipo=fichas_por_equipo.get(None, []))
+                           fichas_sin_equipo=fichas_por_equipo.get(None, []),
+                           ambientes_disponibles=listar_ambientes(incluir_inactivos=False))
 
 
 @equipos_bp.route('/', methods=['POST'])

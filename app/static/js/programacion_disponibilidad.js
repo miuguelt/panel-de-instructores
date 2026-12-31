@@ -90,6 +90,47 @@
         if (bloque) bloque.hidden = !(visible || (check && check.checked));
     }
 
+    function mostrarAlertaAmbienteInline(form, payload) {
+        const doc = form && form.ownerDocument;
+        const el = (doc && doc.getElementById && doc.getElementById('prg-alerta-ambiente'))
+            || (typeof form.querySelector === 'function' && form.querySelector('[data-prg-alerta-ambiente]'))
+            || null;
+        if (!el) return null;
+        const mensajes = [];
+        let nivel = 'alert-warning';
+        if (payload && payload.alerta_mantenimiento) {
+            mensajes.push(payload.alerta_mantenimiento);
+            nivel = 'alert-error';
+        }
+        if (payload && payload.mensaje_choque_ambiente) {
+            mensajes.push(payload.mensaje_choque_ambiente);
+            nivel = 'alert-error';
+        }
+        if (payload && payload.alerta_aforo && payload.alerta_aforo.mensaje) {
+            mensajes.push(payload.alerta_aforo.mensaje);
+        }
+        if (!mensajes.length) {
+            el.hidden = true;
+            el.textContent = '';
+            if (el.classList) el.classList.remove('alert-error', 'alert-warning', 'alert-info', 'alert-success');
+            return el;
+        }
+        el.hidden = false;
+        el.textContent = mensajes.join(' ');
+        if (el.classList) {
+            el.classList.remove('alert-error', 'alert-warning', 'alert-info', 'alert-success');
+            el.classList.add(nivel);
+        }
+        return el;
+    }
+
+    function actualizarBloqueCompartirAmbiente(form, visible, marcadoOpcional) {
+        const bloque = typeof form.querySelector === 'function' ? form.querySelector('[data-prg-compartir-ambiente]') : null;
+        const check = campo(form, 'permitir_compartir_ambiente');
+        if (typeof marcadoOpcional === 'boolean' && check) check.checked = marcadoOpcional;
+        if (bloque) bloque.hidden = !(visible || (check && check.checked));
+    }
+
     function actualizarBotonGuardar(form, bloquear) {
         const boton = typeof form.querySelector === 'function' ? form.querySelector('[data-prg-guardar], button[type="submit"]') : null;
         if (!boton) return;
@@ -148,9 +189,11 @@
             competencia: compInput ? compInput.value : '',
         });
         mostrarAlertaInline(form, evaluacion.nivelAlerta, evaluacion.mensaje);
+        mostrarAlertaAmbienteInline(form, payload);
         mostrarAlertaHorasInline(form, evaluacion.alertaHoras || null);
         actualizarBloqueApoyoTransversal(form, evaluacion.requiereApoyoTransversal);
         actualizarBloqueTraslapeFicha(form, evaluacion.requiereTraslapeFicha);
+        actualizarBloqueCompartirAmbiente(form, Boolean(payload && payload.requiere_compartir_ambiente));
         actualizarBotonGuardar(form, evaluacion.bloquearGuardar);
         return evaluacion;
     }
@@ -170,12 +213,16 @@
         if (horasSesion) params.set('horas_sesion', horasSesion);
         const fichaId = campo(form, 'ficha_id') ? campo(form, 'ficha_id').value : '';
         if (fichaId) params.set('ficha_id', fichaId);
+        const ambienteId = campo(form, 'ambiente_id') ? campo(form, 'ambiente_id').value : '';
+        if (ambienteId) params.set('ambiente_id', ambienteId);
         const competencia = campo(form, 'competencia') ? campo(form, 'competencia').value : '';
         if (competencia) params.set('competencia', competencia);
         const apoyo = campo(form, 'es_apoyo_transversal');
         if (apoyo && apoyo.checked) params.set('es_apoyo_transversal', '1');
         const traslape = campo(form, 'permitir_traslape_ficha');
         if (traslape && traslape.checked) params.set('permitir_traslape_ficha', '1');
+        const compartir = campo(form, 'permitir_compartir_ambiente');
+        if (compartir && compartir.checked) params.set('permitir_compartir_ambiente', '1');
         if (form.dataset && form.dataset.asignacionId) params.set('excluir_id', form.dataset.asignacionId);
 
         if (porSemanas) {
@@ -271,6 +318,7 @@
                 const mensaje = (data && (data.error || data.mensaje)) || 'No se pudo completar la operación.';
                 if (data && data.codigo === 'requiere_confirmacion_transversal') actualizarBloqueApoyoTransversal(form, true);
                 if (data && data.codigo === 'choque_ficha') actualizarBloqueTraslapeFicha(form, true);
+                if (data && data.codigo === 'choque_ambiente') actualizarBloqueCompartirAmbiente(form, true);
                 onError(mensaje, data);
                 return data || { ok: false, error: mensaje };
             }).catch(function () {
@@ -364,7 +412,9 @@
     }
 
     const api = {
-        mostrarAlertaInline, mostrarAlertaHorasInline, actualizarBloqueApoyoTransversal, actualizarBloqueTraslapeFicha, actualizarBotonGuardar,
+        mostrarAlertaInline, mostrarAlertaAmbienteInline, mostrarAlertaHorasInline,
+        actualizarBloqueApoyoTransversal, actualizarBloqueTraslapeFicha, actualizarBloqueCompartirAmbiente,
+        actualizarBotonGuardar,
         actualizarOpcionesInstructores, aplicarDisponibilidad, cargarDisponibilidad,
         prepararCamposTramo, enviarFormularioResiliente, ejecutarAccionTramo,
     };

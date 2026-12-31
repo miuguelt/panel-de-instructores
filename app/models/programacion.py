@@ -26,6 +26,14 @@ class AsignacionProgramacion(db.Model):
     competencia = db.Column(db.String(300), nullable=True)
     es_apoyo_transversal = db.Column(db.Boolean, nullable=False, default=False, server_default=sa.false())
     permitir_traslape_ficha = db.Column(db.Boolean, nullable=False, default=False, server_default=sa.false())
+    ambiente_id = db.Column(
+        db.Integer,
+        db.ForeignKey('ambientes.id', ondelete='SET NULL', name='fk_asig_prog_ambiente'),
+        nullable=True,
+        index=True,
+    )
+    permitir_compartir_ambiente = db.Column(db.Boolean, nullable=False, default=False, server_default=sa.false())
+    motivo_ambiente_compartido = db.Column(db.String(300), nullable=True)
     fecha_inicio = db.Column(db.Date, nullable=False, index=True)
     fecha_fin = db.Column(db.Date, nullable=False, index=True)
     dias_semana = db.Column(db.Integer, nullable=False, default=MASCARA_LUNES_A_VIERNES)
@@ -41,6 +49,11 @@ class AsignacionProgramacion(db.Model):
     creado_por = db.relationship('Instructor', foreign_keys=[creado_por_id])
     ficha = db.relationship('Ficha', backref=db.backref(
         'asignaciones_programacion', lazy='dynamic', cascade='all, delete-orphan'))
+    ambiente = db.relationship(
+        'Ambiente',
+        foreign_keys=[ambiente_id],
+        backref=db.backref('asignaciones_programacion', lazy='dynamic'),
+    )
 
     __table_args__ = (
         db.CheckConstraint('fecha_fin >= fecha_inicio', name='ck_asignacion_fechas'),
@@ -52,6 +65,7 @@ class AsignacionProgramacion(db.Model):
         ),
         db.Index('ix_asig_inst_jornada_fechas', 'instructor_id', 'jornada', 'fecha_inicio', 'fecha_fin'),
         db.Index('ix_asig_ficha_fechas', 'ficha_id', 'fecha_inicio', 'fecha_fin'),
+        db.Index('ix_asig_amb_jornada_fechas', 'ambiente_id', 'jornada', 'fecha_inicio', 'fecha_fin'),
     )
 
     def incluye_dia(self, dia_semana: int) -> bool:
@@ -61,6 +75,23 @@ class AsignacionProgramacion(db.Model):
     @property
     def jornada_etiqueta(self) -> str:
         return JORNADAS.get(self.jornada, self.jornada)
+
+    @property
+    def ambiente_efectivo(self):
+        """Ambiente explícito del bloque o, si no se definió, el habitual de la ficha."""
+        if self.ambiente_id is not None:
+            if self.ambiente is not None and self.ambiente.id == self.ambiente_id:
+                return self.ambiente
+            from app.models.ambiente import Ambiente
+            return db.session.get(Ambiente, self.ambiente_id)
+        return self.ficha.ambiente if self.ficha is not None else None
+
+    @property
+    def ambiente_efectivo_id(self):
+        """ID del ambiente efectivo (explícito o heredado de la ficha)."""
+        if self.ambiente_id is not None:
+            return self.ambiente_id
+        return self.ficha.ambiente_id if self.ficha is not None else None
 
     @property
     def horas_sesion_efectivas(self) -> float:

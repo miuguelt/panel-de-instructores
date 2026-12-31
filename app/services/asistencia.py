@@ -241,13 +241,16 @@ def contar_sesiones_registradas(ficha_id, corte_id=None):
     return sesiones_registradas_query(ficha_id, corte_id=corte_id).count()
 
 
-def guardar_asistencia(ficha_id, fecha, registros, corte_id=None, max_intentos=2):
+def guardar_asistencia(ficha_id, fecha, registros, corte_id=None, max_intentos=2, metadatos_sesion=None):
     """Upsert one complete attendance call and commit it independently.
 
     ``registros`` maps learner ids to ``(estado, causal_justificacion)``.
     The short retry protects double submissions and transient PostgreSQL
     disconnects without allowing auxiliary modules to roll back attendance.
     """
+    from app.helpers import utc_now
+
+    meta = metadatos_sesion or {}
     for intento in range(max_intentos):
         try:
             consulta = (
@@ -259,14 +262,37 @@ def guardar_asistencia(ficha_id, fecha, registros, corte_id=None, max_intentos=2
             else:
                 consulta = consulta.filter(SesionAsistencia.corte_id == corte_id)
             sesion = consulta.with_for_update().first()
-            if not sesion:
+            es_nueva = sesion is None
+            if es_nueva:
                 sesion = SesionAsistencia(
                     ficha_id=ficha_id,
                     fecha=fecha,
                     corte_id=corte_id,
+                    creada_en=utc_now(),
+                    registrado_por_id=meta.get('usuario_id'),
                 )
                 db.session.add(sesion)
                 db.session.flush()
+            else:
+                if sesion.registrado_por_id is None and meta.get('usuario_id') is not None:
+                    sesion.registrado_por_id = meta.get('usuario_id')
+                sesion.actualizada_en = utc_now()
+                if meta.get('usuario_id') is not None:
+                    sesion.actualizado_por_id = meta.get('usuario_id')
+
+            if meta:
+                if 'jornada' in meta:
+                    sesion.jornada = meta.get('jornada')
+                if 'ambiente_id' in meta:
+                    sesion.ambiente_id = meta.get('ambiente_id')
+                if 'ambiente_texto' in meta:
+                    sesion.ambiente_texto = meta.get('ambiente_texto')
+                if 'ambiente_programado_id' in meta:
+                    sesion.ambiente_programado_id = meta.get('ambiente_programado_id')
+                if 'cambio_ambiente' in meta:
+                    sesion.cambio_ambiente = bool(meta.get('cambio_ambiente'))
+                if 'motivo_cambio_ambiente' in meta:
+                    sesion.motivo_cambio_ambiente = meta.get('motivo_cambio_ambiente')
 
             existentes = {
                 registro.aprendiz_id: registro

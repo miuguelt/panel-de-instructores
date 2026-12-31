@@ -231,7 +231,7 @@
         barra.dataset.jornada = asig.jornada;
         barra.style.gridColumn = (asig.col_inicio + 1) + ' / ' + (asig.col_fin + 2);
         barra.style.gridRow = String(asig.pista + 1);
-        barra.title = 'Ficha ' + asig.ficha_codigo + ' · ' + asig.etiqueta_competencia + ' · ' + asig.instructor_nombre + ' · ' + asig.dias_etiqueta;
+        barra.title = 'Ficha ' + asig.ficha_codigo + (asig.ambiente_efectivo_nombre ? ' · ' + asig.ambiente_efectivo_nombre : '') + ' · ' + asig.etiqueta_competencia + ' · ' + asig.instructor_nombre + ' · ' + asig.dias_etiqueta;
 
         if (asig.puede_editar) {
             const hIzq = crearEl(doc, 'button', 'prg-resize-handle', '');
@@ -251,6 +251,7 @@
         cuerpo.appendChild(crearEl(doc, 'span', 'prg-barra-titulo', tituloTxt));
         cuerpo.appendChild(crearEl(doc, 'span', 'prg-barra-comp', asig.etiqueta_competencia));
         const badges = crearEl(doc, 'span', 'prg-barra-badges');
+        if (asig.ambiente_efectivo_nombre) badges.appendChild(crearEl(doc, 'span', 'prg-mini-badge', asig.ambiente_efectivo_nombre));
         if (!asig.es_lv_completo) badges.appendChild(crearEl(doc, 'span', 'prg-mini-badge', asig.dias_etiqueta));
         if (asig.es_transversal) badges.appendChild(crearEl(doc, 'span', 'prg-mini-badge', 'Transv.'));
         if (asig.permitir_traslape_ficha) badges.appendChild(crearEl(doc, 'span', 'prg-mini-badge', 'Co-doc.'));

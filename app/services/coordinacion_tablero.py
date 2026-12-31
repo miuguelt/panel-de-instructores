@@ -48,6 +48,14 @@ def construir_tablero_coordinacion(usuario: Instructor, hoy: date | None = None)
 
     certificar = resumir_remisiones(analizar_fichas_terminadas(fichas_todas, hoy))
 
+    from app.models.ambiente import NovedadAmbiente
+    from app.services.ambientes_horarios import construir_vista_hoy
+    from app.services.control_jornada import construir_control_jornada
+
+    vista_amb_hoy = construir_vista_hoy(hoy)
+    jornada_hoy = construir_control_jornada(usuario, hoy)
+    novedades_abiertas = NovedadAmbiente.query.filter(NovedadAmbiente.estado != 'resuelta').count()
+
     return {
         'hoy': hoy,
         'semana_desde': sem_desde,
@@ -61,6 +69,11 @@ def construir_tablero_coordinacion(usuario: Instructor, hoy: date | None = None)
             'alertas_horas': pi.alertas_horas(filas_sem),
             'instructores_sin_vinculacion': pi.instructores_sin_vinculacion(filas_sem),
         },
+        'ambientes': {
+            **vista_amb_hoy['resumen'],
+            'novedades_abiertas': novedades_abiertas,
+        },
+        'control_jornada': jornada_hoy['resumen'],
         'cambios_pendientes': listar_cambios_programacion(usuario, solo_pendientes=True, limite=8),
         'total_cambios_pendientes': contar_cambios_pendientes(usuario),
         'equipos': {

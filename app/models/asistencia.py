@@ -1,3 +1,5 @@
+import sqlalchemy as sa
+
 from app import db
 from app.helpers import utc_now
 
@@ -55,15 +57,58 @@ class SesionAsistencia(db.Model):
     fecha = db.Column(db.Date, nullable=False)
     observaciones = db.Column(db.Text, nullable=True)
     creada_en = db.Column(db.DateTime, default=utc_now)
+    jornada = db.Column(db.String(10), nullable=True)
+    ambiente_id = db.Column(
+        db.Integer,
+        db.ForeignKey('ambientes.id', ondelete='SET NULL', name='fk_sesion_ambiente'),
+        nullable=True,
+        index=True,
+    )
+    ambiente_texto = db.Column(db.String(150), nullable=True)
+    ambiente_programado_id = db.Column(
+        db.Integer,
+        db.ForeignKey('ambientes.id', ondelete='SET NULL', name='fk_sesion_ambiente_prog'),
+        nullable=True,
+    )
+    cambio_ambiente = db.Column(db.Boolean, nullable=False, default=False, server_default=sa.false())
+    motivo_cambio_ambiente = db.Column(db.String(300), nullable=True)
+    registrado_por_id = db.Column(
+        db.Integer,
+        db.ForeignKey('instructores.id', ondelete='SET NULL', name='fk_sesion_registrado_por'),
+        nullable=True,
+        index=True,
+    )
+    actualizado_por_id = db.Column(
+        db.Integer,
+        db.ForeignKey('instructores.id', ondelete='SET NULL', name='fk_sesion_actualizado_por'),
+        nullable=True,
+    )
+    actualizada_en = db.Column(db.DateTime, nullable=True)
 
     registros = db.relationship('RegistroAsistencia', backref='sesion', lazy='dynamic',
                                 cascade='all, delete-orphan')
     corte = db.relationship('Corte', back_populates='sesiones')
+    ambiente = db.relationship('Ambiente', foreign_keys=[ambiente_id])
+    ambiente_programado = db.relationship('Ambiente', foreign_keys=[ambiente_programado_id])
+    registrado_por = db.relationship('Instructor', foreign_keys=[registrado_por_id])
+    actualizado_por = db.relationship('Instructor', foreign_keys=[actualizado_por_id])
 
     __table_args__ = (
         db.UniqueConstraint('corte_id', 'fecha', name='uq_sesion_corte_fecha'),
         db.Index('ix_sesiones_ficha_fecha', 'ficha_id', 'fecha'),
     )
+
+    @property
+    def etiqueta_ambiente(self):
+        """Nombre legible del ambiente real o lugar libre registrado en la sesión."""
+        if self.ambiente_id is not None:
+            if self.ambiente is not None and self.ambiente.id == self.ambiente_id:
+                return self.ambiente.etiqueta_completa
+            from app.models.ambiente import Ambiente
+            amb = db.session.get(Ambiente, self.ambiente_id)
+            if amb is not None:
+                return amb.etiqueta_completa
+        return (self.ambiente_texto or '').strip()
 
     def __repr__(self):
         return f'<Sesion {self.fecha} - Ficha {self.ficha_id}>'

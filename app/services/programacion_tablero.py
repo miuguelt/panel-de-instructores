@@ -28,6 +28,24 @@ from app.services.programacion_perspectivas import (
 )
 
 
+def _serializar_ambientes_selector() -> list[dict[str, Any]]:
+    from app.services.ambientes_catalogo import listar_ambientes
+
+    return [
+        {
+            'id': amb.id,
+            'codigo': amb.codigo or '',
+            'nombre': amb.nombre,
+            'etiqueta': amb.etiqueta_completa,
+            'sede': amb.sede or '',
+            'tipo': amb.tipo_etiqueta,
+            'capacidad': amb.capacidad,
+            'estado': amb.estado,
+        }
+        for amb in listar_ambientes(incluir_inactivos=False)
+    ]
+
+
 def _construir_columnas(vista: str, semanas: list[dict[str, Any]], dias: list[dict[str, Any]]) -> list[dict[str, Any]]:
     if vista == 'semana':
         return [
@@ -127,6 +145,12 @@ def _serializar_asignacion(
         'es_transversal': bool(tipo_comp in TIPOS_ENTRE_EQUIPOS or asig.es_apoyo_transversal),
         'es_apoyo_transversal': bool(asig.es_apoyo_transversal),
         'permitir_traslape_ficha': bool(getattr(asig, 'permitir_traslape_ficha', False)),
+        'ambiente_id': asig.ambiente_id,
+        'ambiente_nombre': asig.ambiente.etiqueta_completa if asig.ambiente else None,
+        'ambiente_efectivo_id': asig.ambiente_efectivo_id,
+        'ambiente_efectivo_nombre': asig.ambiente_efectivo.etiqueta_completa if asig.ambiente_efectivo else None,
+        'permitir_compartir_ambiente': bool(getattr(asig, 'permitir_compartir_ambiente', False)),
+        'motivo_ambiente_compartido': getattr(asig, 'motivo_ambiente_compartido', '') or '',
         'fecha_inicio': asig.fecha_inicio.isoformat(),
         'fecha_fin': asig.fecha_fin.isoformat(),
         'dias_semana': asig.dias_semana,
@@ -379,6 +403,7 @@ def construir_estado_tablero(usuario, params: dict[str, Any]) -> dict[str, Any]:
         'programas': programas_out,
         'fichas_bandeja': fichas_bandeja,
         'instructores_selector': inst_selector,
+        'ambientes_selector': _serializar_ambientes_selector(),
         'asignaciones': asignaciones,
         'permisos': {'es_coordinacion': bool(usuario.es_coordinacion), 'equipos_propios_ids': sorted(propios_lider)},
         'urls': {

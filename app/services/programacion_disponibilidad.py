@@ -185,6 +185,8 @@ def disponibilidad_en_rango(
     excluir_id: Any = None,
     permitir_traslape_ficha: Any = False,
     horas_sesion: Any = None,
+    ambiente_id: Any = None,
+    permitir_compartir_ambiente: Any = False,
 ) -> dict[str, Any]:
     """Devuelve disponibilidad inmediata, conflictos y proyección horaria por instructor visible."""
     f_ini, f_fin, mascara, fechas_solicitadas, ficha, comp_limpia, excluir_int = _validar_parametros_disponibilidad(
@@ -193,6 +195,7 @@ def disponibilidad_en_rango(
     horas_val = parsear_horas_sesion(horas_sesion)
     apoyo = parsear_booleano(es_apoyo_transversal)
     permitir_traslape = parsear_booleano(permitir_traslape_ficha)
+    permitir_compartir = parsear_booleano(permitir_compartir_ambiente)
     comp_transversal = es_transversal(ficha.id, comp_limpia) if (ficha and comp_limpia) else False
     visibles, equipos_propios = instructores_visibles(usuario, f_ini, f_fin)
     if (
@@ -237,6 +240,30 @@ def disponibilidad_en_rango(
         )['choques']
         if ficha is not None and existentes_ficha else []
     )
+    from app.models.ambiente import Ambiente
+    from app.services.ambientes_catalogo import aprendices_activos_por_ficha, evaluar_aforo
+    from app.services.ambientes_horarios import detectar_choques_ambiente
+
+    amb_num = _resolver_entero_opcional(ambiente_id)
+    amb_efectivo_id = amb_num if (amb_num and amb_num > 0) else (ficha.ambiente_id if ficha else None)
+    amb_obj = db.session.get(Ambiente, amb_efectivo_id) if amb_efectivo_id else None
+    choque_amb = detectar_choques_ambiente(
+        amb_efectivo_id,
+        ficha.id if ficha else None,
+        f_ini,
+        f_fin,
+        mascara,
+        jornada,
+        excluir_asig_id=excluir_int,
+    ) if amb_efectivo_id else {
+        'hay_choque': False, 'mensaje': '', 'alerta_mantenimiento': '',
+    }
+    alerta_aforo = None
+    if ficha is not None and amb_obj is not None:
+        conteo = aprendices_activos_por_ficha([ficha.id]).get(ficha.id, 0)
+        ev_aforo = evaluar_aforo(conteo, amb_obj)
+        alerta_aforo = ev_aforo if ev_aforo['excede'] else None
+
     items = [
         _evaluar_instructor(
             inst, ficha, comp_limpia, comp_transversal, apoyo, permitir_traslape, jornada,
@@ -258,6 +285,15 @@ def disponibilidad_en_rango(
         'permitir_traslape_ficha': permitir_traslape,
         'fechas_solicitadas': [f.isoformat() for f in fechas_solicitadas],
         'choques_ficha': choques_ficha_global,
+        'ambiente_efectivo': (
+            {'id': amb_obj.id, 'nombre': amb_obj.etiqueta_completa, 'estado': amb_obj.estado}
+            if amb_obj else None
+        ),
+        'choque_ambiente': bool(choque_amb['hay_choque']),
+        'requiere_compartir_ambiente': bool(choque_amb['hay_choque'] and not permitir_compartir),
+        'mensaje_choque_ambiente': choque_amb.get('mensaje', ''),
+        'alerta_mantenimiento': choque_amb.get('alerta_mantenimiento', ''),
+        'alerta_aforo': alerta_aforo,
         'instructores': items,
         'por_instructor': {item['instructor_id']: item for item in items},
         'disponibles': [item['instructor_id'] for item in items if item['estado'] == 'disponible'],

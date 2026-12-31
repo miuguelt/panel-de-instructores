@@ -11,6 +11,12 @@
     <a href="{{ url_for('programacion.calendario') }}" class="btn btn-primary">
         <i data-lucide="calendar-range" class="icon-sm" aria-hidden="true"></i><span>Abrir programación</span>
     </a>
+    <a href="{{ url_for('ambientes.control_jornada') }}" class="btn btn-outline">
+        <i data-lucide="clock" class="icon-sm" aria-hidden="true"></i><span>Control de jornada</span>
+    </a>
+    <a href="{{ url_for('ambientes.hoy') }}" class="btn btn-outline">
+        <i data-lucide="building-2" class="icon-sm" aria-hidden="true"></i><span>Ambientes</span>
+    </a>
     <a href="{{ url_for('equipos.listar') }}" class="btn btn-outline">
         <i data-lucide="users" class="icon-sm" aria-hidden="true"></i><span>Equipos</span>
     </a>
@@ -20,6 +26,8 @@
 {% set e = tablero.equipos %}
 {% set c = tablero.comite %}
 {% set cert = tablero.certificar %}
+{% set amb = tablero.ambientes|default({}) %}
+{% set cj = tablero.control_jornada|default({}) %}
 
 <section class="coord-kpis" aria-label="Indicadores clave de coordinación">
     <a class="coord-kpi-link{% if tablero.total_cambios_pendientes %} coord-kpi-link--warning{% endif %}"
@@ -27,6 +35,18 @@
         <strong class="coord-kpi-valor tabular-nums">{{ tablero.total_cambios_pendientes }}</strong>
         <span class="coord-kpi-etiqueta">Cambios sin revisar</span>
         <span class="coord-kpi-detalle">Movimientos recientes de líderes</span>
+    </a>
+    <a class="coord-kpi-link{% if amb.cruces|default(0) %} coord-kpi-link--danger{% endif %}"
+       href="{{ url_for('ambientes.hoy') }}">
+        <strong class="coord-kpi-valor tabular-nums">{{ amb.cruces|default(0) }}</strong>
+        <span class="coord-kpi-etiqueta">Cruces de ambiente</span>
+        <span class="coord-kpi-detalle">{{ amb.franjas_libres|default(0) }} franjas libres · {{ amb.en_mantenimiento|default(0) }} en mantenimiento</span>
+    </a>
+    <a class="coord-kpi-link{% if cj.pendientes|default(0) %} coord-kpi-link--warning{% endif %}"
+       href="{{ url_for('ambientes.control_jornada') }}">
+        <strong class="coord-kpi-valor tabular-nums">{{ cj.llamadas|default(0) }}/{{ cj.total|default(0) }}</strong>
+        <span class="coord-kpi-etiqueta">Llamados a lista hoy</span>
+        <span class="coord-kpi-detalle">{{ cj.pendientes|default(0) }} pendiente{{ 's' if cj.pendientes|default(0) != 1 }} · {{ cj.cambios_ambiente|default(0) }} cambio{{ 's' if cj.cambios_ambiente|default(0) != 1 }} de ambiente</span>
     </a>
     <a class="coord-kpi-link{% if p.pasados_de_horas|default(0) %} coord-kpi-link--danger{% endif %}"
        href="{{ url_for('programacion.calendario', vista='semana', perspectiva='general') }}">

@@ -121,10 +121,30 @@
         form.appendChild(crearCheckbox(doc, 'es_apoyo_transversal', 'Apoyo transversal en otro equipo', asig.es_apoyo_transversal));
         form.appendChild(crearCheckbox(doc, 'permitir_traslape_ficha', 'Permitir traslape / co-docencia', asig.permitir_traslape_ficha));
 
+        const selAmb = crearEl(doc, 'select', 'form-control');
+        selAmb.name = 'ambiente_id';
+        const optAuto = crearEl(doc, 'option', '', 'Ambiente habitual de la ficha');
+        optAuto.value = '';
+        optAuto.selected = !asig.ambiente_id;
+        selAmb.appendChild(optAuto);
+        (tablero.ambientes_selector || []).forEach(function (amb) {
+            const opt = crearEl(doc, 'option', '', amb.etiqueta);
+            opt.value = String(amb.id);
+            opt.selected = amb.id === asig.ambiente_id;
+            selAmb.appendChild(opt);
+        });
+        form.appendChild(crearCampoInspector(doc, 'Ambiente', selAmb));
+        form.appendChild(crearCheckbox(doc, 'permitir_compartir_ambiente', 'Permitir compartir ambiente', asig.permitir_compartir_ambiente));
+        const inpMotivoAmb = crearEl(doc, 'input', 'form-control');
+        inpMotivoAmb.name = 'motivo_ambiente_compartido';
+        inpMotivoAmb.value = asig.motivo_ambiente_compartido || '';
+        inpMotivoAmb.placeholder = 'Motivo si se comparte ambiente';
+        form.appendChild(crearCampoInspector(doc, 'Motivo compartir', inpMotivoAmb));
+
         const inpObs = crearEl(doc, 'input', 'form-control');
         inpObs.name = 'observacion';
         inpObs.value = asig.observacion || '';
-        inpObs.placeholder = 'Ambiente o nota';
+        inpObs.placeholder = 'Nota adicional';
         form.appendChild(crearCampoInspector(doc, 'Nota', inpObs));
 
         const inpMotivo = crearEl(doc, 'input', 'form-control');

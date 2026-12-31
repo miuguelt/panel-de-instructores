@@ -84,6 +84,15 @@ def validar_datos(datos: dict[str, Any]) -> dict[str, Any]:
     competencia_raw = ' '.join(str(datos.get('competencia') or '').split())
     es_apoyo_transversal = parsear_booleano(datos.get('es_apoyo_transversal'))
     permitir_traslape_ficha = parsear_booleano(datos.get('permitir_traslape_ficha'))
+    permitir_compartir_ambiente = parsear_booleano(datos.get('permitir_compartir_ambiente'))
+    motivo_ambiente_compartido = ' '.join(str(datos.get('motivo_ambiente_compartido') or '').split())[:300] or None
+    ambiente_raw = str(datos.get('ambiente_id') or '').strip()
+    ambiente_id = None
+    if ambiente_raw:
+        if not ambiente_raw.isdigit():
+            raise ErrorProgramacion('Selecciona un ambiente válido.')
+        ambiente_id = int(ambiente_raw)
+
     fecha_inicio = parsear_fecha(datos.get('fecha_inicio'))
     modo = datos.get('modo') or 'semanas'
     fecha_fin = fecha_inicio if modo == 'dia' else parsear_fecha(datos.get('fecha_fin'))
@@ -97,6 +106,16 @@ def validar_datos(datos: dict[str, Any]) -> dict[str, Any]:
         raise ErrorProgramacion('Elige el instructor que vas a programar.')
     if not ficha:
         raise ErrorProgramacion('Elige la ficha donde se orienta la competencia.')
+    if ambiente_id is not None:
+        from app.models.ambiente import Ambiente
+
+        amb_obj = db.session.get(Ambiente, ambiente_id)
+        if not amb_obj or amb_obj.estado == 'inactivo':
+            raise ErrorProgramacion('El ambiente seleccionado no existe o está inactivo.')
+        if amb_obj.estado == 'mantenimiento':
+            raise ErrorProgramacion(
+                f'El ambiente {amb_obj.etiqueta_completa} está en mantenimiento. Elige otro ambiente disponible.',
+            )
     if len(competencia_raw) > 300:
         raise ErrorProgramacion('El nombre de la competencia no puede superar 300 caracteres.')
     competencia = competencia_raw or None
@@ -128,6 +147,9 @@ def validar_datos(datos: dict[str, Any]) -> dict[str, Any]:
         'competencia': competencia,
         'es_apoyo_transversal': es_apoyo_transversal,
         'permitir_traslape_ficha': permitir_traslape_ficha,
+        'ambiente_id': ambiente_id,
+        'permitir_compartir_ambiente': permitir_compartir_ambiente,
+        'motivo_ambiente_compartido': motivo_ambiente_compartido,
         'fecha_inicio': fecha_inicio,
         'fecha_fin': fecha_fin,
         'dias_semana': dias_semana,
@@ -137,12 +159,45 @@ def validar_datos(datos: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _verificar_choque_ambiente_al_guardar(
+    limpio: dict[str, Any],
+    excluir_id: int | None,
+) -> dict[str, Any]:
+    from app.models.ambiente import Ambiente
+    from app.services.ambientes_horarios import detectar_choques_ambiente
+
+    ficha = db.session.get(Ficha, limpio['ficha_id'])
+    amb_efectivo_id = limpio['ambiente_id'] if limpio['ambiente_id'] is not None else (ficha.ambiente_id if ficha else None)
+    if not amb_efectivo_id:
+        return {'hay_choque': False, 'fichas_conflicto': [], 'fechas_choque': []}
+    db.session.query(Ambiente.id).filter_by(id=amb_efectivo_id).with_for_update().first()
+    res = detectar_choques_ambiente(
+        amb_efectivo_id,
+        limpio['ficha_id'],
+        limpio['fecha_inicio'],
+        limpio['fecha_fin'],
+        limpio['dias_semana'],
+        limpio['jornada'],
+        excluir_asig_id=excluir_id,
+    )
+    if res['hay_choque'] and (not limpio['permitir_compartir_ambiente'] or not limpio['motivo_ambiente_compartido']):
+        mensaje = res['mensaje']
+        if limpio['permitir_compartir_ambiente'] and not limpio['motivo_ambiente_compartido']:
+            mensaje = 'Indica el motivo por el que compartirán el ambiente.'
+        raise ErrorProgramacion(mensaje, codigo='choque_ambiente', detalle={
+            'fechas_choque': res['fechas_choque'],
+            'ocupantes': res['ocupantes'],
+            'ambiente_id': amb_efectivo_id,
+        })
+    return res
+
+
 def guardar_asignacion(
     datos: dict[str, Any],
     creado_por_id: int | None,
     asignacion: AsignacionProgramacion | None = None,
 ) -> AsignacionProgramacion:
-    """Valida, bloquea el instructor para concurrencia, comprueba choques y sincroniza Planeación."""
+    """Valida, bloquea el instructor y el ambiente, comprueba choques y sincroniza Planeación."""
     limpio = validar_datos(datos)
     db.session.query(Instructor.id).filter_by(id=limpio['instructor_id']).with_for_update().first()
     excluir_id = asignacion.id if asignacion else None
@@ -157,6 +212,7 @@ def guardar_asignacion(
         if choques_ficha:
             detalle_f = detalle_choques_ficha(limpio, choques_ficha)
             raise ErrorProgramacion(mensaje_choque_ficha(choques_ficha), codigo='choque_ficha', detalle=detalle_f)
+    choque_amb = _verificar_choque_ambiente_al_guardar(limpio, excluir_id=excluir_id)
 
     anterior = (asignacion.ficha_id, asignacion.competencia) if asignacion else None
     if asignacion is None:
@@ -165,6 +221,25 @@ def guardar_asignacion(
     for campo, valor in limpio.items():
         setattr(asignacion, campo, valor)
     db.session.commit()
+
+    if choque_amb.get('hay_choque') and limpio['permitir_compartir_ambiente']:
+        from app.services.ambientes_notificaciones import notificar_cruce_ambiente
+
+        actor = db.session.get(Instructor, creado_por_id) if creado_por_id else None
+        amb = asignacion.ambiente_efectivo
+        fechas_txt = ', '.join(choque_amb['fechas_choque'][:3])
+        notificar_cruce_ambiente(
+            actor,
+            amb,
+            fechas_txt,
+            asignacion.jornada_etiqueta,
+            asignacion.ficha,
+            choque_amb.get('fichas_conflicto', ()),
+            origen='programacion',
+            motivo=limpio['motivo_ambiente_compartido'],
+            instructores_afectados=(asignacion.instructor,),
+        )
+        db.session.commit()
 
     sincronizar_competencia(asignacion.ficha_id, asignacion.competencia)
     if anterior and anterior != (asignacion.ficha_id, asignacion.competencia):

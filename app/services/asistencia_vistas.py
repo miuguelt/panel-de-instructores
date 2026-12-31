@@ -58,8 +58,59 @@ def procesar_post_asistencia(ficha_id, corte_id, form, pkg, usuario_id):
         for aprendiz in aprendices
     }
 
+    from app.models.ambiente import Ambiente
+    from app.models.ficha import Ficha
+    from app.models.instructor import Instructor
+    from app.models.programacion import JORNADAS
+    from app.services.ambientes_horarios import (
+        ambiente_hoy_para_ficha,
+        detectar_choque_asistencia_en_fecha,
+        jornada_actual_colombia,
+    )
+
+    ficha_obj = db.session.get(Ficha, ficha_id)
+    jornada_raw = (form.get('jornada') or '').strip()
+    jornada = jornada_raw if jornada_raw in JORNADAS else jornada_actual_colombia()
+    amb_prog_info = ambiente_hoy_para_ficha(ficha_obj, fecha, jornada)
+    amb_prog_id = amb_prog_info.get('ambiente_programado_id')
+
+    amb_opcion = (form.get('ambiente_opcion') or '').strip()
+    amb_texto_raw = ' '.join(str(form.get('ambiente_texto') or '').split())[:150]
+    motivo_cambio = ' '.join(str(form.get('motivo_cambio_ambiente') or '').split())[:300] or None
+
+    ambiente_id = None
+    ambiente_texto = None
+    if amb_opcion == '__otro__':
+        ambiente_texto = amb_texto_raw or None
+    elif amb_opcion.isdigit():
+        cand = db.session.get(Ambiente, int(amb_opcion))
+        if cand is not None:
+            ambiente_id = cand.id
+    elif amb_prog_id is not None:
+        ambiente_id = amb_prog_id
+
+    cambio_ambiente = bool(
+        (amb_opcion == '__otro__' and ambiente_texto)
+        or (amb_prog_id is not None and ambiente_id is not None and ambiente_id != amb_prog_id)
+    )
+    metadatos_sesion = {
+        'usuario_id': usuario_id,
+        'jornada': jornada,
+        'ambiente_id': ambiente_id,
+        'ambiente_texto': ambiente_texto,
+        'ambiente_programado_id': amb_prog_id,
+        'cambio_ambiente': cambio_ambiente,
+        'motivo_cambio_ambiente': motivo_cambio if cambio_ambiente else None,
+    }
+
     try:
-        guardar_asistencia(ficha_id, fecha, registros, corte_id=corte_id)
+        guardar_asistencia(
+            ficha_id,
+            fecha,
+            registros,
+            corte_id=corte_id,
+            metadatos_sesion=metadatos_sesion,
+        )
     except OperationalError as exc:
         db.session.rollback()
         current_app.logger.error('Error de conexión con la base de datos al guardar asistencia: %s', str(exc))
@@ -72,6 +123,54 @@ def procesar_post_asistencia(ficha_id, corte_id, form, pkg, usuario_id):
         db.session.rollback()
         current_app.logger.error('Error inesperado al guardar asistencia: %s', str(exc), exc_info=True)
         return fecha, 'Ocurrió un error inesperado al guardar la asistencia. Contacta al soporte si el problema persiste.', 'error'
+
+    aviso_cruce = ''
+    try:
+        from app.services.ambientes_notificaciones import (
+            notificar_cambio_ambiente_asistencia,
+            notificar_cruce_ambiente,
+        )
+
+        actor_obj = db.session.get(Instructor, usuario_id) if usuario_id else None
+        choque_info = (
+            detectar_choque_asistencia_en_fecha(ambiente_id, ficha_id, fecha, jornada)
+            if ambiente_id else {'hay_choque': False}
+        )
+        if choque_info.get('hay_choque') and ficha_obj:
+            amb_obj = db.session.get(Ambiente, ambiente_id)
+            aviso_cruce = f" {choque_info['mensaje']}"
+            notificar_cruce_ambiente(
+                actor_obj,
+                amb_obj,
+                fecha.strftime('%d/%m/%Y'),
+                JORNADAS[jornada],
+                ficha_obj,
+                choque_info.get('fichas_conflicto', ()),
+                origen='asistencia',
+                motivo=motivo_cambio,
+                instructores_afectados=(actor_obj,),
+            )
+            db.session.commit()
+        if cambio_ambiente and ficha_obj:
+            amb_nuevo_obj = db.session.get(Ambiente, ambiente_id) if ambiente_id else None
+            amb_nuevo_txt = amb_nuevo_obj.etiqueta_completa if amb_nuevo_obj else (ambiente_texto or 'Otro lugar')
+            notificar_cambio_ambiente_asistencia(
+                actor_obj,
+                ficha_obj,
+                fecha,
+                JORNADAS[jornada],
+                amb_prog_info.get('ambiente_programado_nombre') or '',
+                amb_nuevo_txt,
+                motivo=motivo_cambio,
+                hay_cruce=bool(choque_info.get('hay_choque')),
+            )
+            db.session.commit()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception(
+            'La asistencia quedó guardada, pero falló la alerta de ambiente para ficha %s y fecha %s',
+            ficha_id, fecha,
+        )
 
     turno_aseo = None
     tareas_secundarias_fallidas = []
@@ -107,6 +206,8 @@ def procesar_post_asistencia(ficha_id, corte_id, form, pkg, usuario_id):
                 current_app.logger.exception('La asistencia quedó guardada, pero falló la actualización de %s para ficha %s', nombre, ficha_id)
 
     mensaje = 'Asistencia guardada correctamente en la base de datos.'
+    if aviso_cruce:
+        mensaje += aviso_cruce
     if turno_aseo and getattr(turno_aseo, 'observacion', None) and 'Suplente por ausencia' in (turno_aseo.observacion or ''):
         mensaje += (
             ' Se reasignó el turno de aseo: el ausente quedó con reposición '
@@ -117,7 +218,8 @@ def procesar_post_asistencia(ficha_id, corte_id, form, pkg, usuario_id):
             ' La asistencia está segura; se reintentará la actualización de '
             + ', '.join(tareas_secundarias_fallidas) + ' en la próxima operación.'
         )
-    return fecha, mensaje, 'success'
+    categoria = 'warning' if aviso_cruce else 'success'
+    return fecha, mensaje, categoria
 
 
 def construir_contexto_modal_asistencia(ficha, aprendiz, corte_id):

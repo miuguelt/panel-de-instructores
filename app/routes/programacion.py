@@ -232,6 +232,9 @@ def calendario():
         instructores_form = _ordenar_para_lider(instructores_form, propios_lider)
         fichas = _ordenar_para_lider(fichas, propios_lider)
     tablero_inicial = construir_estado_tablero(current_user, params)
+    from app.services.ambientes_catalogo import listar_ambientes
+
+    ambientes_form = listar_ambientes(incluir_inactivos=False)
     return render_template(
         'programacion/calendario.html',
         params=params, desde=desde, hasta=hasta, anterior=anterior, siguiente=siguiente,
@@ -247,6 +250,7 @@ def calendario():
         resumen={**pi.resumen(filas), **pi.resumen_horas(filas)}, equipos=equipos_del_usuario(),
         instructores_form=instructores_form,
         fichas=fichas,
+        ambientes_form=ambientes_form,
         equipos_propios_ids=propios_lider,
         cambios_pendientes_ids=cambios_pendientes_ids,
         total_cambios_pendientes=contar_cambios_pendientes(current_user),
@@ -266,7 +270,10 @@ def mi_programacion():
     desde, hasta, anterior, siguiente = rango_de_vista('semana', params['fecha'])
     fila = pi.ocupacion([current_user], desde, hasta)[0]
     proximas = (
-        AsignacionProgramacion.query
+        AsignacionProgramacion.query.options(
+            joinedload(AsignacionProgramacion.ambiente),
+            joinedload(AsignacionProgramacion.ficha).joinedload(Ficha.ambiente),
+        )
         .filter(AsignacionProgramacion.instructor_id == current_user.id,
                 AsignacionProgramacion.fecha_fin >= date.today())
         .order_by(AsignacionProgramacion.fecha_inicio).limit(20).all()
@@ -345,6 +352,8 @@ def disponibilidad():
             excluir_id=request.args.get('excluir_id'),
             permitir_traslape_ficha=request.args.get('permitir_traslape_ficha'),
             horas_sesion=request.args.get('horas_sesion'),
+            ambiente_id=request.args.get('ambiente_id'),
+            permitir_compartir_ambiente=request.args.get('permitir_compartir_ambiente'),
         )
     except pi.ErrorProgramacion as error:
         return jsonify(valido=False, error=str(error), instructores={})

@@ -19,12 +19,14 @@ notificaciones_panel_bp = Blueprint('notificaciones_panel', __name__)
 CATEGORIAS_NOTIFICACION = (
     ('todas', 'Todas'),
     ('programacion', 'Programación'),
+    ('ambientes', 'Ambientes'),
     ('equipos', 'Equipos'),
     ('comite', 'Comité'),
     ('seguimiento', 'Seguimiento'),
 )
 _MAPA_TIPO_CATEGORIA = {
     'programacion': 'programacion',
+    'ambientes': 'ambientes',
     'equipos': 'equipos',
     'remision_comite': 'comite',
 }

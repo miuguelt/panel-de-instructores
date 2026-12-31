@@ -67,7 +67,7 @@
 <div class="notification-list">
     {% for notificacion in notificaciones %}
     <article class="notification-item {% if not notificacion.leida %}notification-unread{% endif %}">
-        {% set icono_notificacion = {'programacion': 'calendar-range', 'equipos': 'users', 'remision_comite': 'gavel', 'alerta': 'alert-triangle', 'tarea': 'file-check', 'calificacion': 'graduation-cap', 'justificacion': 'file-text', 'observador': 'book-open'}.get(notificacion.tipo, 'bell') %}
+        {% set icono_notificacion = {'programacion': 'calendar-range', 'ambientes': 'building-2', 'equipos': 'users', 'remision_comite': 'gavel', 'alerta': 'alert-triangle', 'tarea': 'file-check', 'calificacion': 'graduation-cap', 'justificacion': 'file-text', 'observador': 'book-open'}.get(notificacion.tipo, 'bell') %}
         <div class="notification-icon"><i data-lucide="{{ icono_notificacion }}" class="icon-md" aria-hidden="true"></i></div>
         <div class="notification-copy"><p>{{ notificacion.mensaje }}</p><small>{{ notificacion.fecha_creada.strftime('%d/%m/%Y %H:%M') }}</small></div>
         <div class="notification-actions">

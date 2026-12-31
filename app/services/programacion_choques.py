@@ -182,6 +182,8 @@ def _serializar_choque(fecha: date, otra: AsignacionProgramacion) -> dict[str, A
         'etiqueta_competencia': otra.etiqueta_competencia,
         'jornada': otra.jornada,
         'jornada_etiqueta': otra.jornada_etiqueta,
+        'ambiente_id': otra.ambiente_efectivo_id,
+        'ambiente_nombre': otra.ambiente_efectivo.etiqueta_completa if otra.ambiente_efectivo else None,
     }
 
 

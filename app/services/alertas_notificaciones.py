@@ -61,7 +61,7 @@ def registrar_notificacion(destinatario_tipo, destinatario_id, mensaje, tipo,
                 'No se pudo programar Web Push para la notificación %s.',
                 notificacion.id,
             )
-    elif destinatario_tipo == 'instructor' and tipo in ('programacion', 'equipos', 'remision_comite'):
+    elif destinatario_tipo == 'instructor' and tipo in ('programacion', 'ambientes', 'equipos', 'remision_comite'):
         try:
             db.session.flush()
             with db.session.begin_nested():

@@ -1,0 +1,21 @@
+{#- Navegación interna del módulo Ambientes.
+
+    Uso: {% set ambientes_activa = 'hoy' %}{% include 'ambientes/_pestanas.html' %}
+-#}
+{% set pestanas_ambientes = [
+    ('hoy', 'Hoy en vivo', 'sun', url_for('ambientes.hoy')),
+    ('parrilla', 'Parrilla gráfica', 'calendar-days', url_for('ambientes.parrilla')),
+    ('reservas', 'Reservas', 'calendar-plus', url_for('ambientes.reservas')),
+    ('catalogo', 'Catálogo y novedades', 'building-2', url_for('ambientes.catalogo')),
+] %}
+{% if puede_control|default(false) %}
+{% set _ = pestanas_ambientes.append(('control_jornada', 'Control de jornada', 'clock', url_for('ambientes.control_jornada'))) %}
+{% set _ = pestanas_ambientes.append(('indicadores', 'Indicadores y reportes', 'bar-chart-3', url_for('ambientes.indicadores'))) %}
+{% endif %}
+<nav class="seguimiento-pestanas" aria-label="Secciones de ambientes">
+    {% for clave, etiqueta, icono, url in pestanas_ambientes %}
+    <a href="{{ url }}" class="seguimiento-pestana{% if clave == ambientes_activa %} is-active{% endif %}"{% if clave == ambientes_activa %} aria-current="page"{% endif %}>
+        <i data-lucide="{{ icono }}" class="icon-sm" aria-hidden="true"></i> {{ etiqueta }}
+    </a>
+    {% endfor %}
+</nav>

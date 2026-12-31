@@ -111,7 +111,13 @@
     {% if e.descripcion %}<p>{{ e.descripcion }}</p>{% endif %}
     {% if e.miembros %}<p class="prg-miembros">{{ e.miembros|map(attribute='nombre')|join(' · ') }}</p>{% endif %}
     {% set fichas_equipo = fichas_por_equipo.get(e.id, []) %}
-    <p class="text-muted">{% if fichas_equipo %}Fichas: {{ fichas_equipo|map(attribute='codigo')|join(' · ') }}{% else %}Sin fichas asignadas.{% endif %}</p>
+    <p class="text-muted">
+        {%- if fichas_equipo -%}
+        Fichas: {% for f in fichas_equipo %}{{ f.codigo }}{% if f.ambiente %} ({{ f.ambiente.etiqueta_completa }}){% endif %}{% if not loop.last %} · {% endif %}{% endfor %} · <a href="{{ url_for('ambientes.catalogo') }}">Asignar ambientes</a>
+        {%- else -%}
+        Sin fichas asignadas.
+        {%- endif -%}
+    </p>
     <details class="prg-detalles">
         <summary class="btn btn-sm btn-outline">Editar</summary>
         <form method="POST" action="{{ url_for('equipos.editar', equipo_id=e.id) }}" class="prg-form">

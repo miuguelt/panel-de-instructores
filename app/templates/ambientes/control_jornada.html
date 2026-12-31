@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+{% from "components/_ui.html" import page_header %}
+{% from "components/_viz.html" import vacio %}
+{% block title %}Control de jornada - SENA Control{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ambientes.css') }}">
+{% endblock %}
+
+{% block content %}
+{% call page_header('Control de jornada', subtitulo='Consulta la hora exacta en que se llamó a lista, quién lo registró y los cambios de ambiente realizados.', icono='clock') %}
+    {% if modo == 'historial' %}
+    <a href="{{ url_for('ambientes.exportar_control_jornada', formato='excel', modo='historial', desde=desde.isoformat(), hasta=hasta.isoformat(), equipo_id=equipo_id, ficha_id=ficha_id, instructor_id=instructor_id) }}" class="btn btn-outline" data-descarga>
+        <i data-lucide="sheet" class="icon-sm" aria-hidden="true"></i><span>Excel</span>
+    </a>
+    <a href="{{ url_for('ambientes.exportar_control_jornada', formato='pdf', modo='historial', desde=desde.isoformat(), hasta=hasta.isoformat(), equipo_id=equipo_id, ficha_id=ficha_id, instructor_id=instructor_id) }}" class="btn btn-outline" data-descarga>
+        <i data-lucide="file-down" class="icon-sm" aria-hidden="true"></i><span>PDF</span>
+    </a>
+    {% else %}
+    <a href="{{ url_for('ambientes.exportar_control_jornada', formato='excel', modo='hoy', fecha=fecha.isoformat(), equipo_id=equipo_id, jornada=jornada, estado=estado) }}" class="btn btn-outline" data-descarga>
+        <i data-lucide="sheet" class="icon-sm" aria-hidden="true"></i><span>Excel</span>
+    </a>
+    <a href="{{ url_for('ambientes.exportar_control_jornada', formato='pdf', modo='hoy', fecha=fecha.isoformat(), equipo_id=equipo_id, jornada=jornada, estado=estado) }}" class="btn btn-outline" data-descarga>
+        <i data-lucide="file-down" class="icon-sm" aria-hidden="true"></i><span>PDF</span>
+    </a>
+    {% endif %}
+{% endcall %}
+
+{% set ambientes_activa = 'control_jornada' %}
+{% include 'ambientes/_pestanas.html' %}
+
+<nav class="amb-nav-periodo" aria-label="Modo de control de jornada">
+    <div class="amb-nav-controles">
+        <a class="btn btn-sm {{ 'btn-primary' if modo == 'hoy' else 'btn-outline' }}" href="{{ url_for('ambientes.control_jornada', modo='hoy', fecha=fecha.isoformat()) }}">Diario</a>
+        <a class="btn btn-sm {{ 'btn-primary' if modo == 'historial' else 'btn-outline' }}" href="{{ url_for('ambientes.control_jornada', modo='historial', desde=desde.isoformat(), hasta=hasta.isoformat()) }}">Historial</a>
+    </div>
+</nav>
+
+{% if modo == 'hoy' %}
+{% set r = panel.resumen %}
+<section class="amb-kpis" aria-label="Resumen de llamados a lista">
+    <div class="amb-kpi">
+        <strong class="amb-kpi-valor tabular-nums">{{ r.total }}</strong>
+        <span class="amb-kpi-etiqueta">Sesiones esperadas</span>
+    </div>
+    <div class="amb-kpi amb-kpi--libre">
+        <strong class="amb-kpi-valor tabular-nums">{{ r.llamadas }}</strong>
+        <span class="amb-kpi-etiqueta">Llamadas</span>
+        <span class="amb-kpi-detalle">{% if r.porcentaje_llamadas is none %}Sin datos{% else %}{{ r.porcentaje_llamadas }}%{% endif %}</span>
+    </div>
+    <div class="amb-kpi{% if r.pendientes %} amb-kpi--alerta{% endif %}">
+        <strong class="amb-kpi-valor tabular-nums">{{ r.pendientes }}</strong>
+        <span class="amb-kpi-etiqueta">Pendientes</span>
+    </div>
+    <div class="amb-kpi{% if r.cambios_ambiente %} amb-kpi--alerta{% endif %}">
+        <strong class="amb-kpi-valor tabular-nums">{{ r.cambios_ambiente }}</strong>
+        <span class="amb-kpi-etiqueta">Cambios de ambiente</span>
+    </div>
+    <div class="amb-kpi{% if r.cruces %} amb-kpi--peligro{% endif %}">
+        <strong class="amb-kpi-valor tabular-nums">{{ r.cruces }}</strong>
+        <span class="amb-kpi-etiqueta">Cruces</span>
+    </div>
+</section>
+
+<form method="GET" action="{{ url_for('ambientes.control_jornada') }}" class="card amb-filtros">
+    <input type="hidden" name="modo" value="hoy">
+    <div class="amb-filtros-fila">
+        <div class="form-group">
+            <label for="cj-fecha">Fecha</label>
+            <input type="date" id="cj-fecha" name="fecha" class="form-control" value="{{ fecha.isoformat() }}">
+        </div>
+        <div class="form-group">
+            <label for="cj-equipo">Equipo</label>
+            <select id="cj-equipo" name="equipo_id" class="form-control">
+                <option value="">Todos</option>
+                {% for eq in equipos %}<option value="{{ eq.id }}" {% if equipo_id == eq.id %}selected{% endif %}>{{ eq.nombre }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="cj-jornada">Jornada</label>
+            <select id="cj-jornada" name="jornada" class="form-control">
+                <option value="">Todas</option>
+                {% for clave, etiq in jornadas.items() %}<option value="{{ clave }}" {% if jornada == clave %}selected{% endif %}>{{ etiq }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="cj-estado">Estado</label>
+            <select id="cj-estado" name="estado" class="form-control">
+                <option value="">Todos</option>
+                <option value="llamada" {% if estado == 'llamada' %}selected{% endif %}>Llamada</option>
+                <option value="pendiente" {% if estado == 'pendiente' %}selected{% endif %}>Pendiente</option>
+            </select>
+        </div>
+        <div class="amb-filtros-accion">
+            <button type="submit" class="btn btn-primary btn-sm">Filtrar</button>
+        </div>
+    </div>
+</form>
+
+<section class="card" aria-labelledby="cj-tabla-titulo">
+    <h2 id="cj-tabla-titulo">Estado del {{ fecha.strftime('%d/%m/%Y') }}</h2>
+    {% if panel.filas %}
+    <div class="table-responsive" data-manual-filters tabindex="0" role="region" aria-label="Control de jornada diario">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Ficha</th>
+                    <th scope="col">Jornada</th>
+                    <th scope="col">Instructor(es)</th>
+                    <th scope="col">Ambiente</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Hora primer llamado</th>
+                    <th scope="col">Asistencia</th>
+                    <th scope="col">Acción</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in panel.filas %}
+                <tr>
+                    <td>
+                        <strong>{{ f.ficha.codigo }}</strong>
+                        <div class="text-muted">{{ f.ficha.nombre_programa }}</div>
+                    </td>
+                    <td>{{ f.jornada_etiqueta }}</td>
+                    <td>
+                        {% if f.instructores %}{{ f.instructores|map(attribute='nombre')|join(', ') }}{% else %}Sin asignar{% endif %}
+                    </td>
+                    <td>
+                        <div><strong>{{ f.ambiente_real }}</strong></div>
+                        {% if f.cambio_ambiente %}
+                        <span class="badge badge-warning badge-sm">Cambió desde {{ f.ambiente_programado }}</span>
+                        {% if f.motivo_cambio %}<div class="text-muted">{{ f.motivo_cambio }}</div>{% endif %}
+                        {% endif %}
+                        {% if f.cruce_ambiente %}<span class="badge badge-danger badge-sm">Cruce</span>{% endif %}
+                    </td>
+                    <td>
+                        <span class="badge {{ 'badge-success' if f.estado == 'llamada' else 'badge-warning' }}">{{ f.estado_etiqueta }}</span>
+                    </td>
+                    <td class="tabular-nums">
+                        {% if f.hora_primer_llamado %}
+                        <strong>{{ f.hora_primer_llamado|fecha_hora_colombia }}</strong>
+                        {% if f.registrado_por %}<div class="text-muted">{{ f.registrado_por }}</div>{% endif %}
+                        {% if f.hora_ultima_edicion %}<div class="text-muted">Editado: {{ f.hora_ultima_edicion|fecha_hora_colombia }}{% if f.actualizado_por %} ({{ f.actualizado_por }}){% endif %}</div>{% endif %}
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="tabular-nums">
+                        {% if f.conteo %}
+                        {{ f.conteo.asiste }}A · {{ f.conteo.falta }}F · {{ f.conteo.justificada }}J · {{ f.conteo.tardanza }}T
+                        {% else %}
+                        <span class="text-muted">Sin registro</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if f.estado == 'pendiente' %}
+                        <form method="POST" action="{{ url_for('ambientes.recordar_llamado') }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="ficha_id" value="{{ f.ficha.id }}">
+                            <input type="hidden" name="fecha" value="{{ fecha.isoformat() }}">
+                            <input type="hidden" name="jornada" value="{{ f.jornada }}">
+                            <button type="submit" class="btn btn-outline btn-sm">Enviar recordatorio</button>
+                        </form>
+                        {% else %}
+                        <a href="{{ url_for('instructor.asistencia', ficha_id=f.ficha.id, fecha=fecha.isoformat()) }}" class="btn btn-ghost btn-sm">Ver lista</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    {{ vacio('Sin sesiones para esta fecha', 'No hay fichas programadas ni llamados a lista registrados con los filtros elegidos.', icono='clipboard-check') }}
+    {% endif %}
+</section>
+{% else %}
+<form method="GET" action="{{ url_for('ambientes.control_jornada') }}" class="card amb-filtros">
+    <input type="hidden" name="modo" value="historial">
+    <div class="amb-filtros-fila">
+        <div class="form-group">
+            <label for="h-desde">Desde</label>
+            <input type="date" id="h-desde" name="desde" class="form-control" value="{{ desde.isoformat() }}">
+        </div>
+        <div class="form-group">
+            <label for="h-hasta">Hasta</label>
+            <input type="date" id="h-hasta" name="hasta" class="form-control" value="{{ hasta.isoformat() }}">
+        </div>
+        <div class="form-group">
+            <label for="h-ficha">Ficha</label>
+            <select id="h-ficha" name="ficha_id" class="form-control">
+                <option value="">Todas</option>
+                {% for f in fichas %}<option value="{{ f.id }}" {% if ficha_id == f.id %}selected{% endif %}>{{ f.codigo }} · {{ f.nombre_programa }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="h-inst">Registrado por</label>
+            <select id="h-inst" name="instructor_id" class="form-control">
+                <option value="">Todos</option>
+                {% for i in instructores %}<option value="{{ i.id }}" {% if instructor_id == i.id %}selected{% endif %}>{{ i.nombre }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="amb-filtros-accion">
+            <button type="submit" class="btn btn-primary btn-sm">Consultar</button>
+        </div>
+    </div>
+</form>
+
+<section class="card" aria-labelledby="cj-hist-titulo">
+    <h2 id="cj-hist-titulo">Historial de llamados a lista</h2>
+    {% if historial %}
+    <div class="table-responsive" data-manual-filters tabindex="0" role="region" aria-label="Historial de llamados a lista">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Fecha</th>
+                    <th scope="col">Ficha</th>
+                    <th scope="col">Jornada</th>
+                    <th scope="col">Hora primer llamado</th>
+                    <th scope="col">Registrado por</th>
+                    <th scope="col">Ambiente</th>
+                    <th scope="col">Resumen</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for h in historial %}
+                <tr>
+                    <td class="tabular-nums">{{ h.fecha.strftime('%d/%m/%Y') }}</td>
+                    <td><strong>{{ h.ficha.codigo }}</strong></td>
+                    <td>{{ h.jornada_etiqueta }}</td>
+                    <td class="tabular-nums">
+                        {{ h.hora_primer_llamado|fecha_hora_colombia }}
+                        {% if h.hora_ultima_edicion %}<div class="text-muted">Editado: {{ h.hora_ultima_edicion|fecha_hora_colombia }}</div>{% endif %}
+                    </td>
+                    <td>{{ h.registrado_por or '—' }}</td>
+                    <td>
+                        {{ h.ambiente_real }}
+                        {% if h.cambio_ambiente %}<span class="badge badge-warning badge-sm">Cambio desde {{ h.ambiente_programado }}</span>{% endif %}
+                    </td>
+                    <td class="tabular-nums">{{ h.conteo.asiste }}A · {{ h.conteo.falta }}F · {{ h.conteo.justificada }}J · {{ h.conteo.tardanza }}T</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    {{ vacio('Sin registros en el rango', 'No se encontraron sesiones de asistencia para los filtros aplicados.', icono='history') }}
+    {% endif %}
+</section>
+{% endif %}
+{% endblock %}

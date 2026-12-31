@@ -30,9 +30,11 @@ def _script_directory():
 class MigracionZ66Test(unittest.TestCase):
     def test_head_unico_es_z66_sobre_z65(self):
         scripts = _script_directory()
-        self.assertEqual(scripts.get_heads(), ['z66horasvinculacion'])
+        self.assertEqual(scripts.get_heads(), ['z67ambientescontrol'])
         rev = scripts.get_revision('z66horasvinculacion')
         self.assertEqual(rev.down_revision, 'z65programaciontraslape')
+        rev_head = scripts.get_revision('z67ambientescontrol')
+        self.assertEqual(rev_head.down_revision, 'z66horasvinculacion')
 
     def test_upgrade_idempotente_y_downgrade_conservan_datos(self):
         revision = _cargar_migracion()

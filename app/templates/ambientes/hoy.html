@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% from "components/_ui.html" import page_header %}
+{% from "components/_viz.html" import vacio %}
+{% block title %}Ambientes hoy - SENA Control{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ambientes.css') }}">
+{% endblock %}
+
+{% block content %}
+{% call page_header('Ambientes de formación', subtitulo='Ocupación en vivo por jornada, cruces detectados, cambios de salón y ambientes libres hoy.', icono='building-2') %}
+    <a href="{{ url_for('ambientes.parrilla', fecha=tablero.fecha.isoformat()) }}" class="btn btn-outline">
+        <i data-lucide="calendar-days" class="icon-sm" aria-hidden="true"></i><span>Ver parrilla</span>
+    </a>
+    <a href="{{ url_for('ambientes.reservas', fecha=tablero.fecha.isoformat()) }}" class="btn btn-primary">
+        <i data-lucide="calendar-plus" class="icon-sm" aria-hidden="true"></i><span>Reservar ambiente</span>
+    </a>
+{% endcall %}
+
+{% set ambientes_activa = 'hoy' %}
+{% include 'ambientes/_pestanas.html' %}
+
+{% set r = tablero.resumen %}
+<section class="amb-kpis" aria-label="Resumen de ambientes hoy">
+    <div class="amb-kpi">
+        <strong class="amb-kpi-valor tabular-nums">{{ r.total_ambientes }}</strong>
+        <span class="amb-kpi-etiqueta">Ambientes activos</span>
+    </div>
+    <div class="amb-kpi amb-kpi--libre">
+        <strong class="amb-kpi-valor tabular-nums">{{ r.franjas_libres }}</strong>
+        <span class="amb-kpi-etiqueta">Franjas libres hoy</span>
+        {% if r.liberados_hoy %}<span class="amb-kpi-detalle">{{ r.liberados_hoy }} liberado{{ 's' if r.liberados_hoy != 1 }} hoy</span>{% endif %}
+    </div>
+    <div class="amb-kpi{% if r.cruces %} amb-kpi--peligro{% endif %}">
+        <strong class="amb-kpi-valor tabular-nums">{{ r.cruces }}</strong>
+        <span class="amb-kpi-etiqueta">Cruces detectados</span>
+    </div>
+    <div class="amb-kpi{% if r.cambios_hoy %} amb-kpi--alerta{% endif %}">
+        <strong class="amb-kpi-valor tabular-nums">{{ r.cambios_hoy }}</strong>
+        <span class="amb-kpi-etiqueta">Cambios de salón</span>
+    </div>
+    <div class="amb-kpi{% if r.en_mantenimiento %} amb-kpi--alerta{% endif %}">
+        <strong class="amb-kpi-valor tabular-nums">{{ r.en_mantenimiento }}</strong>
+        <span class="amb-kpi-etiqueta">En mantenimiento</span>
+    </div>
+    <div class="amb-kpi{% if r.alertas_aforo %} amb-kpi--alerta{% endif %}">
+        <strong class="amb-kpi-valor tabular-nums">{{ r.alertas_aforo }}</strong>
+        <span class="amb-kpi-etiqueta">Alertas de aforo</span>
+    </div>
+</section>
+
+<form method="GET" action="{{ url_for('ambientes.hoy') }}" class="card amb-filtros" aria-label="Filtrar ambientes">
+    <div class="amb-filtros-fila">
+        <div class="form-group">
+            <label for="amb-fecha">Fecha</label>
+            <input type="date" id="amb-fecha" name="fecha" class="form-control" value="{{ tablero.fecha.isoformat() }}">
+        </div>
+        <div class="form-group">
+            <label for="amb-sede">Sede</label>
+            <select id="amb-sede" name="sede" class="form-control">
+                <option value="">Todas</option>
+                {% for s in sedes %}<option value="{{ s }}" {% if filtros.sede == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="amb-tipo">Tipo</label>
+            <select id="amb-tipo" name="tipo" class="form-control">
+                <option value="">Todos</option>
+                {% for clave, etiq in tipos_ambiente.items() %}<option value="{{ clave }}" {% if filtros.tipo == clave %}selected{% endif %}>{{ etiq }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="amb-jornada">Jornada</label>
+            <select id="amb-jornada" name="jornada" class="form-control">
+                <option value="">Todas</option>
+                {% for clave, etiq in jornadas.items() %}<option value="{{ clave }}" {% if filtros.jornada == clave %}selected{% endif %}>{{ etiq }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="amb-cap">Capacidad mín.</label>
+            <input type="number" id="amb-cap" name="capacidad_min" class="form-control" min="1" value="{{ filtros.capacidad_min or '' }}" placeholder="Ej. 25">
+        </div>
+        <div class="amb-filtros-accion">
+            <label class="checkbox-label">
+                <input type="checkbox" name="solo_libres" value="1" {% if filtros.solo_libres %}checked{% endif %}>
+                <span>Solo con espacio libre</span>
+            </label>
+            <button type="submit" class="btn btn-primary btn-sm">Aplicar</button>
+            <a href="{{ url_for('ambientes.hoy') }}" class="btn btn-ghost btn-sm">Hoy</a>
+        </div>
+    </div>
+</form>
+
+{% if tablero.cruces %}
+<section class="alert alert-error amb-banner" role="alert">
+    <i data-lucide="alert-triangle" class="icon-sm" aria-hidden="true"></i>
+    <div class="alert-content">
+        <strong>Cruces de ambiente detectados ({{ tablero.cruces|length }}):</strong>
+        {% for c in tablero.cruces %}
+        <div>{{ c.ambiente.etiqueta_completa }} ({{ c.jornada_etiqueta }}): {{ c.eventos|map(attribute='etiqueta_corta')|join(' / ') }}.</div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<section class="card amb-panel-libres" aria-labelledby="amb-libres-titulo">
+    <header class="amb-seccion-cabecera">
+        <h2 id="amb-libres-titulo"><i data-lucide="door-open" class="icon-md" aria-hidden="true"></i> Ambientes libres el {{ tablero.fecha.strftime('%d/%m/%Y') }}</h2>
+        <span class="badge badge-success">{{ tablero.libres_hoy|length }} franja{{ 's' if tablero.libres_hoy|length != 1 }}</span>
+    </header>
+    {% if tablero.libres_hoy %}
+    <div class="amb-libres-lista">
+        {% for item in tablero.libres_hoy %}
+        <a class="amb-libre-chip{% if item.liberado %} amb-libre-chip--liberado{% endif %}"
+           href="{{ url_for('ambientes.reservas', ambiente_id=item.ambiente.id, fecha=tablero.fecha.isoformat(), jornada=item.jornada) }}">
+            <strong>{{ item.ambiente.etiqueta_completa }}</strong>
+            <span>{{ item.jornada_etiqueta }}{% if item.ambiente.capacidad %} · {{ item.ambiente.capacidad }} cap.{% endif %}</span>
+            {% if item.liberado %}
+            <span class="badge badge-info badge-sm">Liberado hoy</span>
+            {% else %}
+            <span class="badge badge-success badge-sm">Libre</span>
+            {% endif %}
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-muted">No hay franjas libres con los filtros seleccionados.</p>
+    {% endif %}
+</section>
+
+{% if tablero.tarjetas %}
+<section class="amb-grid" aria-label="Ocupación por ambiente">
+    {% for t in tablero.tarjetas %}
+    {% set amb = t.ambiente %}
+    <article class="card amb-tarjeta{% if t.tiene_cruce %} amb-tarjeta--cruce{% elif amb.estado == 'mantenimiento' %} amb-tarjeta--mantenimiento{% endif %}">
+        <header class="amb-tarjeta-cabecera">
+            <div class="amb-tarjeta-titulo">
+                <h3>{{ amb.etiqueta_completa }}</h3>
+                <p class="text-muted">{{ amb.tipo_etiqueta }}{% if amb.ubicacion_resumen %} · {{ amb.ubicacion_resumen }}{% endif %}{% if amb.capacidad %} · Cap. {{ amb.capacidad }}{% endif %}</p>
+            </div>
+            <div class="amb-tarjeta-badges">
+                {% if t.tiene_cruce %}<span class="badge badge-danger">Cruce</span>{% endif %}
+                {% if amb.estado != 'disponible' %}<span class="badge badge-warning">{{ amb.estado_etiqueta }}</span>{% endif %}
+                {% if t.novedades_abiertas %}<span class="badge badge-warning">{{ t.novedades_abiertas }} nov.</span>{% endif %}
+            </div>
+        </header>
+        <div class="amb-franjas">
+            {% for fr in t.franjas %}
+            <div class="amb-franja{% if fr.en_cruce %} amb-franja--cruce{% elif fr.libre %} amb-franja--libre{% else %} amb-franja--ocupada{% endif %}">
+                <div class="amb-franja-cabecera">
+                    <strong>{{ fr.jornada_etiqueta }}</strong>
+                    {% if fr.en_cruce %}
+                    <span class="badge badge-danger badge-sm">Cruce</span>
+                    {% elif fr.liberado %}
+                    <span class="badge badge-info badge-sm">Liberado hoy</span>
+                    {% elif fr.libre %}
+                    <span class="badge badge-success badge-sm">Libre</span>
+                    {% elif not amb.esta_disponible %}
+                    <span class="badge badge-warning badge-sm">{{ amb.estado_etiqueta }}</span>
+                    {% else %}
+                    <span class="badge badge-secondary badge-sm">Ocupado</span>
+                    {% endif %}
+                </div>
+                {% if fr.eventos %}
+                <ul class="amb-eventos">
+                    {% for ev in fr.eventos %}
+                    <li class="amb-evento">
+                        {% if ev.tipo == 'reserva' %}
+                        <strong><i data-lucide="bookmark" class="icon-sm" aria-hidden="true"></i> {{ ev.titulo }}</strong>
+                        <span>{{ ev.tipo_actividad }} · {{ ev.solicitante_nombre }}</span>
+                        {% else %}
+                        <strong>Ficha {{ ev.ficha_codigo }}</strong>
+                        <span>{{ ev.instructor_nombre }} · {{ ev.competencia }}</span>
+                        {% if ev.cambio_ambiente %}<span class="badge badge-warning badge-sm">Cambio en lista</span>{% endif %}
+                        {% if ev.permitir_compartir_ambiente %}<span class="badge badge-info badge-sm">Compartido: {{ ev.motivo_compartido or 'autorizado' }}</span>{% endif %}
+                        {% if ev.aforo.excede %}<span class="badge badge-danger badge-sm">{{ ev.aforo.mensaje }}</span>{% endif %}
+                        {% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% elif fr.liberado %}
+                <p class="amb-franja-nota">Ficha {{ fr.liberado.ficha_codigo }} pasó a {{ fr.liberado.destino }}{% if fr.liberado.motivo %} ({{ fr.liberado.motivo }}){% endif %}.</p>
+                {% elif fr.libre %}
+                <a class="btn btn-outline btn-sm" href="{{ url_for('ambientes.reservas', ambiente_id=amb.id, fecha=tablero.fecha.isoformat(), jornada=fr.jornada) }}">Reservar</a>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </article>
+    {% endfor %}
+</section>
+{% else %}
+<section class="card">
+    {{ vacio('Aún no hay ambientes registrados', 'Agrega ambientes desde la pestaña Catálogo y novedades para visualizar la ocupación y los espacios libres.', icono='building-2') }}
+    {% if puede_admin %}<div class="amb-cta-centro"><a href="{{ url_for('ambientes.catalogo') }}" class="btn btn-primary">Ir al catálogo</a></div>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

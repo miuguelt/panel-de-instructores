@@ -915,3 +915,98 @@ test('actualizarPlaceholderHoras, prepararEdicion con horasSesion y listeners de
     assert.ok(llamadas >= 2);
 });
 
+test('mostrarAlertaAmbienteInline, actualizarBloqueCompartirAmbiente y choque_ambiente 409 en disponibilidad', async () => {
+    const D = require('../app/static/js/programacion_disponibilidad.js');
+    const alertaAmbiente = new Nodo({ hidden: true, textContent: '' });
+    const bloqueCompartir = new Nodo({ hidden: true });
+    const checkCompartir = new Nodo({ tagName: 'INPUT', type: 'checkbox', name: 'permitir_compartir_ambiente', checked: false, value: '1' });
+    const selectAmbiente = crearSelect('ambiente_id', [{ value: '5', textContent: 'A-101' }]);
+    selectAmbiente.value = '5';
+    const form = new Nodo({
+        action: '/programacion/asignaciones',
+        elements: {
+            instructor_id: crearSelect('instructor_id', [{ value: '2', textContent: 'Eva' }]),
+            ficha_id: crearSelect('ficha_id', [{ value: '10', textContent: '2900001' }]),
+            ambiente_id: selectAmbiente,
+            fecha_inicio: new Nodo({ tagName: 'INPUT', value: '2026-11-10' }),
+            fecha_fin: new Nodo({ tagName: 'INPUT', value: '2026-11-10' }),
+            modo: grupo('modo', ['dia', 'semanas'], ['dia']),
+            dias_semana: grupo('dias_semana', ['1'], ['1']),
+            jornada: grupo('jornada', ['manana'], ['manana']),
+            permitir_compartir_ambiente: checkCompartir,
+        },
+        querySelector(sel) {
+            if (sel === '[data-prg-alerta-ambiente]') return alertaAmbiente;
+            if (sel === '[data-prg-compartir-ambiente]') return bloqueCompartir;
+            if (sel === '[data-url-disponibilidad]') return { dataset: { urlDisponibilidad: '/programacion/disponibilidad' } };
+            return null;
+        },
+    });
+    form.elements.instructor_id.value = '2';
+    form.elements.ficha_id.value = '10';
+
+    D.mostrarAlertaAmbienteInline(form, {
+        alerta_mantenimiento: 'Ambiente en mantenimiento.',
+        mensaje_choque_ambiente: 'Ocupado por ficha 2900002.',
+        alerta_aforo: { mensaje: 'Capacidad superada.' },
+    });
+    assert.equal(alertaAmbiente.hidden, false);
+    assert.ok(alertaAmbiente.classList.contains('alert-error'));
+    assert.match(alertaAmbiente.textContent, /mantenimiento/);
+    assert.match(alertaAmbiente.textContent, /2900002/);
+    assert.match(alertaAmbiente.textContent, /Capacidad/);
+
+    D.mostrarAlertaAmbienteInline(form, null);
+    assert.equal(alertaAmbiente.hidden, true);
+    assert.equal(alertaAmbiente.textContent, '');
+
+    D.actualizarBloqueCompartirAmbiente(form, true, false);
+    assert.equal(bloqueCompartir.hidden, false);
+    D.actualizarBloqueCompartirAmbiente(form, false, false);
+    assert.equal(bloqueCompartir.hidden, true);
+
+    checkCompartir.checked = true;
+    let urlConsultada = '';
+    await D.cargarDisponibilidad(form, async url => {
+        urlConsultada = url;
+        return { ok: true, json: async () => ({ valido: true, instructores: {} }) };
+    }, { ProgramacionSeleccion: S }, {});
+    assert.match(urlConsultada, /permitir_compartir_ambiente=1/);
+    assert.match(urlConsultada, /dias_semana=1/);
+
+    checkCompartir.checked = false;
+    bloqueCompartir.hidden = true;
+    const res409 = await D.enviarFormularioResiliente(form, async () => ({
+        ok: false,
+        status: 409,
+        headers: { get: () => 'application/json' },
+        json: async () => ({ ok: false, codigo: 'choque_ambiente', error: 'Choque de ambiente.' }),
+    }), {});
+    assert.equal(res409.codigo, 'choque_ambiente');
+    assert.equal(bloqueCompartir.hidden, false);
+
+    // Ramas de error y redirección de enviarPeticionPost
+    const resVacia = await D.enviarFormularioResiliente(form, async () => null, {});
+    assert.equal(resVacia.ok, false);
+    const resRedir = await D.enviarFormularioResiliente(
+        form,
+        async () => ({ redirected: true, url: '/programacion/', ok: true }),
+        { location: { assign() {} } },
+    );
+    assert.equal(resRedir.ok, true);
+    const resHtml = await D.enviarFormularioResiliente(
+        form,
+        async () => ({ ok: true, headers: { get: () => 'text/html' } }),
+        { location: { reload() {} } },
+    );
+    assert.equal(resHtml.ok, true);
+    const resJsonMal = await D.enviarFormularioResiliente(
+        form,
+        async () => ({ ok: false, headers: { get: () => 'application/json' }, json: async () => { throw new Error('bad'); } }),
+        {},
+    );
+    assert.equal(resJsonMal.ok, false);
+    const resRed = await D.enviarFormularioResiliente(form, async () => { throw new Error('net'); }, {});
+    assert.equal(resRed.ok, false);
+});
+

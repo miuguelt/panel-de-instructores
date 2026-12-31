@@ -68,5 +68,23 @@
             <span class="vision-dato-d">{% if corte_actual %}{{ corte_actual.nombre or 'Corte activo' }}{% else %}Sin filtrar por corte{% endif %}</span>
         </div>
         </li>
+
+        <li>
+        {% set amb_ficha = ficha.ambiente %}
+        {% set excede_cap = amb_ficha and amb_ficha.capacidad and resumen.total_aprendices > amb_ficha.capacidad %}
+        <a class="vision-dato vision-dato--{{ 'warning' if excede_cap else ('info' if amb_ficha else 'neutral') }}" href="{{ url_for('ambientes.hoy') }}">
+            <span class="vision-dato-k"><i data-lucide="building-2" class="icon-sm" aria-hidden="true"></i> Ambiente habitual</span>
+            <span class="vision-dato-v">{{ amb_ficha.etiqueta_completa if amb_ficha else 'Sin asignar' }}</span>
+            <span class="vision-dato-d">
+                {% if excede_cap %}
+                Aforo excedido ({{ resumen.total_aprendices }}/{{ amb_ficha.capacidad }})
+                {% elif amb_ficha %}
+                {{ amb_ficha.ubicacion_resumen or amb_ficha.tipo_etiqueta }}{% if amb_ficha.capacidad %} · Cap. {{ amb_ficha.capacidad }}{% endif %}
+                {% else %}
+                Asigna un ambiente en Ambientes
+                {% endif %}
+            </span>
+        </a>
+        </li>
     </ul>
 </section>

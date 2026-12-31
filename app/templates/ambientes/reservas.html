@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% from "components/_ui.html" import page_header %}
+{% from "components/_viz.html" import vacio %}
+{% block title %}Reservas de ambientes - SENA Control{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ambientes.css') }}">
+{% endblock %}
+
+{% block content %}
+{% call page_header('Reservas puntuales', subtitulo='Reserva directa de ambientes libres para comités, reuniones, pruebas Saber TyT, nivelaciones o eventos.', icono='calendar-plus') %}
+    <a href="{{ url_for('ambientes.reservas', historial='1' if not incluir_canceladas else none) }}" class="btn btn-outline">
+        <i data-lucide="history" class="icon-sm" aria-hidden="true"></i>
+        <span>{{ 'Ver activas' if incluir_canceladas else 'Ver historial' }}</span>
+    </a>
+{% endcall %}
+
+{% set ambientes_activa = 'reservas' %}
+{% include 'ambientes/_pestanas.html' %}
+
+<section class="card" aria-labelledby="res-crear-titulo">
+    <h2 id="res-crear-titulo">Nueva reserva inmediata</h2>
+    <form method="POST" action="{{ url_for('ambientes.crear_reserva_vista') }}" id="amb-form-reserva"
+          data-verificar-url="{{ url_for('ambientes.api_verificar_ocupacion') }}" class="amb-form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+            <label for="res-ambiente">Ambiente</label>
+            <select id="res-ambiente" name="ambiente_id" class="form-control" required>
+                <option value="">Selecciona un ambiente</option>
+                {% for amb in ambientes_disponibles %}
+                <option value="{{ amb.id }}" {% if amb_pre == amb.id %}selected{% endif %}>
+                    {{ amb.etiqueta_completa }}{% if amb.ubicacion_resumen %} · {{ amb.ubicacion_resumen }}{% endif %}{% if amb.capacidad %} ({{ amb.capacidad }} cap.){% endif %}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="res-fecha">Fecha</label>
+            <input type="date" id="res-fecha" name="fecha" class="form-control" value="{{ fecha_pre.isoformat() }}" required>
+        </div>
+        <div class="form-group">
+            <label for="res-jornada">Jornada</label>
+            <select id="res-jornada" name="jornada" class="form-control" required>
+                {% for clave, etiq in jornadas.items() %}
+                <option value="{{ clave }}" {% if jornada_pre == clave %}selected{% endif %}>{{ etiq }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="res-tipo">Tipo de actividad</label>
+            <select id="res-tipo" name="tipo_actividad" class="form-control" required>
+                {% for clave, etiq in tipos_reserva.items() %}
+                <option value="{{ clave }}">{{ etiq }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="res-titulo">Título / actividad</label>
+            <input type="text" id="res-titulo" name="titulo" class="form-control" maxlength="160" required placeholder="Ej. Comité de evaluación trimestral">
+        </div>
+        <div class="form-group">
+            <label for="res-ficha">Ficha asociada (opcional)</label>
+            <select id="res-ficha" name="ficha_id" class="form-control">
+                <option value="">Ninguna</option>
+                {% for f in fichas %}<option value="{{ f.id }}">{{ f.codigo }} · {{ f.nombre_programa }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group amb-col-span-2">
+            <label for="res-motivo">Motivo u observaciones (opcional)</label>
+            <input type="text" id="res-motivo" name="motivo" class="form-control" maxlength="300" placeholder="Detalle logístico para coordinación">
+        </div>
+        <div id="amb-reserva-alerta" class="alert alert-error amb-col-span-2" role="alert" aria-live="polite" hidden></div>
+        <div class="amb-form-acciones amb-col-span-2">
+            <button type="submit" class="btn btn-primary">Confirmar reserva</button>
+        </div>
+    </form>
+</section>
+
+<section class="card" aria-labelledby="res-lista-titulo">
+    <h2 id="res-lista-titulo">{{ 'Historial de reservas' if incluir_canceladas else 'Reservas activas próximas' }}</h2>
+    {% if reservas %}
+    <div class="table-responsive" data-manual-filters tabindex="0" role="region" aria-label="Listado de reservas">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Fecha / Jornada</th>
+                    <th scope="col">Ambiente</th>
+                    <th scope="col">Actividad</th>
+                    <th scope="col">Solicitante</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for res in reservas %}
+                <tr>
+                    <td class="tabular-nums">{{ res.fecha.strftime('%d/%m/%Y') }} · {{ res.jornada_etiqueta }}</td>
+                    <td><strong>{{ res.ambiente.etiqueta_completa }}</strong></td>
+                    <td>
+                        <strong>{{ res.titulo }}</strong>
+                        <div class="text-muted">{{ res.tipo_etiqueta }}{% if res.ficha %} · Ficha {{ res.ficha.codigo }}{% endif %}{% if res.motivo %} · {{ res.motivo }}{% endif %}</div>
+                    </td>
+                    <td>{{ res.solicitante.nombre if res.solicitante else 'Usuario' }}</td>
+                    <td>
+                        <span class="badge {{ 'badge-success' if res.esta_activa else 'badge-secondary' }}">{{ 'Activa' if res.esta_activa else 'Cancelada' }}</span>
+                    </td>
+                    <td>
+                        {% if res.esta_activa and puede_gestionar_reserva(res) %}
+                        <details class="amb-detalles">
+                            <summary class="btn btn-outline btn-sm">Gestionar</summary>
+                            <form method="POST" action="{{ url_for('ambientes.cancelar_reserva_vista', reserva_id=res.id) }}" class="amb-mini-form">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="text" name="motivo_cancelacion" class="form-control" maxlength="300" placeholder="Motivo de cancelación">
+                                <button type="submit" class="btn btn-danger btn-sm">Cancelar reserva</button>
+                            </form>
+                            {% if puede_admin %}
+                            <form method="POST" action="{{ url_for('ambientes.reubicar_reserva_vista', reserva_id=res.id) }}" class="amb-mini-form">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <select name="ambiente_id" class="form-control" required>
+                                    {% for amb in ambientes_disponibles %}
+                                    <option value="{{ amb.id }}" {% if amb.id == res.ambiente_id %}selected{% endif %}>{{ amb.etiqueta_completa }}</option>
+                                    {% endfor %}
+                                </select>
+                                <input type="date" name="fecha" class="form-control" value="{{ res.fecha.isoformat() }}" required>
+                                <select name="jornada" class="form-control" required>
+                                    {% for clave, etiq in jornadas.items() %}
+                                    <option value="{{ clave }}" {% if clave == res.jornada %}selected{% endif %}>{{ etiq }}</option>
+                                    {% endfor %}
+                                </select>
+                                <button type="submit" class="btn btn-primary btn-sm">Reubicar</button>
+                            </form>
+                            {% endif %}
+                        </details>
+                        {% else %}
+                        <span class="text-muted">{{ res.motivo_cancelacion or '—' }}</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    {{ vacio('No hay reservas registradas', 'Cuando reserves un ambiente libre aparecerá aquí y se reflejará en la detección de cruces.', icono='calendar-x') }}
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ambientes.js') }}" defer></script>
+{% endblock %}

@@ -204,8 +204,12 @@ def construir_contexto_panel_aprendiz(ficha, aprendiz):
         grupo_actual, experiencia['preferences'], experiencia['revision'], hitos,
     )
 
+    from app.services.ambientes_horarios import ambiente_hoy_para_ficha
+    ambiente_hoy = ambiente_hoy_para_ficha(ficha)
+
     return {
         'ficha': ficha, 'ficha_id': ficha_id, 'aprendiz': aprendiz,
+        'ambiente_hoy': ambiente_hoy,
         'experiencia_data': experiencia_data, 'turno_actual': turno_actual,
         'resumen_rapido': resumen_rapido, 'recomendaciones_aprendiz': recomendaciones_aprendiz,
         'resumen_logros': resumen_logros, 'total_sesiones': total_sesiones,

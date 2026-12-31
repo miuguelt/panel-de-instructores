@@ -54,6 +54,7 @@ def registrar_blueprints(app):
     _register('app.routes.equipos', 'equipos_bp', url_prefix='/programacion/equipos')
     _register('app.routes.notificaciones_panel', 'notificaciones_panel_bp', url_prefix='/instructor')
     _register('app.routes.coordinacion_tablero', 'coordinacion_tablero_bp', url_prefix='/coordinacion')
+    _register('app.routes.ambientes', 'ambientes_bp', url_prefix='/ambientes')
 
     from app.services.cargas_confirmacion import registrar_confirmaciones
     registrar_confirmaciones(app)
@@ -182,12 +183,14 @@ def registrar_filtros_y_contexto(app, db):
                 'alertas_programacion': 0,
                 'cambios_programacion_pendientes': 0,
                 'pendientes_comite': 0,
+                'alertas_ambientes': 0,
             }
         if 'panel.alertas_coordinacion' in request.environ:
             return request.environ['panel.alertas_coordinacion']
         total = 0
         cambios_pend = 0
         pend_comite = 0
+        alertas_amb = 0
         try:
             from app.services.permisos import puede_entrar_a_coordinacion
             if current_user.is_authenticated and puede_entrar_a_coordinacion():
@@ -198,6 +201,9 @@ def registrar_filtros_y_contexto(app, db):
                 from app.services.programacion_historial import contar_cambios_pendientes
                 cambios_pend = contar_cambios_pendientes(current_user)
                 pend_comite = contar_pendientes_comite()
+            if current_user.is_authenticated:
+                from app.services.ambientes_horarios import contar_alertas_ambientes_hoy
+                alertas_amb = contar_alertas_ambientes_hoy()
         except Exception:
             log.warning('No se pudieron contar los indicadores de coordinación; se muestra 0.', exc_info=True)
             db.session.rollback()
@@ -205,6 +211,7 @@ def registrar_filtros_y_contexto(app, db):
             'alertas_programacion': total,
             'cambios_programacion_pendientes': cambios_pend,
             'pendientes_comite': pend_comite,
+            'alertas_ambientes': alertas_amb,
         }
         request.environ['panel.alertas_coordinacion'] = datos
         return datos

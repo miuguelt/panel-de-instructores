@@ -77,7 +77,59 @@
                 <label for="fecha">Fecha de sesión</label>
                 <input type="date" id="fecha" name="fecha" value="{{ fecha_actual }}" required {% if not puede_editar_corte %}disabled{% endif %}>
             </div>
+            {% if jornadas is defined and jornadas %}
+            <div class="form-group">
+                <label for="asistencia-jornada">Jornada</label>
+                <select id="asistencia-jornada" name="jornada" class="form-control" {% if not puede_editar_corte %}disabled{% endif %}>
+                    {% for clave_j, etiq_j in jornadas.items() %}
+                    <option value="{{ clave_j }}" {% if jornada_actual == clave_j %}selected{% endif %}>{{ etiq_j }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            {% set amb_prog_id = ambiente_hoy.ambiente_programado_id if (ambiente_hoy is defined and ambiente_hoy) else none %}
+            {% set amb_sel_texto = (sesion and not sesion.ambiente_id and sesion.ambiente_texto) %}
+            {% set amb_sel_id = (sesion.ambiente_id if (sesion and sesion.ambiente_id) else (ambiente_hoy.ambiente_id if (ambiente_hoy is defined and ambiente_hoy and not amb_sel_texto) else none)) %}
+            <div class="form-group">
+                <label for="asistencia-ambiente-opcion">Ambiente de formación</label>
+                <select id="asistencia-ambiente-opcion" name="ambiente_opcion" class="form-control"
+                        data-ambiente-programado="{{ amb_prog_id or '' }}"
+                        data-ficha-id="{{ ficha.id }}"
+                        data-verificar-url="{{ url_for('ambientes.api_verificar_ocupacion') }}"
+                        {% if not puede_editar_corte %}disabled{% endif %}>
+                    <option value="">Sin especificar</option>
+                    {% for amb in ambientes_catalogo|default([]) %}
+                    <option value="{{ amb.id }}" {% if amb_sel_id == amb.id %}selected{% endif %}>
+                        {{ amb.etiqueta_completa }}{% if amb.ubicacion_resumen %} · {{ amb.ubicacion_resumen }}{% endif %}{% if amb_prog_id == amb.id %} (programado){% endif %}
+                    </option>
+                    {% endfor %}
+                    <option value="__otro__" {% if amb_sel_texto %}selected{% endif %}>Otro lugar (escribir)</option>
+                </select>
+            </div>
+            <div class="form-group" id="asistencia-ambiente-otro-wrap"{% if not amb_sel_texto %} hidden{% endif %}>
+                <label for="asistencia-ambiente-texto">¿En qué lugar se dictó la clase?</label>
+                <input type="text" id="asistencia-ambiente-texto" name="ambiente_texto" class="form-control"
+                       maxlength="150" placeholder="Ej. Biblioteca, Cancha, Auditorio externo"
+                       value="{{ sesion.ambiente_texto if (sesion and sesion.ambiente_texto) else '' }}"
+                       {% if not puede_editar_corte %}disabled{% endif %}>
+            </div>
+            <div class="form-group" id="asistencia-motivo-cambio-wrap"{% if not (sesion and sesion.cambio_ambiente) %} hidden{% endif %}>
+                <label for="asistencia-motivo-cambio">Motivo del cambio (opcional)</label>
+                <input type="text" id="asistencia-motivo-cambio" name="motivo_cambio_ambiente" class="form-control"
+                       maxlength="300" placeholder="Ej. Mantenimiento, equipos ocupados"
+                       value="{{ sesion.motivo_cambio_ambiente if (sesion and sesion.motivo_cambio_ambiente) else '' }}"
+                       {% if not puede_editar_corte %}disabled{% endif %}>
+            </div>
         </div>
+        {% set texto_alerta_amb = ((alerta_cruce_inicial.alerta_mantenimiento ~ ' ' ~ alerta_cruce_inicial.mensaje)|trim) if (alerta_cruce_inicial is defined and alerta_cruce_inicial) else '' %}
+        <div id="asistencia-alerta-ambiente" class="alert alert-warning asistencia-alert-gap" role="alert" aria-live="polite"{% if not texto_alerta_amb %} hidden{% endif %}>{{ texto_alerta_amb }}</div>
+        {% if sesion and sesion.creada_en %}
+        <p class="text-muted">
+            <i data-lucide="clock" class="icon-sm" aria-hidden="true"></i>
+            Primer llamado registrado el <strong>{{ sesion.creada_en|fecha_hora_colombia }}</strong>{% if sesion.registrado_por %} por {{ sesion.registrado_por.nombre }}{% endif %}.
+            {% if sesion.actualizada_en %}Última edición: {{ sesion.actualizada_en|fecha_hora_colombia }}{% if sesion.actualizado_por %} por {{ sesion.actualizado_por.nombre }}{% endif %}.{% endif %}
+        </p>
+        {% endif %}
 
         {% if aprendices %}
         <div class="attendance-toolbar" data-filter-region="asistencia-toolbar">
@@ -413,4 +465,5 @@ document.querySelectorAll('.asistencia-more-toggle').forEach(function(btn) {
     });
 });
 </script>
+<script src="{{ url_for('static', filename='js/asistencia_ambiente.js') }}" defer></script>
 {% endblock %}

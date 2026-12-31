@@ -21,10 +21,11 @@ from app.services.notificaciones_push import (
     validar_endpoint,
 )
 
-TIPOS_PUSH_INSTRUCTOR = frozenset({'programacion', 'equipos', 'remision_comite'})
-_RUTA_INTERNA_SEGURA = re.compile(r'^/(?:programacion|coordinacion|instructor)(?:[/?#].*)?$')
+TIPOS_PUSH_INSTRUCTOR = frozenset({'programacion', 'ambientes', 'equipos', 'remision_comite'})
+_RUTA_INTERNA_SEGURA = re.compile(r'^/(?:programacion|coordinacion|instructor|ambientes)(?:[/?#].*)?$')
 _TITULOS_TIPO = {
     'programacion': 'Cambio en programación',
+    'ambientes': 'Novedad en ambientes y jornada',
     'equipos': 'Cambio en equipos ejecutores',
     'remision_comite': 'Actualización de comité',
 }

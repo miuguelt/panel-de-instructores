@@ -345,6 +345,8 @@ test('motor puro: pistas, rangos, redimension, semana siguiente, filtros, export
 
 test('render, paneles, gestos y controlador interactivo cubren el 100% de funciones', async () => {
     const t = crearTableroFixture();
+    t.ambientes_selector = [{ id: 1, etiqueta: 'A-101 - Sala 1' }];
+    t.asignaciones[0].ambiente_id = 1;
     t.asignaciones.push({
         id: 102, instructor_id: 3, instructor_nombre: 'Eva Externa',
         ficha_id: 20, ficha_codigo: '2900002', competencia: 'Lectura', etiqueta_competencia: 'Lectura',

@@ -1,9 +1,10 @@
 'use strict';
 
 const CLAVE_PREF_NAVEGADOR = 'panel-notif-browser';
-const RUTA_INTERNA_SEGURA = /^\/(?:programacion|coordinacion|instructor)(?:[/?#].*)?$/;
+const RUTA_INTERNA_SEGURA = /^\/(?:programacion|coordinacion|instructor|ambientes)(?:[/?#].*)?$/;
 const TITULOS_CATEGORIA = {
     programacion: 'Cambio en programación',
+    ambientes: 'Novedad en ambientes y jornada',
     equipos: 'Cambio en equipos ejecutores',
     comite: 'Actualización de comité',
     seguimiento: 'Nueva notificación',
