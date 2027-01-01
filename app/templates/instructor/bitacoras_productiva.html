@@ -3,6 +3,7 @@
 {% block title %}Bitácoras de etapa productiva - SENA Control{% endblock %}
 {% block content %}
 {% call page_header('Bitácoras de etapa productiva', subtitulo='Control de las 12 bitácoras GFPI-F-147 y alertas de 18 y 24 meses.', icono='clipboard-list') %}
+    <a href="{{ url_for('fase3_exportaciones.bitacoras_productiva_exportar', ficha_id=ficha.id) }}" class="btn btn-outline">Exportar Excel</a>
     <a href="{{ url_for('torre_control.mi_jornada') }}" class="btn btn-outline">Mi jornada hoy</a>
 {% endcall %}
 

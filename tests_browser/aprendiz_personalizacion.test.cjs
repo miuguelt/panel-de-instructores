@@ -48,7 +48,8 @@ async function detener() {
 async function ingresar(page, documento = '1001') {
     await page.goto(`${url}/aprendiz/1`);
     await page.locator('#documento').fill(documento);
-    await page.getByRole('button', { name: 'Ver mi estado' }).click();
+    await page.locator('#pin').fill('123456');
+    await page.getByRole('button', { name: 'Ingresar' }).click();
     await page.waitForURL('**/aprendiz/1/panel');
     await page.waitForFunction(() => !document.getElementById('btn-save-personalizacion').disabled);
 }

@@ -222,3 +222,36 @@ class Fase3PedagogicaInstitucionalTest(unittest.TestCase):
         }, follow_redirects=True)
         self.assertEqual(resp_post.status_code, 200)
         self.assertEqual(EncuestaDocenteRespuesta.query.count(), 1)
+
+    def test_exportaciones_xlsx_fase3(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+
+        inst, ficha, aprendiz = self._seed_basico()
+        registrar_plan_eni(instructor_id=inst.id, vigencia=2026, curso_titulo='Didáctica', horas_meta=40, horas_cumplidas=10)
+        registrar_epc(ficha_id=ficha.id, elemento='Casco', cantidad=3, estado='operativo')
+        registrar_respuesta_encuesta_docente(
+            ficha_id=ficha.id, instructor_id=inst.id, periodo='2026-1',
+            documento_aprendiz=aprendiz.documento, claridad=5, puntualidad=4, acompanamiento=5,
+        )
+        etapa = EtapaProductiva(aprendiz_id=aprendiz.id, ficha_id=ficha.id, alternativa='contrato_aprendizaje', estado='en_curso')
+        db.session.add(etapa)
+        db.session.commit()
+        registrar_bitacora_gfpi_f147(etapa.id, 1, estado='aprobada')
+
+        with self.client.session_transaction() as sess:
+            sess['_user_id'] = str(inst.id)
+            sess['_fresh'] = True
+
+        for ruta, hoja_esperada in (
+            ('/coordinacion/plan-eni/exportar.xlsx', 'Plan ENI GOR-F-012'),
+            ('/coordinacion/epc/exportar.xlsx', 'Control EPC'),
+            ('/coordinacion/encuesta-docente/exportar.xlsx?periodo=2026-1', 'Encuesta docente'),
+            (f'/instructor/etapa-productiva/{ficha.id}/bitacoras/exportar.xlsx', 'Bitácoras GFPI-F-147'),
+        ):
+            resp = self.client.get(ruta)
+            self.assertEqual(resp.status_code, 200, f'Falló descarga {ruta}')
+            wb = load_workbook(BytesIO(resp.data))
+            self.assertEqual(wb.active.title, hoja_esperada)
+            self.assertGreaterEqual(wb.active.max_row, 2)
+

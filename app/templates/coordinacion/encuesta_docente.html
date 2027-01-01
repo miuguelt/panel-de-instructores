@@ -3,6 +3,7 @@
 {% block title %}Encuesta docente - SENA Control{% endblock %}
 {% block content %}
 {% call page_header('Encuesta de satisfacción docente', subtitulo='Promedios anónimos por instructor y periodo; no se almacena identidad del aprendiz.', icono='bar-chart-3') %}
+    <a href="{{ url_for('fase3_exportaciones.encuesta_docente_exportar', periodo=periodo or none) }}" class="btn btn-outline">Exportar Excel</a>
     <a href="{{ url_for('torre_control.torre') }}" class="btn btn-outline">Torre de control</a>
 {% endcall %}
 

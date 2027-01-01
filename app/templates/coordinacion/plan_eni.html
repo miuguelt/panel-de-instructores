@@ -3,6 +3,7 @@
 {% block title %}Plan ENI - SENA Control{% endblock %}
 {% block content %}
 {% call page_header('Plan de formación ENI', subtitulo='Seguimiento anual de metas pedagógicas de instructores (Res. 309 de 2026, GOR-F-012).', icono='graduation-cap') %}
+    <a href="{{ url_for('fase3_exportaciones.plan_eni_exportar') }}" class="btn btn-outline">Exportar Excel</a>
     <a href="{{ url_for('torre_control.torre') }}" class="btn btn-outline">Torre de control</a>
 {% endcall %}
 

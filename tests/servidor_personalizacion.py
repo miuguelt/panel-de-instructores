@@ -32,10 +32,11 @@ def crear_servidor(ruta_base):
             ficha = Ficha(id=1, codigo='PRUEBAS', nombre_programa='Análisis y Desarrollo de Software',
                           instructor_id=instructor.id)
             db.session.add(ficha)
-            db.session.add_all([
-                Aprendiz(documento='1001', nombre='Ana', apellidos='Pruebas', ficha_id=1),
-                Aprendiz(documento='1002', nombre='Luis', apellidos='Pruebas', ficha_id=1),
-            ])
+            a1 = Aprendiz(documento='1001', nombre='Ana', apellidos='Pruebas', ficha_id=1)
+            a1.set_pin('123456')
+            a2 = Aprendiz(documento='1002', nombre='Luis', apellidos='Pruebas', ficha_id=1)
+            a2.set_pin('123456')
+            db.session.add_all([a1, a2])
             db.session.commit()
     servidor = make_server('127.0.0.1', 0, app, threaded=True)
     servidor.daemon_threads = True

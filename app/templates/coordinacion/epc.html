@@ -3,6 +3,7 @@
 {% block title %}Control EPC - SENA Control{% endblock %}
 {% block content %}
 {% call page_header('Control EPC', subtitulo='Seguimiento de elementos de protección y calidad por ficha (Res. 184 de 2013).', icono='shield') %}
+    <a href="{{ url_for('fase3_exportaciones.epc_exportar') }}" class="btn btn-outline">Exportar Excel</a>
     <a href="{{ url_for('torre_control.torre') }}" class="btn btn-outline">Torre de control</a>
 {% endcall %}
 
