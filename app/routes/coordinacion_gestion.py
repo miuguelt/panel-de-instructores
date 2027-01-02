@@ -208,3 +208,28 @@ def exportar_ejecutivo_pdf():
         download_name=f'Informe_ejecutivo_centro_{fecha_hoy_colombia():%Y%m%d}.pdf',
     )
 
+
+@coordinacion_gestion_bp.route('/coordinacion/importacion-masiva-sofia', methods=['GET', 'POST'])
+@login_required
+@coordinacion_required
+def importacion_masiva_sofia():
+    """Carga múltiple o en archivo ZIP de reportes SOFIA Plus con resumen aislado."""
+    from flask import current_app
+    from app.services.importacion_masiva_sofia import procesar_lote_sofia
+
+    resumen = None
+    if request.method == 'POST':
+        archivos = request.files.getlist('archivos')
+        if not archivos or not any(getattr(a, 'filename', '') for a in archivos):
+            flash('Selecciona al menos un archivo .xls, .xlsx o .zip de SOFIA Plus.', 'error')
+        else:
+            asincrono = bool(current_app.config.get('IMPORTACIONES_ASINCRONAS'))
+            queue_name = current_app.config.get('IMPORT_QUEUE_NAME') if asincrono else None
+            resumen = procesar_lote_sofia(archivos, current_user.id, asincrono=asincrono, queue_name=queue_name)
+            flash(
+                f"Lote procesado: {resumen['exitosos']} correcto(s), {resumen['errores']} error(es), {resumen['omitidos']} omitido(s).",
+                'success' if resumen['errores'] == 0 else 'warning',
+            )
+    return render_template('coordinacion/importacion_masiva_sofia.html', resumen=resumen)
+
+

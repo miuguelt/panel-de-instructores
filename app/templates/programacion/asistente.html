@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% from "components/_ui.html" import page_header %}
+{% from "components/_viz.html" import vacio %}
+{% block title %}Asistente de programación - SENA Control{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/coordinacion.css') }}">
+{% endblock %}
+
+{% block content %}
+{{ page_header(
+    'Asistente de programación',
+    subtitulo='Detecta brechas de horas por competencia y sugiere los 3 instructores disponibles que cumplen límites OPS/Planta, perfil y ambiente libre.',
+    icono='sparkles',
+    volver=url_for('programacion.calendario')
+) }}
+
+{% set programacion_activa = 'asistente' %}
+{% include 'programacion/_pestanas.html' %}
+
+<form method="GET" action="{{ url_for('programacion.asistente') }}" class="card coord-filtros">
+    <div class="coord-filtros-grid">
+        <div class="form-group">
+            <label for="asist-desde">Desde</label>
+            <input id="asist-desde" type="date" name="desde" class="form-control" value="{{ panel.desde.isoformat() }}">
+        </div>
+        <div class="form-group">
+            <label for="asist-hasta">Hasta</label>
+            <input id="asist-hasta" type="date" name="hasta" class="form-control" value="{{ panel.hasta.isoformat() }}">
+        </div>
+        <div class="form-group">
+            <label for="asist-jornada">Jornada</label>
+            <select id="asist-jornada" name="jornada" class="form-control">
+                {% for k, v in jornadas.items() %}
+                <option value="{{ k }}"{% if panel.jornada == k %} selected{% endif %}>{{ v }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="asist-equipo">Equipo</label>
+            <select id="asist-equipo" name="equipo" class="form-control">
+                <option value="">Todos</option>
+                {% for eq in equipos %}
+                <option value="{{ eq.id }}"{% if equipo_filtro == eq.id %} selected{% endif %}>{{ eq.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+    <div class="coord-filtros-acciones">
+        <button type="submit" class="btn btn-primary btn-sm">Actualizar radar</button>
+    </div>
+</form>
+
+<div class="coord-grid">
+    <section class="card" aria-labelledby="radar-titulo">
+        <h2 id="radar-titulo">Brechas curriculares detectadas</h2>
+        {% if panel.radar %}
+        <ul class="coord-lista">
+            {% for item in panel.radar %}
+            <li class="coord-lista-item coord-lista-item--horas">
+                <strong>Ficha {{ item.ficha.codigo }} — {{ item.ficha.nombre_programa }}</strong>
+                <div class="coord-faltantes-links">
+                    {% for b in item.brechas[:6] %}
+                    <a href="{{ url_for('programacion.asistente', ficha_id=item.ficha.id, competencia=b.nombre, desde=panel.desde.isoformat(), hasta=panel.hasta.isoformat(), jornada=panel.jornada, equipo=equipo_filtro) }}"
+                       class="btn {% if panel.ficha_sel and panel.ficha_sel.id == item.ficha.id and panel.competencia_sel == b.nombre %}btn-primary{% else %}btn-outline{% endif %} btn-sm">
+                        {{ b.nombre[:40] }}{% if b.horas_faltantes is not none %} ({{ b.horas_faltantes }} h){% else %} (sin fuente){% endif %}
+                    </a>
+                    {% endfor %}
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        {{ vacio('Sin brechas pendientes', 'No hay competencias pendientes por programar en las fichas de tu alcance.', icono='check-circle-2') }}
+        {% endif %}
+    </section>
+
+    <section class="card" aria-labelledby="sugerencias-titulo">
+        <h2 id="sugerencias-titulo">Sugerencias top-3 en 1 clic</h2>
+        {% if panel.ficha_sel and panel.competencia_sel %}
+        <p class="text-muted">Ficha <strong>{{ panel.ficha_sel.codigo }}</strong> · {{ panel.competencia_sel }}</p>
+        {% if panel.sugerencias %}
+        <ul class="coord-lista">
+            {% for sug in panel.sugerencias %}
+            <li class="coord-lista-item">
+                <div class="coord-lista-copy">
+                    <strong>{{ sug.instructor.nombre }}</strong>
+                    <span class="coord-lista-meta">
+                        Ambiente: {{ sug.ambiente.etiqueta_completa if sug.ambiente else 'Sin ambiente libre' }}
+                        · ~{{ sug.horas_estimadas }} h en rango
+                        {% if sug.perfil_verificado %}
+                        · {{ 'Perfil afín (4.8)' if sug.afinidad_ok else 'Revisar perfil (4.8)' }}
+                        {% endif %}
+                    </span>
+                </div>
+                <form method="POST" action="{{ url_for('programacion.asistente_aplicar') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="ficha_id" value="{{ panel.ficha_sel.id }}">
+                    <input type="hidden" name="instructor_id" value="{{ sug.instructor.id }}">
+                    <input type="hidden" name="ambiente_id" value="{{ sug.ambiente.id if sug.ambiente else '' }}">
+                    <input type="hidden" name="competencia" value="{{ panel.competencia_sel }}">
+                    <input type="hidden" name="es_apoyo_transversal" value="{{ '1' if sug.es_transversal else '' }}">
+                    <input type="hidden" name="fecha_inicio" value="{{ panel.desde.isoformat() }}">
+                    <input type="hidden" name="fecha_fin" value="{{ panel.hasta.isoformat() }}">
+                    <input type="hidden" name="jornada" value="{{ panel.jornada }}">
+                    <button type="submit" class="btn btn-primary btn-sm">Aplicar</button>
+                </form>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        {{ vacio('Sin instructores disponibles', 'Todos los instructores elegibles tienen choque o alcanzan su tope OPS/Planta en este rango.', icono='calendar-x') }}
+        {% endif %}
+        {% else %}
+        {{ vacio('Selecciona una competencia', 'Elige una brecha en la lista para calcular sugerencias viables.', icono='sparkles') }}
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

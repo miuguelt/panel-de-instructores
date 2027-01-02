@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "components/_ui.html" import page_header %}
+{% from "components/_viz.html" import kpi %}
+{% block title %}Carga masiva SOFIA Plus - SENA Control{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/coordinacion.css') }}">
+{% endblock %}
+
+{% block content %}
+{{ page_header(
+    'Carga masiva SOFIA Plus',
+    subtitulo='Sube múltiples reportes de juicios evaluativos (.xls, .xlsx) o un paquete .zip para crear o actualizar fichas con aislamiento de errores.',
+    icono='upload-cloud',
+    volver=url_for('coordinacion_tablero.inicio')
+) }}
+
+<section class="card" aria-labelledby="masiva-form-titulo">
+    <h2 id="masiva-form-titulo">Seleccionar archivos del lote</h2>
+    <form method="POST" action="{{ url_for('coordinacion_gestion.importacion_masiva_sofia') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+            <label for="archivos-sofia">Reportes SOFIA Plus (.xls, .xlsx o .zip)</label>
+            <input id="archivos-sofia" type="file" name="archivos" class="form-control" accept=".xls,.xlsx,.zip" multiple required>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">
+            <i data-lucide="upload" class="icon-sm" aria-hidden="true"></i><span>Procesar lote</span>
+        </button>
+    </form>
+</section>
+
+{% if resumen %}
+<section class="coord-kpis" aria-label="Resultado del lote">
+    {{ kpi('Total evaluados', resumen.total, icono='files') }}
+    {{ kpi('Correctos', resumen.exitosos, estado='success', icono='check-circle-2') }}
+    {{ kpi('Errores', resumen.errores, estado='danger' if resumen.errores else 'success', icono='alert-octagon') }}
+    {{ kpi('Omitidos', resumen.omitidos, estado='warning' if resumen.omitidos else 'neutral', icono='skip-forward') }}
+</section>
+
+<section class="card" aria-labelledby="masiva-res-titulo">
+    <h2 id="masiva-res-titulo">Detalle por archivo</h2>
+    <div class="table-responsive" tabindex="0" aria-label="Resultados de carga masiva">
+        <table class="table table-sena">
+            <thead>
+                <tr>
+                    <th scope="col">Archivo</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Ficha</th>
+                    <th scope="col">Detalle</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in resumen.resultados %}
+                <tr>
+                    <td>{{ row.archivo }}</td>
+                    <td><span class="badge {% if row.estado in ('ok', 'encolado') %}badge-success{% elif row.estado == 'error' %}badge-danger{% else %}badge-warning{% endif %}">{{ row.estado }}</span></td>
+                    <td class="tabular-nums">
+                        {% if row.ficha_id %}
+                        <a href="{{ url_for('instructor.vision_general', ficha_id=row.ficha_id) }}">{{ row.codigo_ficha }}</a>
+                        {% else %}
+                        {{ row.codigo_ficha or '—' }}
+                        {% endif %}
+                    </td>
+                    <td>{{ row.mensaje }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+{% endblock %}

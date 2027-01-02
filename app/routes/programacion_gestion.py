@@ -265,3 +265,83 @@ def registrar_rutas_gestion(bp) -> None:
             mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             download_name=nombre,
         )
+
+    @bp.route('/asistente', methods=['GET'])
+    @login_required
+    def asistente():
+        from datetime import date, timedelta
+        from app.helpers import fecha_hoy_colombia
+        from app.models.programacion import JORNADAS
+        from app.services.permisos import puede_entrar_a_coordinacion
+        from app.services.programacion_asistente import construir_radar_brechas_asistente
+
+        if not puede_entrar_a_coordinacion(current_user):
+            abort(403)
+        hoy = fecha_hoy_colombia()
+        try:
+            desde = date.fromisoformat(request.args.get('desde') or hoy.isoformat())
+        except ValueError:
+            desde = hoy
+        try:
+            hasta = date.fromisoformat(request.args.get('hasta') or (desde + timedelta(days=13)).isoformat())
+        except ValueError:
+            hasta = desde + timedelta(days=13)
+        jornada = request.args.get('jornada') if request.args.get('jornada') in JORNADAS else 'manana'
+        equipo_id = _entero(request.args.get('equipo'))
+        ficha_id = _entero(request.args.get('ficha_id'))
+        competencia = (request.args.get('competencia') or '').strip() or None
+        panel = construir_radar_brechas_asistente(
+            current_user, desde, hasta, equipo_id=equipo_id, ficha_id=ficha_id,
+            competencia=competencia, jornada=jornada,
+        )
+        return render_template(
+            'programacion/asistente.html',
+            panel=panel,
+            jornadas=JORNADAS,
+            equipos=equipos_del_usuario(),
+            equipo_filtro=equipo_id,
+        )
+
+    @bp.route('/asistente/aplicar', methods=['POST'])
+    @login_required
+    def asistente_aplicar():
+        from app import db
+        from app.models.ficha import Ficha
+        from app.models.instructor import Instructor
+        from app.services.permisos import puede_programar
+        from app.services.programacion_base import ErrorProgramacion
+        from app.services.programacion_instructores import guardar_asignacion
+
+        ficha_id = _entero(request.form.get('ficha_id'))
+        inst_id = _entero(request.form.get('instructor_id'))
+        ficha = db.session.get(Ficha, ficha_id) if ficha_id else None
+        inst = db.session.get(Instructor, inst_id) if inst_id else None
+        if not ficha or not inst or not puede_programar(inst, ficha, current_user):
+            abort(403)
+        try:
+            guardar_asignacion(
+                {
+                    'instructor_id': inst.id,
+                    'ficha_id': ficha.id,
+                    'ambiente_id': request.form.get('ambiente_id') or '',
+                    'competencia': request.form.get('competencia') or '',
+                    'es_apoyo_transversal': request.form.get('es_apoyo_transversal') or '',
+                    'fecha_inicio': request.form.get('fecha_inicio'),
+                    'fecha_fin': request.form.get('fecha_fin'),
+                    'jornada': request.form.get('jornada') or 'manana',
+                    'dias_semana': request.form.getlist('dias_semana') or ['0', '1', '2', '3', '4'],
+                },
+                creado_por_id=current_user.id,
+                actor=current_user,
+            )
+            flash(f'Asignación creada para {inst.nombre} en ficha {ficha.codigo}.', 'success')
+        except ErrorProgramacion as exc:
+            flash(str(exc), 'error')
+        return redirect(url_for(
+            'programacion.asistente',
+            ficha_id=ficha.id,
+            desde=request.form.get('fecha_inicio'),
+            hasta=request.form.get('fecha_fin'),
+            jornada=request.form.get('jornada') or 'manana',
+        ))
+
