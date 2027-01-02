@@ -5,8 +5,13 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from app import db, login_manager
 from app.helpers import utc_now
 
-ROLES = {'colaborador': 'Instructor', 'coordinacion': 'Coordinación', 'admin': 'Administrador'}
-ROLES_COORDINACION = {'coordinacion', 'admin'}
+ROLES = {
+    'colaborador': 'Instructor',
+    'coordinacion': 'Coordinación',
+    'subdireccion': 'Subdirección',
+    'admin': 'Administrador',
+}
+ROLES_COORDINACION = {'coordinacion', 'subdireccion', 'admin'}
 
 VINCULACION_PLANTA = 'planta'
 VINCULACION_CONTRATISTA = 'contratista'
@@ -84,8 +89,17 @@ class Instructor(UserMixin, db.Model):
         return self.rol == 'admin'
 
     @property
+    def es_subdireccion(self):
+        return self.rol == 'subdireccion'
+
+    @property
+    def puede_autorizar_excepciones_horas(self):
+        """Solo Administración y Subdirección autorizan excepciones normativas de horas."""
+        return self.rol in ('admin', 'subdireccion')
+
+    @property
     def es_coordinacion(self):
-        """Coordinación académica programa a todos los instructores; el administrador también."""
+        """Coordinación académica programa a todos los instructores; subdirección y admin también."""
         return self.rol in ROLES_COORDINACION
 
     @property

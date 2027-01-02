@@ -249,6 +249,18 @@ def perfil_instructor(instructor_id):
     asigs = asignaciones_en_rango([instructor.id], q_desde, q_hasta)
     balance_horas = evaluar_balance_instructor(instructor, asigs, lunes, sabado)
 
+    from app.models.ambiente import Ambiente
+    from app.models.coordinacion_alcance import CoordinadorAlcance
+    from app.models.equipo import EquipoEjecutor
+
+    equipos_catalogo = EquipoEjecutor.query.filter_by(activo=True).order_by(EquipoEjecutor.nombre.asc()).all()
+    sedes_catalogo = sorted({
+        a.sede.strip() for a in Ambiente.query.all() if a.sede and a.sede.strip()
+    })
+    alcances = CoordinadorAlcance.query.filter_by(instructor_id=instructor.id).all()
+    alcance_equipos_ids = {int(a.equipo_id) for a in alcances if a.equipo_id is not None}
+    alcance_sedes = {a.sede.strip() for a in alcances if a.sede and a.sede.strip()}
+
     return render_template(
         'admin/perfil_instructor.html',
         instructor=instructor,
@@ -260,6 +272,10 @@ def perfil_instructor(instructor_id):
         balance_horas=balance_horas,
         tipos_vinculacion=TIPOS_VINCULACION,
         modalidades_contratista=MODALIDADES_CONTRATISTA_HORAS,
+        equipos_catalogo=equipos_catalogo,
+        sedes_catalogo=sedes_catalogo,
+        alcance_equipos_ids=alcance_equipos_ids,
+        alcance_sedes=alcance_sedes,
     )
 
 
@@ -351,3 +367,38 @@ def cambiar_rol_instructor(instructor_id):
     db.session.commit()
     flash(f'{instructor.nombre} ahora tiene el perfil {ROLES[rol]}.', 'success')
     return redirect(url_for('admin.listar_instructores'))
+
+
+@admin_bp.route('/instructores/<int:instructor_id>/alcance', methods=['POST'])
+@coordinacion_required
+def actualizar_alcance_coordinador(instructor_id):
+    """Reemplaza el alcance N:M (equipos y sedes) de una cuenta de coordinación."""
+    from flask_login import current_user
+    from app.models.coordinacion_alcance import CoordinadorAlcance
+    from app.models.equipo import EquipoEjecutor
+
+    if not getattr(current_user, 'puede_autorizar_excepciones_horas', False):
+        abort(403)
+    instructor = db.session.get(Instructor, instructor_id)
+    if not instructor:
+        abort(404)
+
+    equipo_ids_raw = request.form.getlist('equipo_ids')
+    equipo_ids = sorted({int(v) for v in equipo_ids_raw if str(v).strip().isdigit()})
+    validos = {e.id for e in EquipoEjecutor.query.filter(EquipoEjecutor.id.in_(equipo_ids)).all()} if equipo_ids else set()
+    sedes = sorted({s.strip()[:120] for s in request.form.getlist('sedes') if s and s.strip()})
+
+    CoordinadorAlcance.query.filter_by(instructor_id=instructor.id).delete(synchronize_session=False)
+    for eq_id in sorted(validos):
+        db.session.add(CoordinadorAlcance(instructor_id=instructor.id, equipo_id=eq_id))
+    for sede in sedes:
+        db.session.add(CoordinadorAlcance(instructor_id=instructor.id, sede=sede))
+    db.session.commit()
+    if hasattr(db.session, 'expire_all'):
+        db.session.expire_all()
+    if validos or sedes:
+        flash(f'Actualizaste el alcance de {instructor.nombre} ({len(validos)} equipo(s), {len(sedes)} sede(s)).', 'success')
+    else:
+        flash(f'{instructor.nombre} ahora ve todo el centro por defecto.', 'success')
+    return redirect(url_for('admin.perfil_instructor', instructor_id=instructor.id))
+

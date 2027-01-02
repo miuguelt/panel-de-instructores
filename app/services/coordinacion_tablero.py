@@ -23,8 +23,16 @@ from app.services.programacion_perspectivas import (
 )
 
 
-def construir_tablero_coordinacion(usuario: Instructor, hoy: date | None = None) -> dict[str, Any]:
+def construir_tablero_coordinacion(
+    usuario: Instructor,
+    hoy: date | None = None,
+    *,
+    filtros: dict[str, Any] | None = None,
+    ver_todo: bool = False,
+) -> dict[str, Any]:
     """Consolida KPIs y pendientes accionables de programación, equipos, comité y cierres."""
+    from app.services.permisos import fichas_en_alcance
+
     hoy = hoy or fecha_hoy_colombia()
     sem_desde, sem_hasta, _, _ = rango_de_vista('semana', hoy)
     mes_desde, mes_hasta, _, _ = rango_de_vista('mes', hoy)
@@ -33,7 +41,7 @@ def construir_tablero_coordinacion(usuario: Instructor, hoy: date | None = None)
     filas_sem = pi.ocupacion(instructores_sem, sem_desde, sem_hasta)
     resumen_sem = pi.resumen(filas_sem)
 
-    fichas_todas = Ficha.query.order_by(Ficha.codigo).all()
+    fichas_todas = fichas_en_alcance(usuario, ver_todo=ver_todo, filtros=filtros)
     dias_mes = pi.dias_del_rango(mes_desde, mes_hasta)
     semanas_mes = semanas_del_mes(mes_desde, mes_hasta, dias_mes)
     perspectiva_prog = construir_perspectiva_programas(fichas_todas, mes_desde, mes_hasta, semanas_mes)

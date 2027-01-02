@@ -47,7 +47,14 @@ def sincronizar_vinculo_ficha_instructor(ficha_id: int, instructor_id: int) -> b
 
 
 def _es_excepcion_admin_valida(actor: Any, limpio: dict[str, Any]) -> bool:
-    if not actor or not getattr(actor, 'es_admin', False) or not limpio.get('excepcion_horas'):
+    autorizado = bool(
+        actor
+        and (
+            getattr(actor, 'puede_autorizar_excepciones_horas', False)
+            or getattr(actor, 'es_admin', False)
+        )
+    )
+    if not autorizado or not limpio.get('excepcion_horas'):
         return False
     return len((limpio.get('motivo_excepcion_horas') or '').strip()) >= 10
 

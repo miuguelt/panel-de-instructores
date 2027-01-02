@@ -43,15 +43,15 @@ def puede_editar_ficha(ficha, usuario=None):
 
 
 def es_solo_lectura_ficha(ficha, usuario=None):
-    """True cuando coordinación consulta una ficha que no le pertenece ni administra."""
+    """True cuando coordinación o subdirección consulta una ficha que no le pertenece ni administra."""
     usuario = usuario or current_user
     if not ficha or not getattr(usuario, 'is_authenticated', False):
         return False
-    return getattr(usuario, 'rol', None) == 'coordinacion' and not puede_editar_ficha(ficha, usuario)
+    return getattr(usuario, 'rol', None) in ('coordinacion', 'subdireccion') and not puede_editar_ficha(ficha, usuario)
 
 
 def puede_consultar_ficha(ficha, usuario=None):
-    """Permite consultar la ficha a su equipo, a administración o a coordinación."""
+    """Permite consultar la ficha a su equipo, a administración, subdirección o a coordinación."""
     usuario = usuario or current_user
     if not ficha or not getattr(usuario, 'is_authenticated', False):
         return False
@@ -59,7 +59,7 @@ def puede_consultar_ficha(ficha, usuario=None):
 
 
 def puede_gestionar_ficha(ficha):
-    """Permite operar la ficha; coordinación accede en solo lectura a fichas ajenas."""
+    """Permite operar la ficha; coordinación y subdirección acceden en solo lectura a fichas ajenas."""
     from flask import has_request_context
 
     if puede_editar_ficha(ficha):
@@ -67,7 +67,7 @@ def puede_gestionar_ficha(ficha):
     if (
         ficha
         and getattr(current_user, 'is_authenticated', False)
-        and getattr(current_user, 'rol', None) == 'coordinacion'
+        and getattr(current_user, 'rol', None) in ('coordinacion', 'subdireccion')
         and has_request_context()
         and request.method in ('GET', 'HEAD')
     ):
@@ -338,7 +338,7 @@ def bloquear_escritura_coordinacion_en_ficha_ajena():
         return None
     if not getattr(current_user, 'is_authenticated', False):
         return None
-    if getattr(current_user, 'rol', None) != 'coordinacion':
+    if getattr(current_user, 'rol', None) not in ('coordinacion', 'subdireccion'):
         return None
     ficha_id = (request.view_args or {}).get('ficha_id')
     if ficha_id is None:
@@ -392,3 +392,116 @@ def puede_gestionar_reserva(reserva, usuario=None) -> bool:
     return reserva.solicitante_id == usuario.id
 
 
+def puede_ver_torre_control(usuario=None) -> bool:
+    """Coordinación, subdirección, administración y líderes de equipo acceden a la torre."""
+    usuario = usuario or current_user
+    if not getattr(usuario, 'is_authenticated', False):
+        return False
+    return bool(getattr(usuario, 'es_coordinacion', False) or ids_equipos_liderados(usuario))
+
+
+def torre_control_required(f):
+    """Permite acceso a Torre de control a coordinación, subdirección, admin y líderes."""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if not current_user.is_authenticated:
+            return redirect(url_for('auth.login', next=request.url))
+        if not puede_ver_torre_control(current_user):
+            abort(403)
+        return f(*args, **kwargs)
+    return decorated_function
+
+
+def alcance_coordinador(usuario=None) -> dict:
+    """Resuelve el alcance efectivo (equipos y sedes) para un usuario directivo o líder."""
+    from app.models.coordinacion_alcance import CoordinadorAlcance
+
+    usuario = usuario or current_user
+    vacio = {
+        'restringido': False,
+        'equipos_ids': set(),
+        'sedes': set(),
+        'es_lider_solo': False,
+    }
+    if not usuario or not getattr(usuario, 'is_authenticated', False):
+        return {**vacio, 'restringido': True}
+    if getattr(usuario, 'es_admin', False) or getattr(usuario, 'es_subdireccion', False):
+        return vacio
+    if getattr(usuario, 'rol', None) == 'coordinacion':
+        filas = CoordinadorAlcance.query.filter_by(instructor_id=usuario.id).all()
+        if not filas:
+            return vacio
+        equipos = {int(f.equipo_id) for f in filas if f.equipo_id is not None}
+        sedes = {f.sede.strip().lower() for f in filas if f.sede and f.sede.strip()}
+        return {
+            'restringido': True,
+            'equipos_ids': equipos,
+            'sedes': sedes,
+            'es_lider_solo': False,
+        }
+    liderados = ids_equipos_liderados(usuario)
+    return {
+        'restringido': True,
+        'equipos_ids': set(liderados),
+        'sedes': set(),
+        'es_lider_solo': True,
+    }
+
+
+def fichas_en_alcance(usuario, *, ver_todo: bool = False, filtros: dict | None = None) -> list[Ficha]:
+    """Devuelve fichas filtradas por alcance N:M del usuario y filtros panorámicos opcionales."""
+    from sqlalchemy.orm import joinedload
+
+    alcance = alcance_coordinador(usuario)
+    consulta = Ficha.query.options(
+        joinedload(Ficha.equipo),
+        joinedload(Ficha.ambiente),
+        joinedload(Ficha.instructor),
+    ).order_by(Ficha.codigo.asc())
+    todas = consulta.all()
+
+    expandido = bool(ver_todo and not alcance['es_lider_solo'])
+    if alcance['restringido'] and not expandido:
+        eq_ids = alcance['equipos_ids']
+        sedes = alcance['sedes']
+        resultado = []
+        for ficha in todas:
+            sede_ficha = ((ficha.ambiente.sede if ficha.ambiente else '') or '').strip().lower()
+            if (ficha.equipo_id in eq_ids) or (sede_ficha and sede_ficha in sedes):
+                resultado.append(ficha)
+    else:
+        resultado = list(todas)
+
+    if not filtros:
+        return resultado
+
+    eq_filtro = filtros.get('equipo_id')
+    sede_filtro = (filtros.get('sede') or '').strip().lower()
+    prog_filtro = (filtros.get('programa') or '').strip().lower()
+    nivel_filtro = (filtros.get('nivel') or '').strip().lower()
+    mod_filtro = (filtros.get('modalidad') or '').strip().lower()
+    est_filtro = (filtros.get('estrategia') or '').strip().lower()
+    q_filtro = (filtros.get('q') or '').strip().lower()
+
+    filtradas = []
+    for f in resultado:
+        if eq_filtro and f.equipo_id != eq_filtro:
+            continue
+        if sede_filtro:
+            sede_f = ((f.ambiente.sede if f.ambiente else '') or '').strip().lower()
+            if sede_f != sede_filtro:
+                continue
+        if prog_filtro and (f.nombre_programa or '').strip().lower() != prog_filtro:
+            continue
+        if nivel_filtro and (f.nivel_efectivo or '').strip().lower() != nivel_filtro:
+            continue
+        if mod_filtro and (f.modalidad or 'presencial').strip().lower() != mod_filtro:
+            continue
+        if est_filtro and (f.estrategia or 'regular').strip().lower() != est_filtro:
+            continue
+        if q_filtro:
+            haystack = f'{f.codigo} {f.nombre_programa} {f.instructor.nombre if f.instructor else ""}'.lower()
+            if q_filtro not in haystack:
+                continue
+        filtradas.append(f)
+    return filtradas

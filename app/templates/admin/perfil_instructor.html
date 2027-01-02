@@ -132,6 +132,35 @@
     </form>
 </section>
 
+{% if instructor.rol == 'coordinacion' and current_user.puede_autorizar_excepciones_horas %}
+<section class="card form-card" aria-labelledby="perfil-alcance-titulo">
+    <h2 id="perfil-alcance-titulo">Alcance de coordinación (equipos y sedes)</h2>
+    <p class="text-muted">Si no seleccionas equipos ni sedes, esta cuenta verá todo el centro por defecto. Al asignar alcance, podrá alternar a «Todo el centro (solo lectura)».</p>
+    <form method="POST" action="{{ url_for('admin.actualizar_alcance_coordinador', instructor_id=instructor.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-row">
+            <div class="form-group flex-grow">
+                <label for="alcance-equipos">Equipos ejecutores asignados</label>
+                <select id="alcance-equipos" name="equipo_ids" class="form-control" multiple size="4">
+                    {% for eq in equipos_catalogo %}
+                    <option value="{{ eq.id }}" {% if eq.id in alcance_equipos_ids %}selected{% endif %}>{{ eq.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group flex-grow">
+                <label for="alcance-sedes">Sedes asignadas</label>
+                <select id="alcance-sedes" name="sedes" class="form-control" multiple size="4">
+                    {% for sede in sedes_catalogo %}
+                    <option value="{{ sede }}" {% if sede in alcance_sedes %}selected{% endif %}>{{ sede }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Guardar alcance</button>
+    </form>
+</section>
+{% endif %}
+
 <!-- Fichas cargadas por el usuario -->
 <div class="table-container">
     <h2>Fichas cargadas por {{ instructor.nombre }}</h2>

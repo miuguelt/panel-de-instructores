@@ -104,9 +104,10 @@ from app.models.fase3_institucional import (
     PlanEni,
     VoceroFicha,
 )
+from app.models.coordinacion_alcance import CoordinadorAlcance
 
 __all__ = [
-    'Instructor', 'Ficha', 'Corte', 'Aprendiz', 'EquipoEjecutor',
+    'Instructor', 'Ficha', 'Corte', 'Aprendiz', 'EquipoEjecutor', 'CoordinadorAlcance',
     'NodoFormacion', 'AreaFormacion', 'Carrera', 'ProgramaFormacion',
     'ACCIONES_CAMBIO_PROGRAMACION', 'ActividadComplementariaInstructor',
     'AsignacionProgramacion', 'CambioProgramacion', 'TIPOS_ACTIVIDAD_COMPLEMENTARIA',

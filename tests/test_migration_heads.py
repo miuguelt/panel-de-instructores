@@ -173,7 +173,7 @@ class MigrationHeadsTestCase(unittest.TestCase):
         from sqlalchemy import inspect
 
         scripts = _script_directory()
-        self.assertEqual(scripts.get_heads(), ['z71fase3pedagogica'])
+        self.assertEqual(scripts.get_heads(), ['z72gobernanzacoord'])
         self.assertEqual(
             scripts.get_revision('z68fase0estabilizacion').down_revision,
             'z67ambientescontrol',
@@ -189,6 +189,10 @@ class MigrationHeadsTestCase(unittest.TestCase):
         self.assertEqual(
             scripts.get_revision('z71fase3pedagogica').down_revision,
             'z70fase1bcomiteriesgo',
+        )
+        self.assertEqual(
+            scripts.get_revision('z72gobernanzacoord').down_revision,
+            'z71fase3pedagogica',
         )
 
         ruta = os.path.join(

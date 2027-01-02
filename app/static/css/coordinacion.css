@@ -152,3 +152,48 @@
     color: var(--text-muted);
 }
 
+.coord-tabs {
+    margin-block-end: 0.85rem;
+}
+
+.coord-filtros {
+    margin-block-end: 1rem;
+    padding: 0.9rem 1rem;
+}
+
+.coord-filtros-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+    gap: 0.65rem 0.75rem;
+}
+
+.coord-filtros-grid .form-group {
+    margin-block-end: 0;
+}
+
+.coord-filtros-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-block-start: 0.75rem;
+}
+
+.coord-faltantes-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.coord-sparkline {
+    inline-size: 100%;
+    max-inline-size: 12rem;
+    block-size: 2.25rem;
+    display: block;
+}
+
+.coord-sparkline polyline {
+    fill: none;
+    stroke: var(--accent-primary);
+    stroke-width: 2;
+}

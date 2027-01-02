@@ -86,6 +86,8 @@
                 {% set enlaces_generales = [] %}
                 {% if current_user.es_coordinacion %}
                 {% set enlaces_generales = enlaces_generales + [{'label': 'Coordinación', 'icon': 'shield-check', 'url': url_for('coordinacion_tablero.inicio'), 'activo': request.blueprint == 'coordinacion_tablero', 'contador': cambios_programacion_pendientes|default(0)}] %}
+                {% elif current_user.es_lider %}
+                {% set enlaces_generales = enlaces_generales + [{'label': 'Panorama de equipo', 'icon': 'radar', 'url': url_for('torre_control.torre'), 'activo': request.blueprint == 'torre_control', 'contador': 0}] %}
                 {% endif %}
                 {% set enlaces_generales = enlaces_generales + [
                     {'label': 'Mis fichas', 'icon': 'layout-grid', 'url': url_for('instructor.dashboard'), 'activo': ep_general in ('instructor.dashboard', 'instructor.fichas', 'instructor.importar_reporte_ficha')},
@@ -128,7 +130,7 @@
                     </button>
                     <div id="nav-user-menu" popover class="nav-user-popover app-popover" aria-label="Menú de usuario">
                         <div class="nav-identity">
-                            <small>{{ {'admin': 'Administrador', 'coordinacion': 'Coordinación'}.get(current_user.rol, 'Líder de equipo' if current_user.es_lider else 'Instructor') }}</small>
+                            <small>{{ {'admin': 'Administrador', 'subdireccion': 'Subdirección', 'coordinacion': 'Coordinación'}.get(current_user.rol, 'Líder de equipo' if current_user.es_lider else 'Instructor') }}</small>
                             <strong class="nav-name">{{ current_user.nombre }}</strong>
                         </div>
                         <div class="nav-user-links" aria-label="Secciones generales (móvil)">

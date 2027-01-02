@@ -1,0 +1,115 @@
+{#- Barra global de filtros y pestañas temáticas de la Torre Panorámica v2. -#}
+{% set endpoint_torre = endpoint_torre|default('coordinacion_tablero.inicio') %}
+<nav class="seguimiento-pestanas coord-tabs" aria-label="Vistas panorámicas del centro">
+    <a href="{{ url_for(endpoint_torre, tab='operacion', equipo_id=filtros.equipo_id, sede=filtros.sede, programa=filtros.programa, nivel=filtros.nivel, modalidad=filtros.modalidad, estrategia=filtros.estrategia, ver_todo='1' if ver_todo else None, q=filtros.q) }}"
+       class="seguimiento-pestana{% if tab_activa == 'operacion' %} is-active{% endif %}"{% if tab_activa == 'operacion' %} aria-current="page"{% endif %}>
+        <i data-lucide="layout-dashboard" class="icon-sm" aria-hidden="true"></i> Operación
+    </a>
+    <a href="{{ url_for(endpoint_torre, tab='academica', equipo_id=filtros.equipo_id, sede=filtros.sede, programa=filtros.programa, nivel=filtros.nivel, modalidad=filtros.modalidad, estrategia=filtros.estrategia, ver_todo='1' if ver_todo else None, q=filtros.q) }}"
+       class="seguimiento-pestana{% if tab_activa == 'academica' %} is-active{% endif %}"{% if tab_activa == 'academica' %} aria-current="page"{% endif %}>
+        <i data-lucide="activity" class="icon-sm" aria-hidden="true"></i> Salud académica
+    </a>
+    <a href="{{ url_for(endpoint_torre, tab='productiva', equipo_id=filtros.equipo_id, sede=filtros.sede, programa=filtros.programa, nivel=filtros.nivel, modalidad=filtros.modalidad, estrategia=filtros.estrategia, ver_todo='1' if ver_todo else None, q=filtros.q) }}"
+       class="seguimiento-pestana{% if tab_activa == 'productiva' %} is-active{% endif %}"{% if tab_activa == 'productiva' %} aria-current="page"{% endif %}>
+        <i data-lucide="briefcase" class="icon-sm" aria-hidden="true"></i> Productiva y TyT
+    </a>
+    <a href="{{ url_for(endpoint_torre, tab='documental', equipo_id=filtros.equipo_id, sede=filtros.sede, programa=filtros.programa, nivel=filtros.nivel, modalidad=filtros.modalidad, estrategia=filtros.estrategia, ver_todo='1' if ver_todo else None, q=filtros.q) }}"
+       class="seguimiento-pestana{% if tab_activa == 'documental' %} is-active{% endif %}"{% if tab_activa == 'documental' %} aria-current="page"{% endif %}>
+        <i data-lucide="folder-check" class="icon-sm" aria-hidden="true"></i> Documental
+    </a>
+</nav>
+
+{% if solo_lectura_centro %}
+<div class="alert alert-info coord-alerta-banner" role="status">
+    <i data-lucide="eye" class="icon-sm" aria-hidden="true"></i>
+    <span class="alert-content"><strong>Vista de centro completo (solo lectura):</strong> estás consultando fichas fuera de tu alcance asignado.</span>
+</div>
+{% endif %}
+
+<form method="GET" action="{{ url_for(endpoint_torre) }}" class="card coord-filtros" aria-label="Filtros globales">
+    <input type="hidden" name="tab" value="{{ tab_activa }}">
+    <div class="coord-filtros-grid">
+        <div class="form-group">
+            <label for="filtro-equipo">Equipo ejecutor</label>
+            <select id="filtro-equipo" name="equipo_id" class="form-control">
+                <option value="">Todos</option>
+                {% for eq in opciones.equipos %}
+                <option value="{{ eq.id }}"{% if filtros.equipo_id == eq.id %} selected{% endif %}>{{ eq.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="filtro-sede">Sede</label>
+            <select id="filtro-sede" name="sede" class="form-control">
+                <option value="">Todas</option>
+                {% for sede in opciones.sedes %}
+                <option value="{{ sede }}"{% if filtros.sede == sede %} selected{% endif %}>{{ sede }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="filtro-programa">Programa</label>
+            <select id="filtro-programa" name="programa" class="form-control">
+                <option value="">Todos</option>
+                {% for prog in opciones.programas %}
+                <option value="{{ prog }}"{% if filtros.programa == prog %} selected{% endif %}>{{ prog }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="filtro-nivel">Nivel</label>
+            <select id="filtro-nivel" name="nivel" class="form-control">
+                <option value="">Todos</option>
+                {% for k, v in opciones.niveles.items() %}
+                <option value="{{ k }}"{% if filtros.nivel == k %} selected{% endif %}>{{ v }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="filtro-modalidad">Modalidad</label>
+            <select id="filtro-modalidad" name="modalidad" class="form-control">
+                <option value="">Todas</option>
+                {% for k, v in opciones.modalidades.items() %}
+                <option value="{{ k }}"{% if filtros.modalidad == k %} selected{% endif %}>{{ v }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="filtro-estrategia">Estrategia</label>
+            <select id="filtro-estrategia" name="estrategia" class="form-control">
+                <option value="">Todas</option>
+                {% for k, v in opciones.estrategias.items() %}
+                <option value="{{ k }}"{% if filtros.estrategia == k %} selected{% endif %}>{{ v }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% if tab_activa == 'academica' %}
+        <div class="form-group">
+            <label for="filtro-semaforo">Semáforo</label>
+            <select id="filtro-semaforo" name="semaforo" class="form-control">
+                <option value="">Todos</option>
+                <option value="rojo"{% if filtros.semaforo == 'rojo' %} selected{% endif %}>Riesgo alto</option>
+                <option value="amarillo"{% if filtros.semaforo == 'amarillo' %} selected{% endif %}>En seguimiento</option>
+                <option value="verde"{% if filtros.semaforo == 'verde' %} selected{% endif %}>Al día</option>
+            </select>
+        </div>
+        {% endif %}
+        <div class="form-group">
+            <label for="filtro-q">Buscar ficha o programa</label>
+            <input id="filtro-q" type="search" name="q" class="form-control" value="{{ filtros.q or '' }}" placeholder="Código o nombre">
+        </div>
+    </div>
+    <div class="coord-filtros-acciones">
+        <button type="submit" class="btn btn-primary btn-sm">
+            <i data-lucide="filter" class="icon-sm" aria-hidden="true"></i><span>Aplicar filtros</span>
+        </button>
+        <a href="{{ url_for(endpoint_torre, tab=tab_activa) }}" class="btn btn-ghost btn-sm">Limpiar</a>
+        {% if alcance.restringido and not alcance.es_lider_solo %}
+            {% if ver_todo %}
+            <a href="{{ url_for(endpoint_torre, tab=tab_activa) }}" class="btn btn-outline btn-sm">Volver a mi alcance</a>
+            {% else %}
+            <a href="{{ url_for(endpoint_torre, tab=tab_activa, ver_todo='1') }}" class="btn btn-outline btn-sm">Ver centro completo (solo lectura)</a>
+            {% endif %}
+        {% endif %}
+    </div>
+</form>

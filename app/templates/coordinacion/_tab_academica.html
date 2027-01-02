@@ -1,0 +1,95 @@
+{#- Pestaña 2: Salud académica de fichas (sin N+1, umbrales canónicos). -#}
+{% from "components/_viz.html" import kpi, vacio %}
+{% set r = salud.resumen %}
+<section class="coord-kpis" aria-label="Resumen de salud académica">
+    {{ kpi('Fichas evaluadas', r.total_fichas, icono='layers') }}
+    {{ kpi('Riesgo alto', r.rojas, estado='danger' if r.rojas else 'success', icono='alert-octagon') }}
+    {{ kpi('En seguimiento', r.amarillas, estado='warning' if r.amarillas else 'success', icono='alert-triangle') }}
+    {{ kpi('Al día', r.verdes, estado='success', icono='check-circle-2') }}
+    {{ kpi('Retención', (r.tasa_retencion ~ '%') if r.tasa_retencion is not none else 'Sin datos', icono='user-check') }}
+    {{ kpi('Deserción y bajas', (r.tasa_desercion ~ '%') if r.tasa_desercion is not none else 'Sin datos', estado='warning' if (r.tasa_desercion is not none and r.tasa_desercion > 10) else 'neutral', icono='user-minus') }}
+    {{ kpi('Asistencia', (r.pct_asistencia_global ~ '%') if r.pct_asistencia_global is not none else 'Sin datos', icono='clipboard-check') }}
+    {{ kpi('Avance RAPs', (r.pct_raps_global ~ '%') if r.pct_raps_global is not none else 'Sin datos', icono='graduation-cap') }}
+</section>
+
+<section class="card" aria-labelledby="salud-matriz-titulo">
+    <div class="coord-card-header">
+        <h2 id="salud-matriz-titulo">Matriz de salud académica por ficha</h2>
+        <span class="text-muted">Entregas fuera de plazo (2 días hábiles): {{ r.entregas_fuera_sla }}</span>
+    </div>
+    {% if salud.filas %}
+    <div class="table-responsive" tabindex="0" aria-label="Tabla de salud académica">
+        <table class="table table-sena">
+            <caption class="sr-only">Estado académico, retención, asistencia y brecha de cada ficha</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Ficha</th>
+                    <th scope="col">Estrategia / modalidad</th>
+                    <th scope="col">Semáforo</th>
+                    <th scope="col">Tiempo</th>
+                    <th scope="col">RAPs</th>
+                    <th scope="col">Brecha</th>
+                    <th scope="col">Asistencia</th>
+                    <th scope="col">Retención / bajas</th>
+                    <th scope="col">Aplaz. / trasl.</th>
+                    <th scope="col">Alertas</th>
+                    <th scope="col">SOFIA</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in salud.filas %}
+                <tr>
+                    <td>
+                        <a href="{{ url_for('instructor.vision_general', ficha_id=row.ficha.id) }}"><strong>{{ row.ficha.codigo }}</strong></a>
+                        <span class="coord-lista-meta">{{ row.ficha.nombre_programa }}</span>
+                    </td>
+                    <td>{{ row.ficha.etiqueta_estrategia }}<span class="coord-lista-meta">{{ row.ficha.etiqueta_modalidad }}</span></td>
+                    <td>
+                        <span class="badge {% if row.semaforo == 'rojo' %}badge-danger{% elif row.semaforo == 'amarillo' %}badge-warning{% else %}badge-success{% endif %}">{{ row.semaforo_etiqueta }}</span>
+                    </td>
+                    <td class="tabular-nums">{{ (row.pct_tiempo ~ '%') if row.pct_tiempo is not none else 'Sin datos' }}</td>
+                    <td class="tabular-nums">{{ (row.pct_raps ~ '%') if row.pct_raps is not none else 'Sin datos' }}</td>
+                    <td class="tabular-nums">{{ (row.brecha_pp ~ ' pp') if row.brecha_pp is not none else 'Sin datos' }}</td>
+                    <td class="tabular-nums">{{ (row.pct_asistencia ~ '%') if row.pct_asistencia is not none else 'Sin datos' }}</td>
+                    <td class="tabular-nums">
+                        {{ (row.tasa_retencion ~ '%') if row.tasa_retencion is not none else 'Sin datos' }}
+                        <span class="coord-lista-meta">{{ (row.tasa_desercion ~ '% bajas') if row.tasa_desercion is not none else 'Sin datos' }}</span>
+                    </td>
+                    <td class="tabular-nums">{{ row.aplazados }} / {{ row.trasladados }}</td>
+                    <td class="tabular-nums">{{ row.alertas_rojas }} R · {{ row.alertas_amarillas }} A{% if row.fuera_sla %}<span class="coord-lista-meta">{{ row.fuera_sla }} fuera SLA</span>{% endif %}</td>
+                    <td class="tabular-nums">{{ (row.dias_sin_sofia ~ ' d') if row.dias_sin_sofia is not none else 'Sin reporte' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    {{ vacio('Sin fichas para los filtros aplicados', 'Ajusta los filtros superiores para consultar otras fichas.', icono='search-x') }}
+    {% endif %}
+</section>
+{% if salud.por_estrategia or salud.por_modalidad %}
+<div class="coord-grid">
+    <section class="card" aria-labelledby="res-estrategia-titulo">
+        <h2 id="res-estrategia-titulo">Cortes por estrategia</h2>
+        <ul class="coord-lista">
+            {% for item in salud.por_estrategia %}
+            <li class="coord-lista-item">
+                <strong>{{ item.etiqueta }}</strong>
+                <span class="text-muted tabular-nums">{{ item.fichas }} ficha{{ 's' if item.fichas != 1 }} · {{ item.matriculados }} mat. · Retención: {{ (item.tasa_retencion ~ '%') if item.tasa_retencion is not none else 'Sin datos' }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    <section class="card" aria-labelledby="res-modalidad-titulo">
+        <h2 id="res-modalidad-titulo">Cortes por modalidad</h2>
+        <ul class="coord-lista">
+            {% for item in salud.por_modalidad %}
+            <li class="coord-lista-item">
+                <strong>{{ item.etiqueta }}</strong>
+                <span class="text-muted tabular-nums">{{ item.fichas }} ficha{{ 's' if item.fichas != 1 }} · {{ item.matriculados }} mat. · Retención: {{ (item.tasa_retencion ~ '%') if item.tasa_retencion is not none else 'Sin datos' }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+</div>
+{% endif %}

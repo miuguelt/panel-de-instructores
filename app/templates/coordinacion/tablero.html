@@ -7,7 +7,7 @@
 {% endblock %}
 
 {% block content %}
-{% call page_header('Panel de coordinación', subtitulo='Resumen operativo de programación, equipos ejecutores, comité y fichas por certificar.', icono='shield-check') %}
+{% call page_header('Panel de coordinación', subtitulo='Torre panorámica unificada: operación diaria, salud académica, etapa productiva, cumplimiento documental y seguimiento.', icono='shield-check') %}
     <a href="{{ url_for('programacion.calendario') }}" class="btn btn-primary">
         <i data-lucide="calendar-range" class="icon-sm" aria-hidden="true"></i><span>Abrir programación</span>
     </a>
@@ -25,6 +25,16 @@
     </a>
 {% endcall %}
 
+{% set endpoint_torre = 'coordinacion_tablero.inicio' %}
+{% include 'coordinacion/_filtros_torre.html' %}
+
+{% if tab_activa == 'academica' and salud %}
+    {% include 'coordinacion/_tab_academica.html' %}
+{% elif tab_activa == 'productiva' and productiva %}
+    {% include 'coordinacion/_tab_productiva.html' %}
+{% elif tab_activa == 'documental' and documental %}
+    {% include 'coordinacion/_tab_documental.html' %}
+{% else %}
 {% set p = tablero.programacion %}
 {% set e = tablero.equipos %}
 {% set c = tablero.comite %}
@@ -82,6 +92,31 @@
         <span class="coord-kpi-detalle">{{ cert.fichas_con_pendientes }} ficha{{ 's' if cert.fichas_con_pendientes != 1 }} con pendientes</span>
     </a>
 </section>
+
+{% if torre_data is defined and torre_data %}
+<section class="coord-kpis" aria-label="Resumen de trazabilidad SOFIA Plus">
+    <a class="coord-kpi-link" href="{{ url_for('coordinacion_tablero.inicio', tab='academica') }}">
+        <strong class="coord-kpi-valor tabular-nums">{{ torre_data.capa_ejecutiva.fichas_activas }}</strong>
+        <span class="coord-kpi-etiqueta">Fichas activas</span>
+        <span class="coord-kpi-detalle">{{ torre_data.capa_ejecutiva.aprendices_activos }} aprendices en formación</span>
+    </a>
+    <a class="coord-kpi-link{% if torre_data.capa_operativa.ops_por_vencer %} coord-kpi-link--warning{% endif %}" href="{{ url_for('programacion.reporte_ops') }}">
+        <strong class="coord-kpi-valor tabular-nums">{{ torre_data.capa_operativa.ops_por_vencer }}</strong>
+        <span class="coord-kpi-etiqueta">OPS por vencer (15 d)</span>
+        <span class="coord-kpi-detalle">{{ torre_data.capa_operativa.ops_total }} OPS · {{ torre_data.capa_operativa.planta_total }} Planta</span>
+    </a>
+    <a class="coord-kpi-link{% if torre_data.capa_trazabilidad.fichas_desactualizadas %} coord-kpi-link--warning{% endif %}" href="{{ url_for('coordinacion_tablero.inicio', tab='documental') }}">
+        <strong class="coord-kpi-valor tabular-nums">{{ torre_data.capa_trazabilidad.fichas_desactualizadas }}</strong>
+        <span class="coord-kpi-etiqueta">SOFIA &gt; 15 días</span>
+        <span class="coord-kpi-detalle">{{ torre_data.capa_trazabilidad.fichas_al_dia }} al día</span>
+    </a>
+    <a class="coord-kpi-link{% if torre_data.capa_trazabilidad.fichas_sin_reporte %} coord-kpi-link--danger{% endif %}" href="{{ url_for('coordinacion_tablero.inicio', tab='documental') }}">
+        <strong class="coord-kpi-valor tabular-nums">{{ torre_data.capa_trazabilidad.fichas_sin_reporte }}</strong>
+        <span class="coord-kpi-etiqueta">Sin reporte SOFIA</span>
+        <span class="coord-kpi-detalle">Ver checklist documental</span>
+    </a>
+</section>
+{% endif %}
 
 {% if p.instructores_sin_vinculacion|default([]) %}
 <div class="alert alert-info coord-alerta-banner" role="status">
@@ -207,17 +242,22 @@
 
     <section class="card" aria-labelledby="coord-fichas-titulo">
         <div class="coord-card-header">
-            <h2 id="coord-fichas-titulo">Fichas del centro</h2>
+            <h2 id="coord-fichas-titulo">Fichas y gestión institucional</h2>
             <a href="{{ url_for('instructor.dashboard') }}" class="btn btn-outline btn-sm">Consultar fichas</a>
         </div>
         <p class="coord-resumen-linea">
-            <span><strong>{{ tablero.total_fichas }}</strong> fichas registradas</span>
+            <span><strong>{{ tablero.total_fichas }}</strong> fichas en vista</span>
             <span><strong>{{ cert.fichas_con_pendientes }}</strong> terminadas con pendientes</span>
         </p>
         <div class="coord-accesos">
             <a href="{{ url_for('comite.fichas_terminadas') }}" class="btn btn-ghost btn-sm">Fichas por certificar</a>
             <a href="{{ url_for('admin.listar_instructores') }}" class="btn btn-ghost btn-sm">Cuentas de instructores</a>
+            <a href="{{ url_for('fase3.bienestar_y_voceros') }}" class="btn btn-ghost btn-sm">Bienestar y voceros</a>
+            <a href="{{ url_for('fase3.plan_eni') }}" class="btn btn-ghost btn-sm">Plan ENI</a>
+            <a href="{{ url_for('fase3.epc') }}" class="btn btn-ghost btn-sm">Control EPC</a>
+            <a href="{{ url_for('fase3.encuesta_docente_resultados') }}" class="btn btn-ghost btn-sm">Encuesta docente</a>
         </div>
     </section>
 </div>
+{% endif %}
 {% endblock %}

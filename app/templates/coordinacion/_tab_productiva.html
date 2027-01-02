@@ -1,0 +1,97 @@
+{#- Pestaña 3: Embudo de etapa productiva, GFPI-F-147, alertas 18/24 m y Saber TyT. -#}
+{% from "components/_viz.html" import kpi, vacio %}
+{% set rp = productiva.resumen_productiva %}
+{% set rt = productiva.tyt_resumen %}
+<section class="coord-kpis" aria-label="Resumen de etapa productiva y Saber TyT">
+    {{ kpi('Etapas registradas', rp.total_etapas, icono='briefcase') }}
+    {{ kpi('Planeación avalada', rp.avaladas, icono='check-circle-2') }}
+    {{ kpi('Bitácoras aprobadas', rp.bitacoras_aprobadas ~ ' / ' ~ rp.bitacoras_cargadas, icono='file-check') }}
+    {{ kpi('Alerta 18 meses', rp.alertas_18m, estado='warning' if rp.alertas_18m else 'success', icono='clock') }}
+    {{ kpi('Vencidas 24 meses', rp.vencidas_24m, estado='danger' if rp.vencidas_24m else 'success', icono='alert-octagon') }}
+    {{ kpi('Tecnólogos TyT', rt.tecnologos, icono='award') }}
+    {{ kpi('Habilitados >= 75%', rt.habilitados, estado='success', icono='user-check') }}
+    {{ kpi('TyT en riesgo < 70%', rt.riesgo, estado='danger' if rt.riesgo else 'success', icono='alert-triangle') }}
+</section>
+
+<div class="coord-grid">
+    <section class="card" aria-labelledby="prod-proximas-titulo">
+        <h2 id="prod-proximas-titulo">Próximas a fin lectivo (30 / 60 / 90 días)</h2>
+        {% if productiva.proximas_lectiva %}
+        <div class="table-responsive" tabindex="0" aria-label="Fichas próximas a etapa productiva">
+            <table class="table table-sena">
+                <thead>
+                    <tr>
+                        <th scope="col">Ficha</th>
+                        <th scope="col">Fin lectivo</th>
+                        <th scope="col">Ventana</th>
+                        <th scope="col">Sin aval</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in productiva.proximas_lectiva %}
+                    <tr>
+                        <td><a href="{{ url_for('fase3.bitacoras_productiva', ficha_id=item.ficha.id) }}"><strong>{{ item.ficha.codigo }}</strong></a><span class="coord-lista-meta">{{ item.ficha.nombre_programa }}</span></td>
+                        <td class="tabular-nums">{{ item.fin_lectiva.strftime('%d/%m/%Y') }}</td>
+                        <td><span class="badge {% if item.dias_restantes <= 30 %}badge-danger{% elif item.dias_restantes <= 60 %}badge-warning{% else %}badge-info{% endif %}">{{ item.ventana }}</span></td>
+                        <td class="tabular-nums">{{ item.sin_aval }} / {{ item.activos }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        {{ vacio('Sin cierres lectivos próximos', 'No hay fichas activas cerrando etapa lectiva en los próximos 90 días.', icono='calendar-check') }}
+        {% endif %}
+    </section>
+
+    <section class="card" aria-labelledby="prod-venc-titulo">
+        <h2 id="prod-venc-titulo">Alertas de 18 y 24 meses</h2>
+        {% if productiva.alertas_vencimiento %}
+        <ul class="coord-lista">
+            {% for al in productiva.alertas_vencimiento %}
+            <li class="coord-lista-item">
+                <div class="coord-lista-copy">
+                    <span class="badge {% if al.estado == 'vencida_24m' %}badge-danger{% else %}badge-warning{% endif %}">{{ al.meses }} m</span>
+                    <a href="{{ url_for('fase3.bitacoras_productiva', ficha_id=al.ficha.id) }}"><strong>Ficha {{ al.ficha.codigo }}</strong></a>
+                    <span class="coord-lista-meta">{{ al.mensaje }}</span>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        {{ vacio('Sin vencimientos críticos', 'Ninguna etapa productiva supera los 18 meses desde fin lectivo.', icono='check-circle-2') }}
+        {% endif %}
+    </section>
+</div>
+
+<section class="card" aria-labelledby="prod-tyt-titulo">
+    <h2 id="prod-tyt-titulo">Consolidado Saber TyT (tecnólogos)</h2>
+    {% if productiva.tyt_fichas %}
+    <div class="table-responsive" tabindex="0" aria-label="Resumen Saber TyT por ficha">
+        <table class="table table-sena">
+            <thead>
+                <tr>
+                    <th scope="col">Ficha</th>
+                    <th scope="col">Aprendices</th>
+                    <th scope="col">Habilitados (>= 75%)</th>
+                    <th scope="col">Preventiva (70–74,9%)</th>
+                    <th scope="col">Riesgo (< 70%)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in productiva.tyt_fichas %}
+                <tr>
+                    <td><a href="{{ url_for('tyt.detalle', ficha_id=row.ficha.id) }}"><strong>{{ row.ficha.codigo }}</strong></a><span class="coord-lista-meta">{{ row.ficha.nombre_programa }}</span></td>
+                    <td class="tabular-nums">{{ row.total_aprendices }}</td>
+                    <td class="tabular-nums">{{ row.habilitados }}</td>
+                    <td class="tabular-nums">{{ row.preventiva }}</td>
+                    <td class="tabular-nums">{{ row.riesgo }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    {{ vacio('Sin tecnólogos aplicables', 'Ajusta los filtros para consultar fichas de nivel tecnólogo.', icono='graduation-cap') }}
+    {% endif %}
+</section>

@@ -1,0 +1,68 @@
+{#- Pestaña 4: Cumplimiento documental y pedagógico por ficha (5 universales + EPC presencial). -#}
+{% from "components/_viz.html" import kpi, vacio %}
+{% set rd = documental.resumen %}
+<section class="coord-kpis" aria-label="Resumen de cumplimiento documental">
+    {{ kpi('Fichas evaluadas', rd.total_fichas, icono='folder') }}
+    {{ kpi('Al día (100%)', rd.al_dia, estado='success', icono='check-circle-2') }}
+    {{ kpi('Con faltantes', rd.con_faltantes, estado='warning' if rd.con_faltantes else 'success', icono='file-warning') }}
+    {{ kpi('Promedio documental', (rd.promedio_pct ~ '%') if rd.promedio_pct is not none else 'Sin datos', icono='folder-check') }}
+</section>
+
+<section class="card" aria-labelledby="doc-matriz-titulo">
+    <h2 id="doc-matriz-titulo">Checklist documental y pedagógico por ficha</h2>
+    {% if documental.filas %}
+    <div class="table-responsive" tabindex="0" aria-label="Tabla de cumplimiento documental">
+        <table class="table table-sena">
+            <thead>
+                <tr>
+                    <th scope="col">Ficha</th>
+                    <th scope="col">SOFIA &lt;= 15 d</th>
+                    <th scope="col">Programa PDF</th>
+                    <th scope="col">GPFI-F-134</th>
+                    <th scope="col">Acta &lt;= 90 d</th>
+                    <th scope="col">Vocero</th>
+                    <th scope="col">EPC</th>
+                    <th scope="col">Avance</th>
+                    <th scope="col">Subsanar</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in documental.filas %}
+                <tr>
+                    <td>
+                        <a href="{{ url_for('instructor.vision_general', ficha_id=row.ficha.id) }}"><strong>{{ row.ficha.codigo }}</strong></a>
+                        <span class="coord-lista-meta">{{ row.ficha.etiqueta_modalidad }}</span>
+                    </td>
+                    <td><span class="badge {% if row.sofia_ok %}badge-success{% else %}badge-warning{% endif %}">{{ 'OK' if row.sofia_ok else 'Pendiente' }}</span></td>
+                    <td><span class="badge {% if row.programa_ok %}badge-success{% else %}badge-warning{% endif %}">{{ 'OK' if row.programa_ok else 'Pendiente' }}</span></td>
+                    <td><span class="badge {% if row.planeacion_ok %}badge-success{% else %}badge-warning{% endif %}">{{ 'OK' if row.planeacion_ok else 'Pendiente' }}</span></td>
+                    <td><span class="badge {% if row.acta_ok %}badge-success{% else %}badge-warning{% endif %}">{{ 'OK' if row.acta_ok else 'Pendiente' }}</span></td>
+                    <td><span class="badge {% if row.vocero_ok %}badge-success{% else %}badge-warning{% endif %}">{{ 'OK' if row.vocero_ok else 'Pendiente' }}</span></td>
+                    <td>
+                        {% if row.aplica_epc %}
+                        <span class="badge {% if row.epc_ok %}badge-success{% else %}badge-warning{% endif %}">{{ 'OK' if row.epc_ok else 'Pendiente' }}</span>
+                        {% else %}
+                        <span class="text-muted">No aplica</span>
+                        {% endif %}
+                    </td>
+                    <td class="tabular-nums"><strong>{{ row.porcentaje }}%</strong> ({{ row.cumplidos }}/{{ row.total }})</td>
+                    <td>
+                        {% if row.faltantes %}
+                        <div class="coord-faltantes-links">
+                            {% for falta in row.faltantes %}
+                            <a href="{{ falta.url }}" class="btn btn-ghost btn-sm">{{ falta.nombre }}</a>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <span class="text-muted">Completo</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    {{ vacio('Sin fichas para evaluar', 'Ajusta los filtros para revisar el cumplimiento documental.', icono='folder-x') }}
+    {% endif %}
+</section>
