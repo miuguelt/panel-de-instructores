@@ -27,6 +27,7 @@ from app.services.ambientes_catalogo import (
     sedes_registradas,
 )
 from app.services.ambientes_reservas import cancelar_reserva, crear_reserva, reubicar_reserva
+from app.services.festivos import nombre_festivo_colombia
 from app.services.permisos import puede_administrar_ambientes, puede_gestionar_reserva, puede_ver_control_jornada
 
 
@@ -92,7 +93,7 @@ def _login(cliente, usuario):
 
 def _proximo_habil(dias=1):
     d = date.today() + timedelta(days=dias)
-    while d.weekday() == 6:
+    while d.weekday() == 6 or nombre_festivo_colombia(d):
         d += timedelta(days=1)
     return d
 
@@ -319,9 +320,10 @@ def test_reservas_novedades_y_mantenimiento_con_notificaciones(entorno):
             'tipo_actividad': 'reunion',
             'titulo': 'No debe crearse',
         }, inst)
+    fecha_reloc = _proximo_habil((fecha - date.today()).days + 7)
     res_reloc = crear_reserva({
         'ambiente_id': amb2.id,
-        'fecha': (fecha + timedelta(days=7)).isoformat(),
+        'fecha': fecha_reloc.isoformat(),
         'jornada': 'manana',
         'tipo_actividad': 'reunion',
         'titulo': 'Reubicable',
@@ -331,7 +333,7 @@ def test_reservas_novedades_y_mantenimiento_con_notificaciones(entorno):
 
     # Reubicar a otro ambiente actualiza inmediatamente la relación en memoria y la notificación/flash
     amb3, _ = guardar_ambiente({'nombre': 'Sala Nueva Reloc', 'tipo': 'aula', 'observaciones': 'Ventilador nuevo'}, coord)
-    reubicar_reserva(res_reloc, amb3.id, (fecha + timedelta(days=7)).isoformat(), 'tarde', coord, motivo='Aire')
+    reubicar_reserva(res_reloc, amb3.id, fecha_reloc.isoformat(), 'tarde', coord, motivo='Aire')
     assert res_reloc.ambiente.id == amb3.id
     notif_reloc = Notificacion.query.filter_by(destinatario_id=inst.id, tipo='ambientes').order_by(Notificacion.id.desc()).first()
     assert 'Sala Nueva Reloc' in notif_reloc.mensaje
@@ -343,7 +345,7 @@ def test_reservas_novedades_y_mantenimiento_con_notificaciones(entorno):
     amb4, _ = guardar_ambiente({'nombre': 'Sala Flash Dest', 'tipo': 'aula', 'observaciones': 'Nota original'}, coord)
     resp_reloc = cliente.post(
         f'/ambientes/reservas/{res_reloc.id}/reubicar',
-        data={'ambiente_id': amb4.id, 'fecha': (fecha + timedelta(days=7)).isoformat(), 'jornada': 'noche', 'motivo': 'Logística'},
+        data={'ambiente_id': amb4.id, 'fecha': fecha_reloc.isoformat(), 'jornada': 'noche', 'motivo': 'Logística'},
         follow_redirects=True,
     )
     assert resp_reloc.status_code == 200

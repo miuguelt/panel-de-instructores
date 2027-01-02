@@ -36,6 +36,7 @@ from app.services.permisos import (
     fichas_en_alcance,
     puede_gestionar_ficha,
     puede_ver_torre_control,
+    torre_control_required,
 )
 from app.services.programacion_cohesion import _es_excepcion_admin_valida
 from app.services.torre_control import construir_torre_control
@@ -214,6 +215,22 @@ class Fase1PanoramicaGobernanzaTest(unittest.TestCase):
         self.assertEqual(len(fichas_en_alcance(self.coord_sis, ver_todo=True)), 2)
         # Líder nunca expande aunque ver_todo=True
         self.assertEqual([f.codigo for f in fichas_en_alcance(self.lider_sis, ver_todo=True)], ['3100100'])
+
+        # Decorador torre_control_required directo (anónimo, instructor y líder)
+        protegida = torre_control_required(lambda: 'ok')
+        with self.app.test_request_context('/coordinacion/torre-control', method='GET'):
+            resp_anon = protegida()
+            self.assertEqual(resp_anon.status_code, 302)
+        with self.app.test_request_context('/coordinacion/torre-control', method='GET'):
+            from flask_login import login_user
+            from werkzeug.exceptions import Forbidden
+            login_user(self.inst_sis)
+            with self.assertRaises(Forbidden):
+                protegida()
+        with self.app.test_request_context('/coordinacion/torre-control', method='GET'):
+            from flask_login import login_user
+            login_user(self.lider_sis)
+            self.assertEqual(protegida(), 'ok')
 
         # Subdirección tiene solo lectura HTTP sobre ficha ajena
         self._entrar(self.sub)

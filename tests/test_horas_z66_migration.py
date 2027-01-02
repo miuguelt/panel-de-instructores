@@ -30,7 +30,7 @@ def _script_directory():
 class MigracionZ66Test(unittest.TestCase):
     def test_head_unico_es_z66_sobre_z65(self):
         scripts = _script_directory()
-        self.assertEqual(scripts.get_heads(), ['z71fase3pedagogica'])
+        self.assertEqual(scripts.get_heads(), ['z73historicosmetas'])
         rev = scripts.get_revision('z66horasvinculacion')
         self.assertEqual(rev.down_revision, 'z65programaciontraslape')
         rev_z67 = scripts.get_revision('z67ambientescontrol')
@@ -41,8 +41,12 @@ class MigracionZ66Test(unittest.TestCase):
         self.assertEqual(rev_z69.down_revision, 'z68fase0estabilizacion')
         rev_z70 = scripts.get_revision('z70fase1bcomiteriesgo')
         self.assertEqual(rev_z70.down_revision, 'z69fase1acohesion')
-        rev_head = scripts.get_revision('z71fase3pedagogica')
-        self.assertEqual(rev_head.down_revision, 'z70fase1bcomiteriesgo')
+        rev_z71 = scripts.get_revision('z71fase3pedagogica')
+        self.assertEqual(rev_z71.down_revision, 'z70fase1bcomiteriesgo')
+        rev_z72 = scripts.get_revision('z72gobernanzacoord')
+        self.assertEqual(rev_z72.down_revision, 'z71fase3pedagogica')
+        rev_head = scripts.get_revision('z73historicosmetas')
+        self.assertEqual(rev_head.down_revision, 'z72gobernanzacoord')
 
     def test_upgrade_idempotente_y_downgrade_conservan_datos(self):
         revision = _cargar_migracion()
