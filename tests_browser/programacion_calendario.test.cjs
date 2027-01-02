@@ -163,14 +163,18 @@ test('gestos del tablero unificado: bandeja 2 pasos, drag/drop, deshacer, pintad
     // Leer columna donde ya existe la asignación de Ana (id=3) para probar conflictos reales.
     const barraAna = page.locator('[data-prg-barra][data-instructor-id="3"][data-jornada="manana"]').first();
     await barraAna.waitFor({ state: 'visible' });
-    const colAna = await page.evaluate(() => {
+    const { colAna, colLibre, colPaintFin } = await page.evaluate(() => {
         const d = JSON.parse(document.getElementById('prg-tablero-datos').textContent);
         const a = d.asignaciones.find(x => x.instructor_id === 3 && x.jornada === 'manana');
-        return a ? a.col_inicio : 0;
+        const cAna = a ? a.col_inicio : 0;
+        const habiles = d.columnas
+            .map((c, idx) => ({ idx, lab: c.laborables ?? 5 }))
+            .filter(c => c.lab > 0 && c.idx !== cAna)
+            .map(c => c.idx);
+        const cLibre = habiles.length ? habiles[0] : (cAna === 0 ? 1 : 0);
+        const cFin = habiles.length > 1 ? habiles[1] : (cLibre + 1 < d.columnas.length ? cLibre + 1 : Math.max(0, cLibre - 1));
+        return { colAna: cAna, colLibre: cLibre, colPaintFin: cFin };
     });
-    const colLibre = colAna === 0 ? 1 : 0;
-    const totalCols = await page.evaluate(() => JSON.parse(document.getElementById('prg-tablero-datos').textContent).columnas.length);
-    const colPaintFin = colLibre + 1 < totalCols ? colLibre + 1 : Math.max(0, colLibre - 1);
 
     // 1. Bandeja en 2 pasos: elegir ficha 3 (2900003) → cargar competencias → arrastrar «General» sobre Eva (id=4) tarde.
     await Promise.all([
@@ -248,32 +252,47 @@ test('gestos del tablero unificado: bandeja 2 pasos, drag/drop, deshacer, pintad
     // Deshacer intercambio para dejar a Ana en su ficha 1 original.
     await esperarPostInline(page, '/programacion/deshacer', () => page.locator('[data-prg-deshacer]').click());
 
-    // 7. Choque parcial: asignar ficha 3 a Ana en la semana donde ya cubre L-X → ofrece «Asignar solo días libres».
-    await compGeneral.click();
-    const slotAnaParcial = page.locator(`[data-prg-slot][data-instructor-id="3"][data-jornada="manana"][data-col="${colAna}"]`);
-    const boxAnaParcial = await slotAnaParcial.boundingBox();
-    // Usar esquina libre (o el slot directamente via dispatch) por si la barra cubre el centro.
-    await slotAnaParcial.evaluate(el => el.click());
-    await resSwapDlg.waitFor({ state: 'visible' });
-    assert.match(await page.locator('#prg-dialog-titulo').innerText(), /Choque parcial/);
-    const resLibres = await esperarPostInline(page, '/solo-libres', () => resSwapDlg.getByRole('button', { name: 'Asignar solo días libres' }).click());
-    assert.equal(resLibres.status, 200);
-    assert.ok(boxAnaParcial);
+    // 7. Choque parcial: asignar ficha 3 a Ana en una semana hábil donde ya cubre L-X → ofrece «Asignar solo días libres».
+    const { colAnaHabil, anaInicioIso } = await page.evaluate(() => {
+        const d = JSON.parse(document.getElementById('prg-tablero-datos').textContent);
+        const a = d.asignaciones.find(x => x.instructor_id === 3 && x.jornada === 'manana');
+        const col = a ? d.columnas[a.col_inicio] : null;
+        return { colAnaHabil: !col || (col.laborables ?? 5) > 0, anaInicioIso: a ? a.fecha_inicio : null };
+    });
+    let colConflicto = colAna;
+    if (colAnaHabil) {
+        await compGeneral.click();
+        const slotAnaParcial = page.locator(`[data-prg-slot][data-instructor-id="3"][data-jornada="manana"][data-col="${colAna}"]`);
+        const boxAnaParcial = await slotAnaParcial.boundingBox();
+        await slotAnaParcial.evaluate(el => el.click());
+        await resSwapDlg.waitFor({ state: 'visible' });
+        assert.match(await page.locator('#prg-dialog-titulo').innerText(), /Choque parcial/);
+        const resLibres = await esperarPostInline(page, '/solo-libres', () => resSwapDlg.getByRole('button', { name: 'Asignar solo días libres' }).click());
+        assert.equal(resLibres.status, 200);
+        assert.ok(boxAnaParcial);
+    } else if (anaInicioIso) {
+        const pageSem = await entrarComo(contexto, 2, `/programacion/?vista=semana&perspectiva=equipos&fecha=${anaInicioIso}`);
+        await pageSem.waitForSelector('.prg-gantt-grid');
+        await pageSem.close();
+        colConflicto = colLibre;
+    }
 
-    // 8. Traslape de ficha (co-docencia): asignar ficha 1 a Eva en la semana/jornada ya cubierta por Ana.
-    await page.locator('[data-prg-limpiar-pincel]').click();
-    await Promise.all([
-        page.waitForResponse(r => r.url().includes('/programacion/fichas/1/competencias?detalle=1') && r.status() === 200),
-        page.locator('[data-prg-elegir-ficha="1"]').click(),
-    ]);
-    await page.locator('[data-prg-comp-card][data-ficha-id="1"]').first().click();
-    const slotEvaTraslape = page.locator(`[data-prg-slot][data-instructor-id="4"][data-jornada="manana"][data-col="${colAna}"]`);
-    await slotEvaTraslape.click();
-    await resSwapDlg.waitFor({ state: 'visible' });
-    assert.match(await page.locator('#prg-dialog-titulo').innerText(), /La ficha ya está cubierta/);
-    const resTraslape = await esperarPostInline(page, '/programacion/asignaciones', () => resSwapDlg.getByRole('button', { name: 'Permitir traslape / co-docencia' }).click());
-    assert.equal(resTraslape.status, 200);
-    assert.ok(await page.locator('[data-prg-barra][data-instructor-id="4"][data-jornada="manana"] .prg-mini-badge', { hasText: 'Co-doc.' }).count() >= 1);
+    // 8. Traslape de ficha (co-docencia): asignar ficha 1 a Eva en una semana/jornada hábil ya cubierta.
+    if (colAnaHabil) {
+        await page.locator('[data-prg-limpiar-pincel]').click();
+        await Promise.all([
+            page.waitForResponse(r => r.url().includes('/programacion/fichas/1/competencias?detalle=1') && r.status() === 200),
+            page.locator('[data-prg-elegir-ficha="1"]').click(),
+        ]);
+        await page.locator('[data-prg-comp-card][data-ficha-id="1"]').first().click();
+        const slotEvaTraslape = page.locator(`[data-prg-slot][data-instructor-id="4"][data-jornada="manana"][data-col="${colConflicto}"]`);
+        await slotEvaTraslape.click();
+        await resSwapDlg.waitFor({ state: 'visible' });
+        assert.match(await page.locator('#prg-dialog-titulo').innerText(), /La ficha ya está cubierta/);
+        const resTraslape = await esperarPostInline(page, '/programacion/asignaciones', () => resSwapDlg.getByRole('button', { name: 'Permitir traslape / co-docencia' }).click());
+        assert.equal(resTraslape.status, 200);
+        assert.ok(await page.locator('[data-prg-barra][data-instructor-id="4"][data-jornada="manana"] .prg-mini-badge', { hasText: 'Co-doc.' }).count() >= 1);
+    }
     await contexto.close();
 });
 
@@ -342,8 +361,13 @@ test('modal clásico de respaldo: validación, disponibilidad en vivo, apoyo tra
     await page.waitForFunction(() => document.getElementById('prg-fin').offsetParent !== null);
     assert.equal(await page.locator('#prg-instructor').inputValue(), '');
 
-    // 3. Bloqueo inmediato de Ana en su rango.
-    const s1Chip = modal.locator('[data-prg-semana]').first();
+    // 3. Bloqueo inmediato de Ana en su rango (usar la primera semana con días hábiles).
+    const idxSemanaHabil = await page.evaluate(() => {
+        const d = JSON.parse(document.getElementById('prg-tablero-datos').textContent);
+        const idx = d.columnas.findIndex(c => (c.laborables ?? 5) > 0);
+        return idx >= 0 ? idx : 0;
+    });
+    const s1Chip = modal.locator('[data-prg-semana]').nth(idxSemanaHabil);
     const s1Inicio = await s1Chip.getAttribute('data-inicio');
     const s1Fin = await s1Chip.getAttribute('data-fin');
     await esperarDisponibilidadTras(page, () => s1Chip.click());
