@@ -1,0 +1,129 @@
+{#- Pestaña 6: Tendencias históricas SVG, metas del centro y reportes ejecutivos PDF/Excel. -#}
+{% from "components/_viz.html" import vacio %}
+{% set t = metas_panel.tendencias %}
+<section class="card" aria-labelledby="ejecutivo-titulo">
+    <div class="coord-card-header">
+        <div>
+            <h2 id="ejecutivo-titulo">Paquete ejecutivo y tendencias</h2>
+            <p class="text-muted">Instantáneas históricas automáticas e informes consolidados offline para Subdirección y Comité Directivo.</p>
+        </div>
+        {% if current_user.es_coordinacion %}
+        <div class="coord-filtros-acciones">
+            <a href="{{ url_for('coordinacion_gestion.exportar_ejecutivo_xlsx', equipo_id=filtros.equipo_id, sede=filtros.sede, estrategia=filtros.estrategia, ver_todo='1' if ver_todo else None) }}" class="btn btn-outline btn-sm">
+                <i data-lucide="file-spreadsheet" class="icon-sm" aria-hidden="true"></i><span>Excel (5 hojas)</span>
+            </a>
+            <a href="{{ url_for('coordinacion_gestion.exportar_ejecutivo_pdf', equipo_id=filtros.equipo_id, sede=filtros.sede, estrategia=filtros.estrategia, ver_todo='1' if ver_todo else None) }}" class="btn btn-outline btn-sm">
+                <i data-lucide="file-text" class="icon-sm" aria-hidden="true"></i><span>Informe PDF</span>
+            </a>
+            <form method="POST" action="{{ url_for('coordinacion_gestion.capturar_instantanea') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-primary btn-sm">Capturar instantánea ahora</button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if t.registros %}
+    <div class="coord-grid">
+        {% for clave, titulo in (('retencion', 'Retención'), ('avance_raps', 'Avance RAPs'), ('asistencia', 'Asistencia'), ('documental', 'Cumplimiento documental')) %}
+        <div class="coord-lista-item coord-lista-item--horas">
+            <strong>{{ titulo }}</strong>
+            {% if t.sparklines[clave] %}
+            <svg viewBox="0 0 120 32" class="coord-sparkline" role="img" aria-label="Tendencia de {{ titulo }}">
+                <polyline points="{{ t.sparklines[clave] }}"></polyline>
+            </svg>
+            {% else %}
+            <span class="text-muted">Requiere al menos 2 cortes históricos</span>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    {{ vacio('Sin instantáneas registradas', 'Captura una instantánea inicial o espera el barrido automático de los lunes.', icono='trending-up') }}
+    {% endif %}
+</section>
+
+<section class="card" aria-labelledby="metas-tabla-titulo">
+    <h2 id="metas-tabla-titulo">Metas institucionales vs. Real ({{ metas_panel.anio }})</h2>
+    {% if metas_panel.metas %}
+    <div class="table-responsive" tabindex="0" aria-label="Tabla de metas del centro">
+        <table class="table table-sena">
+            <thead>
+                <tr>
+                    <th scope="col">Indicador</th>
+                    <th scope="col">Estrategia</th>
+                    <th scope="col">Meta</th>
+                    <th scope="col">Real actual</th>
+                    <th scope="col">Cumplimiento</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in metas_panel.metas %}
+                <tr>
+                    <td><strong>{{ item.etiqueta }}</strong></td>
+                    <td>{{ item.meta.estrategia }}</td>
+                    <td class="tabular-nums">{{ item.meta.valor_meta }}{{ item.meta.unidad }}</td>
+                    <td class="tabular-nums">{{ (item.real ~ item.meta.unidad) if item.real is not none else 'Sin datos' }}</td>
+                    <td>
+                        {% if item.porcentaje_cumplimiento is not none %}
+                        <span class="badge {% if item.estado == 'success' %}badge-success{% elif item.estado == 'warning' %}badge-warning{% else %}badge-danger{% endif %}">{{ item.porcentaje_cumplimiento }}%</span>
+                        {% else %}
+                        <span class="text-muted">Sin datos</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    {{ vacio('Sin metas configuradas', 'Registra metas por vigencia y estrategia para monitorear su cumplimiento.', icono='target') }}
+    {% endif %}
+</section>
+
+{% if current_user.es_coordinacion %}
+<section class="card" aria-labelledby="metas-form-titulo">
+    <h2 id="metas-form-titulo">Configurar meta institucional</h2>
+    <form method="POST" action="{{ url_for('coordinacion_gestion.guardar_meta') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="coord-filtros-grid">
+            <div class="form-group">
+                <label for="meta-vigencia">Vigencia</label>
+                <input id="meta-vigencia" type="number" name="vigencia" class="form-control" value="{{ metas_panel.anio }}" required>
+            </div>
+            <div class="form-group">
+                <label for="meta-trimestre">Trimestre (0 = anual)</label>
+                <input id="meta-trimestre" type="number" name="trimestre" class="form-control" min="0" max="4" value="{{ metas_panel.trimestre }}">
+            </div>
+            <div class="form-group">
+                <label for="meta-indicador">Indicador</label>
+                <select id="meta-indicador" name="indicador" class="form-control">
+                    {% for k, v in metas_panel.indicadores.items() %}
+                    <option value="{{ k }}">{{ v }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="meta-estrategia">Estrategia</label>
+                <select id="meta-estrategia" name="estrategia" class="form-control">
+                    <option value="todas">Todas</option>
+                    {% for k, v in opciones.estrategias.items() %}
+                    <option value="{{ k }}">{{ v }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="meta-valor">Valor meta (%)</label>
+                <input id="meta-valor" type="number" name="valor_meta" class="form-control" min="1" max="100" step="0.1" value="85" required>
+            </div>
+            <div class="form-group">
+                <label for="meta-obs">Observación</label>
+                <input id="meta-obs" type="text" name="observacion" class="form-control" maxlength="300">
+            </div>
+        </div>
+        <div class="coord-filtros-acciones">
+            <button type="submit" class="btn btn-primary btn-sm">Guardar meta</button>
+        </div>
+    </form>
+</section>
+{% endif %}

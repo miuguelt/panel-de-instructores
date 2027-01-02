@@ -26,6 +26,8 @@
     {% include 'coordinacion/_tab_documental.html' %}
 {% elif tab_activa == 'docentes' and docentes %}
     {% include 'coordinacion/_tab_docentes.html' %}
+{% elif tab_activa == 'metas' and metas_panel %}
+    {% include 'coordinacion/_tab_metas.html' %}
 {% else %}
 <section class="card" aria-labelledby="capa-1-titulo">
     <h2 id="capa-1-titulo">1. Resumen ejecutivo</h2>

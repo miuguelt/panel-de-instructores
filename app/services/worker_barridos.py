@@ -120,12 +120,29 @@ def ejecutar_barrido_normativo_diario(flask_app: Any, hoy: date | None = None) -
             db.session.commit()
         return avisados
 
+    def _capturar_instantanea() -> dict[str, Any]:
+        from app.services.centro_historicos import capturar_instantanea_centro
+
+        resultados: dict[str, Any] = {}
+        if fecha_ref.weekday() == 0:
+            resultados['semanal'] = capturar_instantanea_centro(fecha_ref, periodicidad='semanal')
+        if fecha_ref.day == 1:
+            resultados['mensual'] = capturar_instantanea_centro(fecha_ref, periodicidad='mensual')
+        return resultados
+
+    def _resumen_semanal() -> int:
+        from app.services.reporte_ejecutivo_centro import enviar_resumen_ejecutivo_semanal
+
+        return enviar_resumen_ejecutivo_semanal(fecha_ref) if fecha_ref.weekday() == 0 else 0
+
     with flask_app.app_context():
         _correr('alertas_fichas', ejecutar_revision_automatica)
         _correr('planes_vencidos', lambda: vencer_planes_pendientes())
         _correr('cumplimientos_vencidos', _avisar_vencidos)
         _correr('ops_por_vencer', lambda: notificar_contratos_ops_por_vencer(fecha_ref, dias_anticipacion=15))
         _correr('sofia_desactualizados', lambda: notificar_reportes_sofia_desactualizados(fecha_ref, dias_maximos=15))
+        _correr('instantaneas_centro', _capturar_instantanea)
+        _correr('resumen_semanal', _resumen_semanal)
     return resumen
 
 

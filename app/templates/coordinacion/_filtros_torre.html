@@ -23,6 +23,10 @@
         <i data-lucide="user-check" class="icon-sm" aria-hidden="true"></i> Desempeño docente
     </a>
     {% endif %}
+    <a href="{{ url_for(endpoint_torre, tab='metas', equipo_id=filtros.equipo_id, sede=filtros.sede, programa=filtros.programa, nivel=filtros.nivel, modalidad=filtros.modalidad, estrategia=filtros.estrategia, ver_todo='1' if ver_todo else None, q=filtros.q) }}"
+       class="seguimiento-pestana{% if tab_activa == 'metas' %} is-active{% endif %}"{% if tab_activa == 'metas' %} aria-current="page"{% endif %}>
+        <i data-lucide="trending-up" class="icon-sm" aria-hidden="true"></i> Metas y tendencias
+    </a>
 </nav>
 
 {% if solo_lectura_centro %}

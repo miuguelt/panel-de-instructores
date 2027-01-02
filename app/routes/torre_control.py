@@ -69,6 +69,29 @@ def armar_contexto_panoramico(usuario, args, *, permitir_privados: bool = True) 
         ctx['docentes'] = construir_reporte_docente_integral(
             filtros['anio'], filtros['mes'], instructores=instructores,
         )
+    elif tab == 'metas':
+        from app.models.centro_analitica import ETIQUETAS_INDICADOR_META
+        from app.services.centro_historicos import consultar_tendencias_centro, evaluar_metas_centro
+
+        estrategia_trend = filtros['estrategia'] if filtros['estrategia'] else None
+        ctx['metas_panel'] = {
+            'tendencias': consultar_tendencias_centro(
+                equipo_id=filtros['equipo_id'],
+                sede=filtros['sede'],
+                estrategia=estrategia_trend,
+            ),
+            'metas': evaluar_metas_centro(
+                filtros['anio'],
+                trimestre=filtros['trimestre'],
+                fichas=fichas,
+                equipo_id=filtros['equipo_id'],
+                sede=filtros['sede'],
+                usuario=usuario,
+            ),
+            'indicadores': ETIQUETAS_INDICADOR_META,
+            'anio': filtros['anio'],
+            'trimestre': filtros['trimestre'],
+        }
     return ctx
 
 

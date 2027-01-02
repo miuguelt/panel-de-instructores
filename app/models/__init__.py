@@ -105,9 +105,16 @@ from app.models.fase3_institucional import (
     VoceroFicha,
 )
 from app.models.coordinacion_alcance import CoordinadorAlcance
+from app.models.centro_analitica import (
+    ETIQUETAS_INDICADOR_META,
+    INDICADORES_META,
+    InstantaneaCentro,
+    MetaCentro,
+)
 
 __all__ = [
     'Instructor', 'Ficha', 'Corte', 'Aprendiz', 'EquipoEjecutor', 'CoordinadorAlcance',
+    'InstantaneaCentro', 'MetaCentro', 'INDICADORES_META', 'ETIQUETAS_INDICADOR_META',
     'NodoFormacion', 'AreaFormacion', 'Carrera', 'ProgramaFormacion',
     'ACCIONES_CAMBIO_PROGRAMACION', 'ActividadComplementariaInstructor',
     'AsignacionProgramacion', 'CambioProgramacion', 'TIPOS_ACTIVIDAD_COMPLEMENTARIA',

@@ -123,3 +123,88 @@ def decidir_novedad(novedad_id: int):
     except ErrorNovedad as exc:
         flash(str(exc), 'error')
     return redirect(url_for('coordinacion_gestion.bandeja_novedades'))
+
+
+@coordinacion_gestion_bp.route('/coordinacion/metas', methods=['POST'])
+@login_required
+@coordinacion_required
+def guardar_meta():
+    """Crea o actualiza una meta institucional del centro."""
+    from app.services.centro_historicos import guardar_meta_centro
+
+    if not getattr(current_user, 'puede_autorizar_excepciones_horas', False) and alcance_coordinador(current_user)['restringido']:
+        abort(403)
+    hoy = fecha_hoy_colombia()
+    try:
+        vigencia = int(request.form.get('vigencia') or hoy.year)
+        trimestre = int(request.form.get('trimestre') or 0)
+        valor_meta = float((request.form.get('valor_meta') or '0').replace(',', '.'))
+        eq_raw = (request.form.get('equipo_id') or '').strip()
+        guardar_meta_centro(
+            vigencia=vigencia,
+            indicador=(request.form.get('indicador') or '').strip(),
+            valor_meta=valor_meta,
+            trimestre=trimestre,
+            estrategia=(request.form.get('estrategia') or 'todas').strip(),
+            equipo_id=int(eq_raw) if eq_raw.isdigit() else None,
+            sede=(request.form.get('sede') or '').strip() or None,
+            observacion=request.form.get('observacion') or '',
+            actor_id=current_user.id,
+        )
+        flash('Meta institucional guardada.', 'success')
+    except (TypeError, ValueError) as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('coordinacion_tablero.inicio', tab='metas'))
+
+
+@coordinacion_gestion_bp.route('/coordinacion/instantaneas/capturar', methods=['POST'])
+@login_required
+@coordinacion_required
+def capturar_instantanea():
+    """Captura bajo demanda una instantánea histórica del centro."""
+    from app.services.centro_historicos import capturar_instantanea_centro
+
+    res = capturar_instantanea_centro(periodicidad='manual')
+    flash(f"Instantánea registrada ({res['instantaneas']} corte(s) guardados).", 'success')
+    return redirect(url_for('coordinacion_tablero.inicio', tab='metas'))
+
+
+@coordinacion_gestion_bp.route('/coordinacion/reporte-ejecutivo.xlsx')
+@login_required
+@coordinacion_required
+def exportar_ejecutivo_xlsx():
+    """Descarga paquete ejecutivo consolidado en Excel (5 hojas)."""
+    from app.services.reporte_ejecutivo_centro import construir_paquete_ejecutivo_xlsx
+    from app.services.torre_panoramica import parsear_filtros_torre
+
+    filtros = parsear_filtros_torre(request.args)
+    data = construir_paquete_ejecutivo_xlsx(
+        current_user, filtros=filtros, ver_todo=filtros['ver_todo'],
+    )
+    return send_file(
+        io.BytesIO(data),
+        as_attachment=True,
+        mimetype=MIMETYPE_XLSX,
+        download_name=f'Informe_ejecutivo_centro_{fecha_hoy_colombia():%Y%m%d}.xlsx',
+    )
+
+
+@coordinacion_gestion_bp.route('/coordinacion/reporte-ejecutivo.pdf')
+@login_required
+@coordinacion_required
+def exportar_ejecutivo_pdf():
+    """Descarga informe ejecutivo PDF offline generado con ReportLab."""
+    from app.services.reporte_ejecutivo_centro import construir_reporte_ejecutivo_pdf
+    from app.services.torre_panoramica import parsear_filtros_torre
+
+    filtros = parsear_filtros_torre(request.args)
+    data = construir_reporte_ejecutivo_pdf(
+        current_user, filtros=filtros, ver_todo=filtros['ver_todo'],
+    )
+    return send_file(
+        io.BytesIO(data),
+        as_attachment=True,
+        mimetype='application/pdf',
+        download_name=f'Informe_ejecutivo_centro_{fecha_hoy_colombia():%Y%m%d}.pdf',
+    )
+
