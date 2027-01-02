@@ -55,6 +55,7 @@ def registrar_blueprints(app):
     _register('app.routes.equipos', 'equipos_bp', url_prefix='/programacion/equipos')
     _register('app.routes.notificaciones_panel', 'notificaciones_panel_bp', url_prefix='/instructor')
     _register('app.routes.coordinacion_tablero', 'coordinacion_tablero_bp', url_prefix='/coordinacion')
+    _register('app.routes.coordinacion_gestion', 'coordinacion_gestion_bp')
     _register('app.routes.torre_control', 'torre_control_bp')
     _register('app.routes.fase3_institucional', 'fase3_bp')
     _register('app.routes.fase3_exportaciones', 'fase3_exportaciones_bp')

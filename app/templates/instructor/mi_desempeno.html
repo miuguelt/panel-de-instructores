@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "components/_ui.html" import page_header %}
+{% from "components/_viz.html" import kpi %}
+{% block title %}Autodiagnóstico docente - SENA Control{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/coordinacion.css') }}">
+{% endblock %}
+
+{% block content %}
+{{ page_header(
+    'Autodiagnóstico docente',
+    subtitulo='Resumen individual de ' ~ diag.mes_nombre ~ ' ' ~ diag.anio ~ ' sin comparativas públicas con pares.',
+    icono='user-check',
+    volver=url_for('torre_control.mi_jornada')
+) }}
+
+{% set r = diag.fila %}
+<section class="coord-kpis" aria-label="Indicadores propios">
+    {{ kpi('Horas ejecutadas', r.ejecutadas_texto, icono='clock') }}
+    {{ kpi('Meta / pactadas', r.pactadas_texto, icono='target') }}
+    {{ kpi('Llamado a lista', (r.puntualidad_llamado ~ '%') if r.puntualidad_llamado is not none else 'Sin datos', icono='clipboard-check') }}
+    {{ kpi('Fuera SLA (2 d)', r.entregas_fuera_sla, estado='warning' if r.entregas_fuera_sla else 'success', icono='inbox') }}
+    {{ kpi('SOFIA al día', (r.sofia_al_dia_pct ~ '%') if r.sofia_al_dia_pct is not none else 'Sin datos', icono='file-check') }}
+    {{ kpi('Plan ENI', (r.plan_eni_pct ~ '%') if r.plan_eni_pct is not none else 'Sin datos', icono='graduation-cap') }}
+    {{ kpi('Encuesta anónima', r.encuesta_promedio if r.encuesta_promedio is not none else ('Protegida (<5)' if r.encuesta_protegida else 'Sin datos'), icono='message-square') }}
+</section>
+<section class="card">
+    <h2>Privacidad y acompañamiento</h2>
+    <p class="text-muted">Estos indicadores solo son visibles para ti, coordinación académica y subdirección. La encuesta anónima se calcula únicamente cuando existen al menos 5 respuestas registradas.</p>
+</section>
+{% endblock %}

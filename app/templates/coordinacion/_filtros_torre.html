@@ -17,6 +17,12 @@
        class="seguimiento-pestana{% if tab_activa == 'documental' %} is-active{% endif %}"{% if tab_activa == 'documental' %} aria-current="page"{% endif %}>
         <i data-lucide="folder-check" class="icon-sm" aria-hidden="true"></i> Documental
     </a>
+    {% if permitir_privados %}
+    <a href="{{ url_for(endpoint_torre, tab='docentes', equipo_id=filtros.equipo_id, sede=filtros.sede, programa=filtros.programa, nivel=filtros.nivel, modalidad=filtros.modalidad, estrategia=filtros.estrategia, ver_todo='1' if ver_todo else None, q=filtros.q) }}"
+       class="seguimiento-pestana{% if tab_activa == 'docentes' %} is-active{% endif %}"{% if tab_activa == 'docentes' %} aria-current="page"{% endif %}>
+        <i data-lucide="user-check" class="icon-sm" aria-hidden="true"></i> Desempeño docente
+    </a>
+    {% endif %}
 </nav>
 
 {% if solo_lectura_centro %}

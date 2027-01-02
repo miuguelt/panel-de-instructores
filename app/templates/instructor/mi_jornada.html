@@ -7,22 +7,30 @@
 {% endblock %}
 
 {% block content %}
-{{ page_header(
+{% call page_header(
     'Mi jornada hoy',
-    subtitulo='Todo lo que necesitas revisar el ' ~ jornada.fecha.strftime('%d/%m/%Y') ~ ': clases programadas, alertas urgentes y evidencias pendientes.',
+    subtitulo='Todo lo que necesitas revisar el ' ~ jornada.fecha.strftime('%d/%m/%Y') ~ ': clases programadas, llamados pendientes, SLA, justificaciones y documentos.',
     icono='sun',
     volver=url_for('instructor.dashboard')
-) }}
+) %}
+    <a href="{{ url_for('coordinacion_gestion.mi_desempeno') }}" class="btn btn-outline btn-sm">
+        <i data-lucide="user-check" class="icon-sm" aria-hidden="true"></i><span>Mi desempeño</span>
+    </a>
+{% endcall %}
 
 <section class="prg-resumen" aria-label="Resumen de hoy">
     {{ kpi('Bloques hoy', jornada.bloques_hoy|length, icono='calendar-check') }}
-    {{ kpi('Fichas vinculadas', jornada.total_fichas, icono='layers') }}
+    {{ kpi('Llamados pendientes', jornada.llamados_pendientes|default([])|length, estado='warning' if jornada.llamados_pendientes|default([]) else 'success', icono='clipboard-list') }}
+    {{ kpi('Evidencias fuera SLA', jornada.entregas_fuera_sla|default(0), estado='danger' if jornada.entregas_fuera_sla|default(0) else 'success', icono='clock') }}
+    {{ kpi('Justificaciones', jornada.justificaciones_pendientes|default(0), estado='warning' if jornada.justificaciones_pendientes|default(0) else 'success', icono='file-text') }}
+    {{ kpi('Planes por revisar', jornada.planes_por_revisar|default(0), estado='warning' if jornada.planes_por_revisar|default(0) else 'success', icono='check-square') }}
+    {{ kpi('Novedades', jornada.novedades_pendientes|default(0), estado='warning' if jornada.novedades_pendientes|default(0) else 'success', icono='inbox') }}
     {{ kpi('Alertas rojas', jornada.alertas_rojas|length, estado='danger' if jornada.alertas_rojas else 'success', icono='alert-octagon') }}
     {{ kpi('Evidencias por revisar', jornada.entregas_por_revisar, estado='warning' if jornada.entregas_por_revisar else 'success', icono='inbox') }}
 </section>
 
 <section class="card" aria-labelledby="bloques-hoy-titulo">
-    <h2 id="bloques-hoy-titulo">Programación de hoy</h2>
+    <h2 id="bloques-hoy-titulo">Programación y llamado a lista de hoy</h2>
     {% if jornada.bloques_hoy %}
     <ul class="prg-lista">
         {% for bloque in jornada.bloques_hoy %}
@@ -30,6 +38,11 @@
             <strong>{{ bloque.jornada_etiqueta }}</strong> · Ficha {{ bloque.ficha.codigo if bloque.ficha else '' }}
             · {{ bloque.etiqueta_competencia }}
             {% if bloque.ambiente_efectivo %} · {{ bloque.ambiente_efectivo.etiqueta_completa }}{% endif %}
+            {% if bloque in jornada.llamados_pendientes|default([]) %}
+            <a href="{{ url_for('instructor.asistencia', ficha_id=bloque.ficha_id) }}" class="btn btn-primary btn-sm">Llamar lista</a>
+            {% else %}
+            <span class="badge badge-success">Llamado registrado</span>
+            {% endif %}
         </li>
         {% endfor %}
     </ul>
@@ -37,6 +50,34 @@
     {{ vacio('Sin bloques programados para hoy', 'Cuando tengas sesiones asignadas para este día aparecerán aquí con su ficha y ambiente.', icono='calendar-x') }}
     {% endif %}
 </section>
+
+{% if jornada.entregas_fuera_sla_lista|default([]) %}
+<section class="card" aria-labelledby="sla-hoy-titulo">
+    <h2 id="sla-hoy-titulo">Entregas fuera de plazo (2 días hábiles)</h2>
+    <ul class="prg-lista">
+        {% for item in jornada.entregas_fuera_sla_lista %}
+        <li class="prg-lista-item">
+            <strong>{{ item.tarea.titulo }}</strong> — {{ item.cantidad }} entrega(s) atrasada(s)
+            <a href="{{ url_for('instructor.ver_entregas', tarea_id=item.tarea.id) }}" class="btn btn-outline btn-sm">Calificar</a>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+
+{% if jornada.pendientes_documentales|default([]) %}
+<section class="card" aria-labelledby="doc-hoy-titulo">
+    <h2 id="doc-hoy-titulo">Pendientes documentales en tus fichas</h2>
+    <ul class="prg-lista">
+        {% for item in jornada.pendientes_documentales %}
+        <li class="prg-lista-item">
+            <strong>Ficha {{ item.ficha.codigo }}</strong> — {{ item.motivo }}
+            <a href="{{ item.url }}" class="btn btn-outline btn-sm">Abrir</a>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
 
 <section class="card" aria-labelledby="alertas-hoy-titulo">
     <h2 id="alertas-hoy-titulo">Atención prioritaria</h2>

@@ -1,0 +1,66 @@
+{#- Pestaña 5: Productividad y cumplimiento docente integral (Planta + OPS, sin ranking, n >= 5). -#}
+{% from "components/_viz.html" import kpi, vacio %}
+{% set rd = docentes.resumen %}
+<section class="coord-kpis" aria-label="Resumen de cumplimiento docente">
+    {{ kpi('Instructores', rd.instructores, icono='users') }}
+    {{ kpi('Planta / OPS', rd.planta ~ ' / ' ~ rd.ops, icono='award') }}
+    {{ kpi('Horas ejecutadas', rd.ejecutadas_texto, icono='clock') }}
+    {{ kpi('Ejecución global', (rd.porcentaje_ejecucion ~ '%') if rd.porcentaje_ejecucion is not none else 'Sin datos', icono='activity') }}
+    {{ kpi('Fuera SLA (2 d)', rd.fuera_sla_total, estado='warning' if rd.fuera_sla_total else 'success', icono='alert-triangle') }}
+</section>
+
+<section class="card" aria-labelledby="docentes-titulo">
+    <div class="coord-card-header">
+        <div>
+            <h2 id="docentes-titulo">Cumplimiento docente integral ({{ docentes.mes_nombre }} {{ docentes.anio }})</h2>
+            <p class="text-muted">Orden alfabético sin ranking público. La encuesta anónima se muestra únicamente con mínimo 5 respuestas.</p>
+        </div>
+        <a href="{{ url_for('coordinacion_gestion.exportar_docentes', anio=docentes.anio, mes=docentes.mes, ver_todo='1' if ver_todo else None) }}" class="btn btn-outline btn-sm">
+            <i data-lucide="file-spreadsheet" class="icon-sm" aria-hidden="true"></i><span>Exportar Excel</span>
+        </a>
+    </div>
+    {% if docentes.filas %}
+    <div class="table-responsive" tabindex="0" aria-label="Tabla de cumplimiento docente">
+        <table class="table table-sena">
+            <thead>
+                <tr>
+                    <th scope="col">Instructor</th>
+                    <th scope="col">Vinculación</th>
+                    <th scope="col">Horas ejec. / pact.</th>
+                    <th scope="col">Complementarias</th>
+                    <th scope="col">Llamado a lista</th>
+                    <th scope="col">Entregas / SLA</th>
+                    <th scope="col">SOFIA al día</th>
+                    <th scope="col">Plan ENI</th>
+                    <th scope="col">Encuesta anónima</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in docentes.filas %}
+                <tr>
+                    <td><strong>{{ row.instructor.nombre }}</strong><span class="coord-lista-meta">{{ row.equipo_nombre }}</span></td>
+                    <td>{{ row.instructor.vinculacion_etiqueta }}</td>
+                    <td class="tabular-nums">{{ row.ejecutadas_texto }} / {{ row.pactadas_texto }}</td>
+                    <td class="tabular-nums">{{ row.complementarias }} h</td>
+                    <td class="tabular-nums">{{ (row.puntualidad_llamado ~ '%') if row.puntualidad_llamado is not none else 'Sin datos' }}</td>
+                    <td class="tabular-nums">{{ row.entregas_pendientes }}{% if row.entregas_fuera_sla %}<span class="coord-lista-meta">{{ row.entregas_fuera_sla }} fuera SLA</span>{% endif %}</td>
+                    <td class="tabular-nums">{{ (row.sofia_al_dia_pct ~ '%') if row.sofia_al_dia_pct is not none else 'Sin datos' }}</td>
+                    <td class="tabular-nums">{{ (row.plan_eni_pct ~ '%') if row.plan_eni_pct is not none else 'Sin datos' }}</td>
+                    <td class="tabular-nums">
+                        {% if row.encuesta_promedio is not none %}
+                            {{ row.encuesta_promedio }} ({{ row.encuesta_respuestas }})
+                        {% elif row.encuesta_protegida %}
+                            <span class="badge badge-secondary">Protegida (&lt;5 resp.)</span>
+                        {% else %}
+                            <span class="text-muted">Sin datos</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    {{ vacio('Sin instructores en este alcance', 'Ajusta el alcance o los filtros para consultar información docente.', icono='users') }}
+    {% endif %}
+</section>

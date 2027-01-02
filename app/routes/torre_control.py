@@ -53,6 +53,22 @@ def armar_contexto_panoramico(usuario, args, *, permitir_privados: bool = True) 
         ctx['productiva'] = construir_panorama_productiva_tyt(fichas)
     elif tab == 'documental':
         ctx['documental'] = construir_cumplimiento_documental(fichas)
+    elif tab == 'docentes' and ctx['permitir_privados']:
+        from app.models.instructor import Instructor
+        from app.services.desempeno_docente import construir_reporte_docente_integral
+
+        if alcance['restringido'] and not ver_todo:
+            eq_ids = alcance['equipos_ids']
+            instructores = (
+                Instructor.query.filter(Instructor.activo.is_(True), Instructor.equipo_id.in_(eq_ids))
+                .order_by(Instructor.nombre.asc()).all()
+                if eq_ids else []
+            )
+        else:
+            instructores = None
+        ctx['docentes'] = construir_reporte_docente_integral(
+            filtros['anio'], filtros['mes'], instructores=instructores,
+        )
     return ctx
 
 

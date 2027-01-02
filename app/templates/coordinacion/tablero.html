@@ -34,6 +34,8 @@
     {% include 'coordinacion/_tab_productiva.html' %}
 {% elif tab_activa == 'documental' and documental %}
     {% include 'coordinacion/_tab_documental.html' %}
+{% elif tab_activa == 'docentes' and docentes %}
+    {% include 'coordinacion/_tab_docentes.html' %}
 {% else %}
 {% set p = tablero.programacion %}
 {% set e = tablero.equipos %}
@@ -256,8 +258,36 @@
             <a href="{{ url_for('fase3.plan_eni') }}" class="btn btn-ghost btn-sm">Plan ENI</a>
             <a href="{{ url_for('fase3.epc') }}" class="btn btn-ghost btn-sm">Control EPC</a>
             <a href="{{ url_for('fase3.encuesta_docente_resultados') }}" class="btn btn-ghost btn-sm">Encuesta docente</a>
+            <a href="{{ url_for('coordinacion_gestion.bandeja_novedades') }}" class="btn btn-ghost btn-sm">Bandeja de novedades</a>
         </div>
     </section>
 </div>
+
+{% if not solo_lectura_centro %}
+<section class="card" aria-labelledby="coord-lote-titulo">
+    <div class="coord-card-header">
+        <h2 id="coord-lote-titulo">Acciones en lote</h2>
+        <span class="text-muted">Recordatorios idempotentes sobre las fichas de tu alcance.</span>
+    </div>
+    <div class="coord-filtros-acciones">
+        <form method="POST" action="{{ url_for('coordinacion_gestion.recordar_lote') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="tipo" value="sofia_desactualizado">
+            <button type="submit" class="btn btn-outline btn-sm">Recordar SOFIA &gt; 15 d</button>
+        </form>
+        <form method="POST" action="{{ url_for('coordinacion_gestion.recordar_lote') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="tipo" value="llamado_pendiente">
+            <button type="submit" class="btn btn-outline btn-sm">Recordar llamados pendientes</button>
+        </form>
+        <form method="POST" action="{{ url_for('coordinacion_gestion.recordar_lote') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="tipo" value="entregas_fuera_sla">
+            <button type="submit" class="btn btn-outline btn-sm">Recordar SLA entregas (2 d)</button>
+        </form>
+        <a href="{{ url_for('coordinacion_gestion.bandeja_novedades') }}" class="btn btn-primary btn-sm">Abrir bandeja de novedades</a>
+    </div>
+</section>
+{% endif %}
 {% endif %}
 {% endblock %}

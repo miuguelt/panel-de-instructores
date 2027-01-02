@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "components/_ui.html" import page_header %}
+{% from "components/_viz.html" import vacio %}
+{% block title %}Bandeja de novedades - SENA Control{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/coordinacion.css') }}">
+{% endblock %}
+
+{% block content %}
+{{ page_header(
+    'Bandeja de novedades',
+    subtitulo='Revisión centralizada de solicitudes de aplazamiento, traslado, retiro y reintegro dentro de tu alcance.',
+    icono='inbox',
+    volver=url_for('coordinacion_tablero.inicio')
+) }}
+
+<nav class="seguimiento-pestanas coord-tabs" aria-label="Estados de novedades">
+    <a href="{{ url_for('coordinacion_gestion.bandeja_novedades', estado='solicitada') }}" class="seguimiento-pestana{% if estado_filtro == 'solicitada' %} is-active{% endif %}">Solicitadas</a>
+    <a href="{{ url_for('coordinacion_gestion.bandeja_novedades', estado='autorizada') }}" class="seguimiento-pestana{% if estado_filtro == 'autorizada' %} is-active{% endif %}">Autorizadas</a>
+    <a href="{{ url_for('coordinacion_gestion.bandeja_novedades', estado='negada') }}" class="seguimiento-pestana{% if estado_filtro == 'negada' %} is-active{% endif %}">Negadas</a>
+</nav>
+
+<section class="card" aria-labelledby="novedades-lista-titulo">
+    <h2 id="novedades-lista-titulo">Solicitudes registradas</h2>
+    {% if novedades %}
+    <ul class="coord-lista">
+        {% for nov in novedades %}
+        <li class="coord-lista-item coord-lista-item--horas">
+            <div class="coord-horas-fila">
+                <div class="coord-lista-copy">
+                    <span class="badge {% if nov.estado == 'autorizada' %}badge-success{% elif nov.estado == 'negada' %}badge-danger{% else %}badge-warning{% endif %}">{{ nov.etiqueta_estado }}</span>
+                    <strong>{{ nov.aprendiz.nombre_completo if nov.aprendiz else nov.aprendiz_id }}</strong>
+                    · {{ nov.etiqueta_tipo }}
+                    <span class="coord-lista-meta">Solicitud: {{ nov.fecha_solicitud.strftime('%d/%m/%Y') }}{% if nov.observacion %} · {{ nov.observacion }}{% endif %}</span>
+                </div>
+                {% if nov.estado == 'solicitada' %}
+                <form method="POST" action="{{ url_for('coordinacion_gestion.decidir_novedad', novedad_id=nov.id) }}" class="coord-filtros-acciones">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="text" name="observacion" class="form-control" placeholder="Observación opcional">
+                    <input type="text" name="acta_comite" class="form-control" placeholder="N.° acta (si ampliación)">
+                    <button type="submit" name="estado" value="autorizada" class="btn btn-primary btn-sm">Autorizar</button>
+                    <button type="submit" name="estado" value="negada" class="btn btn-outline-danger btn-sm">Negar</button>
+                </form>
+                {% endif %}
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    {{ vacio('Sin novedades en este estado', 'No hay solicitudes que coincidan con el filtro seleccionado.', icono='check-circle-2') }}
+    {% endif %}
+</section>
+{% endblock %}

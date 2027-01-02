@@ -18,6 +18,9 @@
             <a href="{{ url_for('torre_control.mi_jornada') }}" class="btn btn-outline">
                 <i data-lucide="sun" class="icon-sm" aria-hidden="true"></i> Mi jornada hoy
             </a>
+            <a href="{{ url_for('coordinacion_gestion.mi_desempeno') }}" class="btn btn-outline">
+                <i data-lucide="user-check" class="icon-sm" aria-hidden="true"></i> Mi desempeño
+            </a>
             <button type="button" class="btn {{ 'btn-outline' if fichas else 'btn-primary' }}" data-abrir-modal="nueva-ficha" aria-haspopup="dialog">
                 <i data-lucide="folder-plus" class="icon-sm" aria-hidden="true"></i> Importar ficha
             </button>
